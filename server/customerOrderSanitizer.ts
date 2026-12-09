@@ -35,9 +35,12 @@ export function sanitizeCustomerOrderNestedFinancials<T>(
   const result: Record<string, unknown> = {};
   for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
     const operationalInstructionLedger = depth === 0 && options.includeInstructionHistory === true && key.toLowerCase() === 'instructionhistory';
+    const isQuotedPrice = key.toLowerCase() === 'quotedprice';
     const protectedFromAccountingAccess = /(costprice|sellingprice|purchaseprice)/i.test(key) ||
       (/quotedprice/i.test(key) && !options.includeQuotedPrice);
-    if (PRIVATE_KEY.test(key) && !operationalInstructionLedger && (!options.includeAccountingData || protectedFromAccountingAccess)) continue;
+    if (PRIVATE_KEY.test(key) && !operationalInstructionLedger &&
+        !(isQuotedPrice && options.includeQuotedPrice === true) &&
+        (!options.includeAccountingData || protectedFromAccountingAccess)) continue;
     result[key] = sanitizeCustomerOrderNestedFinancials(entry, options, depth + 1);
   }
   return result as T;

@@ -194,6 +194,44 @@ export function getMySQLConfig(): MySQLConfig {
   };
 }
 
+export function getDashboardAlertAcknowledgementSettingKey(eventId: unknown, userId: unknown): string {
+  const normalizedEventId = String(eventId || '').trim();
+  const normalizedUserId = String(userId || '').trim();
+  const digest = createHash('sha256').update(JSON.stringify([normalizedEventId, normalizedUserId])).digest('hex');
+  return `dashboard_alert_ack:${digest}`;
+}
+
+export async function persistDashboardAlertAcknowledgementsInSql(
+  eventIds: string[],
+  userId: string,
+  acknowledgedAt: string
+): Promise<boolean | null> {
+  if (!isMySQLConfigured()) return null;
+  const normalizedUserId = String(userId || '').trim();
+  const normalizedEventIds = Array.from(new Set((eventIds || []).map(value => String(value || '').trim()).filter(Boolean)));
+  if (!normalizedUserId || !normalizedEventIds.length) return false;
+
+  const currentPool = await initMySQLPool();
+  if (!currentPool) return false;
+  const rows = normalizedEventIds.map(eventId => [
+    getDashboardAlertAcknowledgementSettingKey(eventId, normalizedUserId),
+    JSON.stringify({ eventId, userId: normalizedUserId, acknowledgedAt })
+  ]);
+  const values = rows.flat();
+  const placeholders = rows.map(() => '(?, ?)').join(', ');
+  try {
+    await currentPool.execute(
+      `INSERT INTO settings (setting_key, setting_value) VALUES ${placeholders}
+       ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)`,
+      values
+    );
+    return true;
+  } catch (error) {
+    console.error('[Hostinger MySQL] Durable alert acknowledgement write failed:', error);
+    return false;
+  }
+}
+
 export function isMySQLConfigured(): boolean {
   const config = getMySQLConfig();
   return Boolean(

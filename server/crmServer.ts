@@ -75,6 +75,8 @@ import {
 } from '../src/types';
 import { syncDocToFirestore, deleteDocFromFirestore } from './firestoreSync';
 import { 
+  getDashboardAlertAcknowledgementSettingKey,
+  persistDashboardAlertAcknowledgementsInSql,
   deleteEnquiryFromMySQL,
   deleteOrderFromMySQL,
   isMySQLConfigured,
@@ -935,14 +937,15 @@ function buildStagePhotoPreview(order: any): Array<{ url: string; thumbnailUrl?:
   return [...photos.values()];
 }
 
-function presentStaffOrder(db: any, user: any, order: any, authRole: string, allowAccountingQuote = true): any {
+function presentStaffOrder(db: any, user: any, order: any, authRole: string, allowQuotedPrice = true): any {
   const permission = hasOrderAccountingDataPermission(db, user);
   const role = String(user?.role || '').toUpperCase();
   const withAccounting = ['MAIN_ADMIN', 'ADMIN'].includes(role)
     ? order
     : sanitizeCustomerOrderNestedFinancials(order, {
         includeAccountingData: permission,
-        includeQuotedPrice: allowAccountingQuote && authRole === 'ACCOUNTING',
+        includeQuotedPrice: allowQuotedPrice &&
+          (['SALES_HEAD', 'SALES_REPRESENTATIVE', 'ACCOUNTING'].includes(authRole)),
         includeInstructionHistory: ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
       });
   const visible = redactOrderTimelineData(withAccounting, hasOrderHistoryTimelinePermission(db, user));
@@ -1700,9 +1703,26 @@ export function createCrmRouter(
     const normalizedEventId = String(eventId || '').trim();
     const normalizedUserId = String(userId || '').trim();
     if (!normalizedEventId || !normalizedUserId) return false;
+    const settingKey = getDashboardAlertAcknowledgementSettingKey(normalizedEventId, normalizedUserId);
+    if (Object.prototype.hasOwnProperty.call(settings || {}, settingKey)) return true;
     const recipients = settings?.dashboardAlertAcknowledgements?.[normalizedEventId];
     return Boolean(recipients && typeof recipients === 'object' && !Array.isArray(recipients) &&
       Object.prototype.hasOwnProperty.call(recipients, normalizedUserId));
+  };
+
+  const hasAcknowledgedAlertNotification = (db: any, alert: any, userId: string): boolean => {
+    const eventIds = new Set([alert?.id, alert?.eventId, alert?.alertId].map(value => String(value || '').trim()).filter(Boolean));
+    if (!eventIds.size) return false;
+    return (db?.notifications || []).some((notification: any) => {
+      const notificationEventId = getNotificationAlertEventId(notification);
+      const eventMatches = eventIds.has(notificationEventId) ||
+        [notification?.id, notification?.alertId].some(value => eventIds.has(String(value || '').trim()));
+      const assignedToUser = String(notification?.recipientId || '') === userId ||
+        (Array.isArray(notification?.acknowledgedBy) && notification.acknowledgedBy.map(String).includes(userId));
+      const acknowledged = notification?.acknowledged === true ||
+        (Array.isArray(notification?.acknowledgedBy) && notification.acknowledgedBy.map(String).includes(userId));
+      return eventMatches && assignedToUser && acknowledged;
+    });
   };
 
   const getNotificationAlertEventId = (notification: any): string => {
@@ -13861,7 +13881,9 @@ identifier, password } = req.body;
       return {
         ...n,
         read: Array.isArray(n.readBy) ? n.readBy.map(String).includes(userId) : Boolean(n.read),
-        acknowledged: Boolean(acknowledgedByLedger || (Array.isArray(n.acknowledgedBy) && n.acknowledgedBy.map(String).includes(userId)))
+        acknowledged: Boolean(acknowledgedByLedger ||
+          (String(n.recipientId || '') === userId && n.acknowledged === true) ||
+          (Array.isArray(n.acknowledgedBy) && n.acknowledgedBy.map(String).includes(userId)))
       };
     }));
   });
@@ -16539,7 +16561,8 @@ identifier, password } = req.body;
         if (alert.eventType === 'ORDER_CANCELLED' && ['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'CUSTOMER'].includes(role)) return false;
         const alreadyAcked = (Array.isArray(alert.acknowledgedBy) && alert.acknowledgedBy.map(String).includes(userId)) ||
           hasDashboardAlertAcknowledgement(db.settings, alert.eventId || alert.id, userId) ||
-          hasDashboardAlertAcknowledgement(db.settings, alert.id, userId);
+          hasDashboardAlertAcknowledgement(db.settings, alert.id, userId) ||
+          hasAcknowledgedAlertNotification(db, alert, userId);
         if (alreadyAcked) return false;
 
         if (Array.isArray(alert.recipientIds)) return alert.recipientIds.includes(userId);
@@ -16635,7 +16658,8 @@ identifier, password } = req.body;
         hasDashboardAlertAcknowledgement(db.settings, alert?.id, userId) ||
         (alert && Array.isArray(alert.acknowledgedBy) && alert.acknowledgedBy.map(String).includes(userId)) ||
         (notification && (notification.acknowledged === true ||
-          (Array.isArray(notification.acknowledgedBy) && notification.acknowledgedBy.map(String).includes(userId))))
+          (Array.isArray(notification.acknowledgedBy) && notification.acknowledgedBy.map(String).includes(userId)))) ||
+        hasAcknowledgedAlertNotification(db, { id: id, eventId, alertId: alert?.id }, userId)
       );
       if (alreadyAcknowledged) {
         return res.json({ success: true, alreadyAcknowledged: true, alert: {
@@ -16677,16 +16701,25 @@ identifier, password } = req.body;
           : {})
       };
       const acknowledgedAt = new Date().toISOString();
-      for (const ledgerEventId of new Set([eventId, alert?.id, id].map(value => String(value || '').trim()).filter(Boolean))) {
+      const acknowledgementEventIds = Array.from(new Set([eventId, alert?.id, id].map(value => String(value || '').trim()).filter(Boolean)));
+      const previousSqlAcknowledgementMarkers = new Map<string, any>();
+      for (const ledgerEventId of acknowledgementEventIds) {
         const previousRecipients = nextDashboardAlertAcknowledgements[ledgerEventId];
         nextDashboardAlertAcknowledgements[ledgerEventId] = {
           ...(previousRecipients && typeof previousRecipients === 'object' && !Array.isArray(previousRecipients) ? previousRecipients : {}),
           [userId]: acknowledgedAt
         };
+        const settingKey = getDashboardAlertAcknowledgementSettingKey(ledgerEventId, userId);
+        previousSqlAcknowledgementMarkers.set(settingKey, db.settings[settingKey]);
+        db.settings[settingKey] = { eventId: ledgerEventId, userId, acknowledgedAt };
       }
       db.settings.dashboardAlertAcknowledgements = nextDashboardAlertAcknowledgements;
 
       const restoreAcknowledgement = () => {
+        for (const [settingKey, previousMarker] of previousSqlAcknowledgementMarkers) {
+          if (previousMarker === undefined) delete db.settings[settingKey];
+          else db.settings[settingKey] = previousMarker;
+        }
         if (previousDashboardAlertAcknowledgements === undefined) delete db.settings.dashboardAlertAcknowledgements;
         else db.settings.dashboardAlertAcknowledgements = previousDashboardAlertAcknowledgements;
         if (alert) {
@@ -16702,14 +16735,33 @@ identifier, password } = req.body;
           else delete notification.acknowledgedBy;
         }
       };
-      let persisted: boolean | void;
+      let durableAcknowledgement: boolean | null = null;
       try {
-        persisted = await saveDatabase(db);
+        durableAcknowledgement = await persistDashboardAlertAcknowledgementsInSql(
+          acknowledgementEventIds,
+          userId,
+          acknowledgedAt
+        );
+        if (durableAcknowledgement === false) {
+          restoreAcknowledgement();
+          return res.status(503).json({ error: 'PERSISTENCE_FAILED', message: 'Could not save the alert acknowledgement to the durable server store. Please retry.' });
+        }
       } catch (error) {
         restoreAcknowledgement();
         throw error;
       }
-      if (persisted === false) {
+
+      let persisted: boolean | void;
+      try {
+        persisted = await saveDatabase(db);
+      } catch (error) {
+        if (durableAcknowledgement !== true) {
+          restoreAcknowledgement();
+          throw error;
+        }
+        console.warn('[Alerts] Snapshot save failed after durable acknowledgement succeeded:', error);
+      }
+      if (persisted === false && durableAcknowledgement !== true) {
         restoreAcknowledgement();
         return res.status(503).json({ error: 'PERSISTENCE_FAILED', message: 'Could not save the alert acknowledgement. Please retry.' });
       }

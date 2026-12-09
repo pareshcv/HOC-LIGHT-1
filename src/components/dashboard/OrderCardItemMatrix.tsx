@@ -11,6 +11,7 @@ export interface OrderCardItemMatrixProps {
   order: any;
   compact?: boolean;
   showTotalQuantity?: boolean;
+  showQuotedPrice?: boolean;
   items?: any[];
 }
 
@@ -27,6 +28,7 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
   order,
   compact = false,
   showTotalQuantity = false,
+  showQuotedPrice = false,
   items: itemsOverride
 }) => {
   const [instructionsExpanded, setInstructionsExpanded] = useState(false);
@@ -67,13 +69,13 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
               <th scope="col" className="w-8 px-1 py-1.5 text-right">#</th>
               <th scope="col" className="min-w-[12rem] px-1.5 py-1.5">Item description</th>
               <th scope="col" className="min-w-[6rem] px-1.5 py-1.5 text-right">Quantity</th>
-              <th scope="col" className="min-w-[5rem] px-1.5 py-1.5 text-right">Price</th>
+              {showQuotedPrice && <th scope="col" className="min-w-[5rem] px-1.5 py-1.5 text-right">Price</th>}
             </tr>
           </thead>
           <tbody>
             {items.length === 0 ? (
               <tr>
-                <td colSpan={4} className="px-2 py-2 text-[14px] text-slate-400">No item details recorded.</td>
+                <td colSpan={showQuotedPrice ? 4 : 3} className="px-2 py-2 text-[14px] text-slate-400">No item details recorded.</td>
               </tr>
             ) : items.map((item: any, index: number) => {
               const rejected = Boolean(item?.isRejected || item?.status === 'rejected' || item?.rejected);
@@ -102,9 +104,9 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
                     {rejected && <span className="ml-2 rounded border border-rose-300 bg-rose-950 px-1.5 py-0.5 text-[12px] font-black uppercase text-rose-50">Rejected</span>}
                   </td>
                   <td data-theme-metric="order" data-theme-foreground="fixed" className="whitespace-nowrap px-1.5 py-1.5 text-right font-mono font-bold">{item?.quantity ?? 0} {item?.unit || 'Pcs'}</td>
-                  <td data-theme-metric="orderPrice" data-theme-foreground="fixed" className="whitespace-nowrap px-1.5 py-1.5 text-right font-mono font-bold">
+                  {showQuotedPrice && <td data-theme-metric="orderPrice" data-theme-foreground="fixed" className="whitespace-nowrap px-1.5 py-1.5 text-right font-mono font-bold">
                     {item?.quotedPrice !== undefined && item?.quotedPrice !== null && item?.quotedPrice !== '' ? `₹${item.quotedPrice}` : '—'}
-                  </td>
+                  </td>}
                 </tr>
               );
             })}

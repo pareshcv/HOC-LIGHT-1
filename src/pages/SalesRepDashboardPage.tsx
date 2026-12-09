@@ -3831,7 +3831,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                             </button>
                           </div>
                         </div>
-                        <OrderCardItemMatrix order={ord} compact showTotalQuantity />
+                        <OrderCardItemMatrix order={ord} compact showTotalQuantity showQuotedPrice />
 
                         {/* COMMERCIAL DECISION / PI WORKFLOW PANEL */}
                         <details className="rounded-lg border border-slate-200 bg-slate-50">
