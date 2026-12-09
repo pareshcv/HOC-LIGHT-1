@@ -10,7 +10,6 @@ import {
   normalizeSupplyType,
   tryNormalizeSupplyType,
   normalizeShortUnit,
-  getOrderUnitOptions,
   sanitizeIntegerQuantityInput,
   blockNonIntegerQuantityKeys
 } from '../utils/universalOrderItemUtils';
@@ -445,6 +444,7 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
                         onChange={(value) => handleUpdateItem(idx, 'productName', value)}
                         taxPercentage={item.taxPercentage}
                         onTaxPercentageChange={value => handleUpdateItem(idx, 'taxPercentage', value)}
+                        onUnitChange={value => handleUpdateItem(idx, 'unit', value)}
                         placeholder="Product name / model"
                         className="relative w-full"
                       />
@@ -477,19 +477,16 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
                     </div>
                     <div className="space-y-1">
                       <label className="text-xs text-gray-600 font-medium">Unit</label>
-                      <select
+                      <input
                         data-unit-select="true"
+                        aria-label={`Unit for inquiry line ${idx + 1}`}
                         value={normalizeShortUnit(item.unit)}
                         disabled={item.isRejected}
-                        onChange={(e) => handleUpdateItem(idx, 'unit', e.target.value)}
-                        className={`w-full px-2.5 py-1.5 border rounded-lg text-sm font-semibold cursor-pointer ${
+                        readOnly
+                        className={`w-full px-2.5 py-1.5 border rounded-lg text-sm font-semibold text-center cursor-default ${
                           item.isRejected ? 'bg-gray-200' : 'bg-white border-gray-300 focus:ring-1 focus:ring-emerald-500'
                         }`}
-                      >
-                        {getOrderUnitOptions(item.unit).map(u => (
-                          <option key={u} value={u}>{u}</option>
-                        ))}
-                      </select>
+                      />
                     </div>
                     <div className="col-span-2 md:col-span-3 space-y-1">
                       <label className="text-xs text-gray-600 font-medium">Specification Details (CCT, Driver, Cutout, Housing Color)</label>
