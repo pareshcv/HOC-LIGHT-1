@@ -112,6 +112,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
      : autoDetectSupplyType ? orderSupplyTypes as SuggestionType[] : [];
 
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+  const onUnitChangeRef = useRef(onUnitChange);
   const [focused, setFocused] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [dropdownPos, setDropdownPos] = useState<DropdownPosition | null>(null);
@@ -122,6 +123,10 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
   const [taxMenuOpen, setTaxMenuOpen] = useState(false);
   const [taxDropdownPos, setTaxDropdownPos] = useState<DropdownPosition | null>(null);
   const gstRates: ItemTaxPercentage[] = [5, 18];
+
+  useEffect(() => {
+    onUnitChangeRef.current = onUnitChange;
+  }, [onUnitChange]);
 
   const updateTaxDropdownPosition = useCallback(() => {
     const button = taxButtonRef.current;
@@ -163,6 +168,11 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
   }, [taxMenuOpen]);
 
   const exactMatch = suggestions.some(item => normalizeText(item.value) === normalizeText(query));
+  useEffect(() => {
+    if (!resolvedType || query.length < 2) return;
+    const exactSuggestion = suggestions.find(item => normalizeText(item.value) === normalizeText(query));
+    if (exactSuggestion) onUnitChangeRef.current?.(exactSuggestion.unit);
+  }, [suggestions, query, resolvedType]);
   const canShowAdd = Boolean(resolvedType) && !exactMatch && suggestions.length === 0 && !justAdded;
   const showList = focused && !disabled && query.length >= 2 && (suggestions.length > 0 || canShowAdd);
   const totalOptions = suggestions.length + (canShowAdd ? 1 : 0);
@@ -528,5 +538,3 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
     </div>
   );
 };
-
-export default OrderItemSuggestionInput;
