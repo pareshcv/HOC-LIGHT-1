@@ -20,4 +20,3 @@ export function getDefaultOrderUnit(supplyTypeValue: unknown, descriptionValue: 
 
   return 'Pcs';
 }
-
