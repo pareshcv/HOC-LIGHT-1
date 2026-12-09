@@ -173,7 +173,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-150">
       <div 
-        data-theme-customer-form="true" data-theme-surface-level="1" className="bg-white rounded-2xl shadow-2xl max-w-5xl w-full my-auto sm:my-0 overflow-hidden border border-slate-200 max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] flex flex-col"
+        data-theme-customer-form="true" data-theme-surface-level="1" className="bg-white rounded-2xl shadow-2xl max-w-6xl w-full my-auto sm:my-0 overflow-hidden border border-slate-200 max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
         id="add-customer-modal"
       >
@@ -204,7 +204,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
         </div>
 
         {/* Modal Body */}
-        <div className="p-5 sm:p-6 overflow-y-auto space-y-4">
+        <div className="p-3 sm:p-4 overflow-y-auto space-y-3">
           {createdData ? (
             /* SUCCESS STATE: Credentials Created & Ready to Share */
             <div className="space-y-4 py-2 text-center animate-in zoom-in-95 duration-200">
@@ -368,7 +368,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
                      
                       value={formData.shopName}
                       onChange={(e) => setFormData({ ...formData, shopName: e.target.value })}
-                      className="h-9 w-full rounded-lg border border-slate-300 pl-8 pr-3 py-1.5 font-medium outline-none focus:ring-1 focus:ring-amber-500"
+                      className="h-8 w-full rounded-lg border border-slate-300 pl-8 pr-3 py-1.5 font-medium outline-none focus:ring-1 focus:ring-amber-500"
                     />
                   </div>
                 </div>
@@ -382,7 +382,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
                    
                     value={formData.fullName}
                     onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-                    className="h-9 w-full rounded-lg border border-slate-300 px-3 py-1.5 font-medium outline-none focus:ring-1 focus:ring-amber-500"
+                    className="h-8 w-full rounded-lg border border-slate-300 px-3 py-1.5 font-medium outline-none focus:ring-1 focus:ring-amber-500"
                   />
                 </div>
               </div>
@@ -402,7 +402,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
                      
                       value={formData.mobile}
                       onChange={(e) => setFormData({ ...formData, mobile: e.target.value.replace(/[^0-9]/g, '') })}
-                      className="h-9 w-full rounded-lg border border-slate-300 pl-8 pr-3 py-1.5 font-mono font-bold outline-none focus:ring-1 focus:ring-amber-500"
+                      className="h-8 w-full rounded-lg border border-slate-300 pl-8 pr-3 py-1.5 font-mono font-bold outline-none focus:ring-1 focus:ring-amber-500"
                     />
                   </div>
                 </div>
@@ -418,7 +418,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
                      
                       value={formData.email}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    className="h-9 w-full rounded-lg border border-slate-300 pl-8 pr-3 py-1.5 outline-none focus:ring-1 focus:ring-amber-500"
+                    className="h-8 w-full rounded-lg border border-slate-300 pl-8 pr-3 py-1.5 outline-none focus:ring-1 focus:ring-amber-500"
                     />
                   </div>
                 </div>
@@ -436,7 +436,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
                    
                     value={formData.address}
                     onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                    className="h-9 w-full rounded-lg border border-slate-300 px-3 py-1.5 outline-none focus:ring-1 focus:ring-amber-500"
+                    className="h-8 w-full rounded-lg border border-slate-300 px-3 py-1.5 outline-none focus:ring-1 focus:ring-amber-500"
                   />
                 </div>
 
@@ -446,8 +446,8 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
                     city={formData.city}
                     onStateChange={value => setFormData(previous => ({ ...previous, state: value, city: '' }))}
                     onCityChange={value => setFormData(previous => ({ ...previous, city: value }))}
-                    stateInputClassName="h-9 w-full min-w-0 rounded-lg border border-slate-300 px-2 py-1.5 text-xs outline-none focus:ring-1 focus:ring-amber-500"
-                    cityInputClassName="h-9 w-full min-w-0 rounded-lg border border-slate-300 px-2 py-1.5 text-xs outline-none focus:ring-1 focus:ring-amber-500"
+                    stateInputClassName="h-8 w-full min-w-0 rounded-lg border border-slate-300 px-2 py-1.5 text-xs outline-none focus:ring-1 focus:ring-amber-500"
+                    cityInputClassName="h-8 w-full min-w-0 rounded-lg border border-slate-300 px-2 py-1.5 text-xs outline-none focus:ring-1 focus:ring-amber-500"
                     labelClassName="font-semibold text-slate-700 block mb-1"
                   />
                   <div>
@@ -456,7 +456,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
                       type="text"
                       value={formData.area}
                       onChange={(e) => setFormData({ ...formData, area: e.target.value })}
-                      className="h-9 w-full min-w-0 rounded-lg border border-slate-300 px-2 py-1.5 outline-none"
+                      className="h-8 w-full min-w-0 rounded-lg border border-slate-300 px-2 py-1.5 outline-none"
                     />
                   </div>
                   <div>
@@ -466,7 +466,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
                       maxLength={6}
                       value={formData.pincode}
                       onChange={(e) => setFormData({ ...formData, pincode: e.target.value.replace(/[^0-9]/g, '') })}
-                      className="h-9 w-full min-w-0 rounded-lg border border-slate-300 px-2 py-1.5 font-mono outline-none"
+                      className="h-8 w-full min-w-0 rounded-lg border border-slate-300 px-2 py-1.5 font-mono outline-none"
                     />
                   </div>
                 </div>
@@ -489,7 +489,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
                     required
                     value={formData.businessType}
                     onChange={(e) => setFormData({ ...formData, businessType: e.target.value })}
-                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium outline-none"
+                    className="h-8 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium outline-none"
                   >
                     <option value="" disabled>Select business type *</option>
                     <option value="Retailer / Dealer">Lighting Retailer / Dealer</option>
@@ -507,7 +507,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
                    
                     value={formData.gstNumber}
                     onChange={(e) => setFormData({ ...formData, gstNumber: e.target.value.toUpperCase() })}
-                    className="h-9 w-full rounded-lg border border-slate-300 px-3 py-1.5 font-mono outline-none"
+                    className="h-8 w-full rounded-lg border border-slate-300 px-3 py-1.5 font-mono outline-none"
                   />
                 </div>
               </div>
@@ -526,7 +526,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
                    
                     value={formData.password}
                     onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                    className="h-9 w-full rounded-lg border border-slate-300 pl-8 pr-3 py-1.5 font-mono text-xs outline-none"
+                    className="h-8 w-full rounded-lg border border-slate-300 pl-8 pr-3 py-1.5 font-mono text-xs outline-none"
                   />
                 </div>
               </div>
