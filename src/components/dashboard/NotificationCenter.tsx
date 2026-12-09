@@ -1015,16 +1015,16 @@ export const NotificationCenter: React.FC = () => {
                   {(blockingPending.changeRows || []).some(row => row.oldLine) && <section className="rounded-lg border border-rose-300 bg-rose-50 p-3">
                     <strong className="mb-2 block">Old order line</strong>
                     <div className="space-y-1.5">
-                      {(blockingPending.changeRows || []).filter(row => row.oldLine).map(row => <p key={`old-${row.rowNumber}`} className="flex flex-wrap items-baseline gap-x-2 break-words">
-                        <strong className="shrink-0">Row {row.rowNumber}</strong><span>{row.oldLine!.supplyType}</span><span>{row.oldLine!.specification}</span><span>{row.oldLine!.quantity} {row.oldLine!.unit}</span>{identity?.role?.toUpperCase() === 'ACCOUNTING' && row.oldLine!.price && row.oldLine!.price !== '—' && <span>Price {row.oldLine!.price}</span>}
+                      {(blockingPending.changeRows || []).map(row => row.oldLine && <p key={`old-${row.rowNumber}`} className="flex flex-wrap items-baseline gap-x-2 break-words">
+                        <strong className="shrink-0">Row {row.rowNumber}</strong><span>{row.oldLine.supplyType}</span><span>{row.oldLine.specification}</span><span>{row.oldLine.quantity} {row.oldLine.unit}</span>{identity?.role?.toUpperCase() === 'ACCOUNTING' && row.oldLine.price && row.oldLine.price !== '—' && <span>Price {row.oldLine.price}</span>}
                       </p>)}
                     </div>
                   </section>}
                   {(blockingPending.changeRows || []).some(row => row.newLine) && <section className="rounded-lg border border-emerald-300 bg-emerald-50 p-3">
                     <strong className="mb-2 block">New order line</strong>
                     <div className="space-y-1.5">
-                      {(blockingPending.changeRows || []).filter(row => row.newLine).map(row => <p key={`new-${row.rowNumber}`} className="flex flex-wrap items-baseline gap-x-2 break-words">
-                        <strong className="shrink-0">Row {row.rowNumber}</strong><span>{row.newLine!.supplyType}</span><span>{row.newLine!.specification}</span><span>{row.newLine!.quantity} {row.newLine!.unit}</span>{identity?.role?.toUpperCase() === 'ACCOUNTING' && row.newLine!.price && row.newLine!.price !== '—' && <span>Price {row.newLine!.price}</span>}
+                      {(blockingPending.changeRows || []).map(row => row.newLine && <p key={`new-${row.rowNumber}`} className="flex flex-wrap items-baseline gap-x-2 break-words">
+                        <strong className="shrink-0">Row {row.rowNumber}</strong><span>{row.newLine.supplyType}</span><span>{row.newLine.specification}</span><span>{row.newLine.quantity} {row.newLine.unit}</span>{identity?.role?.toUpperCase() === 'ACCOUNTING' && row.newLine.price && row.newLine.price !== '—' && <span>Price {row.newLine.price}</span>}
                       </p>)}
                     </div>
                   </section>}
