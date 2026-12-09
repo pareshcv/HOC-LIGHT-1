@@ -4778,3 +4778,80 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
               {/* Instructions */}
               <div>
                 <label className="font-extrabold text-slate-900 text-xs block mb-1">
+                  Production, Packaging & Delivery Instructions
+                </label>
+                <textarea
+                  rows={3}
+                  value={editOrderInstructions}
+                  onChange={(e) => setEditOrderInstructions(e.target.value)}
+                  placeholder="Add specific packaging, dispatch dates, or custom remarks..."
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-slate-800 font-medium focus:bg-white focus:ring-1 focus:ring-amber-500 outline-none text-xs"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-200 pt-2 text-xs font-bold">
+                <label className="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={needChangeInPi} onChange={event => { setNeedChangeInPi(event.target.checked); if (!event.target.checked) setGeneratePiHere(false); }} className="h-4 w-4" />Need to Change in Proforma Invoice</label>
+                <label className="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={generatePiHere} onChange={event => { setGeneratePiHere(event.target.checked); if (event.target.checked) setNeedChangeInPi(true); }} className="h-4 w-4" />Generate PI Here</label>
+              </div>
+
+              {/* Footer */}
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setEditingOrder(null)}
+                  disabled={isSavingOrderEdit}
+                  data-theme-button="danger" className="px-4 py-2 rounded-xl border border-rose-700 bg-rose-600 text-white hover:bg-rose-700 font-bold text-xs cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-700"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingOrderEdit || editOrderItems.length === 0}
+                  className="px-5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs rounded-xl shadow-xs cursor-pointer disabled:opacity-50 flex items-center gap-1.5 transition-all"
+                >
+                  {isSavingOrderEdit ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                  <span>Save Order Updates</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Follow-up Alarm & Reminder Modal */}
+      <EnquiryReminderModal
+        isOpen={isReminderModalOpen}
+        onClose={() => {
+          setIsReminderModalOpen(false);
+          setReminderInquiry(null);
+        }}
+        inquiry={reminderInquiry}
+        onSaveReminder={handleSaveReminder}
+        onCompleteReminder={handleCompleteReminder}
+        onClearReminder={handleClearReminder}
+      />
+
+      {copyToast && (
+        <div className="fixed bottom-6 right-6 z-50 bg-slate-950 text-amber-300 border border-amber-500/50 px-4 py-3 rounded-2xl shadow-2xl text-xs font-bold flex items-center gap-2.5 animate-in slide-in-from-bottom duration-200">
+          <Copy className="w-4 h-4 text-emerald-400 shrink-0" />
+          <span>{copyToast}</span>
+        </div>
+      )}
+
+      {/* Floating Place Custom Order Modal for Sales Representative */}
+      <CustomOrderFloatingModal />
+      {piFlowTarget && (
+        <GenerateHerePIFlow
+          target={piFlowTarget}
+          actorName={salesRepUser?.name || 'Sales Representative'}
+          onComplete={() => loadRepData(false)}
+          onDismiss={() => setPiFlowTarget(null)}
+        />
+      )}
+      <NotificationCenter />
+      </div>
+    </div>
+  );
+};
+
+
