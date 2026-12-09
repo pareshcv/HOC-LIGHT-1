@@ -95,7 +95,13 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
   useNotificationCategoryRead('STORE_KEEPER_WAREHOUSE', getNotificationCategoryForTab('STORE_KEEPER_WAREHOUSE', activeNavTab));
   useNotificationTargetListener(['store-keeper'], target => {
     const category = getNotificationCategory({ ...target, role: 'STORE_KEEPER_WAREHOUSE' });
-    const tab = category === 'store_issued' ? 'issued' : 'new';
+    const stage = String(target.targetStage || '').toLowerCase();
+    const tab = /complete|delivered/.test(stage) ? 'completed'
+      : /dispatch/.test(stage) ? 'dispatch'
+        : /pack/.test(stage) ? 'packing'
+          : category === 'store_issued' || /issued|material_issued/.test(stage) ? 'issued'
+            : /cancel|reject/.test(stage) ? 'all'
+              : 'new';
     setActiveNavTab(tab);
     setActiveStage(tab);
     setSearchQuery('');
