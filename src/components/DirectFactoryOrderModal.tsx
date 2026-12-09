@@ -38,6 +38,7 @@ import {
 
 import { WhatsAppToggleCheckbox } from './common/WhatsAppToggleCheckbox';
 import OrderItemSuggestionInput from './common/OrderItemSuggestionInput';
+import { getDefaultOrderUnit } from '../utils/orderItemUnits';
 import { GenerateHerePIFlow, type GenerateHerePiTarget } from './dashboard/GenerateHerePIFlow';
 
 export interface DirectOrderItem {
@@ -376,6 +377,30 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
         setErrorMessage(data.message || data.error || 'Failed to place direct factory order.');
       } else {
         directSubmissionRef.current = null;
+        // A confirmed server success is the only point at which the draft is cleared.
+        // Validation, network, version, and persistence errors leave the entered data intact.
+        setSelectedCustomerId('');
+        setClientMode('existing');
+        setCustomerSearchQuery('');
+        setIsCustomerDropdownOpen(false);
+        setManualShopName('');
+        setManualCustomerName('');
+        setManualMobile('');
+        setManualCity('');
+        setManualState('');
+        setManualAddress('');
+        setItems([
+          { id: '1', productName: '', supplyType: 'Finish', quantity: '', unit: 'Pcs' },
+          { id: '2', productName: '', supplyType: 'Finish', quantity: '', unit: 'Pcs' },
+          { id: '3', productName: '', supplyType: 'Finish', quantity: '', unit: 'Pcs' }
+        ]);
+        setMakePi(false);
+        setGeneratePiHere(false);
+        setPiInstructions('');
+        setFactoryInstructions('');
+        setReadyStockQty(0);
+        setDeliveryTimeline(4);
+        setEmergencyProduction(false);
         setSuccessMessage(`Order #${data.order?.id || 'Created'} successfully placed!`);
         if (generatePiHere && data.order?.id) {
           setPiFlowTarget({
@@ -694,7 +719,11 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
                     {/* Product Details & Specifications */}
                     <select
                       value={item.supplyType || 'Finish'}
-                      onChange={(e) => handleItemChange(idx, 'supplyType', e.target.value)}
+                      onChange={(e) => {
+                        const supplyType = e.target.value;
+                        handleItemChange(idx, 'supplyType', supplyType);
+                        handleItemChange(idx, 'unit', getDefaultOrderUnit(supplyType, item.productName));
+                      }}
                       aria-label={`Order line ${idx + 1} supply type`}
                       className="order-line-control min-w-0 flex-1 sm:w-32 sm:flex-none rounded-xl border px-2 text-xs font-bold uppercase tracking-wide"
                     >
@@ -704,7 +733,7 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
                     </select>
                   </div>
                   <div className="flex min-w-0 flex-1 items-center gap-2">
-                    <OrderItemSuggestionInput supplyType={item.supplyType || 'Finish'} value={item.productName || ''} onChange={(value) => handleItemChange(idx, 'productName', value)} taxPercentage={item.taxPercentage} onTaxPercentageChange={value => handleItemChange(idx, 'taxPercentage', value)} placeholder={`Order Line ${idx + 1}: Description / specifications...`} className="relative min-w-0 flex-1" />
+                    <OrderItemSuggestionInput supplyType={item.supplyType || 'Finish'} value={item.productName || ''} onChange={(value) => handleItemChange(idx, 'productName', value)} taxPercentage={item.taxPercentage} onTaxPercentageChange={value => handleItemChange(idx, 'taxPercentage', value)} onUnitChange={value => handleItemChange(idx, 'unit', value)} placeholder={`Order Line ${idx + 1}: Description / specifications...`} className="relative min-w-0 flex-1" />
                     <div className="inline-flex min-h-7 shrink-0 items-center gap-1 rounded-lg border px-2 text-[11px]" aria-label={"Tax percentage for order line " + (idx + 1)}>
                       <span className="opacity-70">Tax</span><strong>{item.taxPercentage != null ? item.taxPercentage + "%" : "—"}</strong>
                     </div>
@@ -728,16 +757,7 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
                     </div>
 
                     <div className="w-[4.75rem] shrink-0">
-                      <select
-                        data-unit-select="true"
-                        value={normalizeShortUnit(item.unit)}
-                        onChange={(e) => handleItemChange(idx, 'unit', e.target.value)}
-                        className="order-line-control w-full rounded-xl border text-xs font-bold outline-none focus:border-blue-500 cursor-pointer"
-                      >
-                        {DEFAULT_UNITS.map(u => (
-                          <option key={u} value={u}>{u}</option>
-                        ))}
-                      </select>
+                      <input data-unit-select="true" aria-label={`Unit for order line ${idx + 1}`} value={normalizeShortUnit(item.unit || getDefaultOrderUnit(item.supplyType, item.productName))} readOnly className="order-line-control w-full rounded-xl border text-xs font-bold text-center outline-none cursor-default" />
                     </div>
 
                     {items.length > 1 && (
