@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import type { CustomerDeliveryAddress } from '../../types';
 import { IndiaStateCityFields } from './IndiaStateCityFields';
@@ -24,8 +24,17 @@ const makeAddress = (): CustomerDeliveryAddress => ({
 });
 
 export const CustomerDeliveryAddressesEditor: React.FC<CustomerDeliveryAddressesEditorProps> = ({ addresses, onChange, mainShopName, defaultAddressKey, onDefaultAddressChange }) => {
+  const addressesRef = useRef(addresses);
+  addressesRef.current = addresses;
+
   const update = (index: number, changes: Partial<CustomerDeliveryAddress>) => {
-    onChange(addresses.map((address, addressIndex) => addressIndex === index ? { ...address, ...changes } : address));
+    const nextAddresses = addressesRef.current.map((address, addressIndex) =>
+      addressIndex === index ? { ...address, ...changes } : address
+    );
+    // Keep consecutive state and city callbacks from overwriting one another
+    // before React has rendered the latest address array.
+    addressesRef.current = nextAddresses;
+    onChange(nextAddresses);
   };
 
   const inputClass = 'h-8 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-800 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-100';
