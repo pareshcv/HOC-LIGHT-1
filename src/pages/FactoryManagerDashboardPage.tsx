@@ -88,7 +88,12 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   useNotificationTargetListener(['factory-manager'], target => {
     const category = getNotificationCategory({ ...target, role: 'FACTORY_MANAGER' });
     const stage = String(target.targetStage || '').toLowerCase();
-    const tab = /complete|delivered/.test(stage) || category === 'dispatch' ? 'completed' : /reject|cancel/.test(stage) ? 'all_orders' : category === 'production_orders' ? 'production_line' : category === 'factory_running' ? 'running_orders' : 'new_orders';
+    const division = String(target.targetDivision || '').toLowerCase();
+    const tab = /complete|deliver|dispatch/.test(stage) || category === 'dispatch' ? 'completed'
+      : /reject|cancel/.test(stage) ? 'all_orders'
+        : category === 'production_orders' || division.includes('production') ? 'production_line'
+          : category === 'factory_running' || division.includes('raw') || /run|progress|manufactur|skd/.test(stage) ? 'running_orders'
+            : 'new_orders';
     setActiveNavTab(tab);
     setSearchQuery('');
 

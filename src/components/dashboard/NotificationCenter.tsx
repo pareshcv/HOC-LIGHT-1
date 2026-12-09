@@ -63,6 +63,15 @@ function toBlockingAlertFromNotification(notification: DashboardNotification): B
   };
 }
 
+function getOrderReviewSpecification(line: NonNullable<OrderEditReviewRow['oldLine']>): string {
+  const supplyType = String(line.supplyType || '').trim();
+  const specification = String(line.specification || '').trim();
+  const duplicatePrefix = `${supplyType} ·`.toLocaleLowerCase();
+  return supplyType && specification.toLocaleLowerCase().startsWith(duplicatePrefix)
+    ? specification.slice(duplicatePrefix.length).trim()
+    : specification;
+}
+
 function mergeBlockingAlerts(...groups: BlockingAlert[][]): BlockingAlert[] {
   const unique = new Map<string, BlockingAlert>();
   for (const group of groups) for (const alert of group) {
@@ -90,6 +99,8 @@ export const NotificationCenter: React.FC = () => {
   const [unreadCount, setUnreadCount] = useState(0);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const hasLoadedInitialPageRef = useRef(false);
+  const alertLoadSequenceRef = useRef(0);
+  const locallyAcknowledgedEventIdsRef = useRef(new Set<string>());
 
   // Time-Group Expandable States (Requirement 5)
 
@@ -271,17 +282,20 @@ export const NotificationCenter: React.FC = () => {
 
   const load = useCallback(async () => {
     if (!identity) return;
+    const loadSequence = ++alertLoadSequenceRef.current;
     const requestOptions: RequestInit = { headers: authHeaders, credentials: 'same-origin', cache: 'no-store' };
     const [notificationResult, alertResult] = await Promise.allSettled([
       fetch('/api/notifications?limit=100', requestOptions),
       fetch(`/api/admin/alerts?role=${encodeURIComponent(String(identity.role))}`, requestOptions)
     ]);
+    if (loadSequence !== alertLoadSequenceRef.current) return;
 
     let notificationRows: DashboardNotification[] | null = null;
     if (notificationResult.status === 'fulfilled') {
       const response = notificationResult.value;
       if (response.ok) {
         const data = await response.json().catch(() => null);
+        if (loadSequence !== alertLoadSequenceRef.current) return;
         const unreadHeader = Number(response.headers.get('X-Notification-Unread-Count'));
         const hasMoreHeader = response.headers.get('X-Notification-Has-More');
         const cursorHeader = response.headers.get('X-Notification-Next-Cursor') || '';
@@ -317,14 +331,30 @@ export const NotificationCenter: React.FC = () => {
 
     if (alertResult.status === 'fulfilled' && alertResult.value.ok) {
       const data = await alertResult.value.json().catch(() => null);
+      if (loadSequence !== alertLoadSequenceRef.current) return;
       if (Array.isArray(data)) {
-        const serverAlerts = data.filter((item: BlockingAlert) => ['ORDER_CANCELLED', 'ORDER_CANCELLATION_REQUESTED', 'ORDER_MODIFIED'].includes(String(item.eventType || '')));
-        const fallbackAlerts = (notificationRows || []).map(toBlockingAlertFromNotification).filter((item): item is BlockingAlert => Boolean(item));
+        const isLocallyAcknowledged = (item: BlockingAlert) => [item.eventId, item.id, item.alertId]
+          .some(value => value != null && locallyAcknowledgedEventIdsRef.current.has(String(value)));
+        const serverAlerts = data.filter((item: BlockingAlert) =>
+          ['ORDER_CANCELLED', 'ORDER_CANCELLATION_REQUESTED', 'ORDER_MODIFIED'].includes(String(item.eventType || '')) &&
+          !isLocallyAcknowledged(item)
+        );
+        const fallbackAlerts = (notificationRows || []).map(toBlockingAlertFromNotification)
+          .filter((item): item is BlockingAlert => Boolean(item) && !isLocallyAcknowledged(item as BlockingAlert));
         setBlockingAlerts(mergeBlockingAlerts(serverAlerts, fallbackAlerts));
       }
     } else {
-      const fallbackAlerts = (notificationRows || []).map(toBlockingAlertFromNotification).filter((item): item is BlockingAlert => Boolean(item));
-      if (fallbackAlerts.length) setBlockingAlerts(previous => mergeBlockingAlerts(previous, fallbackAlerts));
+      const fallbackAlerts = (notificationRows || []).map(toBlockingAlertFromNotification)
+        .filter((item): item is BlockingAlert => {
+          if (!item) return false;
+          return ![item.eventId, item.id, item.alertId]
+            .some(value => value != null && locallyAcknowledgedEventIdsRef.current.has(String(value)));
+        });
+      if (fallbackAlerts.length) setBlockingAlerts(previous => mergeBlockingAlerts(
+        previous.filter(item => ![item.eventId, item.id, item.alertId]
+          .some(value => value != null && locallyAcknowledgedEventIdsRef.current.has(String(value)))),
+        fallbackAlerts
+      ));
     }
   }, [identity, authHeaders]);
 
@@ -732,9 +762,19 @@ export const NotificationCenter: React.FC = () => {
         const data = await response.json();
         const alert = data?.alert;
         const acknowledgedEventId = String(alert?.eventId || notification.eventId || notification.id);
+        const acknowledgedKeys = [acknowledgedEventId, notification.id, notification.alertId, alert?.id]
+          .filter(Boolean).map(String);
+        acknowledgedKeys.forEach(key => locallyAcknowledgedEventIdsRef.current.add(key));
+        alertLoadSequenceRef.current += 1;
         const target = { ...notification, ...(alert || {}), orderId: alert?.orderId || notification.orderId, masterOrderId: alert?.orderId || notification.masterOrderId || notification.orderId, role: identity?.role };
+        setBlockingAlerts(previous => previous.filter(item => ![item.eventId, item.id, item.alertId]
+          .some(value => value != null && locallyAcknowledgedEventIdsRef.current.has(String(value)))));
+        setNotifications(previous => previous.map(item => {
+          const matchesAcknowledgedAlert = [item.eventId, item.id, item.alertId]
+            .some(value => value != null && acknowledgedKeys.includes(String(value)));
+          return matchesAcknowledgedAlert ? { ...item, acknowledged: true, requiresAcknowledgement: false, read: true } : item;
+        }));
         if (target.orderId || target.masterOrderId) openNotificationTarget(target);
-        setBlockingAlerts(previous => previous.filter(item => String(item.eventId || item.id) !== acknowledgedEventId));
       }
       await load();
     } catch (error) {
@@ -1012,19 +1052,19 @@ export const NotificationCenter: React.FC = () => {
                 })()}
                 {blockingPending.createdAt && <p><strong>Time:</strong> {new Date(blockingPending.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} (Asia/Kolkata)</p>}
                 <div className="mt-3 space-y-3">
-                  {(blockingPending.changeRows || []).some(row => row.oldLine) && <section className="rounded-lg border border-rose-300 bg-rose-50 p-3">
-                    <strong className="mb-2 block">Old order line</strong>
-                    <div className="space-y-1.5">
-                      {(blockingPending.changeRows || []).map(row => row.oldLine && <p key={`old-${row.rowNumber}`} className="flex flex-wrap items-baseline gap-x-2 break-words">
-                        <strong className="shrink-0">Row {row.rowNumber}</strong><span>{row.oldLine.supplyType}</span><span>{row.oldLine.specification}</span><span>{row.oldLine.quantity} {row.oldLine.unit}</span>{identity?.role?.toUpperCase() === 'ACCOUNTING' && row.oldLine.price && row.oldLine.price !== '—' && <span>Price {row.oldLine.price}</span>}
+                  {(blockingPending.changeRows || []).some(row => row.oldLine) && <section className="rounded-lg border border-rose-300 bg-rose-50 p-2">
+                    <strong className="mb-1 block">Old order line</strong>
+                    <div className="space-y-0.5">
+                      {(blockingPending.changeRows || []).map(row => row.oldLine && <p key={`old-${row.rowNumber}`} className="m-0 break-words text-sm leading-tight">
+                        <strong>Row {row.rowNumber}</strong> · {row.oldLine.supplyType} · {getOrderReviewSpecification(row.oldLine)} · {row.oldLine.quantity} {row.oldLine.unit}{identity?.role?.toUpperCase() === 'ACCOUNTING' && row.oldLine.price && row.oldLine.price !== '—' && <> · Price {row.oldLine.price}</>}
                       </p>)}
                     </div>
                   </section>}
-                  {(blockingPending.changeRows || []).some(row => row.newLine) && <section className="rounded-lg border border-emerald-300 bg-emerald-50 p-3">
-                    <strong className="mb-2 block">New order line</strong>
-                    <div className="space-y-1.5">
-                      {(blockingPending.changeRows || []).map(row => row.newLine && <p key={`new-${row.rowNumber}`} className="flex flex-wrap items-baseline gap-x-2 break-words">
-                        <strong className="shrink-0">Row {row.rowNumber}</strong><span>{row.newLine.supplyType}</span><span>{row.newLine.specification}</span><span>{row.newLine.quantity} {row.newLine.unit}</span>{identity?.role?.toUpperCase() === 'ACCOUNTING' && row.newLine.price && row.newLine.price !== '—' && <span>Price {row.newLine.price}</span>}
+                  {(blockingPending.changeRows || []).some(row => row.newLine) && <section className="rounded-lg border border-emerald-300 bg-emerald-50 p-2">
+                    <strong className="mb-1 block">New order line</strong>
+                    <div className="space-y-0.5">
+                      {(blockingPending.changeRows || []).map(row => row.newLine && <p key={`new-${row.rowNumber}`} className="m-0 break-words text-sm leading-tight">
+                        <strong>Row {row.rowNumber}</strong> · {row.newLine.supplyType} · {getOrderReviewSpecification(row.newLine)} · {row.newLine.quantity} {row.newLine.unit}{identity?.role?.toUpperCase() === 'ACCOUNTING' && row.newLine.price && row.newLine.price !== '—' && <> · Price {row.newLine.price}</>}
                       </p>)}
                     </div>
                   </section>}

@@ -116,27 +116,35 @@ export function highlightNotificationTarget(target: NotificationTarget): void {
   const enquiryId = String(target.enquiryId || '');
   if (orderIds.length === 0 && !enquiryId) return;
 
+  const isVisible = (element: Element | null | undefined): element is Element => {
+    if (!element || element.getClientRects().length === 0) return false;
+    const style = window.getComputedStyle(element);
+    return style.display !== 'none' && style.visibility !== 'hidden';
+  };
+
   const findTargetElement = (): Element | undefined => {
     if (orderIds.length > 0) {
       for (const orderId of orderIds) {
         const byId = document.getElementById(`order-card-${orderId}`)
           || document.getElementById(`order-card-${encodeURIComponent(orderId)}`);
-        if (byId) return byId;
+        if (isVisible(byId)) return byId;
         const byDataId = Array.from(document.querySelectorAll('[data-order-id]'))
-          .find(item => item.getAttribute('data-order-id') === orderId);
+          .find(item => item.getAttribute('data-order-id') === orderId && isVisible(item));
         if (byDataId) return byDataId;
         const byMasterId = Array.from(document.querySelectorAll('[data-master-order-id]'))
-          .find(item => item.getAttribute('data-master-order-id') === orderId);
+          .find(item => item.getAttribute('data-master-order-id') === orderId && isVisible(item));
         if (byMasterId) return byMasterId;
       }
       return undefined;
     }
-    return document.getElementById(`enquiry-card-${enquiryId}`)
-      || Array.from(document.querySelectorAll('[data-enquiry-id]'))
-        .find(item => item.getAttribute('data-enquiry-id') === enquiryId);
+    const byId = document.getElementById(`enquiry-card-${enquiryId}`);
+    return isVisible(byId) ? byId : Array.from(document.querySelectorAll('[data-enquiry-id]'))
+      .find(item => item.getAttribute('data-enquiry-id') === enquiryId && isVisible(item));
   };
 
   const startedAt = Date.now();
+  let loadMoreClicks = 0;
+  let lastLoadMoreAt = 0;
   const tryHighlight = () => {
     const element = findTargetElement();
     if (element) {
@@ -145,12 +153,12 @@ export function highlightNotificationTarget(target: NotificationTarget): void {
       const alertKind = target.eventType || (target.type === 'cancellation' ? 'ORDER_CANCELLED' : undefined);
       const flashColor = alertKind === 'ORDER_CANCELLED' || alertKind === 'ORDER_CANCELLATION_REQUESTED'
         ? '#fecaca'
-        : target.colorVariant === 'admin-edit' ? '#bbf7d0'
-          : target.colorVariant === 'rep-edit' ? '#bae6fd' : '#fde047';
+        : target.colorVariant === 'admin-edit' ? '#f6f6e5'
+          : target.colorVariant === 'rep-edit' ? '#e0f2fe' : '#fde047';
       const deepFlashColor = alertKind === 'ORDER_CANCELLED' || alertKind === 'ORDER_CANCELLATION_REQUESTED'
         ? '#f87171'
-        : target.colorVariant === 'admin-edit' ? '#4ade80'
-          : target.colorVariant === 'rep-edit' ? '#38bdf8' : '#facc15';
+        : target.colorVariant === 'admin-edit' ? '#d5e4ad'
+          : target.colorVariant === 'rep-edit' ? '#7dd3fc' : '#facc15';
       try {
         // Five alternating flashes make the exact row visible on any theme.
         const keyframes = Array.from({ length: 11 }, (_, index) => ({
@@ -166,7 +174,19 @@ export function highlightNotificationTarget(target: NotificationTarget): void {
     }
     // Dashboard data may arrive after the tab switch. Keep looking briefly so
     // the selected card is highlighted after its list and filters have rendered.
-    if (Date.now() - startedAt < 6000) window.setTimeout(tryHighlight, 180);
+    if (Date.now() - startedAt < 45000) {
+      const now = Date.now();
+      if (loadMoreClicks < 40 && now - lastLoadMoreAt >= 900) {
+        const loadMoreButton = Array.from(document.querySelectorAll<HTMLButtonElement>('button'))
+          .find(button => /load more orders/i.test(button.textContent || '') && !button.disabled && button.getAttribute('aria-busy') !== 'true');
+        if (loadMoreButton) {
+          loadMoreClicks += 1;
+          lastLoadMoreAt = now;
+          loadMoreButton.click();
+        }
+      }
+      window.setTimeout(tryHighlight, 180);
+    }
   };
   window.setTimeout(tryHighlight, 0);
 }
@@ -182,6 +202,8 @@ export function buildNotificationUrl(target: NotificationTarget): string {
   if (target.targetDepartment) query.set('targetDepartment', target.targetDepartment);
   if (target.targetStage) query.set('targetStage', target.targetStage);
   if (target.targetDivision) query.set('targetDivision', target.targetDivision);
+  if (target.eventType) query.set('eventType', target.eventType);
+  if (target.colorVariant) query.set('colorVariant', target.colorVariant);
   return `${window.location.origin}/#notification/${dashboard}?${query.toString()}`;
 }
 
@@ -201,7 +223,9 @@ export function readNotificationTargetFromHash(): (NotificationTarget & { dashbo
     enquiryId: params.get('enquiryId') || undefined,
     targetDepartment: params.get('targetDepartment') || undefined,
     targetStage: params.get('targetStage') || undefined,
-    targetDivision: params.get('targetDivision') || undefined
+    targetDivision: params.get('targetDivision') || undefined,
+    eventType: params.get('eventType') as NotificationTarget['eventType'] || undefined,
+    colorVariant: params.get('colorVariant') as NotificationTarget['colorVariant'] || undefined
   };
 }
 
