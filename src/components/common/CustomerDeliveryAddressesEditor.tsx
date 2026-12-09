@@ -28,7 +28,7 @@ export const CustomerDeliveryAddressesEditor: React.FC<CustomerDeliveryAddresses
     onChange(addresses.map((address, addressIndex) => addressIndex === index ? { ...address, ...changes } : address));
   };
 
-  const inputClass = 'h-9 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-800 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-100';
+  const inputClass = 'h-8 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-800 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-100';
   const labelClass = 'mb-1 block text-xs font-semibold text-slate-600';
 
   return (
