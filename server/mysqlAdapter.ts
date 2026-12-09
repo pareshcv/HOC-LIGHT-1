@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 77377)
-Total output lines: 6450
-
 import mysql from 'mysql2/promise';
 import { createHash } from 'node:crypto';
 import {
@@ -2057,7 +2054,2205 @@ async function syncRelationalTables(
           )
         : [];
       const candidateOrderTombstoneIds = new Set<string>([
-        ...(includeOrderSideEffects && Array.isArray(db.deletedOrderIds) ? db.delet…27377 tokens truncated…))`;
+        ...(includeOrderSideEffects && Array.isArray(db.deletedOrderIds) ? db.deletedOrderIds : []).map((id: any) => String(id || '').trim()).filter(Boolean),
+        ...collectDeletedOrderIdsFromAuditLogs(orderAuditRecords)
+      ]);
+      const orderTombstoneIds = transactionOptions.orderIds
+        ? new Set(Array.from(candidateOrderTombstoneIds).filter(id => transactionOptions.orderIds?.has(id)))
+        : candidateOrderTombstoneIds;
+      const changedOrders = getChangedRelationalRecords(db, 'orders', previousSignatures)
+        .filter((order: any) => !orderTombstoneIds.has(String(order?.id || '').trim()))
+        .filter((order: any) => !transactionOptions.orderIds || transactionOptions.orderIds.has(String(order?.id || '').trim()));
+      const orderRelatedIds = new Set<string>();
+      const linkedEnquiryIds = new Set<string>();
+      for (const order of changedOrders) {
+        for (const value of [order?.id, order?.masterOrderId, order?.orderId]) {
+          const id = String(value || '').trim();
+          if (id) orderRelatedIds.add(id);
+        }
+        for (const value of [order?.sourceInquiryId, order?.sourceEnquiryId, order?.inquiryId, order?.enquiryId]) {
+          const id = String(value || '').trim();
+          if (id) linkedEnquiryIds.add(id);
+        }
+        for (const event of Array.isArray(order?.orderAuditTrail) ? order.orderAuditTrail : []) {
+          const id = String(event?.metadata?.inquiryId || event?.metadata?.enquiryId || '').trim();
+          if (id) linkedEnquiryIds.add(id);
+        }
+      }
+      const isOrderLinkedRecord = (record: any) =>
+        orderRelatedIds.has(String(record?.masterOrderId || '').trim()) ||
+        orderRelatedIds.has(String(record?.orderId || '').trim());
+      for (const order of changedOrders) {
+        if (!order?.id) continue;
+        const terminalStatus = getOrderTerminalStatus(order);
+        const terminalAt = getOrderTerminalAt(order, terminalStatus);
+        const orderStatus = normalizeOrderStatusForSql(order);
+        const { items: _items, ...orderHeader } = order;
+        orderRows.push([
+          String(order.id), order.customerId || '', String(order.salesRepId || ''), normalizeOrderReferenceMobile(order.referenceId), order.shopName || '', order.mobile || '',
+          orderStatus, orderStatus, terminalAt, order.archivedAt ? new Date(order.archivedAt) : null,
+          Number(order.totalAmount || 0),
+          Number(order.totalItems || (order.items ? order.items.length : 0)),
+          Number(order.version) || 1, JSON.stringify(orderHeader)
+        ]);
+        if (Array.isArray(order.items)) {
+          order.items.forEach((item: any, itemIndex: number) => {
+            orderItemRows.push([
+              getStableOrderItemId(String(order.id), item, itemIndex),
+              String(order.id), item.productId || '', item.modelNumber || '',
+              item.name || item.itemName || '', Number(item.quantity || 1),
+              Number(item.unitPrice || item.price || 0), item.wattage || '', JSON.stringify(item)
+            ]);
+          });
+        }
+      }
+      const ownsOrderConnection = !transactionOptions.connection;
+      const orderConnection = transactionOptions.connection || await currentPool.getConnection();
+      try {
+        if (ownsOrderConnection) await orderConnection.beginTransaction();
+        const changedOrderIds = changedOrders.map((order: any) => String(order?.id || '')).filter(Boolean);
+        const currentVersionById = new Map<string, number>();
+        for (let offset = 0; offset < changedOrderIds.length; offset += 200) {
+          const batch = changedOrderIds.slice(offset, offset + 200);
+          const [versionRows]: any = await orderConnection.execute(
+            `SELECT id, version FROM orders WHERE id IN (${batch.map(() => '?').join(', ')}) FOR UPDATE`,
+            batch
+          );
+          for (const row of Array.isArray(versionRows) ? versionRows : []) {
+            currentVersionById.set(String(row.id), Number(row.version) || 1);
+          }
+        }
+        for (const order of changedOrders) {
+          if (!order?.id) continue;
+          const id = String(order.id);
+          const currentVersion = currentVersionById.get(id);
+          const nextVersion = Number(order.version) || 1;
+          if (currentVersion === undefined) {
+            if (nextVersion !== 1) throw new Error(`New order ${id} must start at version 1.`);
+          } else if (nextVersion !== currentVersion + 1) {
+            const conflict: any = new Error(`Order ${id} version conflict: expected ${currentVersion + 1}, received ${nextVersion}.`);
+            conflict.code = 'ORDER_VERSION_CONFLICT';
+            conflict.orderId = id;
+            conflict.currentVersion = currentVersion;
+            throw conflict;
+          }
+        }
+        await executeBulkUpsert(orderConnection, 'orders',
+          ['id', 'customer_id', 'sales_rep_id', 'reference_mobile', 'shop_name', 'mobile', 'status', 'order_status', 'terminal_at', 'archived_at', 'total_amount', 'total_items', 'version', 'data_json'],
+          orderRows, ['customer_id', 'sales_rep_id', 'reference_mobile', 'shop_name', 'mobile', 'status', 'order_status', 'terminal_at', 'archived_at', 'total_amount', 'total_items', 'version', 'data_json']);
+        const existingItemIdsByOrder = new Map<string, Set<string>>();
+        for (let offset = 0; offset < changedOrderIds.length; offset += 200) {
+          const batch = changedOrderIds.slice(offset, offset + 200);
+          const [existingRows]: any = await orderConnection.execute(
+            `SELECT id, order_id FROM order_items WHERE order_id IN (${batch.map(() => '?').join(', ')}) FOR UPDATE`,
+            batch
+          );
+          for (const row of Array.isArray(existingRows) ? existingRows : []) {
+            const orderId = String(row.order_id || '');
+            const ids = existingItemIdsByOrder.get(orderId) || new Set<string>();
+            ids.add(String(row.id));
+            existingItemIdsByOrder.set(orderId, ids);
+          }
+        }
+
+        const incomingItemIds = orderItemRows.map((row: any[]) => String(row[0]));
+        if (new Set(incomingItemIds).size !== incomingItemIds.length) {
+          throw new Error('Duplicate order item IDs were submitted across the changed orders.');
+        }
+        const existingOrderIdByItemId = new Map<string, string>();
+        for (let offset = 0; offset < incomingItemIds.length; offset += 200) {
+          const batch = incomingItemIds.slice(offset, offset + 200);
+          const [ownerRows]: any = await orderConnection.execute(
+            `SELECT id, order_id FROM order_items WHERE id IN (${batch.map(() => '?').join(', ')}) FOR UPDATE`,
+            batch
+          );
+          for (const row of Array.isArray(ownerRows) ? ownerRows : []) {
+            existingOrderIdByItemId.set(String(row.id), String(row.order_id || ''));
+          }
+        }
+
+        const retainedItemIdsByOrder = new Map<string, Set<string>>();
+        for (const order of changedOrders) {
+          if (!order?.id || !Array.isArray(order.items)) continue;
+          const orderId = String(order.id);
+          const existingIds = existingItemIdsByOrder.get(orderId) || new Set<string>();
+          const plan = buildOrderItemSyncPlan(orderId, order.items, existingIds, existingOrderIdByItemId);
+          retainedItemIdsByOrder.set(orderId, new Set(plan.retainedIds));
+        }
+
+        await executeBulkUpsert(orderConnection, 'order_items',
+          ['id', 'order_id', 'product_id', 'model_number', 'item_name', 'quantity', 'unit_price', 'wattage', 'data_json'],
+          orderItemRows, ['order_id', 'product_id', 'model_number', 'item_name', 'quantity', 'unit_price', 'wattage', 'data_json']);
+
+        for (const [orderId, existingIds] of existingItemIdsByOrder) {
+          const retainedIds = retainedItemIdsByOrder.get(orderId);
+          if (!retainedIds) continue;
+          const removedIds = Array.from(existingIds).filter(id => !retainedIds.has(id));
+          for (let offset = 0; offset < removedIds.length; offset += 200) {
+            const batch = removedIds.slice(offset, offset + 200);
+            await orderConnection.execute(
+              `DELETE FROM order_items WHERE order_id = ? AND id IN (${batch.map(() => '?').join(', ')})`,
+              [orderId, ...batch]
+            );
+          }
+        }
+        if (includeOrderSideEffects) {
+          const auditRows = orderAuditRecords.filter((record: any) => record?.id).map((record: any) => [
+            String(record.id),
+            String(record.userId || record.user || record.userName || ''),
+            String(record.orderId || record.masterOrderId || ''),
+            toSqlDateOrNull(record.timestamp || record.createdAt || record.date),
+            JSON.stringify(record)
+          ]);
+          await executeBulkUpsert(orderConnection, 'audit_logs',
+            ['id', 'user_id', 'customer_id', 'created_at', 'data_json'],
+            auditRows, ['user_id', 'customer_id', 'created_at', 'data_json']);
+
+          for (const [collection, table] of [['stockGeneral', 'stock_general'], ['materialRequests', 'material_requests']] as const) {
+            const records = (Array.isArray(db[collection]) ? getChangedRelationalRecords(db, collection, previousSignatures) : [])
+              .filter((record: any) => record?.id && isOrderLinkedRecord(record));
+            const rows = records.map((record: any) => [
+              String(record.id),
+              String(record.userId || record.createdById || record.requesterId || record.postedById || ''),
+              String(record.customerId || record.partyId || record.masterOrderId || record.orderId || ''),
+              toSqlDateOrNull(record.timestamp || record.createdAt || record.date || record.postedAt || record.updatedAt || record.issuedAt),
+              JSON.stringify(record)
+            ]);
+            await executeBulkUpsert(orderConnection, table,
+              ['id', 'user_id', 'customer_id', 'created_at', 'data_json'],
+              rows, ['user_id', 'customer_id', 'created_at', 'data_json']);
+          }
+
+          for (const [collection, table] of [
+            ['orderRequests', 'order_requests'],
+            ['approvalRequests', 'approval_requests'],
+            ['stockJvRecords', 'stock_jv_records']
+          ] as const) {
+            const records = (Array.isArray(db[collection]) ? getChangedRelationalRecords(db, collection, previousSignatures) : [])
+              .filter((record: any) => record?.id && isOrderLinkedRecord(record));
+            const rows = records.map((record: any) => [
+              String(record.id),
+              String(record.userId || record.createdById || record.requesterId || record.postedById || ''),
+              String(record.customerId || record.partyId || record.masterOrderId || record.orderId || ''),
+              toSqlDateOrNull(record.timestamp || record.createdAt || record.date || record.postedAt || record.updatedAt || record.issuedAt),
+              JSON.stringify(record)
+            ]);
+            await executeBulkUpsert(orderConnection, table,
+              ['id', 'user_id', 'customer_id', 'created_at', 'data_json'],
+              rows, ['user_id', 'customer_id', 'created_at', 'data_json']);
+          }
+          if (db.settings && Object.prototype.hasOwnProperty.call(db.settings, 'dashboardAlerts')) {
+            await executeBulkUpsert(orderConnection, 'settings',
+              ['setting_key', 'setting_value'],
+              [['dashboardAlerts', JSON.stringify(db.settings.dashboardAlerts)]],
+              ['setting_value']);
+          }
+
+          const orderNotifications = (Array.isArray(db.notifications) ? getChangedRelationalRecords(db, 'notifications', previousSignatures) : [])
+            .filter((record: any) => record?.id && isOrderLinkedRecord(record) && !isExpiredRetentionRecord(record));
+          const notificationRows = orderNotifications.map((record: any) => [
+            String(record.id), String(record.recipientId || ''),
+            String(record.recipientRole || 'ALL').toUpperCase(),
+            toSqlDateOrNull(record.createdAt), JSON.stringify(record)
+          ]);
+          if (notificationRows.length) {
+            for (let offset = 0; offset < notificationRows.length; offset += 200) {
+              const batchRows = notificationRows.slice(offset, offset + 200);
+              const ids = batchRows.map((row: any[]) => String(row[0]));
+              const [storedRows]: any = await orderConnection.execute(
+                `SELECT id, data_json FROM notifications WHERE id IN (${ids.map(() => '?').join(', ')}) FOR UPDATE`,
+                ids
+              );
+              const storedById = new Map<string, any>();
+              for (const stored of Array.isArray(storedRows) ? storedRows : []) {
+                try { storedById.set(String(stored.id), JSON.parse(String(stored.data_json || 'null'))); } catch {}
+              }
+              for (const row of batchRows) {
+                let incoming: any;
+                try { incoming = JSON.parse(String(row[4] || 'null')); } catch { continue; }
+                const persisted = storedById.get(String(row[0]));
+                if (!incoming || !persisted) continue;
+                for (const key of ['readBy', 'acknowledgedBy']) {
+                  const values = [...(Array.isArray(incoming[key]) ? incoming[key] : []), ...(Array.isArray(persisted[key]) ? persisted[key] : [])];
+                  if (values.length) incoming[key] = Array.from(new Set(values.map((value: any) => String(value))));
+                }
+                if (persisted.read === true) incoming.read = true;
+                row[4] = JSON.stringify(incoming);
+              }
+              await executeBulkUpsert(orderConnection, 'notifications',
+                ['id', 'recipient_id', 'recipient_role', 'created_at', 'data_json'],
+                batchRows, ['recipient_id', 'recipient_role', 'created_at', 'data_json']);
+            }
+          }
+
+          const linkedEnquiries = (Array.isArray(db.enquiries) ? getChangedRelationalRecords(db, 'enquiries', previousSignatures) : [])
+            .filter((entry: any) => entry?.id && (
+              linkedEnquiryIds.has(String(entry.id)) ||
+              orderRelatedIds.has(String(entry.wonOrderId || '').trim())
+            ));
+          if (linkedEnquiries.length) {
+            const enquiryRows = linkedEnquiries.map((entry: any) => {
+              const { inquiryItems: _inquiryItems, convertedOrderItems: _convertedOrderItems, ...enquiryHeader } = entry;
+              return [
+                String(entry.id), entry.customerName || entry.name || '', entry.mobile || '', entry.email || '',
+                entry.shopName || '', entry.status || 'new', JSON.stringify(enquiryHeader)
+              ];
+            });
+            const entryRows: any[][] = [];
+            for (const enquiry of linkedEnquiries) {
+              for (const [entryType, entries] of [
+                ['INQUIRY', enquiry.inquiryItems],
+                ['CONVERTED_ORDER', enquiry.convertedOrderItems]
+              ] as const) {
+                if (!Array.isArray(entries)) continue;
+                entries.forEach((entry: any, entryPosition: number) => {
+                  entryRows.push([String(enquiry.id), entryType, entryPosition, JSON.stringify(entry)]);
+                });
+              }
+            }
+            await executeBulkUpsert(orderConnection, 'enquiries',
+              ['id', 'customer_name', 'mobile', 'email', 'shop_name', 'status', 'data_json'],
+              enquiryRows, ['customer_name', 'mobile', 'email', 'shop_name', 'status', 'data_json']);
+            for (const enquiry of linkedEnquiries) {
+              await orderConnection.execute('DELETE FROM enquiry_entries WHERE enquiry_id = ?', [String(enquiry.id)]);
+            }
+            await executeBulkUpsert(orderConnection, 'enquiry_entries',
+              ['enquiry_id', 'entry_type', 'entry_position', 'data_json'], entryRows, ['data_json']);
+          }
+
+          const tombstoneIds = Array.from(orderTombstoneIds);
+          for (let offset = 0; offset < tombstoneIds.length; offset += 250) {
+            const batch = tombstoneIds.slice(offset, offset + 250);
+            await orderConnection.execute(
+              `INSERT INTO deleted_records (id, entity_type) VALUES ${batch.map(() => '(?, ?)').join(', ')}
+               ON DUPLICATE KEY UPDATE entity_type = VALUES(entity_type)`,
+              batch.flatMap(id => [id, 'order'])
+            );
+            await orderConnection.execute(
+              `DELETE FROM order_items WHERE order_id IN (${batch.map(() => '?').join(', ')})`,
+              batch
+            );
+            await orderConnection.execute(
+              `DELETE FROM orders WHERE id IN (${batch.map(() => '?').join(', ')})`,
+              batch
+            );
+          }
+        }
+        const highestCommittedOrderSequence = changedOrderIds.reduce((highest, id) => {
+          const match = id.match(/_(\d+)$/);
+          const sequence = match ? Number(match[1]) : 0;
+          return Number.isSafeInteger(sequence) ? Math.max(highest, sequence) : highest;
+        }, 0);
+        if (highestCommittedOrderSequence > 0) {
+          await orderConnection.execute(
+            `INSERT INTO hoc_kv_store (k, v) VALUES (?, CAST(? AS CHAR))
+             ON DUPLICATE KEY UPDATE v = CAST(GREATEST(CAST(v AS UNSIGNED), CAST(VALUES(v) AS UNSIGNED)) AS CHAR)`,
+            ['hoc_order_id_sequence', highestCommittedOrderSequence]
+          );
+        }
+        if (ownsOrderConnection) await orderConnection.commit();
+      } catch (error) {
+        if (ownsOrderConnection) await orderConnection.rollback();
+        throw error;
+      } finally {
+        if (ownsOrderConnection) orderConnection.release();
+      }
+    }
+
+    if ((!onlyCollection || onlyCollection === 'enquiries') && Array.isArray(db.enquiries)) {
+      const changedEnquiries = getChangedRelationalRecords(db, 'enquiries', previousSignatures).filter((e: any) => e?.id);
+      const rows = changedEnquiries.map((e: any) => {
+        const { inquiryItems: _inquiryItems, convertedOrderItems: _convertedOrderItems, ...enquiryHeader } = e;
+        return [
+        String(e.id), e.customerName || e.name || '', e.mobile || '', e.email || '',
+        e.shopName || '', e.status || 'new', JSON.stringify(enquiryHeader)
+        ];
+      });
+      const entryRows: any[][] = [];
+      for (const enquiry of changedEnquiries) {
+        for (const [entryType, entries] of [
+          ['INQUIRY', enquiry.inquiryItems],
+          ['CONVERTED_ORDER', enquiry.convertedOrderItems]
+        ] as const) {
+          if (!Array.isArray(entries)) continue;
+          entries.forEach((entry: any, entryPosition: number) => {
+            entryRows.push([String(enquiry.id), entryType, entryPosition, JSON.stringify(entry)]);
+          });
+        }
+      }
+      const previousEnquiries = previousSignatures?.get('enquiries');
+      const currentIds = new Set(db.enquiries.map((entry: any) => String(entry?.id || '').trim()).filter(Boolean));
+      const removedIds = previousEnquiries
+        ? Array.from(previousEnquiries.keys()).filter(id => !currentIds.has(id))
+        : [];
+      const enquiryConnection = await currentPool.getConnection();
+      try {
+        await enquiryConnection.beginTransaction();
+        await executeBulkUpsert(enquiryConnection, 'enquiries',
+          ['id', 'customer_name', 'mobile', 'email', 'shop_name', 'status', 'data_json'],
+          rows, ['customer_name', 'mobile', 'email', 'shop_name', 'status', 'data_json']);
+        for (const enquiry of changedEnquiries) {
+          await enquiryConnection.execute('DELETE FROM enquiry_entries WHERE enquiry_id = ?', [String(enquiry.id)]);
+        }
+        await executeBulkUpsert(enquiryConnection, 'enquiry_entries',
+          ['enquiry_id', 'entry_type', 'entry_position', 'data_json'], entryRows,
+          ['data_json']);
+        for (let offset = 0; offset < removedIds.length; offset += 200) {
+          const batch = removedIds.slice(offset, offset + 200);
+          const placeholders = batch.map(() => '?').join(', ');
+          await enquiryConnection.execute(`DELETE FROM enquiry_entries WHERE enquiry_id IN (${placeholders})`, batch);
+          await enquiryConnection.execute(`DELETE FROM enquiries WHERE id IN (${placeholders})`, batch);
+        }
+        await enquiryConnection.commit();
+      } catch (error) {
+        await enquiryConnection.rollback();
+        throw error;
+      } finally {
+        enquiryConnection.release();
+      }
+    }
+
+    if ((!onlyCollection || onlyCollection === 'members') && Array.isArray(db.members)) {
+      const rows = getChangedRelationalRecords(db, 'members', previousSignatures).filter((member: any) => member?.id).map((member: any) => [
+        String(member.id), member.memberId || '', member.name || '', member.role || '',
+        member.mobile || '', member.email || '', member.status || 'ACTIVE', JSON.stringify(member)
+      ]);
+      await executeBulkUpsert(currentPool, 'members',
+        ['id', 'member_id', 'name', 'role', 'mobile', 'email', 'status', 'data_json'],
+        rows, ['member_id', 'name', 'role', 'mobile', 'email', 'status', 'data_json']);
+    }
+
+    if ((!onlyCollection || onlyCollection === 'customers') && Array.isArray(db.customers)) {
+      const rows = getChangedRelationalRecords(db, 'customers', previousSignatures).filter((customer: any) => customer?.id).map((customer: any) => [
+        String(customer.id), customer.shopName || '', customer.ownerName || customer.name || '',
+        customer.mobile || '', customer.email || '', customer.status || 'approved', JSON.stringify(customer)
+      ]);
+      await executeBulkUpsert(currentPool, 'customers',
+        ['id', 'shop_name', 'owner_name', 'mobile', 'email', 'status', 'data_json'],
+        rows, ['shop_name', 'owner_name', 'mobile', 'email', 'status', 'data_json']);
+    }
+
+    if ((!onlyCollection || onlyCollection === 'crmCalls') && Array.isArray(db.crmCalls)) {
+      await syncActivityRows(db, currentPool, previousSignatures, 'crmCalls', 'crm_calls', (call: any) => [
+        String(call.id), String(call.userId || ''), String(call.customerId || ''),
+        toSqlDateOrNull(call.timestamp || call.createdAt || call.date), JSON.stringify(call)
+      ]);
+    }
+
+    if ((!onlyCollection || onlyCollection === 'crmVisits') && Array.isArray(db.crmVisits)) {
+      await syncActivityRows(db, currentPool, previousSignatures, 'crmVisits', 'crm_visits', (visit: any) => [
+        String(visit.id), String(visit.userId || ''), String(visit.customerId || ''),
+        toSqlDateOrNull(visit.timestamp || visit.createdAt || visit.date), JSON.stringify(visit)
+      ]);
+    }
+
+    if ((!onlyCollection || onlyCollection === 'notifications') && Array.isArray(db.notifications)) {
+      await syncActivityRows(db, currentPool, previousSignatures, 'notifications', 'notifications', (notification: any) => [
+        String(notification.id), String(notification.recipientId || ''),
+        String(notification.recipientRole || 'ALL').toUpperCase(),
+        toSqlDateOrNull(notification.createdAt), JSON.stringify(notification)
+      ]);
+    }
+
+    const crmDomains = [
+      ['crmContacts', 'crm_contacts'],
+      ['crmProspects', 'crm_prospects'],
+      ['crmOpportunities', 'crm_opportunities'],
+      ['crmFollowUps', 'crm_followups'],
+      ['crmTargets', 'crm_targets']
+    ] as const;
+    for (const [collection, table] of crmDomains) {
+      if ((!onlyCollection || onlyCollection === collection) && Array.isArray(db[collection])) {
+        await syncActivityRows(db, currentPool, previousSignatures, collection, table, (record: any) => [
+          String(record.id), String(record.userId || record.createdById || record.assignedSalesRepId || record.repId || record.actorId || ''), String(record.customerId || ''),
+          toSqlDateOrNull(record.timestamp || record.createdAt || record.date || record.dueDate), JSON.stringify(record)
+        ]);
+      }
+    }
+
+    for (const [collection, table] of AUXILIARY_DOMAIN_TABLES) {
+      if ((!onlyCollection || onlyCollection === collection) && Array.isArray(db[collection])) {
+        await syncActivityRows(db, currentPool, previousSignatures, collection, table, (record: any) => [
+          String(record.id),
+          String(record.userId || record.createdById || record.requesterId || record.postedById || ''),
+          String(record.customerId || record.partyId || record.masterOrderId || record.orderId || ''),
+          toSqlDateOrNull(record.timestamp || record.createdAt || record.date || record.postedAt || record.updatedAt || record.issuedAt),
+          JSON.stringify(record)
+        ]);
+      }
+    }
+
+    if ((!onlyCollection || onlyCollection === 'settings') && db.settings && typeof db.settings === 'object') {
+      const previousSettings = previousSignatures?.get('settings');
+      const currentKeys = new Set(Object.keys(db.settings).map(String));
+      const removedKeys = previousSettings
+        ? Array.from(previousSettings.keys()).filter(settingKey => !currentKeys.has(settingKey))
+        : [];
+      for (let offset = 0; offset < removedKeys.length; offset += 200) {
+        const batch = removedKeys.slice(offset, offset + 200);
+        await currentPool.execute(`DELETE FROM settings WHERE setting_key IN (${batch.map(() => '?').join(', ')})`, batch);
+      }
+      const rows = Object.entries(db.settings)
+        .filter(([key, value]) => !previousSettings || previousSettings.get(String(key)) !== relationalRecordFingerprint(value))
+        .map(([key, value]) => [key, typeof value === 'string' ? value : JSON.stringify(value)]);
+      await executeBulkUpsert(currentPool, 'settings',
+        ['setting_key', 'setting_value'], rows, ['setting_value']);
+    }
+    return true;
+  } catch (err: any) {
+    console.error('[Hostinger MySQL] Error synchronizing relational tables:', err);
+    if (err?.code === 'ORDER_VERSION_CONFLICT' || isRetryableMySqlConnectionError(err)) throw err;
+    return false;
+  }
+}
+
+const ORDER_LIST_BACKFILL_KEY = 'orders_list_columns_v2';
+let orderListBackfillReady = false;
+let orderListBackfillRunning = false;
+let orderListBackfillTask: Promise<void> | null = null;
+
+export function isOrderListBackfillReady(): boolean {
+  return orderListBackfillReady;
+}
+
+/** The list-column checkpoint protects these values, so verify the values themselves on restart. */
+export type OrderListColumnParityAudit = {
+  matches: boolean;
+  checkedOrderCount: number;
+  mismatchCounts: Record<string, number>;
+  mismatchSamples: Array<{ orderId: string; field: string }>;
+  readFailed: boolean;
+};
+
+export async function auditOrderListColumnParity(connectionOverride?: any): Promise<OrderListColumnParityAudit> {
+  const currentPool = connectionOverride || pool;
+  const mismatchCounts: Record<string, number> = {};
+  const mismatchSamples: Array<{ orderId: string; field: string }> = [];
+  let checkedOrderCount = 0;
+  const mismatch = (orderId: unknown, field: string) => {
+    mismatchCounts[field] = (mismatchCounts[field] || 0) + 1;
+    if (mismatchSamples.length < 20) mismatchSamples.push({ orderId: String(orderId || ''), field });
+  };
+  if (!currentPool) return { matches: false, checkedOrderCount, mismatchCounts, mismatchSamples, readFailed: true };
+  try {
+    const [rows]: any = await currentPool.execute(
+      'SELECT id, status, order_status, terminal_at, archived_at, sales_rep_id, reference_mobile, data_json FROM orders ORDER BY id'
+    );
+    for (const row of Array.isArray(rows) ? rows : []) {
+      checkedOrderCount++;
+      let order: any;
+      try { order = JSON.parse(String(row.data_json || 'null')); } catch { mismatch(row.id, 'data_json'); continue; }
+      if (!order || typeof order !== 'object') { mismatch(row.id, 'data_json'); continue; }
+      const terminal = getOrderTerminalStatus(order);
+      const expectedTerminalAt = getOrderTerminalAt(order, terminal);
+      const sameDate = (left: any, right: any) => {
+        if (left == null || left === '') return right == null || right === '';
+        const a = new Date(left).getTime();
+        const b = right == null || right === '' ? Number.NaN : new Date(right).getTime();
+        // These columns are DATETIME (no fractional-second precision). MySQL
+        // drops milliseconds on write, so compare at the precision it stores.
+        return Number.isFinite(a) && Number.isFinite(b) && Math.floor(a / 1000) === Math.floor(b / 1000);
+      };
+      if (String(row.order_status || '').trim().toUpperCase() !== normalizeOrderStatusForSql(order)) mismatch(row.id, 'order_status');
+      if (!sameDate(row.terminal_at, expectedTerminalAt)) mismatch(row.id, 'terminal_at');
+      if (!sameDate(row.archived_at, order.archivedAt || null)) mismatch(row.id, 'archived_at');
+      if (String(row.sales_rep_id || '') !== String(order.salesRepId || '')) mismatch(row.id, 'sales_rep_id');
+      if (String(row.reference_mobile || '') !== normalizeOrderReferenceMobile(order.referenceId)) mismatch(row.id, 'reference_mobile');
+    }
+    return { matches: mismatchSamples.length === 0 && Object.values(mismatchCounts).every(count => count === 0), checkedOrderCount, mismatchCounts, mismatchSamples, readFailed: false };
+  } catch (error) {
+    console.error('[Hostinger MySQL] Could not verify order-list column parity:', error);
+    return { matches: false, checkedOrderCount, mismatchCounts, mismatchSamples, readFailed: true };
+  }
+}
+
+export async function hasOrderListColumnParity(connectionOverride?: any): Promise<boolean> {
+  return (await auditOrderListColumnParity(connectionOverride)).matches;
+}
+
+export function getOrderListBackfillFailureProgress(
+  checkpoint: string,
+  processedCount: number,
+  parityFailed: boolean
+): { checkpoint: string; processedCount: number } {
+  return parityFailed ? { checkpoint: '', processedCount: 0 } : { checkpoint, processedCount };
+}
+
+/**
+ * Start the order-list index backfill outside the request path. Progress is
+ * checkpointed after small primary-key batches so deploy restarts can resume.
+ */
+export function startOrderListColumnBackfill(): Promise<void> {
+  if (orderListBackfillReady) return Promise.resolve();
+  if (orderListBackfillTask) return orderListBackfillTask;
+  const task = runOrderListColumnBackfill();
+  const sharedTask = task.finally(() => {
+    if (orderListBackfillTask === sharedTask) orderListBackfillTask = null;
+  });
+  orderListBackfillTask = sharedTask;
+  return sharedTask;
+}
+
+/** Run the list read only after the checkpoint's parity invariant is verified. */
+export async function loadOrderListAfterBackfill<T>(
+  isReady: () => boolean,
+  backfill: () => Promise<void>,
+  read: () => Promise<T | null>
+): Promise<T | null> {
+  if (!isReady()) await backfill();
+  if (!isReady()) return null;
+  return read();
+}
+
+async function runOrderListColumnBackfill(): Promise<void> {
+  if (orderListBackfillReady) return;
+  orderListBackfillRunning = true;
+  let currentPool: mysql.Pool | null = null;
+  let stateRows: any;
+  try {
+    currentPool = await initMySQLPool();
+    if (!currentPool) {
+      orderListBackfillRunning = false;
+      return;
+    }
+    [stateRows] = await currentPool.execute(
+      'SELECT checkpoint_value, status, processed_count FROM hoc_migration_checkpoints WHERE migration_key = ? LIMIT 1',
+      [ORDER_LIST_BACKFILL_KEY]
+    );
+  } catch (error) {
+    orderListBackfillRunning = false;
+    console.error('[Hostinger MySQL] Unable to start order-list index backfill:', error);
+    return;
+  }
+  if (String(stateRows?.[0]?.status || '') === 'complete' && await hasOrderListColumnParity(currentPool)) {
+    orderListBackfillReady = true;
+    orderListBackfillRunning = false;
+    return;
+  }
+
+  await (async () => {
+    let checkpoint = String(stateRows?.[0]?.status || '') === 'complete' ? '' : String(stateRows?.[0]?.checkpoint_value || '');
+    let processedCount = checkpoint ? Number(stateRows?.[0]?.processed_count || 0) : 0;
+    let parityFailureCheckpointReset = false;
+    try {
+      if (!String(stateRows?.[0]?.status || '').match(/^(running|pending)$/)) {
+        await currentPool.execute(
+          `INSERT INTO hoc_migration_checkpoints (migration_key, checkpoint_value, status, processed_count)
+           VALUES (?, ?, 'pending', 0)
+           ON DUPLICATE KEY UPDATE checkpoint_value = VALUES(checkpoint_value), status = 'pending', processed_count = 0`,
+          [ORDER_LIST_BACKFILL_KEY, '']
+        );
+      }
+      for (;;) {
+        const [rows]: any = await currentPool.execute(
+          'SELECT id, status, order_status, archived_at, data_json, updated_at FROM orders WHERE id > ? ORDER BY id ASC LIMIT 100',
+          [checkpoint]
+        );
+        const batch = Array.isArray(rows) ? rows : [];
+        if (!batch.length) {
+          const parityAudit = await auditOrderListColumnParity(currentPool);
+          if (!parityAudit.matches) {
+            const retryProgress = getOrderListBackfillFailureProgress(checkpoint, processedCount, true);
+            await currentPool.execute(
+              `INSERT INTO hoc_migration_checkpoints (migration_key, checkpoint_value, status, processed_count)
+               VALUES (?, '', 'pending', 0)
+               ON DUPLICATE KEY UPDATE checkpoint_value = '', status = 'pending', processed_count = 0`,
+              [ORDER_LIST_BACKFILL_KEY]
+            );
+            checkpoint = retryProgress.checkpoint;
+            processedCount = retryProgress.processedCount;
+            parityFailureCheckpointReset = true;
+            console.error('[Hostinger MySQL] Order-list column parity still differs after backfill:', JSON.stringify({
+              checkedOrderCount: parityAudit.checkedOrderCount,
+              mismatchCounts: parityAudit.mismatchCounts,
+              mismatchSamples: parityAudit.mismatchSamples,
+              readFailed: parityAudit.readFailed
+            }));
+            throw new Error('Order-list indexed-column invariant failed after backfill; checkpoint reset to restart from the first order.');
+          }
+          await currentPool.execute(
+            `INSERT INTO hoc_migration_checkpoints (migration_key, checkpoint_value, status, processed_count)
+             VALUES (?, ?, 'complete', ?)
+             ON DUPLICATE KEY UPDATE status = 'complete', processed_count = VALUES(processed_count)`,
+            [ORDER_LIST_BACKFILL_KEY, checkpoint, processedCount]
+          );
+          orderListBackfillReady = true;
+          return;
+        }
+
+        for (let start = 0; start < batch.length; start += 10) {
+          const writes = batch.slice(start, start + 10).map(async (row: any) => {
+            let order: any = {
+              status: row.status,
+              orderStatus: row.order_status,
+              archivedAt: row.archived_at
+            };
+            try {
+              order = row.data_json ? JSON.parse(String(row.data_json)) : {
+                status: row.order_status || row.status,
+                orderStatus: row.order_status || row.status,
+                archivedAt: row.archived_at
+              };
+            } catch {
+              // Keep legacy indexed columns authoritative when one row's JSON is malformed.
+              order = {
+                status: row.order_status || row.status,
+                orderStatus: row.order_status || row.status,
+                archivedAt: row.archived_at
+              };
+            }
+            const terminalStatus = getOrderTerminalStatus(order);
+            const terminalAt = getOrderTerminalAt(order, terminalStatus);
+            const orderStatus = normalizeOrderStatusForSql(order);
+            await currentPool.execute(
+              'UPDATE orders SET order_status = ?, terminal_at = ?, archived_at = ?, sales_rep_id = ?, reference_mobile = ? WHERE id = ? AND updated_at = ?',
+              [orderStatus, terminalAt, order.archivedAt ? new Date(order.archivedAt) : null, String(order.salesRepId || ''), normalizeOrderReferenceMobile(order.referenceId), String(row.id), row.updated_at]
+            );
+          });
+          await Promise.all(writes);
+        }
+
+        checkpoint = String(batch[batch.length - 1].id);
+        processedCount += batch.length;
+        await currentPool.execute(
+          `INSERT INTO hoc_migration_checkpoints (migration_key, checkpoint_value, status, processed_count)
+           VALUES (?, ?, 'running', ?)
+           ON DUPLICATE KEY UPDATE checkpoint_value = VALUES(checkpoint_value), status = 'running', processed_count = VALUES(processed_count)`,
+          [ORDER_LIST_BACKFILL_KEY, checkpoint, processedCount]
+        );
+        await new Promise(resolve => setTimeout(resolve, 75));
+      }
+    } catch (error) {
+      console.error('[Hostinger MySQL] Order-list index backfill paused at checkpoint:', checkpoint, error);
+      if (!parityFailureCheckpointReset) {
+        try {
+          await currentPool.execute(
+            `INSERT INTO hoc_migration_checkpoints (migration_key, checkpoint_value, status, processed_count)
+             VALUES (?, ?, 'pending', ?)
+             ON DUPLICATE KEY UPDATE checkpoint_value = VALUES(checkpoint_value), status = 'pending', processed_count = VALUES(processed_count)`,
+            [ORDER_LIST_BACKFILL_KEY, checkpoint, processedCount]
+          );
+        } catch (checkpointError) {
+          console.error('[Hostinger MySQL] Could not persist the order-list backfill retry checkpoint:', {
+            checkpoint, processedCount, error: checkpointError
+          });
+        }
+      }
+    } finally {
+      orderListBackfillRunning = false;
+    }
+  })();
+}
+
+export interface OrderListWindowResult {
+  orders: any[];
+  totalMatches: number;
+  statusCounts: Record<string, number>;
+  factoryOrderCounts: { total: number; running: number; completed: number; cancelled: number; rejected: number };
+  hasMore: boolean;
+  nextCursor: string | null;
+}
+
+async function hydrateOrderItems(currentPool: mysql.Pool, orders: any[]): Promise<void> {
+  const orderIds = Array.from(new Set(orders.map(order => String(order?.id || '')).filter(Boolean)));
+  const itemsByOrder = new Map<string, any[]>();
+  for (let offset = 0; offset < orderIds.length; offset += 200) {
+    const batch = orderIds.slice(offset, offset + 200);
+    const [rows]: any = await currentPool.execute(
+      `SELECT id, order_id, product_id, model_number, item_name, quantity, unit_price, wattage, data_json
+         FROM order_items WHERE order_id IN (${batch.map(() => '?').join(', ')}) ORDER BY order_id, id`,
+      batch
+    );
+    for (const row of Array.isArray(rows) ? rows : []) {
+      let item: any = null;
+      try { item = row.data_json ? JSON.parse(String(row.data_json)) : null; } catch {}
+      if (!item || typeof item !== 'object') item = {
+        productId: row.product_id || '', modelNumber: row.model_number || '',
+        name: row.item_name || '', quantity: Number(row.quantity || 1),
+        unitPrice: Number(row.unit_price || 0), wattage: row.wattage || ''
+      };
+      item.id = String(row.id);
+      const orderId = String(row.order_id || '');
+      const entries = itemsByOrder.get(orderId) || [];
+      entries.push(item);
+      itemsByOrder.set(orderId, entries);
+    }
+  }
+  for (const order of orders) {
+    const items = itemsByOrder.get(String(order?.id || ''));
+    if ((!Array.isArray(order.items) || order.items.length === 0) && items) order.items = items;
+  }
+}
+
+/** Read one customer's order history from relational headers and item rows. */
+export async function loadOrdersForCustomer(customerId: string): Promise<any[] | null> {
+  const normalizedCustomerId = String(customerId || '').trim();
+  if (!isOrdersSqlCutoverEnabled() || !normalizedCustomerId) return null;
+  const currentPool = await initMySQLPool();
+  if (!currentPool) return null;
+
+  try {
+    const [rows]: any = await currentPool.execute(
+      'SELECT id, data_json, version FROM orders WHERE customer_id = ? ORDER BY created_at DESC, id DESC',
+      [normalizedCustomerId]
+    );
+    const orders = (Array.isArray(rows) ? rows : []).flatMap((row: any) => {
+      try {
+        const order = JSON.parse(String(row.data_json || 'null'));
+        if (!order || typeof order !== 'object') return [];
+        return [applySqlOrderVersion(order, row)];
+      } catch {
+        return [];
+      }
+    });
+    await retryTransientOrderSqlRead(() => hydrateOrderItems(currentPool, orders), 'staff order item details');
+    return orders;
+  } catch (error) {
+    console.error('[Hostinger MySQL] Customer-scoped order read failed; using the in-memory fallback:', error);
+    return null;
+  }
+}
+
+const TRANSIENT_ORDER_SQL_READ_CODES = new Set([
+  'ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'EPIPE', 'EHOSTUNREACH', 'ENETUNREACH',
+  'PROTOCOL_CONNECTION_LOST', 'PROTOCOL_ENQUEUE_AFTER_FATAL_ERROR', 'ER_CON_COUNT_ERROR', 'ER_SERVER_SHUTDOWN'
+]);
+
+/** Retry only transient connection failures around idempotent SQL reads; never retry writes. */
+export async function retryTransientOrderSqlRead<T>(
+  read: () => Promise<T>,
+  operation: string,
+  maxAttempts = 2
+): Promise<T> {
+  let lastError: any;
+  for (let attempt = 1; attempt <= Math.max(1, maxAttempts); attempt += 1) {
+    try {
+      return await read();
+    } catch (error: any) {
+      lastError = error;
+      const code = String(error?.code || '').toUpperCase();
+      if (!TRANSIENT_ORDER_SQL_READ_CODES.has(code) || attempt >= maxAttempts) throw error;
+      console.warn('[Hostinger MySQL] Retrying transient order read', JSON.stringify({ operation, code, attempt }));
+      await new Promise(resolve => setTimeout(resolve, 100 * attempt));
+    }
+  }
+  throw lastError;
+}
+
+/** Read one SQL order set without making list-column backfill readiness a read prerequisite. */
+export async function loadOrdersFromPool(currentPool: mysql.Pool): Promise<any[] | null> {
+  try {
+    const [rows]: any = await retryTransientOrderSqlRead(
+      () => currentPool.execute('SELECT id, data_json, version FROM orders ORDER BY created_at DESC, id DESC'),
+      'staff order list'
+    );
+    const orders = (Array.isArray(rows) ? rows : []).flatMap((row: any) => {
+      try {
+        const order = JSON.parse(String(row.data_json || 'null'));
+        if (!order || typeof order !== 'object') return [];
+        return [applySqlOrderVersion(order, row)];
+      } catch {
+        return [];
+      }
+    });
+    await hydrateOrderItems(currentPool, orders);
+    return orders;
+  } catch (error) {
+    console.error('[Hostinger MySQL] Staff order read failed:', error);
+    return null;
+  }
+}
+
+/**
+ * Keep ordinary order reads available while the resumable indexed-column backfill
+ * runs in the background. The full SQL order rows remain authoritative meanwhile.
+ */
+export async function readOrderListWithoutBackfillGate(
+  currentPool: mysql.Pool | null,
+  isReady: () => boolean,
+  startBackfill: () => Promise<void>
+): Promise<any[] | null> {
+  if (!currentPool) return null;
+  if (!isReady()) {
+    void startBackfill().catch(error => {
+      console.error('[Hostinger MySQL] Background order-list backfill failed:', error);
+    });
+  }
+  return loadOrdersFromPool(currentPool);
+}
+
+// Keep summary inputs in their original JSON types. SQL list columns can still
+// be missing for legacy rows and are not the authority for these predicates.
+const monthlySummaryFields = [
+  'createdAt', 'date', 'orderDate', 'archivedAt', 'responsibleMemberId',
+  'materialStoreKeeperId', 'factoryDivision', 'orderSource', 'factoryStage',
+  'materialStatus', 'toManufactureQty', 'readyStockQty', 'materialAcceptedByFactory',
+  'storeCompleted', 'billingReviewRequired', 'accountingQueue', 'billingStatus',
+  'invoiceNumber', 'invoiceAmount', 'finalInvoiceAmount', 'billedAmount',
+  'deliveryParts', 'orderStatus', 'cancellationStatus', 'approvalPendingStatus',
+  'isCancelled', 'cancelled', 'canceled'
+] as const;
+
+export async function loadMonthlyOrderSummaryRows(scope = 'all'): Promise<{
+  orders: any[];
+  timing: { pool: number; acquire: number; sql: number; decode: number };
+  metrics: { rows: number; projectedBytes: number };
+} | null> {
+  const started = performance.now();
+  const pool = await initMySQLPool();
+  if (!pool) return null;
+  const poolReady = performance.now();
+  try {
+    const connection = await pool.getConnection();
+    const acquired = performance.now();
+    const fields = monthlySummaryFields.map(field =>
+      `CAST(JSON_EXTRACT(data_json, '$.${field}') AS CHAR) AS \`${field}\``
+    ).join(', ');
+    let rows: mysql.RowDataPacket[];
+    try {
+      const normalizedScope = String(scope || 'all').toLowerCase();
+      // Push a conservative candidate filter into MySQL to avoid transferring
+      // and decoding every order for the two supported monthly summary queues.
+      // The route still applies the canonical TypeScript predicate to each row.
+      const scopePredicate = normalizedScope === 'accounting'
+        ? `AND (
+            UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.accountingQueue.billingStatus')))) = 'BILLING_COMPLETED'
+            OR UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.billingStatus')))) = 'BILLING_COMPLETED'
+            OR JSON_EXTRACT(data_json, '$.accountingQueue.hasInvoiceNumber') IS NOT NULL
+            OR NULLIF(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.invoiceNumber'))), '') IS NOT NULL
+          )`
+        : normalizedScope === 'store'
+          ? `AND (
+              UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.factoryDivision')))) = 'RAW_MATERIAL'
+              OR UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.orderSource')))) = 'DIRECT_SKD'
+              OR LOWER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.factoryStage')))) IN ('material_requested', 'material_issued')
+              OR UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.materialStatus')))) IN ('REQUESTED', 'PARTIAL_ISSUED', 'PARTIALLY_ISSUED', 'FULL_ISSUED', 'ISSUED')
+              OR JSON_EXTRACT(data_json, '$.materialAcceptedByFactory') IS NOT NULL
+              OR JSON_EXTRACT(data_json, '$.storeCompleted') IS NOT NULL
+            )`
+          : '';
+      [rows] = await connection.query<mysql.RowDataPacket[]>(
+        `SELECT id, ${fields} FROM orders
+         WHERE JSON_TYPE(IF(JSON_VALID(data_json), data_json, NULL)) = 'OBJECT'
+         ${scopePredicate}
+         ORDER BY created_at DESC, id DESC`
+      );
+    } finally {
+      connection.release();
+    }
+    const fetched = performance.now();
+    const orders = rows.map(row => {
+      const order: Record<string, unknown> = { id: String(row.id).trim() };
+      for (const field of monthlySummaryFields) {
+        if (row[field] !== null) order[field] = JSON.parse(row[field]);
+      }
+      return order;
+    });
+    const timing = {
+      pool: poolReady - started, acquire: acquired - poolReady,
+      sql: fetched - acquired, decode: performance.now() - fetched
+    };
+    const projectedBytes = Buffer.byteLength(JSON.stringify(orders));
+    if (timing.sql >= 100 || timing.decode >= 100) {
+      console.info('[Orders Perf] Monthly summary projection', JSON.stringify({
+        scope: String(scope || 'all').toLowerCase(), rows: rows.length, projectedBytes,
+        sqlMs: Math.round(timing.sql), decodeMs: Math.round(timing.decode)
+      }));
+    }
+    return { orders, timing, metrics: { rows: rows.length, projectedBytes } };
+  } catch (error) {
+    console.error('[Hostinger MySQL] Monthly order summary read failed:', error);
+    return null;
+  }
+}
+
+/** Read the staff order dashboard from relational order headers and entries after cutover. */
+export async function loadOrdersFromRelational(): Promise<any[] | null> {
+  if (!isOrdersSqlCutoverEnabled()) return null;
+  const currentPool = await initMySQLPool();
+  return readOrderListWithoutBackfillGate(currentPool, isOrderListBackfillReady, startOrderListColumnBackfill);
+}
+
+/** Read sales-owned orders by indexed rep, customer, and normalized mobile keys. */
+export type OrderSideEffectCollection = 'stockGeneral' | 'stockJvRecords' | 'materialRequests';
+
+export async function loadOrderByIdFromRelational(id: string): Promise<{ order: any | null; available: boolean }> {
+  if (!isOrdersSqlCutoverEnabled()) return { order: null, available: false };
+  if (!isOrderListBackfillReady()) {
+    void startOrderListColumnBackfill().catch(error => console.error('[Hostinger MySQL] Background order-list backfill failed:', error));
+  }
+  const currentPool = await initMySQLPool();
+  if (!currentPool) return { order: null, available: false };
+  try {
+    const references = buildOrderReferenceCandidates(id);
+    if (!references.length) return { order: null, available: true };
+    const marks = references.map(() => '?').join(', ');
+    const lookup = `id IN (${marks})
+      OR (JSON_VALID(data_json) AND JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.masterOrderId')) IN (${marks}))
+      OR (JSON_VALID(data_json) AND JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.orderNumber')) IN (${marks}))
+      OR (JSON_VALID(data_json) AND JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.orderNo')) IN (${marks}))`;
+    const [rows]: any = await retryTransientOrderSqlRead(
+      () => currentPool.execute(
+        `SELECT id, data_json, version FROM orders WHERE ${lookup}
+         ORDER BY (id IN (${marks})) DESC, created_at DESC, id DESC LIMIT 1`,
+        [...references, ...references, ...references, ...references, ...references]
+      ),
+      'single order detail'
+    );
+    if (!Array.isArray(rows) || !rows.length) return { order: null, available: true };
+    const order = JSON.parse(String(rows[0].data_json || 'null'));
+    if (!order || typeof order !== 'object') return { order: null, available: false };
+    const canonicalOrder = applySqlOrderVersion(order, rows[0]);
+    await retryTransientOrderSqlRead(() => hydrateOrderItems(currentPool, [canonicalOrder]), 'single order item details');
+    return { order: canonicalOrder, available: true };
+  } catch (error) {
+    console.error('[Hostinger MySQL] Order detail read failed.', error);
+    return { order: null, available: false };
+  }
+}
+
+export async function loadOrderSideEffectRecordsFromMySQL(
+  collection: OrderSideEffectCollection
+): Promise<any[] | null> {
+  if (!isOrdersSqlCutoverEnabled()) return null;
+  const tables: Record<OrderSideEffectCollection, string> = {
+    stockGeneral: 'stock_general',
+    stockJvRecords: 'stock_jv_records',
+    materialRequests: 'material_requests'
+  };
+  const currentPool = await initMySQLPool();
+  if (!currentPool) return null;
+  try {
+    const [rows]: any = await retryTransientOrderSqlRead(
+      () => currentPool.execute(`SELECT id, data_json FROM ${tables[collection]} ORDER BY created_at DESC, id DESC`),
+      `${collection} side effects`
+    );
+    return (Array.isArray(rows) ? rows : []).flatMap((row: any) => {
+      try {
+        const record = JSON.parse(String(row.data_json || 'null'));
+        if (!record || typeof record !== 'object') return [];
+        record.id = String(row.id);
+        return [record];
+      } catch {
+        return [];
+      }
+    });
+  } catch (error) {
+    console.error(`[Hostinger MySQL] Failed loading ${collection} from relational storage.`, error);
+    return null;
+  }
+}
+
+export function mergeSqlRowsOverSnapshot<T extends { id?: unknown }>(sqlRows: T[], snapshotRows: T[]): T[] {
+  const sqlIds = new Set(sqlRows.map(row => String(row?.id || '').trim()).filter(Boolean));
+  const legacyRows = snapshotRows.filter(row => !String(row?.id || '').trim() || !sqlIds.has(String(row.id).trim()));
+  return [...sqlRows, ...legacyRows];
+}
+
+export function createSalesOrderScopeMatcher(options: {
+  salesRepIds?: string[];
+  customerIds?: string[];
+  referenceMobiles?: string[];
+}): (order: any) => boolean {
+  const salesRepIds = new Set((options.salesRepIds || []).map(id => String(id || '').trim()).filter(Boolean));
+  const customerIds = new Set((options.customerIds || []).map(id => String(id || '').trim()).filter(Boolean));
+  const referenceMobiles = new Set((options.referenceMobiles || []).map(normalizeOrderReferenceMobile).filter(Boolean));
+  return (order: any) => Boolean(order && !order.archivedAt && (
+    salesRepIds.has(String(order.salesRepId || '').trim()) ||
+    customerIds.has(String(order.customerId || '').trim()) ||
+    referenceMobiles.has(normalizeOrderReferenceMobile(order.referenceId))
+  ));
+}
+
+export async function loadOrdersForSalesScope(options: {
+  salesRepIds?: string[];
+  customerIds?: string[];
+  referenceMobiles?: string[];
+}): Promise<any[] | null> {
+  if (!isOrdersSqlCutoverEnabled()) return null;
+  const currentPool = await initMySQLPool();
+  if (!currentPool) return null;
+
+  if (!isOrderListBackfillReady()) {
+    const orders = await readOrderListWithoutBackfillGate(currentPool, isOrderListBackfillReady, startOrderListColumnBackfill);
+    const matchesScope = createSalesOrderScopeMatcher(options);
+    return orders?.filter(matchesScope) ?? null;
+  }
+
+  const salesRepIds = Array.from(new Set((options.salesRepIds || []).map(id => String(id || '').trim()).filter(Boolean)));
+  const customerIds = Array.from(new Set((options.customerIds || []).map(id => String(id || '').trim()).filter(Boolean)));
+  const referenceMobiles = Array.from(new Set((options.referenceMobiles || []).map(normalizeOrderReferenceMobile).filter(Boolean)));
+  const predicates: string[] = [];
+  const parameters: any[] = [];
+  if (salesRepIds.length) {
+    predicates.push(`sales_rep_id IN (${salesRepIds.map(() => '?').join(', ')})`);
+    parameters.push(...salesRepIds);
+  }
+  if (customerIds.length) {
+    predicates.push(`customer_id IN (${customerIds.map(() => '?').join(', ')})`);
+    parameters.push(...customerIds);
+  }
+  if (referenceMobiles.length) {
+    predicates.push(`reference_mobile IN (${referenceMobiles.map(() => '?').join(', ')})`);
+    parameters.push(...referenceMobiles);
+  }
+  if (!predicates.length) return [];
+  try {
+    const [rows]: any = await currentPool.execute(
+      `SELECT id, data_json, version FROM orders WHERE archived_at IS NULL AND (${predicates.join(' OR ')}) ORDER BY created_at DESC, id DESC`,
+      parameters
+    );
+    const orders = (Array.isArray(rows) ? rows : []).flatMap((row: any) => {
+      try {
+        const order = JSON.parse(String(row.data_json || 'null'));
+        if (!order || typeof order !== 'object') return [];
+        return [applySqlOrderVersion(order, row)];
+      } catch {
+        return [];
+      }
+    });
+    await hydrateOrderItems(currentPool, orders);
+    return orders;
+  } catch (error) {
+    console.error('[Hostinger MySQL] Sales-scoped order read failed:', error);
+    return null;
+  }
+}
+
+/** Load a small terminal-history window directly from the indexed relational table. */
+function orderJsonFieldSql(field: string): string {
+  return `CASE WHEN JSON_VALID(data_json) THEN NULLIF(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.${field}')), '') ELSE NULL END`;
+}
+
+function orderJsonTerminalStatusSql(): string {
+  const orderStatus = `UPPER(TRIM(COALESCE(${orderJsonFieldSql('orderStatus')}, ${orderJsonFieldSql('status')}, '')))`;
+  const factoryStage = `UPPER(TRIM(COALESCE(${orderJsonFieldSql('factoryStage')}, '')))`;
+  const cancellationStatus = `UPPER(TRIM(COALESCE(${orderJsonFieldSql('cancellationStatus')}, '')))`;
+  const factoryAcceptanceStatus = `UPPER(TRIM(COALESCE(${orderJsonFieldSql('factoryAcceptanceStatus')}, '')))`;
+  return `CASE
+    WHEN ${orderStatus} = 'CANCELLED' OR ${factoryStage} = 'CANCELLED' OR ${cancellationStatus} = 'APPROVED' THEN 'CANCELLED'
+    WHEN ${orderStatus} = 'REJECTED' OR ${factoryStage} = 'REJECTED' OR ${factoryAcceptanceStatus} = 'REJECTED' THEN 'REJECTED'
+    WHEN ${orderStatus} = 'COMPLETED' OR ${factoryStage} = 'COMPLETED' THEN 'COMPLETED'
+    ELSE NULL
+  END`;
+}
+
+export async function loadOrderListWindow(options: {
+  window: 'initial' | 'older';
+  limit?: number;
+  cursor?: string | null;
+  now?: Date;
+}): Promise<OrderListWindowResult | null> {
+  if (!isOrdersSqlCutoverEnabled()) return null;
+  const currentPool = await initMySQLPool();
+  if (!currentPool) return null;
+  const limit = Math.max(1, Math.min(50, Math.floor(options.limit || 50)));
+
+  try {
+    const terminalStatusSql = orderJsonTerminalStatusSql();
+    const statusBucketSql = `COALESCE(${terminalStatusSql}, UPPER(TRIM(COALESCE(${orderJsonFieldSql('orderStatus')}, ${orderJsonFieldSql('status')}, ${orderJsonFieldSql('factoryStage')}, 'PENDING'))))`;
+    const [summaryRows]: any = await currentPool.execute(
+      `SELECT ${statusBucketSql} AS order_status, COUNT(*) AS row_count FROM orders WHERE archived_at IS NULL GROUP BY order_status`
+    );
+    const statusCounts: Record<string, number> = {};
+    let totalMatches = 0;
+    for (const row of Array.isArray(summaryRows) ? summaryRows : []) {
+      const status = String(row.order_status || 'PENDING').toUpperCase();
+      const count = Number(row.row_count) || 0;
+      statusCounts[status] = count;
+      totalMatches += count;
+    }
+    const factoryOrderCounts = {
+      total: totalMatches,
+      completed: statusCounts.COMPLETED || 0,
+      cancelled: statusCounts.CANCELLED || 0,
+      rejected: statusCounts.REJECTED || 0,
+      running: 0
+    };
+    factoryOrderCounts.running = Math.max(0, factoryOrderCounts.total - factoryOrderCounts.completed - factoryOrderCounts.cancelled - factoryOrderCounts.rejected);
+
+    let cursorAt: Date | null = null;
+    let cursorId = '';
+    if (options.window === 'older' && options.cursor) {
+      try {
+        const cursor = JSON.parse(decodeURIComponent(options.cursor));
+        const parsed = new Date(cursor.at);
+        if (cursor.id && Number.isFinite(parsed.getTime())) {
+          cursorAt = parsed;
+          cursorId = String(cursor.id);
+        }
+      } catch {}
+    }
+    const limitSql = options.window === 'older'
+      ? `SELECT id, data_json, version, created_at FROM orders
+         WHERE archived_at IS NULL AND (${terminalStatusSql}) IS NOT NULL
+         AND (created_at < ? OR (created_at = ? AND id < ?))
+         ORDER BY created_at DESC, id DESC LIMIT ?`
+      : `SELECT id, data_json, version, created_at FROM orders
+         WHERE archived_at IS NULL AND (${terminalStatusSql}) IS NOT NULL
+         ORDER BY ${retentionCreatedAtSql} DESC, id DESC LIMIT ?`;
+    const [resultRows]: any = options.window === 'older' && cursorAt
+      ? await currentPool.execute(
+          limitSql,
+          [cursorAt, cursorAt, cursorId, limit + 1]
+        )
+      : await currentPool.execute(
+          limitSql,
+          [limit + 1]
+        );
+    const rows = Array.isArray(resultRows) ? resultRows : [];
+    const hasMore = rows.length > limit;
+    const pageRows = rows.slice(0, limit);
+    const last = pageRows[pageRows.length - 1];
+    const nextCursor = hasMore && last?.created_at
+      ? encodeURIComponent(JSON.stringify({ at: new Date(last.created_at).toISOString(), id: last.id }))
+      : null;
+    const completedPage = pageRows.map((row: any) => {
+      const order = JSON.parse(row.data_json || '{}');
+      return applySqlOrderVersion(order, row);
+    });
+    let pendingOrders: any[] = [];
+    if (options.window === 'initial') {
+      const [pendingRows]: any = await currentPool.execute(
+        `SELECT id, data_json, version FROM orders WHERE archived_at IS NULL
+         AND (${terminalStatusSql}) IS NULL
+         ORDER BY created_at DESC, id DESC`
+      );
+      pendingOrders = (Array.isArray(pendingRows) ? pendingRows : []).map((row: any) => {
+        const order = JSON.parse(row.data_json || '{}');
+        return applySqlOrderVersion(order, row);
+      });
+    }
+    const visibleOrders = options.window === 'initial' ? [...pendingOrders, ...completedPage] : completedPage;
+    await hydrateOrderItems(currentPool, visibleOrders);
+    return {
+      orders: visibleOrders,
+      totalMatches,
+      statusCounts,
+      factoryOrderCounts,
+      hasMore,
+      nextCursor
+    };
+  } catch (error) {
+    console.error('[Hostinger MySQL] Failed loading paginated order window:', error);
+    return null;
+  }
+}
+
+export function saveToMySQL(
+  key: string,
+  value: any,
+  serializedSnapshot?: string,
+  ordersSnapshot?: any[],
+  relationalOnly = false,
+  orderIds?: string[],
+  requestId?: string
+): Promise<boolean> {
+  let stableValue: any;
+  let stableOrders: any[] | undefined;
+  try {
+    // Capture the exact request-time snapshot before it enters the async queue.
+    stableValue = serializedSnapshot === undefined ? cloneSnapshotForPersistence(value) : JSON.parse(serializedSnapshot);
+    stableOrders = ordersSnapshot === undefined ? undefined : JSON.parse(JSON.stringify(ordersSnapshot));
+  } catch (error) {
+    console.error(`[Hostinger MySQL] Refusing to queue unserializable snapshot for key "${key}".`, error);
+    return Promise.resolve(false);
+  }
+  const queuedAt = Date.now();
+  return enqueueMySQLWrite(async () => {
+    const persistenceStartedAt = Date.now();
+    const queueWaitMs = persistenceStartedAt - queuedAt;
+    const saved = await saveToMySQLNow(key, stableValue, false, stableOrders, relationalOnly, orderIds);
+    const mysqlPersistenceMs = Date.now() - persistenceStartedAt;
+    if (queueWaitMs >= 1000 || mysqlPersistenceMs >= 500 || !saved) {
+      console.warn('[Hostinger MySQL Perf] Snapshot persistence timing', JSON.stringify({
+        requestId,
+        key,
+        queueWaitMs,
+        mysqlPersistenceMs,
+        outcome: saved ? 'confirmed' : 'failed'
+      }));
+    }
+    return saved;
+  });
+}
+
+const TOMBSTONE_BATCH_SIZE = 250;
+
+async function persistDeletionTombstones(
+  currentPool: mysql.Pool,
+  ids: Iterable<string>,
+  entityType: 'customer' | 'member' | 'sales_rep' | 'order',
+  existingIds: ReadonlySet<string>
+): Promise<void> {
+  // SQL tombstones are durable. Only newly observed IDs need stale-row cleanup.
+  const newIds = Array.from(ids).map(id => String(id || '').trim()).filter(Boolean)
+    .filter((id, index, all) => all.indexOf(id) === index && !existingIds.has(id));
+  for (let offset = 0; offset < newIds.length; offset += TOMBSTONE_BATCH_SIZE) {
+    const batch = newIds.slice(offset, offset + TOMBSTONE_BATCH_SIZE);
+    if (entityType === 'customer') {
+      await currentPool.execute(
+        `DELETE FROM customers WHERE id IN (${batch.map(() => '?').join(', ')})`,
+        batch
+      );
+    } else if (entityType === 'member') {
+      await currentPool.execute(
+        `DELETE FROM members WHERE id IN (${batch.map(() => '?').join(', ')})`,
+        batch
+      );
+    } else if (entityType === 'sales_rep') {
+      await currentPool.execute(
+        `DELETE FROM sales_reps WHERE id IN (${batch.map(() => '?').join(', ')})`,
+        batch
+      );
+    } else if (entityType === 'order') {
+      await currentPool.execute(
+        `DELETE FROM order_items WHERE order_id IN (${batch.map(() => '?').join(', ')})`,
+        batch
+      );
+      await currentPool.execute(
+        `DELETE FROM orders WHERE id IN (${batch.map(() => '?').join(', ')})`,
+        batch
+      );
+    }
+
+    const values = batch.map(() => '(?, ?)').join(', ');
+    const parameters = batch.flatMap(id => [id, entityType]);
+    await currentPool.execute(
+      `INSERT INTO deleted_records (id, entity_type) VALUES ${values}
+       ON DUPLICATE KEY UPDATE entity_type = VALUES(entity_type), deleted_at = CURRENT_TIMESTAMP`,
+      parameters
+    );
+  }
+}
+
+let queuedRelationalSnapshot: any | null = null;
+let relationalSnapshotSyncRunning = false;
+let relationalSnapshotRetryCount = 0;
+let relationalSyncChain: Promise<unknown> = Promise.resolve();
+
+function runRelationalSync(snapshot: any, pool: mysql.Pool, forceFull = false, onlyCollection?: string, includeOrderSideEffects = false, targetOrderIds?: ReadonlySet<string>): Promise<boolean> {
+  const pending = relationalSyncChain.then(async () => {
+    const previousSignatures = forceFull ? null : lastRelationalSnapshotSignatures;
+    const synced = await syncRelationalTables(snapshot, pool, previousSignatures, onlyCollection, includeOrderSideEffects, { orderIds: targetOrderIds });
+    if (synced) {
+      const nextSignatures = buildRelationalSnapshotSignatures(snapshot, lastRelationalSnapshotSignatures);
+      if (onlyCollection) {
+        lastRelationalSnapshotSignatures ??= buildRelationalSnapshotSignatures({});
+        if (onlyCollection === 'orders' && targetOrderIds) {
+          const merged = new Map(lastRelationalSnapshotSignatures.get(onlyCollection) || []);
+          for (const id of targetOrderIds) {
+            const fingerprint = nextSignatures.get('orders')?.get(id);
+            if (fingerprint) merged.set(id, fingerprint);
+            else merged.delete(id);
+          }
+          lastRelationalSnapshotSignatures.set(onlyCollection, merged);
+        } else {
+          lastRelationalSnapshotSignatures.set(onlyCollection, nextSignatures.get(onlyCollection) || new Map());
+        }
+        if (includeOrderSideEffects) {
+          const orderIds = new Set<string>();
+          const enquiryIds = new Set<string>();
+          const changedOrders = getChangedRelationalRecords(snapshot, 'orders', previousSignatures)
+            .filter((order: any) => !targetOrderIds || targetOrderIds.has(String(order?.id || '').trim()))
+            .map((order: any) => order);
+          for (const order of changedOrders) {
+            for (const value of [order?.id, order?.masterOrderId, order?.orderId]) {
+              const id = String(value || '').trim();
+              if (id) orderIds.add(id);
+            }
+            for (const value of [order?.sourceInquiryId, order?.sourceEnquiryId, order?.inquiryId, order?.enquiryId]) {
+              const id = String(value || '').trim();
+              if (id) enquiryIds.add(id);
+            }
+            for (const event of Array.isArray(order?.orderAuditTrail) ? order.orderAuditTrail : []) {
+              const id = String(event?.metadata?.inquiryId || event?.metadata?.enquiryId || '').trim();
+              if (id) enquiryIds.add(id);
+            }
+          }
+          const isLinked = (record: any) =>
+            orderIds.has(String(record?.masterOrderId || '').trim()) ||
+            orderIds.has(String(record?.orderId || '').trim());
+          for (const collection of ['stockGeneral', 'materialRequests', 'notifications', 'orderRequests', 'approvalRequests', 'stockJvRecords'] as const) {
+            const prior = lastRelationalSnapshotSignatures.get(collection) || new Map<string, string>();
+            const next = new Map(prior);
+            for (const record of getChangedRelationalRecords(snapshot, collection, previousSignatures).filter(isLinked)) {
+              if (record?.id) next.set(String(record.id).trim(), relationalRecordFingerprint(record));
+            }
+            lastRelationalSnapshotSignatures.set(collection, next);
+          }
+          const priorEnquiries = lastRelationalSnapshotSignatures.get('enquiries') || new Map<string, string>();
+          const nextEnquiries = new Map(priorEnquiries);
+          const changedEnquiries = getChangedRelationalRecords(snapshot, 'enquiries', previousSignatures)
+            .filter((record: any) => enquiryIds.has(String(record?.id || '').trim()) || orderIds.has(String(record?.wonOrderId || '').trim()));
+          for (const record of changedEnquiries) {
+            if (record?.id) nextEnquiries.set(String(record.id).trim(), relationalRecordFingerprint(record));
+          }
+          lastRelationalSnapshotSignatures.set('enquiries', nextEnquiries);
+
+          const orderAuditSignatures = new Map(lastRelationalSnapshotSignatures.get('auditLogs') || []);
+          const changedOrderAudit = getChangedRelationalRecords(snapshot, 'auditLogs', previousSignatures)
+            .filter((record: any) => /order/i.test([record?.action, record?.details, record?.description, record?.masterOrderId, record?.orderId]
+              .map(value => String(value || '')).join(' ')) &&
+              (!orderIds || orderIds.has(String(record?.orderId || record?.masterOrderId || '').trim())));
+          for (const record of changedOrderAudit) {
+            if (record?.id) orderAuditSignatures.set(String(record.id).trim(), relationalRecordFingerprint(record));
+          }
+          lastRelationalSnapshotSignatures.set('auditLogs', orderAuditSignatures);
+        }
+      } else {
+        lastRelationalSnapshotSignatures = nextSignatures;
+      }
+    }
+    return synced;
+  });
+  relationalSyncChain = pending.then(() => undefined, () => undefined);
+  return pending;
+}
+export async function persistOrdersWithinTransaction(
+  snapshot: any,
+  connection: mysql.PoolConnection,
+  orderIds?: ReadonlySet<string>
+): Promise<void> {
+  const currentPool = await initMySQLPool();
+  if (!currentPool) throw new Error('MySQL is unavailable for Orders persistence.');
+  const persisted = await syncRelationalTables(
+    snapshot,
+    currentPool,
+    lastRelationalSnapshotSignatures,
+    'orders',
+    true,
+    { connection, orderIds }
+  );
+  if (!persisted) throw new Error('Orders SQL write failed inside the caller-owned transaction.');
+}
+
+/** Records successfully committed conversion rows in the in-memory sync signatures. */
+export function markRelationalSnapshotCommitted(snapshot: any, orderIds?: ReadonlySet<string>): void {
+  const nextSignatures = buildRelationalSnapshotSignatures(snapshot);
+  if (!lastRelationalSnapshotSignatures) lastRelationalSnapshotSignatures = new Map();
+  const collections = orderIds ? ['orders'] : ['orders', 'enquiries', 'auditLogs', 'notifications'];
+  for (const collection of collections) {
+    const next = nextSignatures.get(collection);
+    if (!next?.size) continue;
+    const merged = new Map(lastRelationalSnapshotSignatures.get(collection) || []);
+    for (const [id, fingerprint] of next) {
+      if (orderIds && !orderIds.has(id)) continue;
+      merged.set(id, fingerprint);
+    }
+    lastRelationalSnapshotSignatures.set(collection, merged);
+  }
+}
+
+const SNAPSHOT_DOMAIN_BACKFILL_KEY = 'snapshot_domain_backfill_v1';
+let snapshotDomainBackfillReady = false;
+let snapshotDomainBackfillRunning = false;
+
+const SNAPSHOT_DOMAIN_PARITY_TABLES = [
+  ['products', 'products'],
+  ['categories', 'categories'],
+  ['orders', 'orders'],
+  ['enquiries', 'enquiries'],
+  ['members', 'members'],
+  ['customers', 'customers'],
+  ['crmCalls', 'crm_calls'],
+  ['crmVisits', 'crm_visits'],
+  ['notifications', 'notifications'],
+  ['crmContacts', 'crm_contacts'],
+  ['crmProspects', 'crm_prospects'],
+  ['crmOpportunities', 'crm_opportunities'],
+  ['crmFollowUps', 'crm_followups'],
+  ['crmTargets', 'crm_targets'],
+  ...AUXILIARY_DOMAIN_TABLES
+] as const;
+
+async function hasSnapshotDomainParity(snapshot: any, currentPool: mysql.Pool, onlyCollection?: string): Promise<boolean> {
+  for (const [collection, table] of SNAPSHOT_DOMAIN_PARITY_TABLES) {
+    if (onlyCollection && onlyCollection !== collection) continue;
+    if (collection === 'orders' && !shouldCheckOrdersSnapshotParity(onlyCollection, isOrdersSqlCutoverRequested())) continue;
+    const sourceRows = Array.isArray(snapshot?.[collection]) ? snapshot[collection] : [];
+    const sourceIds = new Set(sourceRows
+      .map((row: any) => String(row?.id || '').trim()).filter(Boolean));
+    if (sourceIds.size !== sourceRows.length) return false;
+    const [rows]: any = await currentPool.query(`SELECT id, data_json FROM ${table}`);
+    const targetRows = new Map((Array.isArray(rows) ? rows : []).map((row: any) => [String(row.id || '').trim(), row]));
+    if (sourceIds.size !== targetRows.size || Array.from(sourceIds).some(id => !targetRows.has(id))) return false;
+    for (const source of sourceRows) {
+      let target: any;
+      try { target = JSON.parse(String(targetRows.get(String(source.id).trim())?.data_json || 'null')); }
+      catch { return false; }
+      let expected = source;
+      if (collection === 'orders') {
+        const { items: _items, ...header } = source;
+        expected = header;
+      } else if (collection === 'enquiries') {
+        const { inquiryItems: _inquiryItems, convertedOrderItems: _convertedOrderItems, ...header } = source;
+        expected = header;
+      }
+      if (!target || relationalRecordFingerprint(target) !== relationalRecordFingerprint(expected)) return false;
+    }
+  }
+
+  if (shouldCheckOrdersSnapshotParity(onlyCollection, isOrdersSqlCutoverRequested())) {
+    const sourceOrderItemIds = new Set<string>();
+    let sourceOrderItemCount = 0;
+    for (const order of Array.isArray(snapshot?.orders) ? snapshot.orders : []) {
+      if (!order?.id || !Array.isArray(order.items)) continue;
+      order.items.forEach((item: any, index: number) => {
+        sourceOrderItemCount += 1;
+        sourceOrderItemIds.add(getStableOrderItemId(String(order.id), item, index));
+      });
+    }
+    if (sourceOrderItemCount !== sourceOrderItemIds.size) return false;
+    const [orderItemRows]: any = await currentPool.query('SELECT id, data_json FROM order_items');
+    const targetOrderItems = new Map((Array.isArray(orderItemRows) ? orderItemRows : []).map((row: any) => [String(row.id || '').trim(), row]));
+    if (sourceOrderItemIds.size !== targetOrderItems.size || Array.from(sourceOrderItemIds).some(id => !targetOrderItems.has(id))) return false;
+    let orderItemsMatch = true;
+    for (const order of Array.isArray(snapshot?.orders) ? snapshot.orders : []) {
+      if (!order?.id || !Array.isArray(order.items)) continue;
+      order.items.forEach((item: any, index: number) => {
+        const id = getStableOrderItemId(String(order.id), item, index);
+        let target: any;
+        try { target = JSON.parse(String(targetOrderItems.get(id)?.data_json || 'null')); } catch { target = null; }
+        if (!target || relationalRecordFingerprint(target) !== relationalRecordFingerprint(item)) orderItemsMatch = false;
+      });
+    }
+    if (!orderItemsMatch) return false;
+  }
+
+  if (!onlyCollection || onlyCollection === 'enquiries') {
+    const sourceEntryKeys = new Set<string>();
+    for (const enquiry of Array.isArray(snapshot?.enquiries) ? snapshot.enquiries : []) {
+      const id = String(enquiry?.id || '').trim();
+      if (!id) continue;
+      for (const [entryType, entries] of [
+        ['INQUIRY', enquiry.inquiryItems],
+        ['CONVERTED_ORDER', enquiry.convertedOrderItems]
+      ] as const) {
+        if (!Array.isArray(entries)) continue;
+        entries.forEach((_entry: any, position: number) => sourceEntryKeys.add(`${id}\u0000${entryType}\u0000${position}`));
+      }
+    }
+    const [entryRows]: any = await currentPool.query('SELECT enquiry_id, entry_type, entry_position, data_json FROM enquiry_entries');
+    const targetEntries = new Map((Array.isArray(entryRows) ? entryRows : []).map((row: any) => [`${String(row.enquiry_id)}\u0000${String(row.entry_type)}\u0000${Number(row.entry_position)}`, row]));
+    if (sourceEntryKeys.size !== targetEntries.size || Array.from(sourceEntryKeys).some(key => !targetEntries.has(key))) return false;
+    let enquiryEntriesMatch = true;
+    for (const enquiry of Array.isArray(snapshot?.enquiries) ? snapshot.enquiries : []) {
+      const enquiryId = String(enquiry?.id || '').trim();
+      if (!enquiryId) continue;
+      for (const [entryType, entries] of [['INQUIRY', enquiry.inquiryItems], ['CONVERTED_ORDER', enquiry.convertedOrderItems]] as const) {
+        if (!Array.isArray(entries)) continue;
+        entries.forEach((entry: any, position: number) => {
+          const key = `${enquiryId}\u0000${entryType}\u0000${position}`;
+          let target: any;
+          try { target = JSON.parse(String(targetEntries.get(key)?.data_json || 'null')); } catch { target = null; }
+          if (!target || relationalRecordFingerprint(target) !== relationalRecordFingerprint(entry)) enquiryEntriesMatch = false;
+        });
+      }
+    }
+    if (!enquiryEntriesMatch) return false;
+  }
+
+  if (!onlyCollection || onlyCollection === 'settings') {
+    const sourceSettings = snapshot?.settings && typeof snapshot.settings === 'object' ? snapshot.settings : {};
+    const [settingRows]: any = await currentPool.query('SELECT setting_key, setting_value FROM settings');
+    const targetSettings = new Map((Array.isArray(settingRows) ? settingRows : []).map((row: any) => [String(row.setting_key || ''), String(row.setting_value ?? '')]));
+    const sourceKeys = Object.keys(sourceSettings);
+    if (sourceKeys.length !== targetSettings.size) return false;
+    for (const key of sourceKeys) {
+      const expected = typeof sourceSettings[key] === 'string' ? sourceSettings[key] : JSON.stringify(sourceSettings[key]);
+      if (!targetSettings.has(key) || targetSettings.get(key) !== expected) return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Keep Orders backfill incremental against the Orders rows loaded from SQL.
+ * A forced full sync would re-upsert each SQL-derived row and can trip the
+ * optimistic version guard when orders.version differs from data_json.version.
+ */
+export function getSnapshotDomainBackfillForceFull(domain: string, hasRelationalBaseline: boolean): boolean {
+  if (domain === 'orders' && !hasRelationalBaseline) {
+    throw new Error('Orders snapshot backfill requires a relational baseline.');
+  }
+  return domain !== 'orders';
+}
+
+/**
+ * Idempotently backfill every mapped top-level domain table from the canonical
+ * snapshot. Checkpoints complete only after ID and JSON-content parity passes;
+ * retries safely replay upserts if the process stops mid-run.
+ */
+async function startSnapshotDomainBackfill(snapshot: any, currentPool: mysql.Pool): Promise<void> {
+  if (snapshotDomainBackfillReady || snapshotDomainBackfillRunning) return;
+  snapshotDomainBackfillRunning = true;
+  void (async () => {
+    let backfillConnection: mysql.PoolConnection | null = null;
+    let backfillLockAcquired = false;
+    try {
+      // Hostinger may start more than one Node worker for the same deployment.
+      // Serialize the cross-domain backfill across workers, then re-check parity
+      // because another worker may have completed it while this one was waiting.
+      backfillConnection = await currentPool.getConnection();
+      const [lockRows]: any = await backfillConnection.execute(
+        'SELECT GET_LOCK(?, ?) AS acquired',
+        ['hoc_snapshot_domain_backfill_v1', 60]
+      );
+      backfillLockAcquired = Number(lockRows?.[0]?.acquired) === 1;
+      if (!backfillLockAcquired) {
+        console.warn('[Hostinger MySQL] Snapshot-to-domain backfill lock was not acquired; canonical snapshot retained for a later startup.');
+        return;
+      }
+      if (await hasSnapshotDomainParity(snapshot, currentPool)) {
+        snapshotDomainBackfillReady = true;
+        return;
+      }
+      await currentPool.execute(
+        `INSERT INTO hoc_migration_checkpoints (migration_key, checkpoint_value, status, processed_count)
+         VALUES (?, 'start', 'running', 0)
+         ON DUPLICATE KEY UPDATE checkpoint_value = 'start', status = 'running', processed_count = 0`,
+        [SNAPSHOT_DOMAIN_BACKFILL_KEY]
+      );
+      const tombstones = await Promise.all([
+        getDeletedRecordIds('product'), getDeletedRecordIds('enquiry'), getDeletedRecordIds('customer'),
+        getDeletedRecordIds('member'), getDeletedRecordIds('sales_rep'), getDeletedRecordIds('order')
+      ]);
+      const cleanupSets = [
+        ['products', 'id', tombstones[0]],
+        ['enquiries', 'id', tombstones[1]],
+        ['customers', 'id', tombstones[2]],
+        ['members', 'id', tombstones[3]],
+        ['sales_reps', 'id', tombstones[4]],
+        ['orders', 'id', tombstones[5]]
+      ] as const;
+      for (const [table, column, deletedIds] of cleanupSets) {
+        const ids = Array.from(deletedIds);
+        for (let offset = 0; offset < ids.length; offset += 200) {
+          const batch = ids.slice(offset, offset + 200);
+          await currentPool.execute(`DELETE FROM ${table} WHERE ${column} IN (${batch.map(() => '?').join(', ')})`, batch);
+          if (table === 'orders') await currentPool.execute(`DELETE FROM order_items WHERE order_id IN (${batch.map(() => '?').join(', ')})`, batch);
+          if (table === 'enquiries') await currentPool.execute(`DELETE FROM enquiry_entries WHERE enquiry_id IN (${batch.map(() => '?').join(', ')})`, batch);
+        }
+      }
+      const domains = [...getSnapshotDomainBackfillCollections(isOrdersSqlCutoverRequested()), 'settings'];
+      for (const domain of domains) {
+        const domainKey = `${SNAPSHOT_DOMAIN_BACKFILL_KEY}_${domain}`;
+        const [domainRows]: any = await currentPool.execute(
+          'SELECT status FROM hoc_migration_checkpoints WHERE migration_key = ? LIMIT 1',
+          [domainKey]
+        );
+        const domainComplete = String(domainRows?.[0]?.status || '') === 'complete';
+        if (domainComplete && await hasSnapshotDomainParity(snapshot, currentPool, domain)) {
+          continue;
+        }
+        await currentPool.execute(
+          `INSERT INTO hoc_migration_checkpoints (migration_key, checkpoint_value, status, processed_count)
+           VALUES (?, 'start', 'running', 0)
+           ON DUPLICATE KEY UPDATE checkpoint_value = 'start', status = 'running', processed_count = 0`,
+          [domainKey]
+        );
+        const forceFull = getSnapshotDomainBackfillForceFull(domain, lastRelationalSnapshotSignatures?.has(domain) === true);
+        const synced = await runRelationalSync(snapshot, currentPool, forceFull, domain);
+        if (!synced || !(await hasSnapshotDomainParity(snapshot, currentPool, domain))) {
+          throw new Error(`Snapshot-to-domain ID parity failed for ${domain}.`);
+        }
+        const processed = domain === 'settings'
+          ? Object.keys(snapshot?.settings && typeof snapshot.settings === 'object' ? snapshot.settings : {}).length
+          : (Array.isArray(snapshot?.[domain]) ? snapshot[domain].length : 0);
+        await currentPool.execute(
+          `INSERT INTO hoc_migration_checkpoints (migration_key, checkpoint_value, status, processed_count)
+           VALUES (?, 'complete', 'complete', ?)
+           ON DUPLICATE KEY UPDATE checkpoint_value = 'complete', status = 'complete', processed_count = VALUES(processed_count)`,
+          [domainKey, processed]
+        );
+        if (domain === 'orders') ordersSnapshotBackfillReady = (await runOrdersReconciliationPreflight(snapshot, currentPool)).status === 'IN_SYNC';
+      }
+      if (!(await hasSnapshotDomainParity(snapshot, currentPool))) {
+        throw new Error('Snapshot-to-domain ID parity did not pass. Snapshot cutover remains disabled.');
+      }
+      await currentPool.execute(
+        `INSERT INTO hoc_migration_checkpoints (migration_key, checkpoint_value, status, processed_count)
+         VALUES (?, 'complete', 'complete', ?)
+         ON DUPLICATE KEY UPDATE checkpoint_value = 'complete', status = 'complete', processed_count = VALUES(processed_count)`,
+        [SNAPSHOT_DOMAIN_BACKFILL_KEY, SNAPSHOT_DOMAIN_PARITY_TABLES.reduce((sum, [key]) => sum + (snapshot?.[key]?.length || 0), 0)]
+      );
+      snapshotDomainBackfillReady = true;
+      ordersSnapshotBackfillReady = (await runOrdersReconciliationPreflight(snapshot, currentPool)).status === 'IN_SYNC';
+      lastRelationalSnapshotSignatures = buildRelationalSnapshotSignatures(snapshot);
+      console.info('[Hostinger MySQL] Snapshot-to-domain backfill completed with exact ID parity.');
+    } catch (error) {
+      console.error('[Hostinger MySQL] Snapshot-to-domain backfill paused; canonical snapshot retained:', error);
+      try {
+        await currentPool.execute(
+          `INSERT INTO hoc_migration_checkpoints (migration_key, checkpoint_value, status, processed_count)
+           VALUES (?, 'start', 'pending', 0)
+           ON DUPLICATE KEY UPDATE checkpoint_value = 'start', status = 'pending'`,
+          [SNAPSHOT_DOMAIN_BACKFILL_KEY]
+        );
+      } catch (checkpointError) {
+        console.error('[Hostinger MySQL] Could not persist the snapshot-domain retry checkpoint:', checkpointError);
+      }
+    } finally {
+      if (backfillConnection) {
+        try {
+          if (backfillLockAcquired) {
+            await backfillConnection.execute('SELECT RELEASE_LOCK(?)', ['hoc_snapshot_domain_backfill_v1']);
+          }
+        } catch (releaseError: any) {
+          console.warn('[Hostinger MySQL] Could not release snapshot-to-domain backfill lock:', releaseError?.message || releaseError);
+        } finally {
+          backfillConnection.release();
+        }
+      }
+      snapshotDomainBackfillRunning = false;
+    }
+  })();
+}
+
+export function isSnapshotDomainCutoverEnabled(): boolean {
+  // Cutover defaults on only after exact ID parity succeeds. Set to 0 to keep
+  // the legacy full snapshot as a rollback mode without changing the schema.
+  return process.env.HOC_DOMAIN_SNAPSHOT_CUTOVER !== '0' && snapshotDomainBackfillReady;
+}
+
+/** Orders has its own fail-closed cutover gate; other domains never consult it. */
+export function isOrdersSqlCutoverRequested(): boolean {
+  const value = process.env.HOC_SQL_CUTOVER_ORDERS;
+  return value === '1' || value === 'true';
+}
+
+export function resolveOrdersSqlOperationalGate(input: {
+  requested: boolean;
+  schemaReady: boolean;
+  snapshotParityReady: boolean;
+  writePathCoverageReady: boolean;
+}): boolean {
+  // Snapshot parity is diagnostic/reconciliation state. Each order read is
+  // served from SQL and every write uses the row-level version guard, so a
+  // missing historical row must not take the entire Orders domain offline.
+  return input.requested && input.schemaReady && input.writePathCoverageReady;
+}
+
+export function isOrdersSqlCutoverEnabled(): boolean {
+  return resolveOrdersSqlOperationalGate({
+    requested: isOrdersSqlCutoverRequested(),
+    schemaReady: ordersSqlSchemaReady,
+    snapshotParityReady: ordersSnapshotBackfillReady,
+    writePathCoverageReady: ORDERS_SQL_WRITE_PATHS_READY
+  });
+}
+
+export function shouldCheckOrdersSnapshotParity(onlyCollection: string | undefined, cutoverRequested: boolean): boolean {
+  return onlyCollection === 'orders' || !cutoverRequested;
+}
+
+export function getSnapshotDomainBackfillCollections(cutoverRequested: boolean): string[] {
+  return SNAPSHOT_DOMAIN_PARITY_TABLES
+    .map(([collection]) => collection)
+    .filter(collection => collection !== 'orders' || !cutoverRequested);
+}
+
+export type ConversionGateState = 'legacy' | 'sql_atomic' | 'fail_closed_503';
+
+/** CRM uses an independent, default-off cutover switch. */
+export function isCrmSqlCutoverEnabled(): boolean {
+  return process.env.HOC_SQL_CUTOVER_CRM === 'true';
+}
+
+/** Resolves conversion persistence from the effective, fail-closed domain gates. */
+export function evaluateConversionGateState(): ConversionGateState {
+  const crmEnabled = isCrmSqlCutoverEnabled();
+  const ordersEnabled = isOrdersSqlCutoverRequested();
+  if (!crmEnabled && !ordersEnabled) return 'legacy';
+  if (crmEnabled && ordersEnabled) return 'sql_atomic';
+  return 'fail_closed_503';
+}
+
+
+/** Catalog SQL cutover switches are independent and disabled unless explicitly set to "true". */
+export function isProductsSqlCutoverEnabled(): boolean {
+  return process.env.HOC_SQL_CUTOVER_PRODUCTS === 'true';
+}
+
+export function isCategoriesSqlCutoverEnabled(): boolean {
+  return process.env.HOC_SQL_CUTOVER_CATEGORIES === 'true';
+}
+
+export class CatalogWriteConflictError extends Error {
+  readonly code = 'CATALOG_WRITE_CONFLICT';
+  constructor(message: string) {
+    super(message);
+    this.name = 'CatalogWriteConflictError';
+  }
+}
+
+async function withCatalogTransaction<T>(
+  operation: (connection: mysql.PoolConnection) => Promise<T>
+): Promise<T> {
+  const currentPool = await initMySQLPool();
+  if (!currentPool) throw new Error('MySQL is unavailable for catalog persistence.');
+  const connection = await currentPool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const result = await operation(connection);
+    await connection.commit();
+    return result;
+  } catch (error) {
+    try { await connection.rollback(); } catch {}
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
+function parseCatalogRow(row: any): any {
+  if (!row) return null;
+  const parsed = typeof row.data_json === 'string' ? JSON.parse(row.data_json) : row.data_json;
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Catalog SQL row contains invalid data_json.');
+  }
+  return parsed;
+}
+
+function productSqlValues(product: any): any[] {
+  return [
+    String(product.id),
+    product.modelNumber || '',
+    product.name || '',
+    product.categoryId || '',
+    product.categoryName || '',
+    product.wattage || '',
+    Number(product.price || product.mrpPrice || 0),
+    product.status || 'active',
+    product.mainImage || '',
+    JSON.stringify(product)
+  ];
+}
+
+async function writeCatalogProduct(connection: mysql.PoolConnection, product: any, expectedUpdatedAt?: string): Promise<void> {
+  const [rows]: any = await connection.execute(
+    'SELECT data_json FROM products WHERE id = ? FOR UPDATE',
+    [String(product.id)]
+  );
+  const existing = rows.length ? parseCatalogRow(rows[0]) : null;
+  if (rows.length && !expectedUpdatedAt) throw new CatalogWriteConflictError('Product update requires its loaded updatedAt version.');
+  if (expectedUpdatedAt && (!existing || String(existing.updatedAt || '') !== String(expectedUpdatedAt))) {
+    throw new CatalogWriteConflictError('Product changed since it was loaded. Refresh and retry.');
+  }
+  const [tombstones]: any = await connection.execute('SELECT entity_type FROM deleted_records WHERE id = ? FOR UPDATE', [String(product.id)]);
+  if (tombstones.length && String(tombstones[0].entity_type) !== 'product') throw new Error('Catalog tombstone ID conflicts with another entity.');
+  await connection.execute(
+    'INSERT INTO products (id, model_number, name, category_id, category_name, wattage, price, status, main_image, data_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE model_number=VALUES(model_number), name=VALUES(name), category_id=VALUES(category_id), category_name=VALUES(category_name), wattage=VALUES(wattage), price=VALUES(price), status=VALUES(status), main_image=VALUES(main_image), data_json=VALUES(data_json)',
+    productSqlValues(product)
+  );
+  await connection.execute(
+    "DELETE FROM deleted_records WHERE id = ? AND entity_type = 'product'",
+    [String(product.id)]
+  );
+}
+
+export async function loadProductsFromMySQL(): Promise<any[]> {
+  const currentPool = await initMySQLPool();
+  if (!currentPool) throw new Error('MySQL is unavailable for catalog reads.');
+  const [rows]: any = await currentPool.execute('SELECT id, data_json FROM products ORDER BY id ASC');
+  return rows.map(parseCatalogRow);
+}
+
+export async function saveProductToMySQL(product: any, expectedUpdatedAt?: string): Promise<void> {
+  await withCatalogTransaction(connection => writeCatalogProduct(connection, product, expectedUpdatedAt));
+}
+
+export async function saveProductsToMySQL(products: any[], expectedUpdatedAts: Record<string, string> = {}): Promise<void> {
+  await withCatalogTransaction(async connection => {
+    for (const product of products) {
+      await writeCatalogProduct(connection, product, expectedUpdatedAts[String(product.id)]);
+    }
+  });
+}
+
+export async function duplicateCatalogProductToMySQL(sourceId: string, expectedSourceUpdatedAt: string, duplicated: any): Promise<void> {
+  await withCatalogTransaction(async connection => {
+    const [rows]: any = await connection.execute('SELECT data_json FROM products WHERE id = ? FOR UPDATE', [String(sourceId)]);
+    if (!rows.length || String(parseCatalogRow(rows[0]).updatedAt || '') !== String(expectedSourceUpdatedAt || '')) {
+      throw new CatalogWriteConflictError('Source product changed since it was loaded. Refresh and retry.');
+    }
+    await writeCatalogProduct(connection, duplicated);
+  });
+}
+
+export async function deleteCatalogProductFromMySQL(id: string, expectedUpdatedAt?: string): Promise<void> {
+  await withCatalogTransaction(async connection => {
+    const cleanId = String(id).trim();
+    const [existing]: any = await connection.execute('SELECT data_json FROM products WHERE id = ? FOR UPDATE', [cleanId]);
+    if (!existing.length) throw new Error('Product not found.');
+    const currentProduct = parseCatalogRow(existing[0]);
+    if (!expectedUpdatedAt || String(currentProduct.updatedAt || '') !== String(expectedUpdatedAt)) throw new CatalogWriteConflictError('Product changed since it was loaded. Refresh and retry.');
+    const [tombstones]: any = await connection.execute('SELECT entity_type FROM deleted_records WHERE id = ? FOR UPDATE', [cleanId]);
+    if (tombstones.length && String(tombstones[0].entity_type) !== 'product') {
+      throw new Error('Catalog tombstone ID conflicts with another entity.');
+    }
+    await connection.execute('DELETE FROM products WHERE id = ?', [cleanId]);
+    await connection.execute(
+      "INSERT INTO deleted_records (id, entity_type, deleted_by) VALUES (?, 'product', 'admin') ON DUPLICATE KEY UPDATE entity_type='product', deleted_at=CURRENT_TIMESTAMP",
+      [cleanId]
+    );
+  });
+}
+
+function categorySqlValues(category: any): any[] {
+  const { sqlUpdatedAt, ...payload } = category || {};
+  return [
+    String(payload.id),
+    payload.name || '',
+    payload.slug || '',
+    payload.description || '',
+    JSON.stringify(payload)
+  ];
+}
+
+export async function loadCategoriesFromMySQL(): Promise<any[]> {
+  const currentPool = await initMySQLPool();
+  if (!currentPool) throw new Error('MySQL is unavailable for catalog reads.');
+  const [rows]: any = await currentPool.execute('SELECT id, data_json, updated_at FROM categories ORDER BY id ASC');
+  return rows.map((row: any) => ({ ...parseCatalogRow(row), sqlUpdatedAt: row.updated_at instanceof Date ? row.updated_at.toISOString() : String(row.updated_at || '') }));
+}
+
+export async function saveCategoryToMySQL(category: any, expectedSqlUpdatedAt?: string, createOnly = false): Promise<any> {
+  return withCatalogTransaction(async connection => {
+    const [rows]: any = await connection.execute('SELECT data_json, updated_at FROM categories WHERE id = ? FOR UPDATE', [String(category.id)]);
+    if (createOnly && rows.length) throw new CatalogWriteConflictError('Category ID already exists.');
+    if (rows.length && !expectedSqlUpdatedAt) throw new CatalogWriteConflictError('Category update requires its loaded SQL version.');
+    if (expectedSqlUpdatedAt && (!rows.length || new Date(rows[0].updated_at).toISOString() !== new Date(expectedSqlUpdatedAt).toISOString())) {
+      throw new CatalogWriteConflictError('Category changed since it was loaded. Refresh and retry.');
+    }
+    const [tombstones]: any = await connection.execute('SELECT entity_type FROM deleted_records WHERE id = ? FOR UPDATE', [String(category.id)]);
+    if (tombstones.length && String(tombstones[0].entity_type) !== 'category') throw new Error('Catalog tombstone ID conflicts with another entity.');
+    await connection.execute(
+      'INSERT INTO categories (id, name, slug, description, data_json) VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE name=VALUES(name), slug=VALUES(slug), description=VALUES(description), data_json=VALUES(data_json)',
+      categorySqlValues(category)
+    );
+    await connection.execute("DELETE FROM deleted_records WHERE id = ? AND entity_type = 'category'", [String(category.id)]);
+    const [updated]: any = await connection.execute('SELECT updated_at FROM categories WHERE id = ?', [String(category.id)]);
+    return updated[0]?.updated_at instanceof Date ? updated[0].updated_at.toISOString() : String(updated[0]?.updated_at || '');
+  });
+}
+
+export async function deleteCatalogCategoryFromMySQL(id: string, expectedSqlUpdatedAt?: string): Promise<void> {
+  await withCatalogTransaction(async connection => {
+    const cleanId = String(id).trim();
+    const [rows]: any = await connection.execute('SELECT updated_at FROM categories WHERE id = ? FOR UPDATE', [cleanId]);
+    if (!rows.length) throw new Error('Category not found.');
+    if (!expectedSqlUpdatedAt || new Date(rows[0].updated_at).toISOString() !== new Date(expectedSqlUpdatedAt).toISOString()) {
+      throw new CatalogWriteConflictError('Category changed since it was loaded. Refresh and retry.');
+    }
+    const [tombstones]: any = await connection.execute('SELECT entity_type FROM deleted_records WHERE id = ? FOR UPDATE', [cleanId]);
+    if (tombstones.length && String(tombstones[0].entity_type) !== 'category') {
+      throw new Error('Catalog tombstone ID conflicts with another entity.');
+    }
+    await connection.execute('DELETE FROM categories WHERE id = ?', [cleanId]);
+    await connection.execute(
+      "INSERT INTO deleted_records (id, entity_type, deleted_by) VALUES (?, 'category', 'admin') ON DUPLICATE KEY UPDATE entity_type='category', deleted_at=CURRENT_TIMESTAMP",
+      [cleanId]
+    );
+  });
+}
+
+/** Runs a short CRM transaction using the shared MySQL pool. */
+export async function withCrmTransaction<T>(
+  operation: (connection: mysql.PoolConnection) => Promise<T>
+): Promise<T> {
+  const currentPool = await initMySQLPool();
+  if (!currentPool) throw new Error('MySQL is unavailable for CRM persistence.');
+  const connection = await currentPool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const result = await operation(connection);
+    await connection.commit();
+    return result;
+  } catch (error) {
+    try { await connection.rollback(); } catch {}
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
+export async function refreshOrdersSqlCutoverReadiness(
+  snapshot: any,
+  connectionOverride?: OrdersSqlSchemaConnection
+): Promise<{ runtimeReadiness: ReturnType<typeof getOrdersSqlCutoverReadiness>; preflight: OrdersReconciliationPreflight }> {
+  const currentPool = connectionOverride || pool;
+  ordersSqlSchemaReady = false;
+  ordersSnapshotBackfillReady = false;
+  if (!currentPool) {
+    const preflight = await runOrdersReconciliationPreflight(snapshot, undefined);
+    return { runtimeReadiness: getOrdersSqlCutoverReadiness(), preflight };
+  }
+
+  const preflight = await runOrdersReconciliationPreflight(snapshot, currentPool);
+  const [idempotencyRows]: any = await currentPool.execute(
+    "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'order_write_idempotency' LIMIT 1"
+  );
+  ordersSqlSchemaReady = preflight.schema.versionColumnPresent &&
+    preflight.schema.orderItemTombstonesPresent &&
+    Array.isArray(idempotencyRows) && idempotencyRows.length > 0;
+  ordersSnapshotBackfillReady = preflight.status === 'IN_SYNC';
+  return { runtimeReadiness: getOrdersSqlCutoverReadiness(), preflight };
+}
+
+export function getOrdersSqlCutoverReadiness() {
+  return {
+    requested: isOrdersSqlCutoverRequested(),
+    enabled: isOrdersSqlCutoverEnabled(),
+    schemaReady: ordersSqlSchemaReady,
+    snapshotParityReady: ordersSnapshotBackfillReady,
+    writePathCoverageReady: ORDERS_SQL_WRITE_PATHS_READY
+  };
+}
+
+export type OrderWriteIdempotencyClaim =
+  | { kind: 'claimed' }
+  | { kind: 'replay'; status: number; response: any }
+  | { kind: 'in_flight' }
+  | { kind: 'key_conflict' };
+
+/** Returns null while the startup-gated SQL idempotency table is unavailable. */
+export async function claimOrderWriteIdempotency(
+  requestKey: string,
+  operationScope: string,
+  requestHash: string,
+  transactionOptions: { connection?: mysql.PoolConnection } = {}
+): Promise<OrderWriteIdempotencyClaim | null> {
+  if (!pool || !ordersSqlSchemaReady) return null;
+
+  const ownsConnection = !transactionOptions.connection;
+  const connection = transactionOptions.connection || await pool.getConnection();
+  let transactionOpen = false;
+  try {
+    if (ownsConnection) {
+      await connection.beginTransaction();
+      transactionOpen = true;
+    }
+    if (Date.now() - lastOrderIdempotencyCleanupAt >= 60 * 60 * 1000) {
+      await connection.execute(
+        "DELETE FROM order_write_idempotency WHERE created_at < DATE_SUB(NOW(), INTERVAL 24 HOUR) LIMIT 5000"
+      );
+      lastOrderIdempotencyCleanupAt = Date.now();
+    }
+    await connection.execute(
+      "DELETE FROM order_write_idempotency WHERE request_key = ? AND operation_scope = ? AND created_at < DATE_SUB(NOW(), INTERVAL 24 HOUR)",
+      [requestKey, operationScope]
+    );
+    const [insertResult]: any = await connection.execute(
+      'INSERT IGNORE INTO order_write_idempotency (request_key, operation_scope, request_hash, response_status, response_json, created_at, updated_at) VALUES (?, ?, ?, NULL, NULL, NOW(), NOW())',
+      [requestKey, operationScope, requestHash]
+    );
+    const [rows]: any = await connection.execute(
+      'SELECT request_hash, response_status, response_json FROM order_write_idempotency WHERE request_key = ? AND operation_scope = ? FOR UPDATE',
+      [requestKey, operationScope]
+    );
+    const row = Array.isArray(rows) ? rows[0] : null;
+    if (!row) throw new Error('Order idempotency claim was not readable after insert.');
+    let result: OrderWriteIdempotencyClaim;
+    if (String(row.request_hash) !== requestHash) {
+      result = { kind: 'key_conflict' };
+    } else if (Number(insertResult?.affectedRows) === 1) {
+      result = { kind: 'claimed' };
+    } else if (row.response_json !== null && row.response_json !== undefined) {
+      let response: any;
+      try { response = JSON.parse(String(row.response_json)); } catch { response = null; }
+      result = response === null
+        ? { kind: 'in_flight' }
+        : { kind: 'replay', status: Number(row.response_status) || 200, response };
+    } else {
+      result = { kind: 'in_flight' };
+    }
+    if (ownsConnection) {
+      await connection.commit();
+      transactionOpen = false;
+    }
+    return result;
+  } catch (error) {
+    if (ownsConnection && transactionOpen) {
+      try { await connection.rollback(); } catch {}
+    }
+    throw error;
+  } finally {
+    if (ownsConnection) connection.release();
+  }
+}
+
+export async function completeOrderWriteIdempotency(
+  requestKey: string,
+  operationScope: string,
+  requestHash: string,
+  responseStatus: number,
+  response: any,
+  transactionOptions: { connection?: mysql.PoolConnection } = {}
+): Promise<void> {
+  if (!pool || !ordersSqlSchemaReady) throw new Error('Order SQL idempotency storage is not ready.');
+  const serialized = JSON.stringify(response);
+  if (serialized === undefined) throw new Error('Order idempotency response could not be serialized.');
+  const executor = transactionOptions.connection || pool;
+  const [result]: any = await executor.execute(
+    'UPDATE order_write_idempotency SET response_status = ?, response_json = ?, updated_at = NOW() WHERE request_key = ? AND operation_scope = ? AND request_hash = ?',
+    [responseStatus, serialized, requestKey, operationScope, requestHash]
+  );
+  if (!Number(result?.affectedRows)) {
+    const [rows]: any = await executor.execute(
+      'SELECT response_json FROM order_write_idempotency WHERE request_key = ? AND operation_scope = ? AND request_hash = ? LIMIT 1',
+      [requestKey, operationScope, requestHash]
+    );
+    if (!Array.isArray(rows) || !rows.length || rows[0].response_json === null) {
+      throw new Error('Order idempotency response could not be durably recorded.');
+    }
+  }
+}
+
+
+export function isSnapshotDomainBackfillReady(): boolean {
+  return snapshotDomainBackfillReady;
+}
+
+export function isSnapshotDomainCutoverActive(): boolean {
+  return isSnapshotDomainCutoverEnabled();
+}
+
+export async function loadCrmActivitiesForUser(
+  collection: 'crmCalls' | 'crmVisits',
+  userId: string
+): Promise<any[] | null> {
+  return loadScopedCrmRecords(collection, [userId]);
+}
+
+export async function loadScopedCrmRecords(
+  collection: 'crmCalls' | 'crmVisits' | 'crmContacts' | 'crmProspects' | 'crmOpportunities' | 'crmFollowUps' | 'crmTargets',
+  ownerIds: string[]
+): Promise<any[] | null> {
+  const normalizedIds = Array.from(new Set(ownerIds.map(id => String(id || '').trim()).filter(Boolean)));
+  if (!isSnapshotDomainCutoverEnabled() || normalizedIds.length === 0) return null;
+  const currentPool = await initMySQLPool();
+  if (!currentPool) return null;
+  const tableByCollection = {
+    crmCalls: 'crm_calls', crmVisits: 'crm_visits', crmContacts: 'crm_contacts', crmProspects: 'crm_prospects',
+    crmOpportunities: 'crm_opportunities', crmFollowUps: 'crm_followups', crmTargets: 'crm_targets'
+  } as const;
+  const table = tableByCollection[collection];
+  try {
+    const [rows]: any = await currentPool.execute(
+      `SELECT data_json FROM ${table} WHERE user_id IN (${normalizedIds.map(() => '?').join(', ')}) ORDER BY created_at DESC, id DESC`,
+      normalizedIds
+    );
+    return (Array.isArray(rows) ? rows : []).flatMap((row: any) => {
+      try {
+        const record = JSON.parse(String(row.data_json || 'null'));
+        return record && typeof record === 'object' ? [record] : [];
+      } catch {
+        return [];
+      }
+    });
+  } catch (error) {
+    console.error(`[Hostinger MySQL] Scoped ${collection} read failed; using the in-memory fallback:`, error);
+    return null;
+  }
+}
+
+export async function loadNotificationsForUser(userId: string, role: string): Promise<any[] | null> {
+  const normalizedUserId = String(userId || '').trim();
+  const normalizedRole = String(role || '').trim().toUpperCase();
+  if (!isSnapshotDomainCutoverEnabled() || !normalizedUserId || !normalizedRole) return null;
+  try {
+    const currentPool = await initMySQLPool();
+    if (!currentPool) return null;
+    const [rows]: any = await currentPool.execute(
+      `SELECT data_json FROM notifications
+        WHERE (recipient_id = '' OR recipient_id = ?)
+          AND (recipient_role = 'ALL' OR recipient_role = ?)
+          AND ${retentionCreatedAtSql} >= UTC_TIMESTAMP() - INTERVAL 72 HOUR
+        ORDER BY created_at DESC, id DESC`,
+      [normalizedUserId, normalizedRole]
+    );
+    return (Array.isArray(rows) ? rows : []).flatMap((row: any) => {
+      try {
+        const record = JSON.parse(String(row.data_json || 'null'));
+        return record && typeof record === 'object' ? [record] : [];
+      } catch {
+        return [];
+      }
+    });
+  } catch (error) {
+    console.error('[Hostinger MySQL] Scoped notification read failed; using the in-memory fallback:', error);
+    return null;
+  }
+}
+
+export interface NotificationPageCursor {
+  createdAt: string | null;
+  id: string;
+}
+
+const RETENTION_WINDOW_MS = 72 * 60 * 60 * 1000;
+
+function retentionRecordTime(record: any): number | null {
+  const raw = record?.createdAt ?? record?.created_at ?? record?.timestamp ?? record?.date;
+  if (raw == null || raw === '') return null;
+  const parsed = typeof raw === 'number' ? raw : Date.parse(String(raw));
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function isExpiredRetentionRecord(record: any): boolean {
+  const createdAt = retentionRecordTime(record);
+  return createdAt != null && createdAt < Date.now() - RETENTION_WINDOW_MS;
+}
+
+function notificationCursorDate(value: unknown): string | null {
+  if (value == null || value === '') return null;
+  const date = value instanceof Date ? value : new Date(String(value).replace(' ', 'T') + (String(value).includes('Z') ? '' : 'Z'));
+  return Number.isFinite(date.getTime()) ? date.toISOString().slice(0, 19).replace('T', ' ') : null;
+}
+
+const retentionCreatedAtSql = `COALESCE(created_at, CASE WHEN JSON_VALID(data_json) THEN STR_TO_DATE(REPLACE(LEFT(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.createdAt')), JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.timestamp')), JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.date'))), 19), 'T', ' '), '%Y-%m-%d %H:%i:%s') ELSE NULL END)`;
+
+export async function loadNotificationPageForUser(
+  userId: string,
+  role: string,
+  limit = 100,
+  cursor?: NotificationPageCursor | null,
+  offset = 0,
+  excludedIds: string[] = []
+): Promise<{ records: any[]; unreadCount: number; hasMore: boolean; nextCursor: NotificationPageCursor | null } | null> {
+  const normalizedUserId = String(userId || '').trim();
+  const normalizedRole = String(role || '').trim().toUpperCase();
+  if (!isSnapshotDomainCutoverEnabled() || !normalizedUserId || !normalizedRole) return null;
+  try {
+    const currentPool = await initMySQLPool();
+    if (!currentPool) return null;
+    const pageSize = Math.max(1, Math.min(100, Math.floor(Number(limit) || 100)));
+    const excluded = Array.from(new Set((excludedIds || []).map(id => String(id || '').trim()).filter(Boolean)));
+    const excludedSql = excluded.length ? ` AND id NOT IN (${excluded.map(() => '?').join(', ')})` : '';
+    const [countRows]: any = await currentPool.execute(
+      `SELECT COALESCE(SUM(CASE
+          WHEN JSON_TYPE(JSON_EXTRACT(data_json, '$.readBy')) = 'ARRAY'
+            THEN CASE WHEN JSON_CONTAINS(data_json, JSON_QUOTE(?), '$.readBy') = 1 THEN 0 ELSE 1 END
+          WHEN LOWER(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.read')), 'false')) IN ('true', '1') THEN 0
+          ELSE 1
+        END), 0) AS unread_count
+       FROM notifications
+       WHERE (recipient_id = '' OR recipient_id = ?)
+         AND (recipient_role = 'ALL' OR recipient_role = ?)
+         AND ${retentionCreatedAtSql} >= UTC_TIMESTAMP() - INTERVAL 72 HOUR${excludedSql}`, 
+      [normalizedUserId, normalizedUserId, normalizedRole, ...excluded]
+    );
+    let cursorSql = '';
+    const values: any[] = [normalizedUserId, normalizedRole, ...excluded];
+    if (cursor) {
+      const createdAt = notificationCursorDate(cursor.createdAt);
+      if (!createdAt) {
+        cursorSql = ` AND ${retentionCreatedAtSql} IS NULL AND id < ?`;
+        values.push(String(cursor.id));
+      } else {
+        cursorSql = ` AND (${retentionCreatedAtSql} < ? OR (${retentionCreatedAtSql} = ? AND id < ?))`;
         values.push(createdAt, createdAt, String(cursor.id));
       }
     }
