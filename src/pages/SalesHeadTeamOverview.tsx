@@ -551,7 +551,7 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
                               <span className="font-mono font-bold text-slate-900">
                                 {it.quantity} {it.unit || 'Pcs'}
                               </span>
-                              {it.quotedPrice ? (
+                              {it.quotedPrice !== undefined && it.quotedPrice !== null && String(it.quotedPrice).trim() !== '' ? (
                                 <span className="rounded-md border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-indigo-800">
                                   Price: ₹{it.quotedPrice}
                                 </span>
@@ -603,7 +603,7 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
                               <span className="font-mono font-bold text-slate-900">
                                 {it.quantity} {it.unit || 'Pcs'}
                               </span>
-                              {it.quotedPrice ? (
+                              {it.quotedPrice !== undefined && it.quotedPrice !== null && String(it.quotedPrice).trim() !== '' ? (
                                 <span className="rounded-md border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-indigo-800">
                                   Price: ₹{it.quotedPrice}
                                 </span>

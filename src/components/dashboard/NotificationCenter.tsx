@@ -708,9 +708,7 @@ export const NotificationCenter: React.FC = () => {
   // Review polling is intentionally silent; only durable recipient alerts block work.
   const blockingPending = pendingAlert;
   const pendingColor = pendingAlert?.eventType === 'ORDER_MODIFIED' ? (pendingAlert.colorVariant || 'admin-edit') : pendingAlert?.eventType === 'ORDER_CANCELLATION_REQUESTED' ? 'cancel-request' : pendingAlert?.eventType === 'ORDER_CANCELLED' ? 'cancellation' : (pending?.colorVariant || 'cancellation');
-  const blockingCardClassName = blockingPending?.eventType === 'ORDER_MODIFIED'
-    ? `w-full max-w-5xl p-0 sm:p-1 shadow-none ${pendingColor === 'admin-edit' ? 'text-emerald-950' : 'text-sky-950'}`
-    : `w-full max-w-3xl rounded-2xl border-4 p-5 shadow-2xl sm:p-8 ${pendingColor === 'admin-edit' ? 'border-emerald-700 bg-emerald-50 text-emerald-950' : pendingColor === 'rep-edit' ? 'border-sky-700 bg-sky-50 text-sky-950' : pendingColor === 'cancel-request' ? 'border-rose-600 bg-rose-50 text-rose-950' : 'border-white bg-rose-600 text-white'}`;
+  const blockingCardClassName = `flex max-h-[calc(100dvh-1.5rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border-2 p-4 shadow-2xl sm:max-h-[calc(100dvh-3rem)] sm:p-6 ${pendingColor === 'admin-edit' ? 'border-emerald-700 bg-emerald-50 text-emerald-950' : pendingColor === 'rep-edit' ? 'border-sky-700 bg-sky-50 text-sky-950' : pendingColor === 'cancel-request' ? 'border-rose-600 bg-rose-50 text-rose-950' : 'border-white bg-rose-600 text-white'}`;
   const unread = unreadCount;
 
   useEffect(() => {
@@ -724,9 +722,23 @@ export const NotificationCenter: React.FC = () => {
       appRoot.setAttribute('aria-hidden', 'true');
     }
     document.body.style.overflow = 'hidden';
+    const previousHistoryState = window.history.state;
+    const historySentinel = {
+      ...(previousHistoryState && typeof previousHistoryState === 'object' ? previousHistoryState : {}),
+      __hocBlockingAlert: String(blockingPending.eventId || blockingPending.id)
+    };
+    const restoreBlockingHistory = () => {
+      window.history.pushState(historySentinel, '', window.location.href);
+    };
+    window.history.pushState(historySentinel, '', window.location.href);
+    window.addEventListener('popstate', restoreBlockingHistory);
     const focusTimer = window.setTimeout(() => alertActionRef.current?.focus(), 0);
     return () => {
       window.clearTimeout(focusTimer);
+      window.removeEventListener('popstate', restoreBlockingHistory);
+      if (window.history.state?.__hocBlockingAlert === historySentinel.__hocBlockingAlert) {
+        window.history.replaceState(previousHistoryState, '', window.location.href);
+      }
       if (appRoot) {
         appRoot.inert = Boolean(previousInert);
         if (previousAriaHidden === null) appRoot.removeAttribute('aria-hidden');
@@ -1039,7 +1051,7 @@ export const NotificationCenter: React.FC = () => {
 
       {/* Fullscreen blocking alert for durable order events. Review polling stays silent. */}
       {blockingPending && typeof document !== 'undefined' && ReactDOM.createPortal(
-        <div ref={alertDialogRef} onKeyDown={handleBlockingDialogKeyDown} className={`fixed inset-0 z-[2147483647] flex items-center justify-center overscroll-contain p-3 sm:p-8 ${pendingColor === 'admin-edit' ? 'bg-emerald-100' : pendingColor === 'rep-edit' ? 'bg-sky-100' : pendingColor === 'cancel-request' ? 'bg-rose-100' : 'bg-rose-700'}`} role="alertdialog" aria-modal="true" aria-labelledby="required-order-alert-title" aria-describedby="required-order-alert-message">
+        <div ref={alertDialogRef} onKeyDown={handleBlockingDialogKeyDown} className="fixed inset-0 z-[2147483647] flex items-center justify-center overscroll-contain bg-slate-950/45 p-3 backdrop-blur-md sm:p-6" role="alertdialog" aria-modal="true" aria-labelledby="required-order-alert-title" aria-describedby="required-order-alert-message">
           <div className={blockingCardClassName}>
             <div className={`mb-3 inline-flex rounded-full border-2 px-4 py-1.5 text-sm font-black uppercase tracking-widest ${pendingColor === 'admin-edit' ? 'border-emerald-800 bg-emerald-200 text-emerald-950' : pendingColor === 'rep-edit' ? 'border-sky-800 bg-sky-200 text-sky-950' : pendingColor === 'cancel-request' ? 'border-rose-700 bg-rose-200 text-rose-950' : 'border-white bg-white text-rose-800'}`}>
               {pendingAlert?.eventType === 'ORDER_MODIFIED' ? 'Order Edit · Review Required' : pendingAlert?.eventType === 'ORDER_CANCELLATION_REQUESTED' ? 'Order Cancellation Request · Review Required' : 'Order Cancelled · Review Required'}
