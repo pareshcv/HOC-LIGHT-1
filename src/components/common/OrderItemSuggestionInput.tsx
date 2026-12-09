@@ -239,7 +239,10 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
   }, [totalOptions]);
 
   useLayoutEffect(() => {
-    if (!showList || !canShowAdd) setTaxMenuOpen(false);
+    if (!showList || !canShowAdd) {
+      setTaxMenuOpen(false);
+      setUnitMenuOpen(false);
+    }
   }, [showList, canShowAdd]);
 
   useLayoutEffect(() => {
