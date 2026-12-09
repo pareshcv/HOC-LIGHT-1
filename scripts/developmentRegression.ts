@@ -96,7 +96,7 @@ export const developmentTests = [
     assert.deepEqual(getOrderEditFallbackChanges(['Row 1 · Price: 95 → 99'], true), ['Row 1 · Price: 95 → 99']);
     assert.deepEqual(getOrderEditFallbackChanges(['Row 1 · Price: 95 → 99'], false), []);
   }},
-  { name: 'order edit blocking alert uses a responsive full-screen accessible Notification Center with one modal owner', run: () => {
+  { name: 'order edit blocking alert uses a responsive blurred modal Notification Center with one modal owner', run: () => {
     const notificationCenter = readFileSync('src/components/dashboard/NotificationCenter.tsx', 'utf8');
     const app = readFileSync('src/App.tsx', 'utf8');
     const dashboardApiCache = readFileSync('src/utils/dashboardApiCache.ts', 'utf8');
@@ -108,7 +108,9 @@ export const developmentTests = [
     assert.match(notificationCenter, /role="alertdialog"/);
     assert.match(notificationCenter, /fixed inset-0/);
     assert.match(notificationCenter, /max-h-\[45dvh\] overflow-y-auto/);
-    assert.match(notificationCenter, /sm:p-8/);
+    assert.match(notificationCenter, /max-w-3xl/);
+    assert.match(notificationCenter, /backdrop-blur-md/);
+    assert.match(notificationCenter, /bg-slate-950\/45/);
     assert.match(notificationCenter, /bg-rose-700/);
     assert.match(notificationCenter, /ReactDOM\.createPortal/);
     assert.match(notificationCenter, /document\.body/);
@@ -588,7 +590,8 @@ export const developmentTests = [
       db.members.find((member: any) => member.id === 'member-dev-a').canViewAccountingData = false;
       db.members.find((member: any) => member.id === 'member-dev-a').canViewOrderHistoryTimeline = false;
       const ownDetail: any = await (await request('a', '/orders/dev-order-a')).json();
-      assert(!JSON.stringify(ownDetail).includes('quotedPrice'));
+      assert.equal(ownDetail.items[0].quotedPrice, 99, 'Sales reps must see their own quoted order prices.');
+      assert.equal(ownDetail.invoiceAmount, undefined, 'Quoted prices must not grant accounting data.');
 
       db.members.find((member: any) => member.id === 'dev-head').canViewOrderHistoryTimeline = true;
       const grantedHead: any = await (await request('head', '/orders/universal-search')).json();
