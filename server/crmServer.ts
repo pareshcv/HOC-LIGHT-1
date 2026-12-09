@@ -1695,6 +1695,22 @@ export function createCrmRouter(
   }
 ): Router {
   const pendingOrderEditReviewEventIds = new Set<string>();
+
+  const hasDashboardAlertAcknowledgement = (settings: any, eventId: unknown, userId: unknown): boolean => {
+    const normalizedEventId = String(eventId || '').trim();
+    const normalizedUserId = String(userId || '').trim();
+    if (!normalizedEventId || !normalizedUserId) return false;
+    const recipients = settings?.dashboardAlertAcknowledgements?.[normalizedEventId];
+    return Boolean(recipients && typeof recipients === 'object' && !Array.isArray(recipients) &&
+      Object.prototype.hasOwnProperty.call(recipients, normalizedUserId));
+  };
+
+  const getNotificationAlertEventId = (notification: any): string => {
+    const explicit = String(notification?.eventId || notification?.alertId || '').trim();
+    if (explicit) return explicit;
+    const keyMatch = String(notification?.eventKey || '').match(/^order-(?:edit|alert):([^:]+):/);
+    return String(keyMatch?.[1] || '').trim();
+  };
   const sourceGetDatabase = getDatabase;
   const sourceSaveDatabase = saveDatabase;
   getDatabase = () => getCrmEnquiryDraftDatabase() || sourceGetDatabase();
@@ -13839,11 +13855,15 @@ identifier, password } = req.body;
     res.setHeader('X-Notification-Unread-Count', String(unreadCount));
     res.setHeader('X-Notification-Has-More', String(hasMore));
     res.setHeader('X-Notification-Next-Cursor', encodeCursor(nextCursor));
-    return res.json(pageRows.map((n: any) => ({
-      ...n,
-      read: Array.isArray(n.readBy) ? n.readBy.map(String).includes(userId) : Boolean(n.read),
-      acknowledged: Array.isArray(n.acknowledgedBy) && n.acknowledgedBy.map(String).includes(userId)
-    })));
+    return res.json(pageRows.map((n: any) => {
+      const eventId = getNotificationAlertEventId(n);
+      const acknowledgedByLedger = eventId && hasDashboardAlertAcknowledgement(db.settings, eventId, userId);
+      return {
+        ...n,
+        read: Array.isArray(n.readBy) ? n.readBy.map(String).includes(userId) : Boolean(n.read),
+        acknowledged: Boolean(acknowledgedByLedger || (Array.isArray(n.acknowledgedBy) && n.acknowledgedBy.map(String).includes(userId)))
+      };
+    }));
   });
 
   // VAPID Public Key & Push Subscriptions
@@ -16517,7 +16537,9 @@ identifier, password } = req.body;
         if (!alert || !['ORDER_CANCELLED', 'ORDER_CANCELLATION_REQUESTED', 'ORDER_MODIFIED'].includes(String(alert.eventType || ''))) return false;
         if (alert.eventType === 'ORDER_MODIFIED' && pendingOrderEditReviewEventIds.has(String(alert.eventId || alert.id))) return false;
         if (alert.eventType === 'ORDER_CANCELLED' && ['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'CUSTOMER'].includes(role)) return false;
-        const alreadyAcked = Array.isArray(alert.acknowledgedBy) && alert.acknowledgedBy.includes(userId);
+        const alreadyAcked = (Array.isArray(alert.acknowledgedBy) && alert.acknowledgedBy.map(String).includes(userId)) ||
+          hasDashboardAlertAcknowledgement(db.settings, alert.eventId || alert.id, userId) ||
+          hasDashboardAlertAcknowledgement(db.settings, alert.id, userId);
         if (alreadyAcked) return false;
 
         if (Array.isArray(alert.recipientIds)) return alert.recipientIds.includes(userId);
@@ -16609,6 +16631,8 @@ identifier, password } = req.body;
         return res.status(409).json({ error: 'ACKNOWLEDGEMENT_NOT_REQUIRED', message: 'This notification does not require a blocking review.' });
       }
       const alreadyAcknowledged = Boolean(
+        hasDashboardAlertAcknowledgement(db.settings, eventId, userId) ||
+        hasDashboardAlertAcknowledgement(db.settings, alert?.id, userId) ||
         (alert && Array.isArray(alert.acknowledgedBy) && alert.acknowledgedBy.map(String).includes(userId)) ||
         (notification && (notification.acknowledged === true ||
           (Array.isArray(notification.acknowledgedBy) && notification.acknowledgedBy.map(String).includes(userId))))
@@ -16646,7 +16670,25 @@ identifier, password } = req.body;
         notification.acknowledged = true;
         notification.read = true;
       }
+      const previousDashboardAlertAcknowledgements = db.settings.dashboardAlertAcknowledgements;
+      const nextDashboardAlertAcknowledgements = {
+        ...(previousDashboardAlertAcknowledgements && typeof previousDashboardAlertAcknowledgements === 'object' && !Array.isArray(previousDashboardAlertAcknowledgements)
+          ? previousDashboardAlertAcknowledgements
+          : {})
+      };
+      const acknowledgedAt = new Date().toISOString();
+      for (const ledgerEventId of new Set([eventId, alert?.id, id].map(value => String(value || '').trim()).filter(Boolean))) {
+        const previousRecipients = nextDashboardAlertAcknowledgements[ledgerEventId];
+        nextDashboardAlertAcknowledgements[ledgerEventId] = {
+          ...(previousRecipients && typeof previousRecipients === 'object' && !Array.isArray(previousRecipients) ? previousRecipients : {}),
+          [userId]: acknowledgedAt
+        };
+      }
+      db.settings.dashboardAlertAcknowledgements = nextDashboardAlertAcknowledgements;
+
       const restoreAcknowledgement = () => {
+        if (previousDashboardAlertAcknowledgements === undefined) delete db.settings.dashboardAlertAcknowledgements;
+        else db.settings.dashboardAlertAcknowledgements = previousDashboardAlertAcknowledgements;
         if (alert) {
           if (originalAcknowledgedBy) alert.acknowledgedBy = originalAcknowledgedBy;
           else delete alert.acknowledgedBy;
