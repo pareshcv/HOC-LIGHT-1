@@ -4,10 +4,11 @@ import { Download, RefreshCw, Upload, Save, ListFilter, Plus, Trash2, Copy, Sear
 import { ORDER_SUPPLY_TYPES, tryNormalizeSupplyType } from '../../utils/universalOrderItemUtils';
 import { getDefaultItemTaxPercentage, parseItemTaxPercentage, type ItemTaxPercentage } from '../../utils/orderItemTax';
 import { refreshOrderSupplyTypes } from '../../utils/useOrderSupplyTypes';
+import { DEFAULT_UNITS, getDefaultOrderUnit, normalizeOrderUnit } from '../../utils/orderItemUnits';
 
 type SuggestionType = string;
-type ImportRow = { id?: string; supplyType: SuggestionType; value: string; taxPercentage: ItemTaxPercentage };
-type ManagedRow = { draftId?: number; inferredParentHousing?: { id: string; value: string }; id?: string; originalId?: string; supplyType: SuggestionType; value: string; taxPercentage: ItemTaxPercentage; parentHousingId?: string; parentHousingValue?: string; customFields: Record<string, string>; original?: { id: string; supplyType: string; value: string; taxPercentage: number; parentHousingId?: string; parentHousingValue?: string; customFields: Record<string, string> } };
+type ImportRow = { id?: string; supplyType: SuggestionType; value: string; taxPercentage: ItemTaxPercentage; unit?: string };
+type ManagedRow = { draftId?: number; inferredParentHousing?: { id: string; value: string }; id?: string; originalId?: string; supplyType: SuggestionType; value: string; taxPercentage: ItemTaxPercentage; unit: string; parentHousingId?: string; parentHousingValue?: string; customFields: Record<string, string>; original?: { id: string; supplyType: string; value: string; taxPercentage: number; unit: string; parentHousingId?: string; parentHousingValue?: string; customFields: Record<string, string> } };
 type CustomColumn = { key: string; label: string; position: number };
 
 const SHOW_ALL_ITEMS = '__SHOW_ALL_ITEMS__';
@@ -123,8 +124,8 @@ export const OrderItemSuggestionsManager: React.FC = () => {
       const data = await response.json();
       if (!response.ok || !Array.isArray(data.suggestions)) throw new Error(data.error || `Could not load ${supplyType} suggestions.`);
       return data.suggestions.map((item: any) => {
-        const row: ManagedRow = { id: String(item.id), originalId: String(item.id), supplyType: String(item.supplyType || supplyType), value: String(item.value || ''), taxPercentage: parseItemTaxPercentage(item.taxPercentage) ?? getDefaultItemTaxPercentage(item.value), parentHousingId: item.parentHousingId, parentHousingValue: String(item.parentHousingValue || item.customFields?.__parentHousingText || ''), customFields: Object.fromEntries(Object.entries(item.customFields || {}).filter(([key]) => key !== '__parentHousingText').map(([key, value]) => [key, String(value ?? '')])) };
-        row.original = { id: row.id!, supplyType: row.supplyType, value: row.value, taxPercentage: Number(item.taxPercentage ?? row.taxPercentage), parentHousingId: row.parentHousingId, parentHousingValue: row.parentHousingValue || '', customFields: { ...row.customFields } };
+        const row: ManagedRow = { id: String(item.id), originalId: String(item.id), supplyType: String(item.supplyType || supplyType), value: String(item.value || ''), taxPercentage: parseItemTaxPercentage(item.taxPercentage) ?? getDefaultItemTaxPercentage(item.value), unit: normalizeOrderUnit(item.unit, getDefaultOrderUnit(item.supplyType || supplyType, item.value)), parentHousingId: item.parentHousingId, parentHousingValue: String(item.parentHousingValue || item.customFields?.__parentHousingText || ''), customFields: Object.fromEntries(Object.entries(item.customFields || {}).filter(([key]) => key !== '__parentHousingText' && key !== '__orderUnit').map(([key, value]) => [key, String(value ?? '')])) };
+        row.original = { id: row.id!, supplyType: row.supplyType, value: row.value, taxPercentage: Number(item.taxPercentage ?? row.taxPercentage), unit: row.unit, parentHousingId: row.parentHousingId, parentHousingValue: row.parentHousingValue || '', customFields: { ...row.customFields } };
         return row;
       });
     }));
@@ -176,7 +177,7 @@ export const OrderItemSuggestionsManager: React.FC = () => {
 
     setMessage('');
     setIsError(false);
-    const draft: ManagedRow = { draftId, supplyType, value: '', taxPercentage: 18, customFields: {} };
+    const draft: ManagedRow = { draftId, supplyType, value: '', taxPercentage: 18, unit: getDefaultOrderUnit(supplyType, ''), customFields: {} };
     if (loadedCategory === selectedCategory) {
       setManagedRows(rows => [...rows, draft]);
       setFocusedDraftId(draftId);
@@ -270,7 +271,7 @@ export const OrderItemSuggestionsManager: React.FC = () => {
   const saveManagedRows = async () => {
     if (loadedCategory !== selectedCategory) { setMessage('Load the selected list before saving.'); setIsError(true); return; }
     const changed = managedRows.filter(row => !row.original ||
-      row.id !== row.original.id || row.supplyType !== row.original.supplyType || row.value !== row.original.value ||
+      row.id !== row.original.id || row.supplyType !== row.original.supplyType || row.value !== row.original.value || row.unit !== row.original.unit ||
       Number(row.taxPercentage) !== row.original.taxPercentage || (row.parentHousingValue || '') !== (row.inferredParentHousing?.value || row.original.parentHousingValue || '') ||
       (row.parentHousingId || '') !== (row.inferredParentHousing?.id || row.original.parentHousingId || '') ||
       JSON.stringify(row.customFields || {}) !== JSON.stringify(row.original.customFields || {}));
@@ -281,7 +282,7 @@ export const OrderItemSuggestionsManager: React.FC = () => {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ items: changed.map(row => ({
           originalId: row.originalId || '', id: row.id || '', supplyType: row.supplyType, value: row.value,
-          taxPercentage: row.taxPercentage, parentHousingId: row.parentHousingId || '', parentHousingValue: row.parentHousingValue || '',
+          taxPercentage: row.taxPercentage, unit: row.unit, parentHousingId: row.parentHousingId || '', parentHousingValue: row.parentHousingValue || '',
           customFields: row.customFields || {}, original: row.original
         })) })
       });
@@ -326,8 +327,8 @@ export const OrderItemSuggestionsManager: React.FC = () => {
         throw new Error(data.error || `Could not download the ${supplyType} list.`);
       }
       const rows = [
-        ['id', 'supply_type', 'suggestion_text', 'tax_percentage'].join(','),
-        ...data.suggestions.map((item: any) => [String(item.id), supplyType, String(item.value || ''), String(item.taxPercentage ?? getDefaultItemTaxPercentage(item.value))].map(csvCell).join(','))
+        ['id', 'supply_type', 'suggestion_text', 'tax_percentage', 'unit'].join(','),
+        ...data.suggestions.map((item: any) => [String(item.id), supplyType, String(item.value || ''), String(item.taxPercentage ?? getDefaultItemTaxPercentage(item.value)), String(item.unit || getDefaultOrderUnit(supplyType, item.value))].map(csvCell).join(','))
       ];
       const blob = new Blob(['\uFEFF', rows.join('\r\n')], { type: 'text/csv;charset=utf-8' });
       const url = URL.createObjectURL(blob);
@@ -360,10 +361,11 @@ export const OrderItemSuggestionsManager: React.FC = () => {
       const parsed = parseCsv(await file.text());
       if (!parsed.length) throw new Error('The CSV file is empty.');
       const header = parsed[0].map(value => value.trim().toLowerCase());
+      const hasUnitColumn = header.join('|') === 'id|supply_type|suggestion_text|tax_percentage|unit';
       const hasTaxColumn = header.join('|') === 'id|supply_type|suggestion_text|tax_percentage';
       const legacyHeader = header.join('|') === 'id|supply_type|suggestion_text';
-      if (!hasTaxColumn && !legacyHeader) {
-        throw new Error('Use CSV columns: id, supply_type, suggestion_text, tax_percentage.');
+      if (!hasUnitColumn && !hasTaxColumn && !legacyHeader) {
+        throw new Error('Use CSV columns: id, supply_type, suggestion_text, tax_percentage, unit.');
       }
       if (parsed.length - 1 > 10000) throw new Error('The file can contain up to 10,000 suggestions.');
 
@@ -373,11 +375,11 @@ export const OrderItemSuggestionsManager: React.FC = () => {
       items = [];
       parsed.slice(1).forEach((values, index) => {
         const rowNumber = index + 2;
-        if (values.length !== (hasTaxColumn ? 4 : 3)) {
-          issues.push(`Row ${rowNumber}: expected ${hasTaxColumn ? 'four' : 'three'} CSV columns.`);
+        if (values.length !== (hasUnitColumn ? 5 : hasTaxColumn ? 4 : 3)) {
+          issues.push(`Row ${rowNumber}: expected ${hasUnitColumn ? 'five' : hasTaxColumn ? 'four' : 'three'} CSV columns.`);
           return;
         }
-        const [rawId, rawType, rawValue, rawTaxPercentage] = values;
+        const [rawId, rawType, rawValue, rawTaxPercentage, rawUnit] = values;
         const id = rawId.trim();
         const normalizedRowType = tryNormalizeSupplyType(rawType);
         const value = rawValue.normalize('NFKC').trim().replace(/\s+/g, ' ');
@@ -396,7 +398,7 @@ export const OrderItemSuggestionsManager: React.FC = () => {
         if (id && !/^\d+$/.test(id)) return;
         if (normalizedRowType !== supplyType) return;
         if (value.length < 2 || value.length > 255 || !key || taxPercentage === null) return;
-        items.push({ ...(id ? { id } : {}), supplyType, value, taxPercentage });
+        items.push({ ...(id ? { id } : {}), supplyType, value, taxPercentage, ...(rawUnit ? { unit: normalizeOrderUnit(rawUnit, getDefaultOrderUnit(supplyType, value)) } : {}) });
       });
       if (issues.length) throw new Error(issues.slice(0, 12).join(' '));
     } catch (error: any) {
@@ -502,7 +504,7 @@ export const OrderItemSuggestionsManager: React.FC = () => {
             <thead className="sticky top-0 z-20 bg-slate-900 text-sm font-bold text-white"><tr>
               <th className="border border-slate-950 bg-slate-900 px-1 py-1 font-bold text-white whitespace-nowrap"><input type="checkbox" aria-label="Select all loaded suggestion rows" checked={allRowsSelected} onChange={event => { if (event.target.checked) { setSelectedRowKeys(managedRows.map(rowKey)); const first = managedRows[0]?.value.trim().split(/\s+/)[0] || ''; setSourceModel(first); } else { setSelectedRowKeys([]); setSourceModel(''); } }} /></th>
               <th className="border border-slate-950 bg-slate-900 px-1 py-1 font-bold text-white whitespace-nowrap">S.No.</th><th className="border border-slate-950 bg-slate-900 px-1 py-1 font-bold text-white whitespace-nowrap">ID</th><th className="border border-slate-950 bg-slate-900 px-1 py-1 font-bold text-white whitespace-nowrap">{selectedCategory === SHOW_ALL_ITEMS ? <select aria-label="Filter by supply type" value={typeFilter} onChange={event => setTypeFilter(event.target.value)} className="max-w-28 bg-slate-900 text-white"><option value="">All supply types</option>{supplyTypes.map(type => <option key={type} value={type}>{type}</option>)}</select> : "Supply Type"}</th>
-              <th className="border border-slate-950 bg-slate-900 px-1 py-1 font-bold text-white whitespace-nowrap">Item Description</th><th className="border border-slate-950 bg-slate-900 px-1 py-1 font-bold text-white whitespace-nowrap">{selectedCategory === SHOW_ALL_ITEMS ? <select aria-label="Filter by tax percentage" value={taxFilter} onChange={event => setTaxFilter(event.target.value)} className="bg-slate-900 text-white"><option value="">Tax %: All</option><option value="5">5%</option><option value="18">18%</option></select> : "Tax %"}</th>
+              <th className="border border-slate-950 bg-slate-900 px-1 py-1 font-bold text-white whitespace-nowrap">Item Description</th><th className="border border-slate-950 bg-slate-900 px-1 py-1 font-bold text-white whitespace-nowrap">{selectedCategory === SHOW_ALL_ITEMS ? <select aria-label="Filter by tax percentage" value={taxFilter} onChange={event => setTaxFilter(event.target.value)} className="bg-slate-900 text-white"><option value="">Tax %: All</option><option value="5">5%</option><option value="18">18%</option></select> : "Tax %"}</th><th className="border border-slate-950 bg-slate-900 px-1 py-1 font-bold text-white whitespace-nowrap">Unit</th>
               <th className="border border-slate-950 bg-slate-900 px-1 py-1 font-bold text-white whitespace-nowrap">Parent Housing</th>{customColumns.map(column => <th key={column.key} className="border border-slate-950 bg-slate-900 px-1 py-1 font-bold text-white whitespace-nowrap">{column.label}</th>)}
             </tr></thead>
             <tbody>{displayedRows.map(({ row, index }, visibleIndex) => {
@@ -519,6 +521,7 @@ export const OrderItemSuggestionsManager: React.FC = () => {
                   <td className="border border-slate-950 bg-white px-1 py-0 text-black"><select aria-label="Suggestion supply type" value={row.supplyType} disabled={!rowEditable || busy} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, supplyType: event.target.value } : item))} className="h-4 w-28 rounded-none border-0 bg-white px-1 py-0 text-black text-[10px] disabled:bg-white">{supplyTypes.map(type => <option key={type} value={type}>{type}</option>)}</select></td>
                   <td className="border border-slate-950 bg-white px-1 py-0 text-black"><input ref={row.draftId !== undefined && row.draftId === focusedDraftId ? draftDescriptionRef : undefined} aria-label={`Description for ${row.supplyType} row ${visibleIndex + 1}`} value={row.value} disabled={!rowEditable || busy} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, value: event.target.value } : item))} className="h-4 w-full rounded-none border-0 bg-white px-1 py-0 text-black text-[10px] disabled:bg-white" /></td>
                   <td className="border border-slate-950 bg-white px-1 py-0 text-black"><select aria-label={`Tax percentage for ${row.value || 'new item'}`} value={[5,18].includes(Number(row.taxPercentage)) ? Number(row.taxPercentage) : 18} disabled={!rowEditable || busy} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, taxPercentage: Number(event.target.value) as ItemTaxPercentage } : item))} className="h-4 rounded-none border-0 bg-white px-1 py-0 text-black text-[10px] disabled:bg-white"><option value={5}>5%</option><option value={18}>18%</option></select></td>
+                  <td className="border border-slate-950 bg-white px-1 py-0 text-black"><select aria-label={`Unit for ${row.value || 'new item'}`} value={normalizeOrderUnit(row.unit, getDefaultOrderUnit(row.supplyType, row.value))} disabled={!rowEditable || busy} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, unit: event.target.value } : item))} className="h-4 rounded-none border-0 bg-white px-1 py-0 text-black text-[10px] disabled:bg-white">{DEFAULT_UNITS.map(unit => <option key={unit} value={unit}>{unit}</option>)}</select></td>
                   <td className="border border-slate-950 bg-white px-1 py-0 text-black">{row.supplyType === 'Finish' ? <input aria-label={`Parent housing for ${row.value || 'item'}`} list="order-item-parent-housing-options" value={row.parentHousingValue || ''} disabled={!rowEditable || busy} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, parentHousingValue: event.target.value, parentHousingId: undefined } : item))} className="h-4 w-40 rounded-none border-0 bg-white px-1 py-0 text-black text-[10px] text-black disabled:bg-white" /> : '—'}</td>
                   {customColumns.map(column => <td key={column.key} className="border border-slate-950 bg-white px-1 py-0 text-black"><input aria-label={column.label + ' for ' + (row.value || 'new item')} value={row.customFields?.[column.key] || ''} disabled={!rowEditable || busy} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, customFields: { ...(item.customFields || {}), [column.key]: event.target.value } } : item))} className="h-4 w-full rounded-none border-0 bg-white px-1 py-0 text-[10px] text-black disabled:bg-white" /></td>)}
                 </tr>
