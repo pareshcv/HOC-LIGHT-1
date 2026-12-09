@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { createPortal } from 'react-dom';
 import { Percent, Plus } from 'lucide-react';
 import { ORDER_SUPPLY_TYPES, SupplyType, resolveOrderItemSuggestionInput, tryNormalizeSupplyType } from '../../utils/universalOrderItemUtils';
+import { getDefaultOrderUnit } from '../../utils/orderItemUnits';
 import { useOrderSupplyTypes } from '../../utils/useOrderSupplyTypes';
 
 type SuggestionType = SupplyType;
@@ -11,6 +12,7 @@ type Suggestion = {
   value: string;
   supplyType: SuggestionType;
   taxPercentage: ItemTaxPercentage;
+  unit: string;
 };
 
 type DropdownPosition = {
@@ -51,6 +53,7 @@ type Props = {
   onChange: (value: string) => void;
   searchValue?: string;
   onSelectSuggestion?: (value: string, supplyType: SuggestionType, taxPercentage: ItemTaxPercentage) => void;
+  onUnitChange?: (value: string) => void;
   taxPercentage?: ItemTaxPercentage | null;
   onTaxPercentageChange?: (value: ItemTaxPercentage | null) => void;
   onEnterAfterSelect?: () => void;
@@ -70,7 +73,8 @@ const normalizeType = (value?: string | null): SuggestionType | null =>
 
 const normalizeText = (value: string) =>
   value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('en');
-const suggestionResponseCache = new Map<string, Suggestion[]>();
+const SUGGESTION_RESPONSE_CACHE_TTL_MS = 30_000;
+const suggestionResponseCache = new Map<string, { loadedAt: number; items: Suggestion[] }>();
 
 const OrderItemSuggestionInput: React.FC<Props> = ({
   supplyType,
@@ -78,6 +82,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
   onChange,
   searchValue,
   onSelectSuggestion,
+  onUnitChange,
   taxPercentage,
   onTaxPercentageChange,
   onEnterAfterSelect,
@@ -252,7 +257,8 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
         const results = await Promise.all(typesToSearch.map(async type => {
           const cacheKey = `${type}|${normalizeText(query)}`;
           const cached = suggestionResponseCache.get(cacheKey);
-          if (cached) return cached;
+          if (cached && Date.now() - cached.loadedAt < SUGGESTION_RESPONSE_CACHE_TTL_MS) return cached.items;
+          if (cached) suggestionResponseCache.delete(cacheKey);
           const params = new URLSearchParams({ supplyType: type, q: query });
           const response = await fetch(`/api/crm/order-item-suggestions?${params}`, { signal: controller.signal });
           if (!response.ok) return [] as Suggestion[];
@@ -261,14 +267,15 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
             ? data.suggestions.map((item: any) => ({
                 value: String(typeof item === 'string' ? item : item?.value || ''),
                 supplyType: type,
-                taxPercentage: parseItemTaxPercentage(item?.taxPercentage) ?? getDefaultItemTaxPercentage(item?.value || item)
+                taxPercentage: parseItemTaxPercentage(item?.taxPercentage) ?? getDefaultItemTaxPercentage(item?.value || item),
+                unit: String(item?.unit || getDefaultOrderUnit(type, item?.value || item))
               })).filter(item => item.value)
             : [];
           if (suggestionResponseCache.size >= 200) {
             const oldestKey = suggestionResponseCache.keys().next().value;
             if (oldestKey) suggestionResponseCache.delete(oldestKey);
           }
-          suggestionResponseCache.set(cacheKey, found);
+          suggestionResponseCache.set(cacheKey, { loadedAt: Date.now(), items: found });
           return found;
         }));
         if (!controller.signal.aborted) setSuggestions(results.flat());
@@ -293,6 +300,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
       onChange(item.value);
       onTaxPercentageChange?.(item.taxPercentage);
     }
+    onUnitChange?.(item.unit);
     setFocused(false);
     setActiveIndex(-1);
     setAddError('');
@@ -306,13 +314,13 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
       const response = await fetch('/api/crm/order-item-suggestions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ supplyType: resolvedType, value: query, taxPercentage: Number(newSuggestionTax), source: 'manual' })
+        body: JSON.stringify({ supplyType: resolvedType, value: query, taxPercentage: Number(newSuggestionTax), unit: getDefaultOrderUnit(resolvedType, query), source: 'manual' })
       });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || 'Could not add suggestion.');
       setSuggestions(current => current.some(item => item.supplyType === resolvedType && normalizeText(item.value) === normalizeText(query))
         ? current
-        : [{ supplyType: resolvedType, value: query, taxPercentage: Number(newSuggestionTax) as ItemTaxPercentage }, ...current]);
+        : [{ supplyType: resolvedType, value: query, taxPercentage: Number(newSuggestionTax) as ItemTaxPercentage, unit: getDefaultOrderUnit(resolvedType, query) }, ...current]);
       onTaxPercentageChange?.(Number(newSuggestionTax) as ItemTaxPercentage);
       setJustAdded(true);
       window.setTimeout(() => setJustAdded(false), 1800);
