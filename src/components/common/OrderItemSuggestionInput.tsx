@@ -518,7 +518,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
                 onMouseEnter={() => setActiveIndex(suggestions.length)}
                 onMouseDown={event => event.preventDefault()}
                 onClick={() => void addSuggestion()}
-                className={`flex items-center gap-1 rounded-lg border px-2.5 py-2 text-left text-[11px] font-bold transition-colors ${gstRates.some(rate => String(rate) === newSuggestionTax) ? 'border-slate-800 bg-slate-800 text-white hover:bg-slate-700' : 'border-slate-300 bg-slate-100 text-slate-500'} disabled:opacity-50`}
+                className={`flex min-h-8 items-center justify-center gap-1 whitespace-nowrap rounded-lg border px-2 py-1 text-center text-[10px] font-bold transition-colors ${gstRates.some(rate => String(rate) === newSuggestionTax) && DEFAULT_UNITS.includes(newSuggestionUnit) ? 'border-slate-800 bg-slate-800 text-white hover:bg-slate-700' : 'border-slate-300 bg-slate-100 text-slate-500'} disabled:opacity-50`}
               >
                 <Plus className="h-3.5 w-3.5 shrink-0" />
                 <span>{saving ? 'Adding…' : 'Add to List'}</span>
