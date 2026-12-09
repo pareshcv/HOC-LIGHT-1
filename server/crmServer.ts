@@ -937,15 +937,15 @@ function buildStagePhotoPreview(order: any): Array<{ url: string; thumbnailUrl?:
   return [...photos.values()];
 }
 
-function presentStaffOrder(db: any, user: any, order: any, authRole: string, allowAccountingQuote = true): any {
+function presentStaffOrder(db: any, user: any, order: any, authRole: string, allowQuotedPrice = true): any {
   const permission = hasOrderAccountingDataPermission(db, user);
   const role = String(user?.role || '').toUpperCase();
   const withAccounting = ['MAIN_ADMIN', 'ADMIN'].includes(role)
     ? order
     : sanitizeCustomerOrderNestedFinancials(order, {
         includeAccountingData: permission,
-        includeQuotedPrice: ['SALES_HEAD', 'SALES_REPRESENTATIVE'].includes(authRole) ||
-          (allowAccountingQuote && authRole === 'ACCOUNTING'),
+        includeQuotedPrice: allowQuotedPrice &&
+          (['SALES_HEAD', 'SALES_REPRESENTATIVE', 'ACCOUNTING'].includes(authRole)),
         includeInstructionHistory: ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
       });
   const visible = redactOrderTimelineData(withAccounting, hasOrderHistoryTimelinePermission(db, user));
