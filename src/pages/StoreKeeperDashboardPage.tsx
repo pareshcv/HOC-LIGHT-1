@@ -1590,7 +1590,6 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                     <OrderItemMatrixTable
                       items={inspectingOrder.items || []}
                       isSkdOrder={isDirectSkd}
-                      showQuotedPrice
                       showTitleHeader={false}
                       maxHeightClass="max-h-96"
                       quantityResolver={(item) => calculatePipelineItemQuantities(

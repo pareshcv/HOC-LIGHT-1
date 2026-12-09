@@ -728,7 +728,7 @@ export const NotificationCenter: React.FC = () => {
       __hocBlockingAlert: String(blockingPending.eventId || blockingPending.id)
     };
     const restoreBlockingHistory = () => {
-      window.history.pushState(historySentinel, '', window.location.href);
+      window.history.forward();
     };
     window.history.pushState(historySentinel, '', window.location.href);
     window.addEventListener('popstate', restoreBlockingHistory);
