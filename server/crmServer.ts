@@ -2582,6 +2582,7 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       id: item?.id === undefined || item?.id === null || String(item.id).trim() === '' ? undefined : String(item.id).trim(),
       value: String(item?.value ?? '').normalize('NFKC').trim().replace(/\s+/g, ' '),
       taxPercentage: item?.taxPercentage,
+      unit: item?.unit,
       parentHousingId: item?.parentHousingId,
       customFields: item?.customFields
     }));
@@ -2705,7 +2706,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     const items = await Promise.all(rawEntries.map(async (item: any) => ({
       supplyType: await resolveOrderItemSuggestionType(item?.supplyType),
       value: String(item?.value ?? '').trim(),
-      taxPercentage: item?.taxPercentage
+      taxPercentage: item?.taxPercentage,
+      unit: item?.unit
     })));
     if (items.some((item: any) => !item.supplyType || item.value.length > 255 || (source === 'manual' && ![5, 18].includes(Number(item.taxPercentage))))) {
       return res.status(400).json({ error: 'Each suggestion needs a valid supply type and must be 255 characters or fewer.' });
@@ -14260,7 +14262,7 @@ identifier, password } = req.body;
     return res.json({ customers, salesReps: reps, accountTotals });
   });
 
-  const saveAccountingCustomer = (req: Request, res: Response, isNew: boolean) => {
+  const saveAccountingCustomer = async (req: Request, res: Response, isNew: boolean) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const body = req.body || {};
     const id = String(req.params.id || '');
@@ -14405,20 +14407,20 @@ identifier, password } = req.body;
     logAudit(db, actor?.name || 'Accounting Department', 'accounting', 'ADMIN_ACTION',
       `Accounting ${isNew ? 'created' : 'updated'} customer ${saved.shopName} (ID: ${saved.id}) assigned to ${saved.assignedSalesRepName}${saved.assignedSalesHeadName ? ` under ${saved.assignedSalesHeadName}` : ''}. Active follow-ups moved: ${reroutedInquiryCount}.`,
       getClientIp(req));
-    saveDatabase(db);
+    await saveDatabase(db);
     const { passwordHash: _passwordHash, plainPassword: _plainPassword, ...safeCustomer } = saved;
     return res.status(isNew ? 201 : 200).json({ success: true, customer: safeCustomer, message: `Customer ${isNew ? 'created' : 'updated'} successfully.` });
   };
 
-  router.post('/accounting/customers', accountingCustomerManager, (req: Request, res: Response) => saveAccountingCustomer(req, res, true));
-  router.put('/accounting/customers/:id', accountingCustomerManager, (req: Request, res: Response) => saveAccountingCustomer(req, res, false));
+  router.post('/accounting/customers', accountingCustomerManager, async (req: Request, res: Response) => saveAccountingCustomer(req, res, true));
+  router.put('/accounting/customers/:id', accountingCustomerManager, async (req: Request, res: Response) => saveAccountingCustomer(req, res, false));
 
   // ==========================================
   // 9. ADMIN & SALES REP CUSTOMER CREATION & MANAGEMENT
   // ==========================================
 
   // Sales Representative or Admin: Create a verified customer directly
-  router.post('/customers', (req: Request, res: Response) => {
+  router.post('/customers', async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { 
       fullName, 
@@ -14465,7 +14467,7 @@ identifier, password } = req.body;
     }
 
     // Check if customer with this mobile exists
-    const existingCust = db.customers.find(c => c.mobile === cleanMobile);
+    const existingCust = db.customers.find(c => normalizeMobile(c.mobile) === cleanMobile);
     if (existingCust) {
       return res.status(400).json({ 
         error: `A customer with mobile ${cleanMobile} is already registered (${existingCust.shopName} - ${existingCust.fullName}). Customer ID: ${existingCust.id}` 
@@ -14526,7 +14528,7 @@ identifier, password } = req.body;
       `Customer created by Sales Rep: ${newCustomer.fullName} (${newCustomer.shopName}) [ID: ${newCustomer.id}, Mobile: ${newCustomer.mobile}] linked to Rep ${newCustomer.assignedSalesRepName}`, 
       getClientIp(req)
     );
-    saveDatabase(db);
+    await saveDatabase(db);
 
     // Build pre-filled WhatsApp message for rep to send to customer
     const portalUrl = req.headers.origin || 'https://hoclight.in';
@@ -14619,7 +14621,7 @@ identifier, password } = req.body;
     return res.json(sanitized);
   });
   // Customer updates profile (or Sales Rep / Admin updates customer)
-  router.put('/customers/:id', (req: Request, res: Response) => {
+  router.put('/customers/:id', async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const customer = db.customers.find(c => c.id === id);
@@ -14697,7 +14699,7 @@ identifier, password } = req.body;
     const actor = editorName || customer.fullName;
     const actorRole = (editorRole === 'sales_rep' ? 'sales_rep' : (editorRole === 'super_admin' ? 'super_admin' : 'customer')) as any;
     logAudit(db, actor, actorRole, 'ADMIN_ACTION', `Customer ${customer.fullName} (${customer.shopName}) details updated [Status: ${customer.status}]`, getClientIp(req));
-    saveDatabase(db);
+    await saveDatabase(db);
 
     const safe = publicCustomer(customer);
     return res.json({ success: true, customer: safe });

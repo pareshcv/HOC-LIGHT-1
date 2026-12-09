@@ -122,7 +122,7 @@ export const CustomerEditModal: React.FC<CustomerEditModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-hidden overscroll-contain">
-      <div data-theme-customer-form="true" data-theme-surface-level="1" className="bg-white rounded-2xl shadow-2xl max-w-5xl w-full space-y-0 border border-slate-200 animate-in fade-in zoom-in-95 duration-150 flex flex-col min-h-0 max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)] overflow-hidden">
+      <div data-theme-customer-form="true" data-theme-surface-level="1" className="bg-white rounded-2xl shadow-2xl max-w-6xl w-full space-y-0 border border-slate-200 animate-in fade-in zoom-in-95 duration-150 flex flex-col min-h-0 max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)] overflow-hidden">
         <div data-theme-navigation className="flex items-center justify-between gap-3 p-4 sm:px-6 shrink-0">
           <div className="flex items-center gap-2 text-white">
             <Edit2 className="w-5 h-5" />
@@ -146,7 +146,7 @@ export const CustomerEditModal: React.FC<CustomerEditModalProps> = ({
           {assignmentOptions && (
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">Assign Sales Representative *</label>
-              <select required value={editSalesRepId} onChange={event => setEditSalesRepId(event.target.value)} className="h-9 w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium outline-none focus:ring-2 focus:ring-amber-500">
+              <select required value={editSalesRepId} onChange={event => setEditSalesRepId(event.target.value)} className="h-8 w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium outline-none focus:ring-2 focus:ring-amber-500">
                 <option value="">Select Sales Representative</option>
                 {assignmentOptions.map(option => (
                   <option key={option.id} value={option.id}>
@@ -162,22 +162,22 @@ export const CustomerEditModal: React.FC<CustomerEditModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">Shop / Firm Name *</label>
-              <input type="text" required value={editShopName} onChange={event => setEditShopName(event.target.value)} className="h-9 w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-semibold outline-none focus:ring-2 focus:ring-amber-500" />
+              <input type="text" required value={editShopName} onChange={event => setEditShopName(event.target.value)} className="h-8 w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-semibold outline-none focus:ring-2 focus:ring-amber-500" />
             </div>
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">Customer Full Name (Optional)</label>
-              <input type="text" value={editFullName} onChange={event => setEditFullName(event.target.value)} className="h-9 w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-semibold outline-none focus:ring-2 focus:ring-amber-500" />
+              <input type="text" value={editFullName} onChange={event => setEditFullName(event.target.value)} className="h-8 w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-semibold outline-none focus:ring-2 focus:ring-amber-500" />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">Login ID / WhatsApp Mobile * (10 Digits)</label>
-              <input type="tel" required maxLength={10} value={editMobile} onChange={event => setEditMobile(event.target.value.replace(/[^0-9]/g, ''))} className="h-9 w-full rounded-xl border border-slate-300 px-3 py-1.5 font-mono text-xs font-bold outline-none focus:ring-2 focus:ring-amber-500" />
+              <input type="tel" required maxLength={10} value={editMobile} onChange={event => setEditMobile(event.target.value.replace(/[^0-9]/g, ''))} className="h-8 w-full rounded-xl border border-slate-300 px-3 py-1.5 font-mono text-xs font-bold outline-none focus:ring-2 focus:ring-amber-500" />
             </div>
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">Email Address (Optional)</label>
-              <input type="email" value={editEmail} onChange={event => setEditEmail(event.target.value)} className="h-9 w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs outline-none focus:ring-2 focus:ring-amber-500" />
+              <input type="email" value={editEmail} onChange={event => setEditEmail(event.target.value)} className="h-8 w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs outline-none focus:ring-2 focus:ring-amber-500" />
             </div>
           </div>
 
@@ -192,12 +192,12 @@ export const CustomerEditModal: React.FC<CustomerEditModalProps> = ({
               city={editCity}
               onStateChange={value => { setEditState(value); setEditCity(''); }}
               onCityChange={setEditCity}
-              stateInputClassName="h-9 w-full min-w-0 rounded-xl border border-slate-300 px-2 py-1.5 text-xs outline-none focus:ring-2 focus:ring-amber-500"
-              cityInputClassName="h-9 w-full min-w-0 rounded-xl border border-slate-300 px-2 py-1.5 text-xs outline-none focus:ring-2 focus:ring-amber-500"
+              stateInputClassName="h-8 w-full min-w-0 rounded-xl border border-slate-300 px-2 py-1.5 text-xs outline-none focus:ring-2 focus:ring-amber-500"
+              cityInputClassName="h-8 w-full min-w-0 rounded-xl border border-slate-300 px-2 py-1.5 text-xs outline-none focus:ring-2 focus:ring-amber-500"
               labelClassName="block text-xs font-semibold text-slate-700 mb-1"
             />
-            <div><label className="block text-xs font-semibold text-slate-700 mb-1">Area / Landmark</label><input type="text" value={editArea} onChange={event => setEditArea(event.target.value)} className="h-9 w-full min-w-0 rounded-xl border border-slate-300 px-2 py-1.5 text-xs outline-none focus:ring-2 focus:ring-amber-500" /></div>
-            <div><label className="block text-xs font-semibold text-slate-700 mb-1">Pincode</label><input type="text" maxLength={6} value={editPincode} onChange={event => setEditPincode(event.target.value.replace(/[^0-9]/g, ''))} className="h-9 w-full min-w-0 rounded-xl border border-slate-300 px-2 py-1.5 font-mono text-xs outline-none focus:ring-2 focus:ring-amber-500" /></div>
+            <div><label className="block text-xs font-semibold text-slate-700 mb-1">Area / Landmark</label><input type="text" value={editArea} onChange={event => setEditArea(event.target.value)} className="h-8 w-full min-w-0 rounded-xl border border-slate-300 px-2 py-1.5 text-xs outline-none focus:ring-2 focus:ring-amber-500" /></div>
+            <div><label className="block text-xs font-semibold text-slate-700 mb-1">Pincode</label><input type="text" maxLength={6} value={editPincode} onChange={event => setEditPincode(event.target.value.replace(/[^0-9]/g, ''))} className="h-8 w-full min-w-0 rounded-xl border border-slate-300 px-2 py-1.5 font-mono text-xs outline-none focus:ring-2 focus:ring-amber-500" /></div>
           </div>
           {assignmentOptions && (
             <>
@@ -212,7 +212,7 @@ export const CustomerEditModal: React.FC<CustomerEditModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Business Type *</label>
-              <select required value={editBusinessType} onChange={event => setEditBusinessType(event.target.value)} className="h-9 w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium outline-none">
+              <select required value={editBusinessType} onChange={event => setEditBusinessType(event.target.value)} className="h-8 w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium outline-none">
                 <option value="" disabled>Select business type *</option>
                 <option value="Retailer / Dealer">Lighting Retailer / Dealer</option>
                 <option value="Electrical Contractor">Electrical Contractor</option>
@@ -223,13 +223,13 @@ export const CustomerEditModal: React.FC<CustomerEditModalProps> = ({
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">GST Number (Optional)</label>
-              <input type="text" value={editGstNumber} onChange={event => setEditGstNumber(event.target.value.toUpperCase())} className="h-9 w-full rounded-xl border border-slate-300 px-3 py-1.5 font-mono text-xs outline-none focus:ring-2 focus:ring-amber-500" />
+              <input type="text" value={editGstNumber} onChange={event => setEditGstNumber(event.target.value.toUpperCase())} className="h-8 w-full rounded-xl border border-slate-300 px-3 py-1.5 font-mono text-xs outline-none focus:ring-2 focus:ring-amber-500" />
             </div>
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Customer Password (Optional — leave blank to keep current password)</label>
-            <input type="text" value={editPassword} onChange={event => setEditPassword(event.target.value)} className="h-9 w-full rounded-xl border border-slate-300 px-3 py-1.5 font-mono text-xs outline-none focus:ring-2 focus:ring-amber-500" />
+            <input type="text" value={editPassword} onChange={event => setEditPassword(event.target.value)} className="h-8 w-full rounded-xl border border-slate-300 px-3 py-1.5 font-mono text-xs outline-none focus:ring-2 focus:ring-amber-500" />
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 sticky bottom-0">

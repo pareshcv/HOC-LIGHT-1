@@ -101,6 +101,7 @@ import { getAppNavigationSnapshotValue, isAppNavigationState, pushAppNavigationS
 import { UserAvatar } from '../components/common/UserAvatar';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
 import { OrderEditItemsEditor } from '../components/dashboard/OrderEditItemsEditor';
+import { getDefaultOrderUnit } from '../utils/orderItemUnits';
 import { GenerateHerePIFlow, type GenerateHerePiTarget } from '../components/dashboard/GenerateHerePIFlow';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
@@ -110,7 +111,6 @@ import {
   tryNormalizeSupplyType,
   stripSupplyTypePrefix,
   normalizeShortUnit,
-  getOrderUnitOptions,
   sanitizeIntegerQuantityInput,
   blockNonIntegerQuantityKeys,
   ORDER_SUPPLY_TYPES,
@@ -2811,6 +2811,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                                 value={editInquirySupplyType} onChange={event => {
                                                   setEditInquirySupplyType(event.target.value);
                                                   setEditInquiryTax(null);
+                                                  setEditItemUnit(getDefaultOrderUnit(event.target.value, editItemFullString));
                                                 }}>
                                                 {[...new Set([...orderSupplyTypes, editInquirySupplyType])].map(type => <option key={type}>{type}</option>)}
                                               </select>
@@ -2822,6 +2823,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                                 onChange={setEditItemFullString}
                                                 taxPercentage={editInquiryTax}
                                                 onTaxPercentageChange={setEditInquiryTax}
+                                                onUnitChange={setEditItemUnit}
                                                 placeholder="Item description / specifications"
                                                 className="relative min-w-0 flex-1"
                                               />
@@ -2845,16 +2847,13 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
                                               {/* 4. Unit Dropdown */}
                                               <div className="w-[4.75rem] shrink-0">
-                                                <select
+                                                <input
                                                   data-unit-select="true"
+                                                  aria-label="Inquiry item unit"
                                                   value={normalizeShortUnit(editItemUnit)}
-                                                  onChange={(e) => setEditItemUnit(e.target.value)}
-                                                  className="w-full px-2 py-1 bg-white border border-amber-300 rounded text-xs font-bold text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-amber-500 cursor-pointer"
-                                                >
-                                                  {getOrderUnitOptions(editItemUnit).map(u => (
-                                                    <option key={u} value={u}>{u}</option>
-                                                  ))}
-                                                </select>
+                                                  readOnly
+                                                  className="w-full px-2 py-1 bg-white border border-amber-300 rounded text-xs font-bold text-center text-slate-800 cursor-default"
+                                                />
                                               </div>
 
                                               {/* 5. Same Row Right Buttons: Cancel, Save, Reject */}
@@ -4496,7 +4495,11 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                 <select
                   aria-label="New inquiry item supply type"
                   value={newItemSupplyType}
-                  onChange={(e) => setNewItemSupplyType(normalizeSupplyType(e.target.value))}
+                  onChange={(e) => {
+                    const supplyType = normalizeSupplyType(e.target.value);
+                    setNewItemSupplyType(supplyType);
+                    setNewItemUnit(getDefaultOrderUnit(supplyType, newItemVariant));
+                  }}
                   className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-amber-500 font-black uppercase tracking-wide text-slate-900 cursor-pointer"
                 >
                   {orderSupplyTypes.map(st => (
@@ -4524,7 +4527,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                 <label className="block text-xs font-bold text-slate-800 mb-1">
                   Specifications / Variant (Optional)
                 </label>
-                <OrderItemSuggestionInput supplyType={newItemSupplyType} value={newItemVariant} onChange={setNewItemVariant} placeholder="e.g. 18W · Round · White Body · 3IN1 CCT" className="relative w-full" />
+                <OrderItemSuggestionInput supplyType={newItemSupplyType} value={newItemVariant} onChange={setNewItemVariant} onUnitChange={setNewItemUnit} placeholder="e.g. 18W · Round · White Body · 3IN1 CCT" className="relative w-full" />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -4549,16 +4552,13 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                   <label className="block text-xs font-bold text-slate-800 mb-1">
                     Unit *
                   </label>
-                  <select
+                  <input
                     data-unit-select="true"
+                    aria-label="New inquiry item unit"
                     value={normalizeShortUnit(newItemUnit)}
-                    onChange={(e) => setNewItemUnit(e.target.value)}
-                    className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-amber-500 font-bold text-slate-800 cursor-pointer"
-                  >
-                    {DEFAULT_UNITS.map(u => (
-                      <option key={u} value={u}>{u}</option>
-                    ))}
-                  </select>
+                    readOnly
+                    className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-xl font-bold text-center text-slate-800 cursor-default"
+                  />
                 </div>
               </div>
 

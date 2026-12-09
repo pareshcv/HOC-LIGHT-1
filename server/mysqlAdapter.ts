@@ -12,6 +12,7 @@ import {
 } from './orderItemSuggestionUtils';
 import { filterDeletedCustomerRecords, filterDeletedRecords } from './customerDeletionUtils';
 import { getDefaultItemTaxPercentage, parseItemTaxPercentage, ItemTaxPercentage } from '../src/utils/orderItemTax';
+import { getDefaultOrderUnit, normalizeOrderUnit } from '../src/utils/orderItemUnits';
 import {
   applySqlOrderVersion,
   cloneSnapshotForPersistence,
@@ -1151,7 +1152,7 @@ export function getMySQLStatusInfo() {
 }
 
 const SUGGESTION_CACHE_TTL_MS = 30_000;
-type CachedSuggestion = { value: string; taxPercentage: ItemTaxPercentage };
+type CachedSuggestion = { value: string; taxPercentage: ItemTaxPercentage; unit: string };
 const suggestionListCache = new Map<OrderSuggestionType, { loadedAt: number; values: CachedSuggestion[] }>();
 
 function suggestionSupplyTypeAliases(supplyType: string): string[] {
@@ -1171,16 +1172,22 @@ async function loadSuggestionValuesForSearch(
   }
   const typeAliases = suggestionSupplyTypeAliases(effectiveType);
   const [rows]: any = await currentPool.execute(
-    `SELECT suggestion_value, tax_percentage
+    `SELECT suggestion_value, tax_percentage, custom_fields_json
        FROM hoc_order_item_suggestions
       WHERE supply_type IN (${typeAliases.map(() => '?').join(', ')})
       ORDER BY id ASC`,
     typeAliases
   );
-  const values: CachedSuggestion[] = rows.map((row: any) => ({
-    value: String(row.suggestion_value || ''),
-    taxPercentage: parseItemTaxPercentage(row.tax_percentage) ?? getDefaultItemTaxPercentage(row.suggestion_value)
-  })).filter((row: CachedSuggestion) => Boolean(row.value));
+  const values: CachedSuggestion[] = rows.map((row: any) => {
+    let fields: Record<string, unknown> = {};
+    try { fields = row.custom_fields_json ? JSON.parse(String(row.custom_fields_json)) : {}; } catch {}
+    const value = String(row.suggestion_value || '');
+    return {
+      value,
+      taxPercentage: parseItemTaxPercentage(row.tax_percentage) ?? getDefaultItemTaxPercentage(value),
+      unit: normalizeOrderUnit(fields.__orderUnit, getDefaultOrderUnit(effectiveType, value))
+    };
+  }).filter((row: CachedSuggestion) => Boolean(row.value));
   suggestionListCache.set(effectiveType, { loadedAt: Date.now(), values });
   return values;
 }
@@ -1192,13 +1199,15 @@ export async function searchOrderItemSuggestions(supplyTypeValue: unknown, query
   const currentPool = await initMySQLPool();
   if (!currentPool) throw new Error('MySQL is unavailable.');
   const rows = await loadSuggestionValuesForSearch(currentPool, supplyType);
-  const ratesByValue = new Map(rows.map(row => [normalizeOrderSuggestionValue(row.value), row.taxPercentage]));
+  const rowsByValue = new Map(rows.map(row => [normalizeOrderSuggestionValue(row.value), row]));
   return searchSuggestionCandidates(rows.map(row => row.value), queryValue).map(value => ({
-    value, taxPercentage: ratesByValue.get(normalizeOrderSuggestionValue(value)) ?? getDefaultItemTaxPercentage(value)
+    value,
+    taxPercentage: rowsByValue.get(normalizeOrderSuggestionValue(value))?.taxPercentage ?? getDefaultItemTaxPercentage(value),
+    unit: rowsByValue.get(normalizeOrderSuggestionValue(value))?.unit ?? getDefaultOrderUnit(supplyType, value)
   }));
 }
 
-export async function listOrderItemSuggestions(supplyTypeValue: unknown): Promise<Array<{ id: string; supplyType: OrderSuggestionType; value: string; taxPercentage: ItemTaxPercentage; parentHousingId?: string; customFields: Record<string, string> }>> {
+export async function listOrderItemSuggestions(supplyTypeValue: unknown): Promise<Array<{ id: string; supplyType: OrderSuggestionType; value: string; taxPercentage: ItemTaxPercentage; unit: string; parentHousingId?: string; customFields: Record<string, string> }>> {
   const supplyType = await resolveOrderItemSuggestionType(supplyTypeValue);
   if (!supplyType) throw new Error('Invalid suggestion supply type.');
   const currentPool = await initMySQLPool();
@@ -1218,9 +1227,12 @@ export async function listOrderItemSuggestions(supplyTypeValue: unknown): Promis
     try { customFields = row.custom_fields_json ? JSON.parse(String(row.custom_fields_json)) : {}; } catch {}
     const parentHousingValue = String(row.parent_housing_value || customFields.__parentHousingText || '');
     delete customFields.__parentHousingText;
+    const unit = normalizeOrderUnit(customFields.__orderUnit, getDefaultOrderUnit(supplyType, row.suggestion_value));
+    delete customFields.__orderUnit;
     return {
       id: String(row.id), supplyType, value: String(row.suggestion_value || ''),
       taxPercentage: parseItemTaxPercentage(row.tax_percentage) ?? 18,
+      unit,
       ...(row.parent_housing_id ? { parentHousingId: String(row.parent_housing_id) } : {}),
       parentHousingValue,
       customFields
@@ -1229,7 +1241,7 @@ export async function listOrderItemSuggestions(supplyTypeValue: unknown): Promis
 }
 
 export async function updateOrderItemSuggestionRows(
-  entries: Array<{ originalId?: unknown; id?: unknown; supplyType: unknown; value: unknown; taxPercentage: unknown; parentHousingId?: unknown; customFields?: unknown; parentHousingValue?: unknown; original?: any }>,
+  entries: Array<{ originalId?: unknown; id?: unknown; supplyType: unknown; value: unknown; taxPercentage: unknown; unit?: unknown; parentHousingId?: unknown; customFields?: unknown; parentHousingValue?: unknown; original?: any }>,
   createdBy = ''
 ): Promise<{ updated: number; created: number }> {
   if (!Array.isArray(entries) || entries.length < 1 || entries.length > 1000) throw new Error('Submit between 1 and 1,000 suggestion rows.');
@@ -1247,13 +1259,14 @@ export async function updateOrderItemSuggestionRows(
     const taxPercentage = Number(entry?.taxPercentage);
     if (!Number.isInteger(taxPercentage) || taxPercentage < 0 || taxPercentage > 100) throw new Error('Tax percentage must be a whole percentage.');
     const parentHousingId = String(entry?.parentHousingId ?? '').trim();
+    const unit = normalizeOrderUnit(entry?.unit, getDefaultOrderUnit(supplyType, value));
     const parentHousingValue = String(entry?.parentHousingValue ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ').slice(0, 255);
     const rawFields = entry?.customFields && typeof entry.customFields === 'object' ? entry.customFields : {};
     const customFields = Object.fromEntries(Object.entries(rawFields).slice(0, 30).map(([key, field]) => [String(key).slice(0, 64), String(field ?? '').slice(0, 500)]));
     if (!originalId && entry?.original) throw new Error('New rows must not include an original record snapshot.');
     if (originalId && !entry?.original) throw new Error('Reload the list before editing saved suggestions.');
     if (originalId && !id) throw new Error('An existing suggestion ID cannot be blank.');
-    return { originalId, id, supplyType, value, normalized, taxPercentage, parentHousingId, parentHousingValue, customFields, original: entry?.original };
+    return { originalId, id, supplyType, value, normalized, taxPercentage, unit, parentHousingId, parentHousingValue, customFields, original: entry?.original };
   });
   const originalIds = normalizedEntries.map(row => row.originalId).filter(Boolean);
   if (new Set(originalIds).size !== originalIds.length) throw new Error('A saved suggestion row was submitted more than once.');
@@ -1286,10 +1299,14 @@ export async function updateOrderItemSuggestionRows(
       let currentCustom: Record<string, string> = {};
       try { currentCustom = current.custom_fields_json ? JSON.parse(String(current.custom_fields_json)) : {}; } catch {}
       const currentParentText = String(current.parent_housing_value || currentCustom.__parentHousingText || '');
+      const currentType = normalizeOrderSuggestionType(current.supply_type) || normalizeCustomOrderSuggestionCategory(current.supply_type);
+      const currentUnit = normalizeOrderUnit(currentCustom.__orderUnit, getDefaultOrderUnit(currentType, current.suggestion_value));
       delete currentCustom.__parentHousingText;
+      delete currentCustom.__orderUnit;
       if (String(original.id) !== row.originalId ||
           String(original.value ?? '') !== String(current.suggestion_value ?? '') ||
           Number(original.taxPercentage) !== Number(current.tax_percentage) ||
+          normalizeOrderUnit(original.unit, currentUnit) !== currentUnit ||
           String(original.parentHousingId || '') !== String(current.parent_housing_id || '') ||
           String(original.parentHousingValue || '') !== currentParentText ||
           JSON.stringify(original.customFields || {}) !== JSON.stringify(currentCustom)) {
@@ -1327,7 +1344,7 @@ export async function updateOrderItemSuggestionRows(
     const changedTypes = new Set<string>();
     for (const row of normalizedEntries) {
       let parentId = row.supplyType === 'Finish' ? (row.parentHousingId || null) : null;
-      const fieldsToSave = { ...row.customFields };
+      const fieldsToSave: Record<string, string> = { ...row.customFields, __orderUnit: row.unit };
       if (row.supplyType === 'Finish' && row.parentHousingValue) {
         const exactMatches = housingRows.filter(housing => normalizeOrderSuggestionValue(housing.suggestion_value) === normalizeOrderSuggestionValue(row.parentHousingValue));
         if (exactMatches.length === 1) { parentId = String(exactMatches[0].id); delete fieldsToSave.__parentHousingText; }
@@ -1391,7 +1408,7 @@ export async function updateOrderItemSuggestionRows(
 
 export async function replaceOrderItemSuggestions(
   supplyTypeValue: unknown,
-  entries: Array<{ id?: unknown; value: unknown; taxPercentage?: unknown; parentHousingId?: unknown; customFields?: unknown }>,
+  entries: Array<{ id?: unknown; value: unknown; taxPercentage?: unknown; unit?: unknown; parentHousingId?: unknown; customFields?: unknown }>,
   createdBy = ''
 ): Promise<{ total: number; created: number; updated: number; removed: number }> {
   const supplyType = await resolveOrderItemSuggestionType(supplyTypeValue);
@@ -1400,7 +1417,7 @@ export async function replaceOrderItemSuggestions(
   }
   if (!Array.isArray(entries) || entries.length > 10000) throw new Error('Import must contain at most 10,000 rows.');
 
-  const normalizedEntries = new Map<string, { id?: string; value: string; normalized: string; taxPercentage: ItemTaxPercentage; parentHousingId?: string; customFields: Record<string, string> }>();
+  const normalizedEntries = new Map<string, { id?: string; value: string; normalized: string; taxPercentage: ItemTaxPercentage; unit?: string; parentHousingId?: string; customFields: Record<string, string> }>();
   const seenIds = new Set<string>();
   for (const entry of entries) {
     const value = String(entry?.value ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ');
@@ -1419,7 +1436,10 @@ export async function replaceOrderItemSuggestions(
     const parentHousingId = String(entry?.parentHousingId || '').trim();
     const rawFields = entry?.customFields && typeof entry.customFields === 'object' ? entry.customFields as Record<string, unknown> : {};
     const customFields = Object.fromEntries(Object.entries(rawFields).slice(0, 30).map(([key, field]) => [key.slice(0, 64), String(field ?? '').slice(0, 500)]));
-    normalizedEntries.set(normalized, { ...(rawId ? { id: rawId } : {}), value, normalized, taxPercentage, ...(parentHousingId ? { parentHousingId } : {}), customFields });
+    const unit = entry?.unit === undefined || entry?.unit === null || String(entry.unit).trim() === ''
+      ? undefined
+      : normalizeOrderUnit(entry.unit, getDefaultOrderUnit(supplyType, value));
+    normalizedEntries.set(normalized, { ...(rawId ? { id: rawId } : {}), value, normalized, taxPercentage, ...(unit ? { unit } : {}), ...(parentHousingId ? { parentHousingId } : {}), customFields });
   }
 
   const currentPool = await initMySQLPool();
@@ -1429,21 +1449,25 @@ export async function replaceOrderItemSuggestions(
     await connection.beginTransaction();
     const typeAliases = suggestionSupplyTypeAliases(supplyType);
     const [currentRows]: any = await connection.execute(
-      `SELECT id, suggestion_value, normalized_value, tax_percentage
+      `SELECT id, suggestion_value, normalized_value, tax_percentage, custom_fields_json
          FROM hoc_order_item_suggestions
         WHERE supply_type IN (${typeAliases.map(() => '?').join(', ')})
         FOR UPDATE`,
       typeAliases
     );
-    const currentById = new Map<string, { value: string; normalized: string; taxPercentage: ItemTaxPercentage }>(
+    const currentById = new Map<string, { value: string; normalized: string; taxPercentage: ItemTaxPercentage; unit: string; customFields: Record<string, string> }>(
       currentRows.map((row: any) => [String(row.id), {
         value: String(row.suggestion_value || ''),
         normalized: String(row.normalized_value || ''),
-        taxPercentage: parseItemTaxPercentage(row.tax_percentage) ?? getDefaultItemTaxPercentage(row.suggestion_value)
+        taxPercentage: parseItemTaxPercentage(row.tax_percentage) ?? getDefaultItemTaxPercentage(row.suggestion_value),
+        unit: (() => { try { return normalizeOrderUnit(JSON.parse(String(row.custom_fields_json || '{}')).__orderUnit, getDefaultOrderUnit(supplyType, row.suggestion_value)); } catch { return getDefaultOrderUnit(supplyType, row.suggestion_value); } })(),
+        customFields: (() => { try { const fields = JSON.parse(String(row.custom_fields_json || '{}')); delete fields.__orderUnit; return fields; } catch { return {}; } })()
       }])
     );
 
     for (const entry of normalizedEntries.values()) {
+      if (entry.unit === undefined && entry.id) entry.unit = currentById.get(entry.id)?.unit;
+      if (entry.unit === undefined) entry.unit = getDefaultOrderUnit(supplyType, entry.value);
       if (entry.id && !currentById.has(entry.id)) {
         throw new Error(`Suggestion ID ${entry.id} does not belong to the current ${supplyType} list.`);
       }
@@ -1458,20 +1482,22 @@ export async function replaceOrderItemSuggestions(
     for (const entry of normalizedEntries.values()) {
       const old = entry.id ? currentById.get(entry.id) : undefined;
       if (old) {
-        if (old.value !== entry.value || old.normalized !== entry.normalized || old.taxPercentage !== entry.taxPercentage) updated++;
+        if (old.value !== entry.value || old.normalized !== entry.normalized || old.taxPercentage !== entry.taxPercentage || old.unit !== entry.unit) updated++;
+        const fieldsToSave = { ...entry.customFields, __orderUnit: entry.unit };
         await connection.execute(
           `INSERT INTO hoc_order_item_suggestions
              (id, supply_type, suggestion_value, normalized_value, tax_percentage, parent_housing_id, custom_fields_json, source, created_by)
            VALUES (?, ?, ?, ?, ?, ?, ?, 'manual', ?)`,
-          [entry.id, supplyType, entry.value, entry.normalized, entry.taxPercentage, entry.parentHousingId || null, JSON.stringify(entry.customFields), createdBy.slice(0, 255) || null]
+          [entry.id, supplyType, entry.value, entry.normalized, entry.taxPercentage, entry.parentHousingId || null, JSON.stringify(fieldsToSave), createdBy.slice(0, 255) || null]
         );
       } else {
         created++;
+        const fieldsToSave = { ...entry.customFields, __orderUnit: entry.unit };
         await connection.execute(
           `INSERT INTO hoc_order_item_suggestions
              (supply_type, suggestion_value, normalized_value, tax_percentage, parent_housing_id, custom_fields_json, source, created_by)
            VALUES (?, ?, ?, ?, ?, ?, 'manual', ?)`,
-          [supplyType, entry.value, entry.normalized, entry.taxPercentage, entry.parentHousingId || null, JSON.stringify(entry.customFields), createdBy.slice(0, 255) || null]
+          [supplyType, entry.value, entry.normalized, entry.taxPercentage, entry.parentHousingId || null, JSON.stringify(fieldsToSave), createdBy.slice(0, 255) || null]
         );
       }
     }
@@ -1720,18 +1746,19 @@ export async function clearAllOrderItemSuggestions(): Promise<{ removed: number 
 }
 
 export async function saveOrderItemSuggestions(
-  entries: Array<{ supplyType: unknown; value: unknown; taxPercentage?: unknown }>,
+  entries: Array<{ supplyType: unknown; value: unknown; taxPercentage?: unknown; unit?: unknown }>,
   source: 'manual' | 'order' = 'manual',
   createdBy = ''
 ): Promise<{ created: number; accepted: number }> {
-  const uniqueEntries = new Map<string, { supplyType: OrderSuggestionType; value: string; normalized: string; taxPercentage: ItemTaxPercentage }>();
+  const uniqueEntries = new Map<string, { supplyType: OrderSuggestionType; value: string; normalized: string; taxPercentage: ItemTaxPercentage; unit: string }>();
   for (const entry of entries) {
     const supplyType = await resolveOrderItemSuggestionType(entry?.supplyType);
     const value = String(entry?.value ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ').slice(0, 255);
     const normalized = normalizeOrderSuggestionValue(value).slice(0, 255);
     if (!supplyType || value.length < 2 || !normalized) continue;
     const taxPercentage = parseItemTaxPercentage(entry?.taxPercentage) ?? getDefaultItemTaxPercentage(value);
-    uniqueEntries.set(`${supplyType}:${normalized}`, { supplyType, value, normalized, taxPercentage });
+    const unit = normalizeOrderUnit(entry?.unit, getDefaultOrderUnit(supplyType, value));
+    uniqueEntries.set(`${supplyType}:${normalized}`, { supplyType, value, normalized, taxPercentage, unit });
   }
   if (!uniqueEntries.size) return { created: 0, accepted: 0 };
 
@@ -1739,10 +1766,10 @@ export async function saveOrderItemSuggestions(
   if (!currentPool) throw new Error('MySQL is unavailable.');
 
   const rows = Array.from(uniqueEntries.values());
-  const tuples = rows.map(() => '(?, ?, ?, ?, ?, ?)').join(', ');
-  const values = rows.flatMap(row => [row.supplyType, row.value, row.normalized, row.taxPercentage, source, createdBy.slice(0, 255) || null]);
+  const tuples = rows.map(() => '(?, ?, ?, ?, ?, ?, ?)').join(', ');
+  const values = rows.flatMap(row => [row.supplyType, row.value, row.normalized, row.taxPercentage, JSON.stringify({ __orderUnit: row.unit }), source, createdBy.slice(0, 255) || null]);
   const [result]: any = await currentPool.execute(
-    `INSERT IGNORE INTO hoc_order_item_suggestions (supply_type, suggestion_value, normalized_value, tax_percentage, source, created_by) VALUES ${tuples}`,
+    `INSERT IGNORE INTO hoc_order_item_suggestions (supply_type, suggestion_value, normalized_value, tax_percentage, custom_fields_json, source, created_by) VALUES ${tuples}`,
     values
   );
   for (const row of rows) {

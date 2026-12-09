@@ -2,10 +2,10 @@ import React from 'react';
 import { useOrderSupplyTypes } from '../../utils/useOrderSupplyTypes';
 import { getDefaultItemTaxPercentage, parseItemTaxPercentage } from '../../utils/orderItemTax';
 import OrderItemSuggestionInput from '../common/OrderItemSuggestionInput';
+import { getDefaultOrderUnit } from '../../utils/orderItemUnits';
 import { Ban, Plus, RotateCcw } from 'lucide-react';
 import {
   blockNonIntegerQuantityKeys,
-  getOrderUnitOptions,
   normalizeShortUnit,
   ORDER_SUPPLY_TYPES,
   sanitizeIntegerQuantityInput,
@@ -63,6 +63,7 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
         supplyType,
         itemType: supplyType,
         supplyMode,
+        unit: getDefaultOrderUnit(supplyType, description),
         variant: description ? `${supplyType} · ${description}` : '',
         orderLine: description ? `${supplyType} ${description}` : ''
       };
@@ -143,7 +144,6 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
             const description = lineDescriptionOf(item);
             const taxPercentage = parseItemTaxPercentage(item.taxPercentage ?? item.gstRate ?? item.taxPercent) ?? getDefaultItemTaxPercentage(description);
             const unit = normalizeShortUnit(item.unit);
-            const units = getOrderUnitOptions(unit);
             const rejected = Boolean(item.isRejected || item.status === 'rejected' || item.rejected);
             const quantityValue = item.quantity === undefined || item.quantity === null ? '' : String(item.quantity);
             return (
@@ -184,6 +184,7 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
                     onChange={value => updateDescription(index, value)}
                     taxPercentage={taxPercentage}
                     onTaxPercentageChange={value => update(index, { taxPercentage: value })}
+                    onUnitChange={value => update(index, { unit: value })}
                     placeholder="Item Name / Technical Specification"
                     className="relative w-full min-w-0 flex-1 sm:flex-1"
                     inputClassName={rejected ? "line-through decoration-rose-600 text-rose-800" : "text-slate-900"}
@@ -214,16 +215,14 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
                     />
                   </div>
                   <div className="w-[4.75rem] shrink-0">
-                    <select
+                    <input
                       data-unit-select="true"
                       aria-label={`Item ${index + 1} unit`}
                       value={unit}
-                      onChange={event => update(index, { unit: event.target.value })}
+                      readOnly
                       disabled={rejected}
-                      className="order-line-control w-full rounded-xl border text-xs font-bold cursor-pointer"
-                    >
-                      {units.map(option => <option key={option} value={option}>{option}</option>)}
-                    </select>
+                      className="order-line-control w-full rounded-xl border text-xs font-bold text-center cursor-default"
+                    />
                   </div>
                   {showPriceFields && (
                     <div className="w-[4.75rem] shrink-0">

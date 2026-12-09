@@ -3,6 +3,7 @@ import { IndiaLocationFields } from './common/IndiaLocationFields';
 import type { ItemTaxPercentage } from '../utils/orderItemTax';
 import { useOrderSupplyTypes } from '../utils/useOrderSupplyTypes';
 import OrderItemSuggestionInput from './common/OrderItemSuggestionInput';
+import { getDefaultOrderUnit } from '../utils/orderItemUnits';
 import { shareWhatsAppUrl } from '../utils/universalShare';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useCatalogue } from '../context/CatalogueContext';
@@ -35,7 +36,6 @@ import {
   normalizeShortUnit,
   ORDER_SUPPLY_TYPES,
   SUPPLY_TYPES,
-  DEFAULT_UNITS,
   SupplyType,
   tryNormalizeSupplyType,
   sanitizeIntegerQuantityInput,
@@ -362,7 +362,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
         const parsedType = tryNormalizeSupplyType(value);
         const supplyType: SupplyType | '' = parsedType && orderSupplyTypes.includes(parsedType) ? parsedType : '';
         // Descriptions and autocomplete entries are specific to the chosen supply type.
-        return { ...row, supplyType, description: row.supplyType === supplyType ? row.description : '' };
+        return { ...row, supplyType, unit: getDefaultOrderUnit(supplyType, row.supplyType === supplyType ? row.description : ''), description: row.supplyType === supplyType ? row.description : '' };
       }
       if (field === 'quantity') {
         return { ...row, quantity: sanitizeIntegerQuantityInput(value) };
@@ -1352,6 +1352,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                             onChange={value => handleRowChange(row.id, 'description', value)}
                             taxPercentage={row.taxPercentage}
                             onTaxPercentageChange={value => handleRowChange(row.id, 'taxPercentage', value)}
+                            onUnitChange={value => handleRowChange(row.id, 'unit', value)}
                             onEnterAfterSelect={() => focusOrderField(row.id, 'quantity')}
                             orderField="description"
                           />
@@ -1382,13 +1383,14 @@ export const CustomOrderFloatingModal: React.FC = () => {
                           />
                         </div>
 
-                        {/* 5. Unit Dropdown */}
+                        {/* Unit is controlled by the selected suggestion's unit setting. */}
                         <div className="w-[4.75rem] shrink-0">
-                          <select
+                          <input
                             data-order-field="unit"
                             data-unit-select="true"
                             value={normalizeShortUnit(row.unit)}
-                            onChange={(e) => handleRowChange(row.id, 'unit', e.target.value)}
+                            aria-label={`Unit for order line ${idx + 1}`}
+                            readOnly
                             onKeyDown={(event) => {
                               if (event.key !== 'Enter') return;
                               const nextRow = orderRows[idx + 1];
@@ -1399,12 +1401,8 @@ export const CustomOrderFloatingModal: React.FC = () => {
                                 window.requestAnimationFrame(() => focusOrderField(newRowId, 'supply'));
                               }
                             }}
-                            className="order-line-control w-full rounded-xl border text-xs font-bold focus:outline-hidden focus:ring-1 focus:ring-amber-500 cursor-pointer"
-                          >
-                            {DEFAULT_UNITS.map(u => (
-                              <option key={u} value={u}>{u}</option>
-                            ))}
-                          </select>
+                            className="order-line-control w-full rounded-xl border text-xs font-bold text-center focus:outline-hidden cursor-default"
+                          />
                         </div>
 
                         {showQuotedPrices && !isCartMode && (isRepLoggedIn || isAdminLoggedIn) && (
