@@ -2065,3 +2065,18 @@ html[data-theme-preset] body #root#root [data-theme-order-card="true"][data-orde
   background-image: none !important;
   border-color: #fca5a5 !important;
 }
+
+
+/* Edited order cards keep the same actor colors across themes and dashboards. */
+html[data-theme-preset] body #root#root [data-order-edit-actor="sales"]:not([data-order-cancelled="true"]) {
+  background: #e0f2fe !important;
+  background-color: #e0f2fe !important;
+  background-image: none !important;
+  border-color: #7dd3fc !important;
+}
+html[data-theme-preset] body #root#root [data-order-edit-actor="admin"]:not([data-order-cancelled="true"]) {
+  background: #f6f6e5 !important;
+  background-color: #f6f6e5 !important;
+  background-image: none !important;
+  border-color: #d6debc !important;
+}

@@ -1012,10 +1012,22 @@ export const NotificationCenter: React.FC = () => {
                 })()}
                 {blockingPending.createdAt && <p><strong>Time:</strong> {new Date(blockingPending.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} (Asia/Kolkata)</p>}
                 <div className="mt-3 space-y-3">
-                  {(blockingPending.changeRows || []).map(row => <div key={row.rowNumber} className="grid gap-2 sm:grid-cols-2">
-                    {row.oldLine && <div className="rounded-lg border border-rose-300 bg-rose-100 p-3"><strong>Old · Row {row.rowNumber}</strong><p>Supply type: {row.oldLine.supplyType}</p><p>Specification: {row.oldLine.specification}</p><p>Quantity: {row.oldLine.quantity} {row.oldLine.unit}</p>{identity?.role?.toUpperCase() === 'ACCOUNTING' && row.oldLine.price && row.oldLine.price !== '—' && <p>Price: {row.oldLine.price}</p>}</div>}
-                    {row.newLine && <div className="rounded-lg border border-emerald-300 bg-emerald-100 p-3"><strong>New · Row {row.rowNumber}</strong><p>Supply type: {row.newLine.supplyType}</p><p>Specification: {row.newLine.specification}</p><p>Quantity: {row.newLine.quantity} {row.newLine.unit}</p>{identity?.role?.toUpperCase() === 'ACCOUNTING' && row.newLine.price && row.newLine.price !== '—' && <p>Price: {row.newLine.price}</p>}</div>}
-                  </div>)}
+                  {(blockingPending.changeRows || []).some(row => row.oldLine) && <section className="rounded-lg border border-rose-300 bg-rose-50 p-3">
+                    <strong className="mb-2 block">Old order line</strong>
+                    <div className="space-y-1.5">
+                      {(blockingPending.changeRows || []).filter(row => row.oldLine).map(row => <p key={`old-${row.rowNumber}`} className="flex flex-wrap items-baseline gap-x-2 break-words">
+                        <strong className="shrink-0">Row {row.rowNumber}</strong><span>{row.oldLine!.supplyType}</span><span>{row.oldLine!.specification}</span><span>{row.oldLine!.quantity} {row.oldLine!.unit}</span>{identity?.role?.toUpperCase() === 'ACCOUNTING' && row.oldLine!.price && row.oldLine!.price !== '—' && <span>Price {row.oldLine!.price}</span>}
+                      </p>)}
+                    </div>
+                  </section>}
+                  {(blockingPending.changeRows || []).some(row => row.newLine) && <section className="rounded-lg border border-emerald-300 bg-emerald-50 p-3">
+                    <strong className="mb-2 block">New order line</strong>
+                    <div className="space-y-1.5">
+                      {(blockingPending.changeRows || []).filter(row => row.newLine).map(row => <p key={`new-${row.rowNumber}`} className="flex flex-wrap items-baseline gap-x-2 break-words">
+                        <strong className="shrink-0">Row {row.rowNumber}</strong><span>{row.newLine!.supplyType}</span><span>{row.newLine!.specification}</span><span>{row.newLine!.quantity} {row.newLine!.unit}</span>{identity?.role?.toUpperCase() === 'ACCOUNTING' && row.newLine!.price && row.newLine!.price !== '—' && <span>Price {row.newLine!.price}</span>}
+                      </p>)}
+                    </div>
+                  </section>}
                   {(!blockingPending.changeRows || blockingPending.changeRows.length === 0) && getOrderEditFallbackChanges(blockingPending.details, identity?.role?.toUpperCase() === 'ACCOUNTING').map((line, index) => <p key={index}>{line}</p>)}
                   {(!blockingPending.changeRows || blockingPending.changeRows.length === 0) && getOrderEditFallbackChanges(blockingPending.details, identity?.role?.toUpperCase() === 'ACCOUNTING').length === 0 && <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-950">This older review event does not contain an order-line snapshot. The order record remains unchanged by this review screen.</p>}
                 </div>
