@@ -177,9 +177,7 @@ export const CatalogueStudio: React.FC = () => {
       let uploadFile=file;
       if(field==='canvasBackgroundUrl') {
         const bitmap=await createImageBitmap(file); const canvas=document.createElement('canvas'); canvas.width=CATALOGUE_PAGE_PIXEL_WIDTH; canvas.height=CATALOGUE_PAGE_PIXEL_HEIGHT;
-        const targetRatio=canvas.width/canvas.height, sourceRatio=bitmap.width/bitmap.height; let sx=0,sy=0,sw=bitmap.width,sh=bitmap.height;
-        if(sourceRatio>targetRatio){sw=bitmap.height*targetRatio;sx=(bitmap.width-sw)/2;}else{sh=bitmap.width/targetRatio;sy=(bitmap.height-sh)/2;}
-        canvas.getContext('2d')!.drawImage(bitmap,sx,sy,sw,sh,0,0,canvas.width,canvas.height); bitmap.close();
+        canvas.getContext('2d')!.drawImage(bitmap,0,0,bitmap.width,bitmap.height,0,0,canvas.width,canvas.height); bitmap.close();
         uploadFile=await new Promise<File>((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(new File([blob],'catalogue-canvas.jpg',{type:'image/jpeg'})):reject(new Error('Could not normalize the canvas image.')),'image/jpeg',0.9));
       }
       const dataUrl = await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(new Error('Could not read this image.'));reader.onload=()=>typeof reader.result==='string'?resolve(reader.result):reject(new Error('Could not read this image.'));reader.readAsDataURL(uploadFile);});
@@ -301,7 +299,7 @@ export const CatalogueStudio: React.FC = () => {
           <summary>Master Design Settings · all catalogue pages</summary>
           <p className="cs-settings-note">These controls apply to the shared 3:4 canvas, brand marks and all editable front, introduction and back page content.</p>
           <label>Master canvas background · 3000 × 4000</label><input type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadDesignImage(file,'canvasBackgroundUrl');event.currentTarget.value='';}}/>
-          <p className="cs-settings-note">All four page types share this 3:4 canvas. Uploaded backgrounds are stored in catalogue assets.</p>
+          <p className="cs-settings-note">All four page types share this 3:4 canvas. Uploads are resized to 3000 × 4000 without cropping.</p>
           <label>HOC Light logo URL</label><input value={designDraft.hocLogoUrl} onChange={event=>updateDesign({hocLogoUrl:event.target.value})}/><input aria-label="Upload HOC Light logo" type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadDesignImage(file,'hocLogoUrl');event.currentTarget.value='';}}/>
           <label>Secondary brand logo URL</label><input value={designDraft.secondaryLogoUrl} onChange={event=>updateDesign({secondaryLogoUrl:event.target.value})}/><input aria-label="Upload LACTO logo" type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadDesignImage(file,'secondaryLogoUrl');event.currentTarget.value='';}}/>
           <label>Secondary logo name</label><input value={designDraft.secondaryLogoLabel} onChange={event=>updateDesign({secondaryLogoLabel:event.target.value})}/>
