@@ -247,3 +247,15 @@
 .cs-intro-images img { width:100%!important; height:100%!important; object-fit:contain!important; }
 .cs-contact-card { min-height:58mm!important; box-sizing:border-box!important; }
 .cs-contact-qr .cs-qr { width:34mm!important; height:34mm!important; aspect-ratio:1/1!important; object-fit:contain!important; }
+
+/* Front cover product photos use a true regular octagon with transparent fill. */
+.cs-page .cs-cover-products .cs-cover-product-slot {
+  box-sizing:border-box!important;
+  width:100%!important;
+  height:auto!important;
+  min-height:0!important;
+  aspect-ratio:1 / 1!important;
+  border:4px solid #000!important;
+  background:transparent!important;
+  clip-path:polygon(29.2893% 0,70.7107% 0,100% 29.2893%,100% 70.7107%,70.7107% 100%,29.2893% 100%,0 70.7107%,0 29.2893%)!important;
+}
