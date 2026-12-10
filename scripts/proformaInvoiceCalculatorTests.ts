@@ -100,6 +100,10 @@ assert.equal(
   expectedCaption('Cash Amount: ₹2,450.00\nBank Amount: ₹3,009.00\nOld Cash Amount: ₹540.00\nOld Bank Amount: ₹2,500.00\nTotal Amount: ₹8,499.00', approvalMessage),
 );
 assert.equal(formatPiSplitShareMessage(undefined, shareContext), approvalMessage);
+assert.equal(
+  formatPiSplitShareMessage(JSON.stringify({ paymentMode: 'split', cashAmount: 417, bankAmount: 740, totalAmount: 1157, billingComparableTotal: 1157 }), shareContext),
+  expectedCaption('Cash Amount: ₹417.00\\nBank Amount: ₹740.00\\nTotal Amount: ₹1,157.00', approvalMessage),
+);
 
 
 const forceExample = [{ id: 'force', description: 'Test item', quantity: 10, unitRate: 50, gstRate: 18 as const, taxMode: 'exclusive' as const }];
