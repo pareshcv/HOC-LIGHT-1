@@ -232,7 +232,10 @@ export const CatalogueStudio: React.FC = () => {
     } catch (error) { setStatus(error instanceof Error ? error.message : 'Could not save catalogue overrides.'); }
   };
   const saveDesign = async () => { setStatus('Saving page and master design settings…'); try { const response = await fetch('/api/catalogue-studio/overrides/_master',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({designSettings:designDraft})}); const result=await response.json(); if(!response.ok) throw new Error(result.message || 'Could not save master design settings.'); setStatus('Page and master design settings saved.'); } catch(error) { setStatus(error instanceof Error ? error.message : 'Could not save master design settings.'); } };
-  const saveActivePage = () => isProductPage ? void save() : void saveDesign();
+  const saveActivePage = async () => {
+    if (isProductPage) await save();
+    await saveDesign();
+  };
   const movePage = (key: string, position: number) => {
     const current = pageKeys.filter(item => item !== key);
     const target = Math.max(0, Math.min(current.length, Math.floor(position) - 1));
