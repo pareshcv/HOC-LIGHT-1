@@ -102,7 +102,7 @@ assert.equal(
 assert.equal(formatPiSplitShareMessage(undefined, shareContext), approvalMessage);
 assert.equal(
   formatPiSplitShareMessage(JSON.stringify({ paymentMode: 'split', cashAmount: 417, bankAmount: 740, totalAmount: 1157, billingComparableTotal: 1157 }), shareContext),
-  expectedCaption('Cash Amount: ₹417.00\\nBank Amount: ₹740.00\\nTotal Amount: ₹1,157.00', approvalMessage),
+  expectedCaption('Cash Amount: ₹417.00\nBank Amount: ₹740.00\nTotal Amount: ₹1,157.00', approvalMessage),
 );
 
 
