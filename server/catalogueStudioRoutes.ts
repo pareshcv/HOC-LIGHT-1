@@ -62,6 +62,7 @@ function cleanDesignSettings(value: unknown): Record<string, unknown> {
   return {
     designSchemaVersion: Number.isFinite(Number(source.designSchemaVersion)) ? Math.max(0, Math.min(2, Number(source.designSchemaVersion))) : 0,
     cataloguePageOrder: Array.isArray(source.cataloguePageOrder) ? source.cataloguePageOrder.slice(0, 250).map((key: unknown) => cleanText(key, 100)).filter(Boolean) : [],
+    hiddenCataloguePages: Array.isArray(source.hiddenCataloguePages) ? [...new Set(source.hiddenCataloguePages.slice(0, 250).map((key: unknown) => cleanText(key, 100)).filter(Boolean))] : [],
     customPages: Array.isArray(source.customPages) ? source.customPages.slice(0, 50).flatMap((page: any) => {
       const id = cleanText(page?.id, 80).replace(/[^a-zA-Z0-9_-]/g, '');
       if (!id) return [];

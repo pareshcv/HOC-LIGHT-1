@@ -26,6 +26,7 @@ export interface CatalogueOverride {
 export interface CatalogueDesignSettings {
   designSchemaVersion: number;
   cataloguePageOrder: string[];
+  hiddenCataloguePages: string[];
   customPages: { id: string; title: string; body: string; images: string[] }[];
   componentLayouts: Record<string, { x: number; y: number; scale: number; fontSize: number }>;
   coverProductImageCrops: { x: number; y: number; zoom: number }[];
@@ -42,8 +43,8 @@ export const CATALOGUE_PAGE_PIXEL_HEIGHT = 4000;
 export const CATALOGUE_PDF_PAGE_WIDTH_PT = 750;
 export const CATALOGUE_PDF_PAGE_HEIGHT_PT = 1000;
 export type CatalogueExportFormat = 'jpeg' | 'pdf';
-export function getCatalogueExportFormat(pageCount: number): CatalogueExportFormat {
-  return pageCount === 1 ? 'jpeg' : 'pdf';
+export function getCatalogueExportFormat(pageCount: number, fullCatalogue = false): CatalogueExportFormat {
+  return !fullCatalogue && pageCount === 1 ? 'jpeg' : 'pdf';
 }
 
 /** Front and back covers are unnumbered; every interior page starts at 1. */
@@ -54,13 +55,19 @@ export function getCataloguePrintedPageNumber(pageKeys: string[], pageKey: strin
   return pageKeys.slice(0, currentIndex).filter(key => key !== 'front-cover' && key !== 'back-cover').length + 1;
 }
 
+/** Removes pages intentionally excluded from the master catalogue export. */
+export function getVisibleCataloguePageKeys(pageKeys: string[], hiddenPageKeys: string[]): string[] {
+  const hidden = new Set(hiddenPageKeys);
+  return pageKeys.filter(key => !hidden.has(key));
+}
+
 export function isCatalogueComponentLayoutKey(key: string): boolean {
   return /^(cover|introduction|product|back|custom|global):[a-zA-Z0-9_.-]{1,100}$/.test(key);
 }
 
 export const DEFAULT_CATALOGUE_DESIGN: CatalogueDesignSettings = {
   designSchemaVersion: 2,
-  cataloguePageOrder: [], customPages: [],
+  cataloguePageOrder: [], hiddenCataloguePages: [], customPages: [],
   componentLayouts: {}, coverProductImageCrops: Array.from({length:5},()=>({x:0,y:0,zoom:1})),
   canvasBackgroundUrl: '/catalogue/master-canvas.jpg', coverHeroImageUrl: '/catalogue/office-scene.jpg', coverProductImages: ['', '', '', '', ''], introTitle: 'COMPANY INTRODUCTION', introSummary: 'Two complementary businesses delivering LED lighting solutions — from SKD housings and components to ready-to-install luminaires.', hocIntroduction: 'Finished LED luminaires for residential, commercial, retail and hospitality spaces. Our range includes COB downlights, recessed and surface lights, LED panels, battens and strip lighting.', lactoIntroduction: 'Established 2016 · Surat, Gujarat, India\nSKD and housing solutions for LED assemblers and OEM manufacturers, including aluminium die-cast housings, heat sinks, bezels, reflector trims and component kits.', approachText: 'Custom OEM support  |  Dependable component supply  |  Finished lighting solutions', introProductImages: ['', '', '', '', '', '', '', ''], backThankYou: 'Thank You', backMessage: 'Thank you for viewing our product catalogue.\nWe look forward to illuminating your spaces.',
   hocLogoUrl: '/logos/hoc-light.jpg', secondaryLogoUrl: '/logos/lacto-enterprise.jpg', secondaryLogoLabel: 'LACTO Lighting Solution',
