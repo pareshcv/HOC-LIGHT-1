@@ -1,5 +1,8 @@
 @page { size: 210mm 280mm; margin: 0; }
 .cs-print-root { display:none; }
+.cs-export-preview-root { position:fixed; top:0; left:0; z-index:-1; width:210mm; height:auto; opacity:0; pointer-events:none; }
+.cs-preview-export-frame { position:relative; width:210mm; height:280mm; overflow:hidden; }
+.cs-export-preview-root .cs-preview-scaled-page { position:relative; left:0; top:0; width:210mm; height:280mm; transform:none!important; }
 .cs-print-root.cs-rasterizing { display:block !important; position:fixed !important; left:-100000px !important; top:0 !important; z-index:-1 !important; width:210mm !important; height:auto !important; opacity:1 !important; }
 @media print {
   @page { size: 210mm 280mm; margin: 0; }

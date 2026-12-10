@@ -90,10 +90,13 @@ await assert.rejects(
 const printCss = await readFile(new URL('../src/components/admin/CatalogueStudio.css', import.meta.url), 'utf8');
 const studioSource = await readFile(new URL('../src/components/admin/CatalogueStudio.tsx', import.meta.url), 'utf8');
 assert.match(printCss, /@page\s*\{\s*size:\s*210mm 280mm/);
-assert.match(printCss, /body > \.cs-print-root/);
+assert.match(printCss, /\.cs-export-preview-root/);
 assert.match(printCss, /\.cs-page:before/);
 assert.match(printCss, /\.cs-cutout/);
 assert.match(studioSource, /import ['"]\.\/CatalogueStudio\.css['"]/);
+assert.match(studioSource, /cs-export-preview-root/);
+assert.match(studioSource, /cs-preview-scaled-page/);
+assert.doesNotMatch(studioSource, /querySelector\(['"]\.cs-print-root['"]\)/);
 assert.doesNotMatch(studioSource, /<style>\{printStyles\}<\/style>/);
 
 console.log('Catalogue Studio mapping and image tests passed.');
