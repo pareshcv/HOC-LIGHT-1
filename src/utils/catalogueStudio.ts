@@ -28,6 +28,7 @@ export interface CatalogueDesignSettings {
   headerSubtitle: string; headerLogoScale: number; photoShadowOpacity: number; productLogoSelection: 'hoc'|'secondary'|'both'|'none'; productLogoPosition: 'left'|'center'|'right'; productLogoOpacity: number;
   watermarkSelection: 'hoc'|'secondary'|'both'|'none'; watermarkOpacity: number; watermarkPosition: 'center'|'left'|'right'; watermarkScale: number; watermarkRotation: number; watermarkX: number; watermarkY: number; backgroundWaveOpacity: number; themeColor: string;
   coverTitle: string; coverSubtitle: string; coverIntroduction: string; coverLogoSelection: 'hoc'|'secondary'|'both'|'none'; coverLogoPosition: 'left'|'center'|'right'; coverLogoOpacity: number;
+  canvasBackgroundUrl: string; coverHeroImageUrl: string; coverProductImages: string[]; introTitle: string; introSummary: string; hocIntroduction: string; lactoIntroduction: string; approachText: string; introProductImages: string[]; backThankYou: string; backMessage: string; backQrUrl: string;
   backTitle: string; backDescription: string; companyName: string; companyAddress: string; companyPhone: string; companyEmail: string; companyWebsite: string; companySocialLinks: {label:string;url:string}[]; backLogoSelection: 'hoc'|'secondary'|'both'|'none'; backLogoPosition: 'left'|'center'|'right'; backLogoOpacity: number;
 }
 
@@ -41,11 +42,12 @@ export function getCatalogueExportFormat(pageCount: number): CatalogueExportForm
 }
 
 export const DEFAULT_CATALOGUE_DESIGN: CatalogueDesignSettings = {
-  hocLogoUrl: '/logos/hoc-light.jpg', secondaryLogoUrl: '', secondaryLogoLabel: 'Electro Enterprise',
-  headerSubtitle: 'PRODUCT CATALOGUE', headerLogoScale: 1, photoShadowOpacity: 0.28, productLogoSelection: 'hoc', productLogoPosition: 'left', productLogoOpacity: 1,
+  canvasBackgroundUrl: '/catalogue/master-canvas.jpg', coverHeroImageUrl: '', coverProductImages: ['', '', '', '', ''], introTitle: 'COMPANY INTRODUCTION', introSummary: 'Two complementary businesses delivering LED lighting solutions — from SKD housings and components to ready-to-install luminaires.', hocIntroduction: 'Finished LED luminaires for residential, commercial, retail and hospitality spaces. Our range includes COB downlights, recessed and surface lights, LED panels, battens and strip lighting.', lactoIntroduction: 'Established 2016 · Surat, Gujarat, India\nSKD and housing solutions for LED assemblers and OEM manufacturers, including aluminium die-cast housings, heat sinks, bezels, reflector trims and component kits.', approachText: 'Custom OEM support  |  Dependable component supply  |  Finished lighting solutions', introProductImages: ['', '', '', '', '', '', '', ''], backThankYou: 'Thank You', backMessage: 'Thank you for viewing our product catalogue.', backQrUrl: '',
+  hocLogoUrl: '/logos/hoc-light.jpg', secondaryLogoUrl: '/logos/lacto-enterprise.jpg', secondaryLogoLabel: 'LACTO Lighting Solution',
+  headerSubtitle: 'PRODUCT CATALOGUE', headerLogoScale: 1, photoShadowOpacity: 0.28, productLogoSelection: 'both', productLogoPosition: 'left', productLogoOpacity: 1,
   watermarkSelection: 'hoc', watermarkOpacity: 0.1, watermarkPosition: 'center', watermarkScale: 1, watermarkRotation: 0, watermarkX: 0, watermarkY: 0, backgroundWaveOpacity: 0.08, themeColor: '#0876bd',
-  coverTitle: 'PRODUCT CATALOGUE', coverSubtitle: '', coverIntroduction: '', coverLogoSelection: 'hoc', coverLogoPosition: 'center', coverLogoOpacity: 1,
-  backTitle: 'CONTACT & COMPANY DETAILS', backDescription: '', companyName: 'HOC Light', companyAddress: '', companyPhone: '', companyEmail: '', companyWebsite: 'https://hoclight.in', companySocialLinks: [], backLogoSelection: 'hoc', backLogoPosition: 'center', backLogoOpacity: 1
+  coverTitle: 'LED LIGHTING', coverSubtitle: 'PRODUCT CATALOGUE', coverIntroduction: 'Finished LED luminaires and SKD lighting components for residential, commercial, retail, hospitality and OEM applications.', coverLogoSelection: 'both', coverLogoPosition: 'center', coverLogoOpacity: 1,
+  backTitle: 'CONTACT & COMPANY DETAILS', backDescription: '', companyName: 'HOC Light', companyAddress: '', companyPhone: '', companyEmail: '', companyWebsite: 'https://hoclight.in', companySocialLinks: [], backLogoSelection: 'both', backLogoPosition: 'center', backLogoOpacity: 1
 };
 
 export interface CatalogueProductData {

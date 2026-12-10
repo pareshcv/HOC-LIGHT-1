@@ -19,7 +19,6 @@ export function CatalogueBrandHeader({ label, selection, opacity, position, desi
   return <header className="cs-header" style={{"--cs-header-logo-scale":design.headerLogoScale} as React.CSSProperties}>
     <div className="cs-brand" style={{justifyContent: position === "left" ? "flex-start" : position === "right" ? "flex-end" : "center"}}>
       <CatalogueLogoGroup selection={selection} opacity={opacity} design={design}/>
-      <i/><div><b>LED LIGHTING</b><small>{design.headerSubtitle || 'PRODUCT CATALOGUE'}</small></div>
     </div>
     <div className="cs-category">{label}</div>
   </header>;
@@ -55,7 +54,7 @@ function PageFooter({ pageNumber, website, links = [] }: { pageNumber: number; w
 }
 
 export const CatalogueCover: React.FC<{ productCount: number; pageNumber?: number; design: CatalogueDesignSettings }> = ({ productCount, pageNumber = 1, design }) => (
-  <article className="cs-page cs-cover" style={{"--cs-blue":design.themeColor} as React.CSSProperties}>
+  <article className="cs-page cs-cover" style={{"--cs-blue":design.themeColor, "--cs-background":`url(${design.canvasBackgroundUrl})`} as React.CSSProperties}>
     <CatalogueWatermark selection={design.watermarkSelection} opacity={design.watermarkOpacity} position={design.watermarkPosition} design={design}/>
     <div className="cs-top-wave" style={{opacity:design.backgroundWaveOpacity}}/>
     <CatalogueBrandHeader label="PRODUCT RANGE" selection={design.coverLogoSelection} opacity={design.coverLogoOpacity} position={design.coverLogoPosition} design={design}/>
@@ -63,11 +62,23 @@ export const CatalogueCover: React.FC<{ productCount: number; pageNumber?: numbe
       <h1>{design.coverTitle || 'PRODUCT CATALOGUE'}</h1>
       {design.coverSubtitle && <h2>{design.coverSubtitle}</h2>}
       <div className="cs-cover-rule"/>
-      {design.coverIntroduction && <p className="cs-cover-intro">{design.coverIntroduction}</p>}
-      <p>{productCount} product models</p>
+      {design.coverHeroImageUrl && <img className="cs-cover-hero" src={design.coverHeroImageUrl} alt="HOC Light showroom lighting scene"/>}
+      <div className="cs-cover-products">{design.coverProductImages.map((src,index)=><div key={index}>{src&&<img src={src} alt={`Featured product ${index+1}`}/>}</div>)}</div>
+      <p className="cs-cover-intro">{design.coverIntroduction || `${productCount} product models`}</p>
       <SocialLinks links={design.companySocialLinks}/>
     </div>
     <PageFooter pageNumber={pageNumber} website={design.companyWebsite || 'https://hoclight.in'} links={design.companySocialLinks}/>
+  </article>
+);
+
+export const CatalogueIntroduction: React.FC<{ pageNumber?: number; design: CatalogueDesignSettings }> = ({ pageNumber = 2, design }) => (
+  <article className="cs-page cs-introduction" style={{"--cs-blue":design.themeColor, "--cs-background":`url(${design.canvasBackgroundUrl})`} as React.CSSProperties}>
+    <div className="cs-top-wave"/><CatalogueBrandHeader label="ABOUT US" selection="both" opacity={1} position="left" design={design}/>
+    <main className="cs-intro-content"><h1>{design.introTitle}</h1><p className="cs-intro-summary">{design.introSummary}</p>
+      <section><h2>HOC LIGHT</h2><p>{design.hocIntroduction}</p><div className="cs-intro-images">{design.introProductImages.slice(0,4).map((src,i)=><div key={i}>{src&&<img src={src} alt={`HOC Light product ${i+1}`}/>}</div>)}</div></section>
+      <section><h2>LACTO ENTERPRISE</h2><p>{design.lactoIntroduction}</p><div className="cs-intro-images">{design.introProductImages.slice(4,8).map((src,i)=><div key={i}>{src&&<img src={src} alt={`Lacto Enterprise product ${i+1}`}/>}</div>)}</div></section>
+      <section className="cs-approach"><h2>OUR APPROACH</h2><p>{design.approachText}</p></section>
+    </main><PageFooter pageNumber={pageNumber} website={design.companyWebsite || 'https://hoclight.in'}/>
   </article>
 );
 
@@ -78,7 +89,7 @@ export const CatalogueContents: React.FC<{
   productStartPage: number;
   design: CatalogueDesignSettings;
 }> = ({ products, startIndex, pageNumber, productStartPage, design }) => (
-  <article className="cs-page cs-contents" style={{"--cs-blue":design.themeColor} as React.CSSProperties}>
+  <article className="cs-page cs-contents" style={{"--cs-blue":design.themeColor, "--cs-background":`url(${design.canvasBackgroundUrl})`} as React.CSSProperties}>
     <CatalogueWatermark selection={design.watermarkSelection} opacity={design.watermarkOpacity} position={design.watermarkPosition} design={design}/>
     <div className="cs-top-wave"/>
     <CatalogueBrandHeader label="CONTENTS" selection={design.productLogoSelection} opacity={design.productLogoOpacity} position={design.productLogoPosition} design={design}/>
@@ -94,12 +105,12 @@ export const CatalogueContents: React.FC<{
 );
 
 export const CatalogueBackCover: React.FC<{ pageNumber: number; design: CatalogueDesignSettings }> = ({ pageNumber, design }) => (
-  <article className="cs-page cs-back-cover" style={{"--cs-blue":design.themeColor} as React.CSSProperties}>
+  <article className="cs-page cs-back-cover" style={{"--cs-blue":design.themeColor, "--cs-background":`url(${design.canvasBackgroundUrl})`} as React.CSSProperties}>
     <CatalogueWatermark selection={design.watermarkSelection} opacity={design.watermarkOpacity} position={design.watermarkPosition} design={design}/>
     <div className="cs-top-wave"/>
     <CatalogueBrandHeader label="CONTACT" selection={design.backLogoSelection} opacity={design.backLogoOpacity} position={design.backLogoPosition} design={design}/>
     <main className="cs-back-content">
-      <h1>{design.backTitle || 'CONTACT & COMPANY DETAILS'}</h1>
+      <h1>{design.backThankYou || 'Thank You'}</h1><p className="cs-back-thanks">{design.backMessage}</p><h2>{design.backTitle || 'CONTACT & COMPANY DETAILS'}</h2>
       {design.companyName && <h2>{design.companyName}</h2>}
       {design.backDescription && <p className="cs-back-description">{design.backDescription}</p>}
       <div className="cs-contact-card">
@@ -108,6 +119,7 @@ export const CatalogueBackCover: React.FC<{ pageNumber: number; design: Catalogu
         {design.companyEmail && <section><b>Email</b><span>{design.companyEmail}</span></section>}
         {design.companyWebsite && <section><b>Website</b><span>{design.companyWebsite}</span></section>}
         {design.companySocialLinks.length > 0 && <section><b>Social</b><SocialLinks links={design.companySocialLinks}/></section>}
+        {design.backQrUrl && <section><b>QR Code</b><img className="cs-qr" src={design.backQrUrl} alt="Company QR code"/></section>}
       </div>
     </main>
     <PageFooter pageNumber={pageNumber} website={design.companyWebsite || 'https://hoclight.in'}/>

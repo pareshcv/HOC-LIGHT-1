@@ -59,6 +59,10 @@ function cleanDesignSettings(value: unknown): Record<string, unknown> {
   };
   const themeColor = /^#[0-9a-f]{6}$/i.test(String(source.themeColor || '')) ? String(source.themeColor) : '#0876bd';
   return {
+    canvasBackgroundUrl: cleanImage(source.canvasBackgroundUrl) || '/catalogue/master-canvas.jpg', coverHeroImageUrl: cleanImage(source.coverHeroImageUrl),
+    coverProductImages: Array.isArray(source.coverProductImages) ? source.coverProductImages.slice(0,5).map(cleanImage) : ['', '', '', '', ''],
+    introTitle: cleanText(source.introTitle,120), introSummary: cleanText(source.introSummary,1000), hocIntroduction: cleanText(source.hocIntroduction,3000), lactoIntroduction: cleanText(source.lactoIntroduction,3000), approachText: cleanText(source.approachText,500), introProductImages: Array.isArray(source.introProductImages) ? source.introProductImages.slice(0,8).map(cleanImage) : Array(8).fill(''),
+    backThankYou: cleanText(source.backThankYou,120), backMessage: cleanText(source.backMessage,1000), backQrUrl: cleanImage(source.backQrUrl),
     hocLogoUrl: cleanImage(source.hocLogoUrl),
     secondaryLogoUrl: cleanImage(source.secondaryLogoUrl),
     secondaryLogoLabel: cleanText(source.secondaryLogoLabel, 80),

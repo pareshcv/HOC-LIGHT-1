@@ -6,7 +6,7 @@ import { useCatalogue } from '../../context/CatalogueContext';
 import { createPortal } from 'react-dom';
 import { CataloguePreview } from './CataloguePreview';
 import { CATALOGUE_PAGE_PIXEL_HEIGHT, CATALOGUE_PAGE_PIXEL_WIDTH, CATALOGUE_PDF_PAGE_HEIGHT_PT, CATALOGUE_PDF_PAGE_WIDTH_PT, DEFAULT_CATALOGUE_DESIGN, getCatalogueExportFormat, mapProductToCatalogue, patchCatalogueDraft, resolveCatalogueDraft, type CatalogueDesignSettings, type CatalogueOverride, type CatalogueProductData } from '../../utils/catalogueStudio';
-import { CatalogueBackCover, CatalogueBrandHeader, CatalogueContents, CatalogueCover, CatalogueWatermark } from './CatalogueStudioPages';
+import { CatalogueBackCover, CatalogueBrandHeader, CatalogueCover, CatalogueIntroduction, CatalogueWatermark } from './CatalogueStudioPages';
 import './CatalogueStudio.css';
 
 type SavedOverrides = Record<string, CatalogueOverride>;
@@ -39,7 +39,7 @@ function cctLabel(value: string): string { const temperature = Number(value.matc
 function CataloguePage({ data, pageNumber = 1, design }: { data: CatalogueProductData; pageNumber?: number; design: CatalogueDesignSettings }) {
   const visibleSpecs = data.visibleSections.specifications ? data.specifications.filter(row => row.name && row.value) : [];
   const columns = data.variantColumns;
-  return <article className="cs-page" style={{'--cs-photo-shadow-opacity': design.photoShadowOpacity, '--cs-blue': design.themeColor} as React.CSSProperties}><CatalogueWatermark selection={data.watermarkSelection} opacity={data.watermarkOpacity} position={design.watermarkPosition} design={design}/>
+  return <article className="cs-page" style={{'--cs-photo-shadow-opacity': design.photoShadowOpacity, '--cs-blue': design.themeColor, '--cs-background':`url(${design.canvasBackgroundUrl})`} as React.CSSProperties}><CatalogueWatermark selection={data.watermarkSelection} opacity={data.watermarkOpacity} position={design.watermarkPosition} design={design}/>
     <div className="cs-top-wave" style={{opacity:design.backgroundWaveOpacity}} />
     <CatalogueBrandHeader label={data.categoryName || 'LED LIGHTING SERIES'} selection={data.logoSelection} opacity={data.logoOpacity} position={design.productLogoPosition} design={design}/> 
     <h1 className="cs-title">{data.title || 'Product Name'}</h1>
@@ -96,7 +96,7 @@ export const CatalogueStudio: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [category, setCategory] = useState('all');
   const [imageUploadBusy, setImageUploadBusy] = useState(false);
-  const [previewMode, setPreviewMode] = useState<'product'|'cover'|'back'>('product');
+  const [previewMode, setPreviewMode] = useState<'product'|'cover'|'intro'|'back'>('product');
 
   useEffect(() => {
     let active = true;
@@ -120,14 +120,13 @@ export const CatalogueStudio: React.FC = () => {
   const selected = selectedIds.flatMap(id => { const match = products.find(item => item.id === id); return match ? [match] : []; });
   const printData = selected.length ? selected.map(item => mapProductToCatalogue(item, productDrafts[item.id] ?? overrides[item.id], designDraft)) : data ? [data] : [];
   const includeCovers = fullCatalogueMode || selected.length > 1;
-  const contentsPageCount = Math.max(1, Math.ceil(printData.length / 18));
   const cataloguePages: React.ReactNode[] = [];
   if (includeCovers) {
     cataloguePages.push(<CatalogueCover key='cover' productCount={printData.length} design={designDraft}/>);
-    for (let pageIndex=0; pageIndex<contentsPageCount; pageIndex++) cataloguePages.push(<CatalogueContents key={'contents-'+pageIndex} products={printData.slice(pageIndex*18,(pageIndex+1)*18)} startIndex={pageIndex*18} pageNumber={pageIndex+2} productStartPage={contentsPageCount+2} design={designDraft}/>);
+    cataloguePages.push(<CatalogueIntroduction key='introduction' pageNumber={2} design={designDraft}/>);
   }
-  printData.forEach((item,index) => cataloguePages.push(<CataloguePage key={'product-'+item.id} data={item} design={designDraft} pageNumber={includeCovers ? index+contentsPageCount+2 : 1}/>));
-  if (includeCovers) cataloguePages.push(<CatalogueBackCover key='back-cover' pageNumber={printData.length+contentsPageCount+2} design={designDraft}/>);
+  printData.forEach((item,index) => cataloguePages.push(<CataloguePage key={'product-'+item.id} data={item} design={designDraft} pageNumber={includeCovers ? index+3 : 1}/>));
+  if (includeCovers) cataloguePages.push(<CatalogueBackCover key='back-cover' pageNumber={printData.length+3} design={designDraft}/>);
 
   const update = (patch: Partial<CatalogueOverride>) => {
     if (!product) return;
@@ -171,6 +170,25 @@ export const CatalogueStudio: React.FC = () => {
     }
   };
   const updateDesign = (patch: Partial<CatalogueDesignSettings>) => setDesignDraft(value => ({...value, ...patch}));
+  const uploadDesignImage = async (file: File, field: 'canvasBackgroundUrl'|'coverHeroImageUrl'|'hocLogoUrl'|'secondaryLogoUrl'|'backQrUrl'|'coverProductImages'|'introProductImages', index = 0) => {
+    if (!['image/png','image/webp','image/jpeg'].includes(file.type)) { setStatus('Choose a PNG, WebP, or JPEG image.'); return; }
+    setImageUploadBusy(true); setStatus('Uploading catalogue artwork…');
+    try {
+      let uploadFile=file;
+      if(field==='canvasBackgroundUrl') {
+        const bitmap=await createImageBitmap(file); const canvas=document.createElement('canvas'); canvas.width=CATALOGUE_PAGE_PIXEL_WIDTH; canvas.height=CATALOGUE_PAGE_PIXEL_HEIGHT;
+        const targetRatio=canvas.width/canvas.height, sourceRatio=bitmap.width/bitmap.height; let sx=0,sy=0,sw=bitmap.width,sh=bitmap.height;
+        if(sourceRatio>targetRatio){sw=bitmap.height*targetRatio;sx=(bitmap.width-sw)/2;}else{sh=bitmap.width/targetRatio;sy=(bitmap.height-sh)/2;}
+        canvas.getContext('2d')!.drawImage(bitmap,sx,sy,sw,sh,0,0,canvas.width,canvas.height); bitmap.close();
+        uploadFile=await new Promise<File>((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(new File([blob],'catalogue-canvas.jpg',{type:'image/jpeg'})):reject(new Error('Could not normalize the canvas image.')),'image/jpeg',0.9));
+      }
+      const dataUrl = await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(new Error('Could not read this image.'));reader.onload=()=>typeof reader.result==='string'?resolve(reader.result):reject(new Error('Could not read this image.'));reader.readAsDataURL(uploadFile);});
+      const response=await fetch('/api/catalogue-studio/assets',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({dataUrl})});
+      const result=await response.json().catch(()=>({})); if(!response.ok) throw new Error(result.message||result.error||'Could not upload catalogue artwork.');
+      if(field==='coverProductImages'||field==='introProductImages'){const list=[...designDraft[field]];list[index]=result.url;updateDesign({[field]:list} as Partial<CatalogueDesignSettings>);} else updateDesign({[field]:result.url} as Partial<CatalogueDesignSettings>);
+      setStatus('Catalogue artwork uploaded. Save Master Design to keep it.');
+    } catch(error) { setStatus(error instanceof Error?error.message:'Could not upload catalogue artwork.'); } finally { setImageUploadBusy(false); }
+  };
   const save = async () => {
     if (!product) return;
     setStatus('Saving catalogue overrides…');
@@ -233,12 +251,18 @@ export const CatalogueStudio: React.FC = () => {
         if (canvas.width !== CATALOGUE_PAGE_PIXEL_WIDTH || canvas.height !== CATALOGUE_PAGE_PIXEL_HEIGHT) {
           throw new Error('The renderer did not produce the required 3000 × 4000 page.');
         }
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.96);
+        const jpegBlob = await new Promise<Blob>((resolve, reject) => {
+          const encode = (quality: number) => canvas.toBlob(blob => {
+            if (!blob) return reject(new Error('Could not compress the rendered page.'));
+            if (blob.size > 800 * 1024 && quality > 0.62) return encode(Number((quality - 0.08).toFixed(2)));
+            resolve(blob);
+          }, 'image/jpeg', quality);
+          encode(0.86);
+        });
         if (format === 'jpeg') {
-          const response = await fetch(dataUrl);
-          singleJpeg = await response.blob();
+          singleJpeg = jpegBlob;
         } else if (pdf) {
-          const imageBytes = Uint8Array.from(atob(dataUrl.split(',')[1]), character => character.charCodeAt(0));
+          const imageBytes = new Uint8Array(await jpegBlob.arrayBuffer());
           const embedded = await pdf.embedJpg(imageBytes);
           const page = pdf.addPage([CATALOGUE_PDF_PAGE_WIDTH_PT, CATALOGUE_PDF_PAGE_HEIGHT_PT]);
           page.drawImage(embedded, {x:0,y:0,width:CATALOGUE_PDF_PAGE_WIDTH_PT,height:CATALOGUE_PDF_PAGE_HEIGHT_PT});
@@ -248,7 +272,7 @@ export const CatalogueStudio: React.FC = () => {
       }
       if (format === 'jpeg' && singleJpeg) saveBlob(singleJpeg, filename + '.jpg');
       else if (pdf) { const pdfBytes = await pdf.save(); const pdfBuffer = pdfBytes.buffer.slice(pdfBytes.byteOffset, pdfBytes.byteOffset + pdfBytes.byteLength) as ArrayBuffer; saveBlob(new Blob([pdfBuffer], {type:'application/pdf'}), filename + '.pdf'); }
-      setStatus(format === 'jpeg' ? 'Single product JPEG downloaded at 3000 × 4000.' : `PDF downloaded with ${pageNodes.length} 3:4 pages at 3000 × 4000 each.`);
+      setStatus(format === 'jpeg' ? `Single product JPEG downloaded at 3000 × 4000 (${Math.round((singleJpeg?.size || 0)/1024)} KB).` : `PDF downloaded with ${pageNodes.length} compressed 3:4 pages at 3000 × 4000 each.`);
     } catch (error) {
       setStatus(error instanceof Error ? 'Export failed: ' + error.message : 'Catalogue export failed.');
     } finally {
@@ -274,10 +298,12 @@ export const CatalogueStudio: React.FC = () => {
         <label className="cs-check"><input type="checkbox" checked={product ? selectedIds.includes(product.id) : false} onChange={() => { setFullCatalogueMode(false); if (product) setSelectedIds(ids => ids.includes(product.id) ? ids.filter(id => id !== product.id) : [...ids, product.id]); }}/>Include in selected PDF</label>
         {loading && <p>Loading saved overrides…</p>}{status && <p className="cs-warning" role="status">{status}</p>}
         <details className="cs-settings">
-          <summary>Master Design Settings · front & back covers</summary>
-          <p className="cs-settings-note">These controls apply to catalogue pages and cover pages. The approved page layout remains shared across products.</p>
-          <label>HOC Light logo URL</label><input value={designDraft.hocLogoUrl} onChange={event=>updateDesign({hocLogoUrl:event.target.value})}/>
-          <label>Secondary brand logo URL</label><input value={designDraft.secondaryLogoUrl} onChange={event=>updateDesign({secondaryLogoUrl:event.target.value})}/>
+          <summary>Master Design Settings · all catalogue pages</summary>
+          <p className="cs-settings-note">These controls apply to the shared 3:4 canvas, brand marks and all editable front, introduction and back page content.</p>
+          <label>Master canvas background · 3000 × 4000</label><input type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadDesignImage(file,'canvasBackgroundUrl');event.currentTarget.value='';}}/>
+          <p className="cs-settings-note">All four page types share this 3:4 canvas. Uploaded backgrounds are stored in catalogue assets.</p>
+          <label>HOC Light logo URL</label><input value={designDraft.hocLogoUrl} onChange={event=>updateDesign({hocLogoUrl:event.target.value})}/><input aria-label="Upload HOC Light logo" type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadDesignImage(file,'hocLogoUrl');event.currentTarget.value='';}}/>
+          <label>Secondary brand logo URL</label><input value={designDraft.secondaryLogoUrl} onChange={event=>updateDesign({secondaryLogoUrl:event.target.value})}/><input aria-label="Upload LACTO logo" type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadDesignImage(file,'secondaryLogoUrl');event.currentTarget.value='';}}/>
           <label>Secondary logo name</label><input value={designDraft.secondaryLogoLabel} onChange={event=>updateDesign({secondaryLogoLabel:event.target.value})}/>
           <label>Header subtitle</label><input value={designDraft.headerSubtitle} onChange={event=>updateDesign({headerSubtitle:event.target.value})}/>
           <label>Header logo size · {Math.round(designDraft.headerLogoScale*100)}%</label><input type="range" min="0.6" max="1.5" step="0.05" value={designDraft.headerLogoScale} onChange={event=>updateDesign({headerLogoScale:Number(event.target.value)})}/>
@@ -300,6 +326,17 @@ export const CatalogueStudio: React.FC = () => {
           <label>Front cover logos</label><select value={designDraft.coverLogoSelection} onChange={event=>updateDesign({coverLogoSelection:event.target.value as CatalogueDesignSettings['coverLogoSelection']})}><option value="hoc">HOC Light</option><option value="secondary">Secondary / Electro</option><option value="both">Both</option><option value="none">No logo</option></select>
           <label>Front cover logo position</label><select value={designDraft.coverLogoPosition} onChange={event=>updateDesign({coverLogoPosition:event.target.value as CatalogueDesignSettings['coverLogoPosition']})}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select>
           <label>Front cover logo opacity · {Math.round(designDraft.coverLogoOpacity*100)}%</label><input type="range" min="0" max="1" step="0.05" value={designDraft.coverLogoOpacity} onChange={event=>updateDesign({coverLogoOpacity:Number(event.target.value)})}/>
+          <label>Front cover hero / office scene</label><input type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadDesignImage(file,'coverHeroImageUrl');event.currentTarget.value='';}}/>
+          <label>Front cover featured product photos · 5 slots</label>{designDraft.coverProductImages.map((url,index)=><input key={'cover-image-'+index} type="file" aria-label={'Front cover product photo '+(index+1)} accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadDesignImage(file,'coverProductImages',index);event.currentTarget.value='';}}/>)}
+          <label>Introduction page title</label><input value={designDraft.introTitle} onChange={event=>updateDesign({introTitle:event.target.value})}/>
+          <label>Company overview</label><textarea value={designDraft.introSummary} onChange={event=>updateDesign({introSummary:event.target.value})}/>
+          <label>HOC Light introduction</label><textarea value={designDraft.hocIntroduction} onChange={event=>updateDesign({hocIntroduction:event.target.value})}/>
+          <label>LACTO Enterprise introduction</label><textarea value={designDraft.lactoIntroduction} onChange={event=>updateDesign({lactoIntroduction:event.target.value})}/>
+          <label>Our approach</label><textarea value={designDraft.approachText} onChange={event=>updateDesign({approachText:event.target.value})}/>
+          <label>Introduction product photos · first 4 HOC, next 4 LACTO</label>{designDraft.introProductImages.map((url,index)=><input key={'intro-image-'+index} type="file" aria-label={'Introduction photo '+(index+1)} accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadDesignImage(file,'introProductImages',index);event.currentTarget.value='';}}/>)}
+          <label>Back cover thank-you heading</label><input value={designDraft.backThankYou} onChange={event=>updateDesign({backThankYou:event.target.value})}/>
+          <label>Back cover thank-you message</label><textarea value={designDraft.backMessage} onChange={event=>updateDesign({backMessage:event.target.value})}/>
+          <label>Back cover QR code image</label><input type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadDesignImage(file,'backQrUrl');event.currentTarget.value='';}}/>
           <label>Back cover title</label><input value={designDraft.backTitle} onChange={event=>updateDesign({backTitle:event.target.value})}/>
           <label>Company name</label><input value={designDraft.companyName} onChange={event=>updateDesign({companyName:event.target.value})}/>
           <label>Company address</label><textarea value={designDraft.companyAddress} onChange={event=>updateDesign({companyAddress:event.target.value})}/>
@@ -344,9 +381,9 @@ export const CatalogueStudio: React.FC = () => {
         <div className="cs-preview-modes" role="group" aria-label="Catalogue page preview">
           <button type="button" className={previewMode==='product'?'active':''} onClick={()=>setPreviewMode('product')}>Product page</button>
           <button type="button" className={previewMode==='cover'?'active':''} onClick={()=>setPreviewMode('cover')}>Front cover</button>
-          <button type="button" className={previewMode==='back'?'active':''} onClick={()=>setPreviewMode('back')}>Back cover</button>
+          <button type="button" className={previewMode==='intro'?'active':''} onClick={()=>setPreviewMode('intro')}>Introduction page</button><button type="button" className={previewMode==='back'?'active':''} onClick={()=>setPreviewMode('back')}>Back cover</button>
         </div>
-        <CataloguePreview pages={previewMode==='cover'?[<CatalogueCover key="preview-cover" productCount={printData.length} design={designDraft}/>]:previewMode==='back'?[<CatalogueBackCover key="preview-back" pageNumber={printData.length+contentsPageCount+2} design={designDraft}/>]:data?[<CataloguePage key={'preview-product-'+data.id} data={data} design={designDraft} pageNumber={1}/>]:cataloguePages} pageSetKey={currentId+'|'+previewMode}/>
+        <CataloguePreview pages={previewMode==='cover'?[<CatalogueCover key="preview-cover" productCount={printData.length} design={designDraft}/>]:previewMode==='intro'?[<CatalogueIntroduction key="preview-intro" design={designDraft}/>]:previewMode==='back'?[<CatalogueBackCover key="preview-back" pageNumber={printData.length+3} design={designDraft}/>]:data?[<CataloguePage key={'preview-product-'+data.id} data={data} design={designDraft} pageNumber={1}/>]:cataloguePages} pageSetKey={currentId+'|'+previewMode}/>
       </section>
     </div>
   </div>;
