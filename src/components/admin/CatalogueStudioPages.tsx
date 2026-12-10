@@ -62,53 +62,59 @@ function PageFooter({ pageNumber, website, links = [] }: { pageNumber: number; w
   return <footer className="cs-footer"><span data-catalogue-edit="footerWebsite" data-catalogue-text="true">◎　{displayWebsite(website)}</span><SocialLinks links={links}/><span data-catalogue-edit="footerPageNumber">Page {String(pageNumber).padStart(2, '0')}</span></footer>;
 }
 
-const COVER_OCTAGON_OUTER_PATH = 'M29.2893 0 L70.7107 0 L100 29.2893 L100 70.7107 L70.7107 100 L29.2893 100 L0 70.7107 L0 29.2893 Z';
-const COVER_OCTAGON_INNER_PATH = 'M32.598 8 L67.402 8 L92 32.598 L92 67.402 L67.402 92 L32.598 92 L8 67.402 L8 32.598 Z';
-const COVER_OCTAGON_INNER_POINTS = '32.598,8 67.402,8 92,32.598 92,67.402 67.402,92 32.598,92 8,67.402 8,32.598';
+type OctagonPoint = readonly [number, number];
 
-export const CatalogueCover: React.FC<{ productCount: number; pageNumber?: number; design: CatalogueDesignSettings; featuredImages?: string[] }> = ({ productCount, pageNumber = 1, design, featuredImages = [] }) => {
-  const borderIdBase = React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
-  return (
-    <article className="cs-page cs-cover" data-catalogue-page="cover" style={{"--cs-blue":design.themeColor, "--cs-background":`url(${design.canvasBackgroundUrl})`} as React.CSSProperties}>
-      <CatalogueLayoutStyles pageType="cover" design={design}/>
-      <div className="cs-top-wave" style={{opacity:design.backgroundWaveOpacity}}/>
-      <CatalogueBrandHeader label="" selection={design.coverLogoSelection} opacity={design.coverLogoOpacity} position={design.coverLogoPosition} design={design}/>
-      <div className="cs-cover-content">
-        <h1 data-catalogue-edit="title" data-catalogue-text="true">{design.coverTitle || 'PRODUCT CATALOGUE'}</h1>
-        {design.coverSubtitle && <h2 data-catalogue-edit="subtitle" data-catalogue-text="true">{design.coverSubtitle}</h2>}
-        <div className="cs-cover-rule"/>
-        <img data-catalogue-edit="scene" className="cs-cover-hero" src={design.coverHeroImageUrl || '/catalogue/office-scene.jpg'} alt="HOC Light showroom lighting scene"/>
-        <div className="cs-cover-products">{design.coverProductImages.map((src,index)=>{
-          const image=src||featuredImages[index]||'';
-          const borderClipId=`${borderIdBase}-cover-octagon-${index}`;
-          return <div data-catalogue-edit={`coverProduct-${index}`} className="cs-cover-product-slot" key={index}>
-            {image&&<img draggable={false} src={image} alt={`Featured product ${index+1}`}/>}
-            <svg aria-hidden="true" focusable="false" className="cs-cover-product-outline" viewBox="0 0 100 100" preserveAspectRatio="none">
-              <defs>
-                <clipPath id={borderClipId} clipPathUnits="userSpaceOnUse">
-                  <path d={`${COVER_OCTAGON_OUTER_PATH} ${COVER_OCTAGON_INNER_PATH}`} clipRule="evenodd"/>
-                </clipPath>
-              </defs>
-              <g clipPath={`url(#${borderClipId})`}>
-                {Array.from({length:21},(_,fadeStep)=><polygon
-                  key={fadeStep}
-                  points={COVER_OCTAGON_INNER_POINTS}
-                  fill="none"
-                  stroke="#000"
-                  strokeWidth={16-(fadeStep*0.75)}
-                  strokeOpacity={fadeStep/20}
-                />)}
-              </g>
-            </svg>
-          </div>;
-        })}</div>
-        <p data-catalogue-edit="introduction" data-catalogue-text="true" className="cs-cover-intro">{design.coverIntroduction || `${productCount} product models`}</p>
-        <SocialLinks links={design.companySocialLinks}/>
-      </div>
-      <PageFooter pageNumber={pageNumber} website={design.companyWebsite || 'https://hoclight.in'} links={design.companySocialLinks}/>
-    </article>
-  );
-};
+const COVER_OCTAGON_OUTER_POINTS: OctagonPoint[] = [
+  [29.2893, 0], [70.7107, 0], [100, 29.2893], [100, 70.7107],
+  [70.7107, 100], [29.2893, 100], [0, 70.7107], [0, 29.2893],
+];
+const COVER_OCTAGON_INNER_POINTS: OctagonPoint[] = [
+  [32.598, 8], [67.402, 8], [92, 32.598], [92, 67.402],
+  [67.402, 92], [32.598, 92], [8, 67.402], [8, 32.598],
+];
+
+function coverOctagonPath(progress: number): string {
+  const points = COVER_OCTAGON_INNER_POINTS.map(([innerX, innerY], index) => {
+    const [outerX, outerY] = COVER_OCTAGON_OUTER_POINTS[index]!;
+    const x = innerX + (outerX - innerX) * progress;
+    const y = innerY + (outerY - innerY) * progress;
+    return `${x.toFixed(3)} ${y.toFixed(3)}`;
+  });
+  return `M ${points.join(' L ')} Z`;
+}
+
+function coverOctagonBandPath(innerProgress: number, outerProgress: number): string {
+  return `${coverOctagonPath(outerProgress)} ${coverOctagonPath(innerProgress)}`;
+}
+
+export const CatalogueCover: React.FC<{ productCount: number; pageNumber?: number; design: CatalogueDesignSettings; featuredImages?: string[] }> = ({ productCount, pageNumber = 1, design, featuredImages = [] }) => (
+  <article className="cs-page cs-cover" data-catalogue-page="cover" style={{"--cs-blue":design.themeColor, "--cs-background":`url(${design.canvasBackgroundUrl})`} as React.CSSProperties}>
+    <CatalogueLayoutStyles pageType="cover" design={design}/>
+    <div className="cs-top-wave" style={{opacity:design.backgroundWaveOpacity}}/>
+    <CatalogueBrandHeader label="" selection={design.coverLogoSelection} opacity={design.coverLogoOpacity} position={design.coverLogoPosition} design={design}/>
+    <div className="cs-cover-content">
+      <h1 data-catalogue-edit="title" data-catalogue-text="true">{design.coverTitle || 'PRODUCT CATALOGUE'}</h1>
+      {design.coverSubtitle && <h2 data-catalogue-edit="subtitle" data-catalogue-text="true">{design.coverSubtitle}</h2>}
+      <div className="cs-cover-rule"/>
+      <img data-catalogue-edit="scene" className="cs-cover-hero" src={design.coverHeroImageUrl || '/catalogue/office-scene.jpg'} alt="HOC Light showroom lighting scene"/>
+      <div className="cs-cover-products">{design.coverProductImages.map((src,index)=>{const image=src||featuredImages[index]||'';return <div data-catalogue-edit={`coverProduct-${index}`} className="cs-cover-product-slot" key={index}>
+          {image&&<img draggable={false} src={image} alt={`Featured product ${index+1}`}/>}
+          <svg aria-hidden="true" focusable="false" className="cs-cover-product-outline" viewBox="0 0 100 100" preserveAspectRatio="none">
+            {Array.from({length:10},(_,fadeStep)=><path
+              key={fadeStep}
+              d={coverOctagonBandPath(fadeStep/10,(fadeStep+1)/10)}
+              fill="#000"
+              fillRule="evenodd"
+              fillOpacity={1-(fadeStep/10)}
+            />)}
+          </svg>
+        </div>;})}</div>
+      <p data-catalogue-edit="introduction" data-catalogue-text="true" className="cs-cover-intro">{design.coverIntroduction || `${productCount} product models`}</p>
+      <SocialLinks links={design.companySocialLinks}/>
+    </div>
+    <PageFooter pageNumber={pageNumber} website={design.companyWebsite || 'https://hoclight.in'} links={design.companySocialLinks}/>
+  </article>
+);
 
 export const CatalogueIntroduction: React.FC<{ pageNumber?: number; design: CatalogueDesignSettings; hocImages?: string[]; lactoImages?: string[] }> = ({ pageNumber = 2, design, hocImages = [], lactoImages = [] }) => (
   <article className="cs-page cs-introduction" data-catalogue-page="introduction" style={{"--cs-blue":design.themeColor, "--cs-background":`url(${design.canvasBackgroundUrl})`} as React.CSSProperties}>
