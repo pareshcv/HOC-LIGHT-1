@@ -234,11 +234,16 @@
 .cs-approach h2 { flex:0 0 auto!important; min-width:0!important; }
 .cs-approach p { min-width:0; flex:1 1 auto; }
 .cs-cover-product-slot { position:relative!important; border:1.2px solid #111!important; background:#fff!important; clip-path:polygon(24% 0,76% 0,100% 25%,100% 75%,76% 100%,24% 100%,0 75%,0 25%)!important; overflow:hidden!important; touch-action:none; }
-.cs-cover-product-slot img[data-catalogue-crop-image] { position:absolute!important; inset:0!important; width:100%!important; height:100%!important; max-width:none!important; max-height:none!important; object-fit:cover!important; transform-origin:center!important; cursor:grab; touch-action:none; }
-.cs-cover-product-slot img[data-catalogue-crop-image]:active { cursor:grabbing; }
+.cs-cover-product-slot { height:auto!important; min-height:0!important; border:2px solid #000!important; aspect-ratio:4/3!important; clip-path:polygon(25% 0,75% 0,100% 25%,100% 75%,75% 100%,25% 100%,0 75%,0 25%)!important; }
+.cs-cover-product-slot img { width:100%!important; height:100%!important; max-width:none!important; max-height:none!important; object-fit:contain!important; pointer-events:none!important; transform:none!important; }
 .cs-design-mode .cs-cover-product-slot { cursor:move; }
 .cs-design-mode .cs-cover-product-slot[data-catalogue-selected="true"] { outline:2px solid #14a7dc!important; outline-offset:2px; }
-.cs-design-mode .cs-cover-product-slot img[data-catalogue-crop-image] { cursor:grab; }
-.cs-design-mode .cs-cover-product-slot img[data-catalogue-crop-image]:active { cursor:grabbing; }
 .cs-design-mode [data-catalogue-edit] { touch-action:none; }
 .cs-design-mode [data-catalogue-text="true"][data-catalogue-selected="true"] { touch-action:auto; }
+.cs-design-mode .cs-ribbon[data-catalogue-selected="true"],
+.cs-design-mode .cs-contact-ribbon[data-catalogue-selected="true"],
+.cs-design-mode .cs-intro-content section h2[data-catalogue-selected="true"] { outline:2px solid #14a7dc!important; outline-offset:2px!important; box-shadow:0 0 0 3px #14a7dc55!important; }
+.cs-intro-images>div { height:auto!important; aspect-ratio:4/3!important; border:2px solid #000!important; border-radius:1mm!important; box-sizing:border-box!important; }
+.cs-intro-images img { width:100%!important; height:100%!important; object-fit:contain!important; }
+.cs-contact-card { min-height:58mm!important; box-sizing:border-box!important; }
+.cs-contact-qr .cs-qr { width:34mm!important; height:34mm!important; aspect-ratio:1/1!important; object-fit:contain!important; }
