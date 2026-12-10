@@ -121,3 +121,11 @@ export const CatalogueBackCover: React.FC<{ pageNumber: number; design: Catalogu
     <PageFooter pageNumber={pageNumber} website={design.companyWebsite || 'https://hoclight.in'}/>
   </article>
 );
+
+export const CatalogueCustomPage: React.FC<{ pageNumber: number; design: CatalogueDesignSettings; title: string; body: string; images: string[] }> = ({ pageNumber, design, title, body, images }) => (
+  <article className="cs-page cs-custom-page" style={{"--cs-blue":design.themeColor, "--cs-background":`url(${design.canvasBackgroundUrl})`} as React.CSSProperties}>
+    <div className="cs-top-wave"/><CatalogueBrandHeader label="" selection="both" opacity={1} position="left" design={design}/>
+    <main className="cs-custom-content"><h1>{title || 'Catalogue Page'}</h1>{body && <p>{body}</p>}<div className="cs-custom-images">{images.slice(0,4).map((url,index)=><div key={index}>{url && <img src={url} alt={`Catalogue image ${index+1}`}/>}</div>)}</div></main>
+    <PageFooter pageNumber={pageNumber} website={design.companyWebsite || 'https://hoclight.in'}/>
+  </article>
+);

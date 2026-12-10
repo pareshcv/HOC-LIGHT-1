@@ -25,6 +25,8 @@ export interface CatalogueOverride {
 
 export interface CatalogueDesignSettings {
   designSchemaVersion: number;
+  cataloguePageOrder: string[];
+  customPages: { id: string; title: string; body: string; images: string[] }[];
   hocLogoUrl: string; secondaryLogoUrl: string; secondaryLogoLabel: string;
   headerSubtitle: string; headerLogoScale: number; photoShadowOpacity: number; productLogoSelection: 'hoc'|'secondary'|'both'|'none'; productLogoPosition: 'left'|'center'|'right'; productLogoOpacity: number;
   watermarkSelection: 'hoc'|'secondary'|'both'|'none'; watermarkOpacity: number; watermarkPosition: 'center'|'left'|'right'; watermarkScale: number; watermarkRotation: number; watermarkX: number; watermarkY: number; backgroundWaveOpacity: number; themeColor: string;
@@ -44,6 +46,7 @@ export function getCatalogueExportFormat(pageCount: number): CatalogueExportForm
 
 export const DEFAULT_CATALOGUE_DESIGN: CatalogueDesignSettings = {
   designSchemaVersion: 2,
+  cataloguePageOrder: [], customPages: [],
   canvasBackgroundUrl: '/catalogue/master-canvas.jpg', coverHeroImageUrl: '/catalogue/office-scene.jpg', coverProductImages: ['', '', '', '', ''], introTitle: 'COMPANY INTRODUCTION', introSummary: 'Two complementary businesses delivering LED lighting solutions — from SKD housings and components to ready-to-install luminaires.', hocIntroduction: 'Finished LED luminaires for residential, commercial, retail and hospitality spaces. Our range includes COB downlights, recessed and surface lights, LED panels, battens and strip lighting.', lactoIntroduction: 'Established 2016 · Surat, Gujarat, India\nSKD and housing solutions for LED assemblers and OEM manufacturers, including aluminium die-cast housings, heat sinks, bezels, reflector trims and component kits.', approachText: 'Custom OEM support  |  Dependable component supply  |  Finished lighting solutions', introProductImages: ['', '', '', '', '', '', '', ''], backThankYou: 'Thank You', backMessage: 'Thank you for viewing our product catalogue.\nWe look forward to illuminating your spaces.',
   hocLogoUrl: '/logos/hoc-light.jpg', secondaryLogoUrl: '/logos/lacto-enterprise.jpg', secondaryLogoLabel: 'LACTO Lighting Solution',
   headerSubtitle: 'PRODUCT CATALOGUE', headerLogoScale: 1, photoShadowOpacity: 0.28, productLogoSelection: 'both', productLogoPosition: 'left', productLogoOpacity: 1,

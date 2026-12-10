@@ -1,12 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { toCanvas } from 'html-to-image';
 import { PDFDocument } from 'pdf-lib';
-import { Activity, CircleHelp, CircleOff, Download, Grid2X2, Layers, Palette, RotateCcw, Save, Search, ShieldCheck, Star, Thermometer, Triangle, Waves, Wrench, Zap } from 'lucide-react';
+import { Activity, CircleHelp, CircleOff, Download, Grid2X2, Layers, Palette, Save, Search, ShieldCheck, Star, Thermometer, Triangle, Waves, Wrench, Zap } from 'lucide-react';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { createPortal } from 'react-dom';
 import { CataloguePreview } from './CataloguePreview';
 import { CATALOGUE_PAGE_PIXEL_HEIGHT, CATALOGUE_PAGE_PIXEL_WIDTH, CATALOGUE_PDF_PAGE_HEIGHT_PT, CATALOGUE_PDF_PAGE_WIDTH_PT, DEFAULT_CATALOGUE_DESIGN, getCatalogueExportFormat, mapProductToCatalogue, patchCatalogueDraft, resolveCatalogueDraft, type CatalogueDesignSettings, type CatalogueOverride, type CatalogueProductData } from '../../utils/catalogueStudio';
-import { CatalogueBackCover, CatalogueBrandHeader, CatalogueCover, CatalogueIntroduction, CatalogueWatermark } from './CatalogueStudioPages';
+import { CatalogueBackCover, CatalogueBrandHeader, CatalogueCover, CatalogueCustomPage, CatalogueIntroduction, CatalogueWatermark } from './CatalogueStudioPages';
 import './CatalogueStudio.css';
 
 type SavedOverrides = Record<string, CatalogueOverride>;
@@ -84,7 +84,7 @@ function CataloguePage({ data, pageNumber = 1, design }: { data: CatalogueProduc
 
 
 export const CatalogueStudio: React.FC = () => {
-  const { products, categories } = useCatalogue();
+  const { products } = useCatalogue();
   const [query, setQuery] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [currentId, setCurrentId] = useState('');
@@ -94,9 +94,8 @@ export const CatalogueStudio: React.FC = () => {
   const [productDrafts, setProductDrafts] = useState<SavedOverrides>({});
   const [status, setStatus] = useState('');
   const [loading, setLoading] = useState(true);
-  const [category, setCategory] = useState('all');
   const [imageUploadBusy, setImageUploadBusy] = useState(false);
-  const [previewMode, setPreviewMode] = useState<'product'|'cover'|'intro'|'back'>('product');
+  const [activePageKey, setActivePageKey] = useState('front-cover');
 
   useEffect(() => {
     let active = true;
@@ -111,10 +110,10 @@ export const CatalogueStudio: React.FC = () => {
   }, []);
 
   const filtered = useMemo(() => products.filter(product =>
-    (category === 'all' || product.categoryId === category) &&
     (String(product.name + ' ' + product.modelNumber + ' ' + product.categoryName).toLowerCase().includes(query.toLowerCase()))
-  ), [products, category, query]);
-  const product = products.find(item => item.id === currentId) || filtered[0] || products[0];
+  ), [products, query]);
+  const pageProductId = activePageKey.startsWith('product:') ? activePageKey.slice(8) : currentId;
+  const product = products.find(item => item.id === pageProductId) || filtered[0] || products[0];
   const cataloguePhotos = [...new Set(products.map(item => item.mainImage).filter((url): url is string => Boolean(url)))];
   const featuredPhotos = cataloguePhotos.slice(0, 5);
   const hocIntroPhotos = cataloguePhotos.slice(0, 4);
@@ -123,14 +122,28 @@ export const CatalogueStudio: React.FC = () => {
   const data = product ? mapProductToCatalogue(product, activeDraft, designDraft) : null;
   const selected = selectedIds.flatMap(id => { const match = products.find(item => item.id === id); return match ? [match] : []; });
   const printData = selected.length ? selected.map(item => mapProductToCatalogue(item, productDrafts[item.id] ?? overrides[item.id], designDraft)) : data ? [data] : [];
-  const includeCovers = fullCatalogueMode || selected.length > 1;
-  const cataloguePages: React.ReactNode[] = [];
-  if (includeCovers) {
-    cataloguePages.push(<CatalogueCover key='cover' productCount={printData.length} design={designDraft} featuredImages={featuredPhotos}/>);
-    cataloguePages.push(<CatalogueIntroduction key='introduction' pageNumber={2} design={designDraft} hocImages={hocIntroPhotos} lactoImages={lactoIntroPhotos}/>);
-  }
-  printData.forEach((item,index) => cataloguePages.push(<CataloguePage key={'product-'+item.id} data={item} design={designDraft} pageNumber={includeCovers ? index+3 : 1}/>));
-  if (includeCovers) cataloguePages.push(<CatalogueBackCover key='back-cover' pageNumber={printData.length+3} design={designDraft}/>);
+  const defaultPageKeys = ['front-cover','introduction',...products.map(item => `product:${item.id}`),'back-cover',...designDraft.customPages.map(page => `custom:${page.id}`)];
+  const pageKeys = [...new Set([...designDraft.cataloguePageOrder.filter(key => defaultPageKeys.includes(key)), ...defaultPageKeys.filter(key => !designDraft.cataloguePageOrder.includes(key))])];
+  const activePageIndex = Math.max(0, pageKeys.indexOf(activePageKey));
+  const activeCustomPage = activePageKey.startsWith('custom:') ? designDraft.customPages.find(page => `custom:${page.id}` === activePageKey) : undefined;
+  const isProductPage = activePageKey.startsWith('product:');
+  const activeProductId = isProductPage ? activePageKey.slice('product:'.length) : '';
+  const activeProduct = products.find(item => item.id === activeProductId);
+  const activeProductDraft = activeProduct ? resolveCatalogueDraft(activeProduct.id, productDrafts, overrides) : {};
+  const activeProductData = activeProduct ? mapProductToCatalogue(activeProduct, activeProductDraft, designDraft) : null;
+  useEffect(() => { if (activeProductId && activeProductId !== currentId) setCurrentId(activeProductId); }, [activeProductId, currentId]);
+  const allProductData = products.map(item => mapProductToCatalogue(item, productDrafts[item.id] ?? overrides[item.id], designDraft));
+  const renderPage = (key: string, index: number): React.ReactNode => {
+    if (key === 'front-cover') return <CatalogueCover key={key} pageNumber={index+1} productCount={products.length} design={designDraft} featuredImages={featuredPhotos}/>;
+    if (key === 'introduction') return <CatalogueIntroduction key={key} pageNumber={index+1} design={designDraft} hocImages={hocIntroPhotos} lactoImages={lactoIntroPhotos}/>;
+    if (key === 'back-cover') return <CatalogueBackCover key={key} pageNumber={index+1} design={designDraft}/>;
+    if (key.startsWith('product:')) { const item = allProductData.find(value => `product:${value.id}` === key); return item ? <CataloguePage key={key} data={item} design={designDraft} pageNumber={index+1}/> : null; }
+    if (key.startsWith('custom:')) { const custom = designDraft.customPages.find(value => `custom:${value.id}` === key); return custom ? <CatalogueCustomPage key={key} pageNumber={index+1} design={designDraft} title={custom.title} body={custom.body} images={custom.images}/> : null; }
+    return null;
+  };
+  const selectedPageKeys = ['front-cover','introduction',...selected.map(item=>`product:${item.id}`),'back-cover'];
+  const renderKeys = fullCatalogueMode ? pageKeys : selected.length > 1 ? selectedPageKeys : [activePageKey];
+  const cataloguePages: React.ReactNode[] = renderKeys.map(key => renderPage(key, pageKeys.indexOf(key) >= 0 ? pageKeys.indexOf(key) : renderKeys.indexOf(key))).filter(Boolean);
 
   const update = (patch: Partial<CatalogueOverride>) => {
     if (!product) return;
@@ -174,7 +187,7 @@ export const CatalogueStudio: React.FC = () => {
     }
   };
   const updateDesign = (patch: Partial<CatalogueDesignSettings>) => setDesignDraft(value => ({...value, ...patch}));
-  const uploadDesignImage = async (file: File, field: 'canvasBackgroundUrl'|'coverHeroImageUrl'|'hocLogoUrl'|'secondaryLogoUrl'|'backQrUrl'|'coverProductImages'|'introProductImages', index = 0) => {
+  const uploadDesignImage = async (file: File, field: 'canvasBackgroundUrl'|'coverHeroImageUrl'|'hocLogoUrl'|'secondaryLogoUrl'|'backQrUrl'|'coverProductImages'|'introProductImages'|'customPages', index = 0) => {
     if (!['image/png','image/webp','image/jpeg'].includes(file.type)) { setStatus('Choose a PNG, WebP, or JPEG image.'); return; }
     setImageUploadBusy(true); setStatus('Uploading catalogue artwork…');
     try {
@@ -188,6 +201,7 @@ export const CatalogueStudio: React.FC = () => {
       const response=await fetch('/api/catalogue-studio/assets',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({dataUrl})});
       const result=await response.json().catch(()=>({})); if(!response.ok) throw new Error(result.message||result.error||'Could not upload catalogue artwork.');
       if(field==='coverProductImages'||field==='introProductImages'){const list=[...designDraft[field]];list[index]=result.url;updateDesign({[field]:list} as Partial<CatalogueDesignSettings>);setStatus('Catalogue artwork uploaded. Save Master Design to keep it.');}
+      else if(field==='customPages'&&activeCustomPage){const images=[...activeCustomPage.images];images[index]=result.url;updateDesign({customPages:designDraft.customPages.map(page=>page.id===activeCustomPage.id?{...page,images}:page)});setStatus('Custom page image uploaded. Save the page to keep it.');}
       else if(field==='canvasBackgroundUrl') {
         const nextDesign={...designDraft,canvasBackgroundUrl:result.url}; setDesignDraft(nextDesign);
         const saveResponse=await fetch('/api/catalogue-studio/overrides/_master',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({designSettings:nextDesign})});
@@ -210,18 +224,25 @@ export const CatalogueStudio: React.FC = () => {
       setStatus('Draft saved.');
     } catch (error) { setStatus(error instanceof Error ? error.message : 'Could not save catalogue overrides.'); }
   };
-  const reset = async () => {
-    if (!product) return;
-    setStatus('Resetting product overrides…');
-    try {
-      const response = await fetch('/api/catalogue-studio/overrides/' + encodeURIComponent(product.id), { method: 'DELETE' });
-      if (!response.ok) throw new Error('Could not reset this product.');
-      setOverrides(value => { const next = { ...value }; delete next[product.id]; return next; });
-      setProductDrafts(value => { const next = { ...value }; delete next[product.id]; return next; });
-      setStatus('Product restored to inherited Product Settings values.');
-    } catch (error) { setStatus(error instanceof Error ? error.message : 'Could not reset this product.'); }
+  const saveDesign = async () => { setStatus('Saving page and master design settings…'); try { const response = await fetch('/api/catalogue-studio/overrides/_master',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({designSettings:designDraft})}); const result=await response.json(); if(!response.ok) throw new Error(result.message || 'Could not save master design settings.'); setStatus('Page and master design settings saved.'); } catch(error) { setStatus(error instanceof Error ? error.message : 'Could not save master design settings.'); } };
+  const saveActivePage = () => isProductPage ? void save() : void saveDesign();
+  const movePage = (key: string, position: number) => {
+    const current = pageKeys.filter(item => item !== key);
+    const target = Math.max(0, Math.min(current.length, Math.floor(position) - 1));
+    current.splice(target, 0, key);
+    updateDesign({cataloguePageOrder:current});
   };
-  const saveDesign = async () => { setStatus('Saving master design settings…'); try { const response = await fetch('/api/catalogue-studio/overrides/_master',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({designSettings:designDraft})}); const result=await response.json(); if(!response.ok) throw new Error(result.message || 'Could not save master design settings.'); setStatus('Master design settings saved.'); } catch(error) { setStatus(error instanceof Error ? error.message : 'Could not save master design settings.'); } };
+  const addCustomPage = () => {
+    const id = `custom-${Date.now().toString(36)}`;
+    const nextPages = [...designDraft.customPages, {id,title:'New Catalogue Page',body:'',images:['','','','']}];
+    const nextOrder = [...pageKeys]; nextOrder.splice(Math.max(0,nextOrder.length-1),0,`custom:${id}`);
+    setDesignDraft(value => ({...value,customPages:nextPages,cataloguePageOrder:nextOrder}));
+    setActivePageKey(`custom:${id}`); setFullCatalogueMode(false);
+  };
+  const updateCustomPage = (patch: Partial<NonNullable<typeof activeCustomPage>>) => {
+    if (!activeCustomPage) return;
+    updateDesign({customPages:designDraft.customPages.map(page => page.id === activeCustomPage.id ? {...page,...patch} : page)});
+  };
   const saveBlob = (blob: Blob, filename: string) => {
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
@@ -295,15 +316,16 @@ export const CatalogueStudio: React.FC = () => {
   return <div className="cs-studio">
     {createPortal(<div className="cs-print-root">{cataloguePages}</div>, document.body)}
     <div className="cs-head"><div><h1>Catalogue Studio</h1><p>Build reference-based, price-free 3:4 product catalogue pages.</p></div>
-      <div className="cs-controls"><button className="cs-btn" onClick={() => setSelectedIds(selectedIds.length ? [] : filtered.map(item => item.id))}>{selectedIds.length ? 'Clear selection' : 'Select visible products'}</button><button className="cs-btn" onClick={reset}><RotateCcw size={16}/>Reset Product</button><button className="cs-btn cs-btn-primary" onClick={save}><Save size={16}/>Save Draft</button><button className="cs-btn cs-btn-primary" onClick={exportCurrent}><Download size={16}/>{selected.length > 1 ? "Export Selected PDF" : "Download Single JPEG"}</button><button className="cs-btn" onClick={exportFullCatalogue}><Download size={16}/>Full Catalogue PDF</button></div>
+      <div className="cs-controls"><button className="cs-btn" onClick={() => setSelectedIds(selectedIds.length ? [] : filtered.map(item => item.id))}>{selectedIds.length ? 'Clear selection' : 'Select visible products'}</button><button className="cs-btn cs-btn-primary" onClick={saveActivePage}><Save size={16}/>Save Current Page</button><button className="cs-btn cs-btn-primary" onClick={exportCurrent}><Download size={16}/>{selected.length > 1 ? "Export Selected PDF" : "Download Single JPEG"}</button><button className="cs-btn" onClick={exportFullCatalogue}><Download size={16}/>Full Catalogue PDF</button></div>
     </div>
     <div className="cs-workspace">
       <aside className="cs-editor">
-        <div className="cs-picker"><Search size={16}/><input aria-label="Search products" placeholder="Search products or models" value={query} onChange={event => setQuery(event.target.value)}/></div>
+        <div className="cs-picker"><Search size={16}/><input aria-label="Search pages and products" placeholder="Search pages or products" value={query} onChange={event => setQuery(event.target.value)}/></div>
         <div className="cs-master-canvas-upload"><b>Master canvas · 3000 × 4000</b><label className="cs-btn cs-btn-primary"><span>{imageUploadBusy?'Uploading…':'Add / Change Master Canvas'}</span><input type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadDesignImage(file,'canvasBackgroundUrl');event.currentTarget.value='';}}/></label><small>Exact 3:4 resize; artwork is not cropped. Saved canvas applies to every page.</small></div>
-        <label>Category</label><select value={category} onChange={event => setCategory(event.target.value)}><option value="all">All categories</option>{categories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
-        <div className="cs-product-list">{filtered.map(item => <button key={item.id} className={item.id === product?.id ? 'active' : ''} onClick={() => { setCurrentId(item.id);  }}><span>{item.name}</span><small style={{display:'block',opacity:.7}}>{item.modelNumber} · {item.categoryName}</small></button>)}</div>
-        <label className="cs-check"><input type="checkbox" checked={product ? selectedIds.includes(product.id) : false} onChange={() => { setFullCatalogueMode(false); if (product) setSelectedIds(ids => ids.includes(product.id) ? ids.filter(id => id !== product.id) : [...ids, product.id]); }}/>Include in selected PDF</label>
+        <label htmlFor="catalogue-page-picker">Catalogue page</label><select id="catalogue-page-picker" value={activePageKey} onChange={event=>{setActivePageKey(event.target.value);setFullCatalogueMode(false);if(event.target.value.startsWith('product:'))setCurrentId(event.target.value.slice(8));}}>{pageKeys.filter(key=>{if(key.startsWith('product:')){const p=products.find(item=>item.id===key.slice(8));return Boolean(p&&String(p.name+' '+p.modelNumber).toLowerCase().includes(query.toLowerCase()));}if(key.startsWith('custom:'))return Boolean(designDraft.customPages.find(item=>`custom:${item.id}`===key)?.title.toLowerCase().includes(query.toLowerCase()));return !query||key.toLowerCase().includes(query.toLowerCase());}).map(key=>{const p=key.startsWith('product:')?products.find(item=>item.id===key.slice(8)):undefined;const custom=key.startsWith('custom:')?designDraft.customPages.find(item=>`custom:${item.id}`===key):undefined;const label=key==='front-cover'?'Front cover':key==='introduction'?'Introduction page':key==='back-cover'?'Back cover':p?`${p.modelNumber} · ${p.name}`:custom?.title||'Custom page';return <option key={key} value={key}>{String(pageKeys.indexOf(key)+1).padStart(2,'0')} · {label}</option>;})}</select>
+        <label>Page order · edit the page number to reorder</label><div className="cs-page-order">{pageKeys.map((key,index)=>{const p=key.startsWith('product:')?products.find(item=>item.id===key.slice(8)):undefined;const custom=key.startsWith('custom:')?designDraft.customPages.find(item=>`custom:${item.id}`===key):undefined;const label=key==='front-cover'?'Front cover':key==='introduction'?'Introduction page':key==='back-cover'?'Back cover':p?`${p.modelNumber} · ${p.name}`:custom?.title||'Custom page';return <div key={key} className={key===activePageKey?'active':''}><span onClick={()=>{setActivePageKey(key);if(p)setCurrentId(p.id);}}>{label}</span><input aria-label={`Page number for ${label}`} type="number" min="1" max={pageKeys.length} value={index+1} onChange={event=>movePage(key,Number(event.target.value))}/></div>;})}</div>
+        <button className="cs-btn" type="button" onClick={addCustomPage}>+ Add Another Page</button>
+        {isProductPage && activeProduct && <label className="cs-check"><input type="checkbox" checked={selectedIds.includes(activeProduct.id)} onChange={() => { setFullCatalogueMode(false); setSelectedIds(ids => ids.includes(activeProduct.id) ? ids.filter(id => id !== activeProduct.id) : [...ids, activeProduct.id]); }}/>Include in selected PDF</label>}
         {loading && <p>Loading saved overrides…</p>}{status && <p className="cs-warning" role="status">{status}</p>}
         <details className="cs-settings">
           <summary>Master Design Settings · all catalogue pages</summary>
@@ -357,6 +379,8 @@ export const CatalogueStudio: React.FC = () => {
           <button className="cs-btn cs-btn-primary" style={{marginTop:10}} onClick={saveDesign}><Save size={16}/>Save Master Design</button>
         </details>
 
+        {activeCustomPage && <div className="cs-custom-editor"><h3>Edit custom page</h3><label>Page title</label><input value={activeCustomPage.title} onChange={event=>updateCustomPage({title:event.target.value})}/><label>Page text</label><textarea value={activeCustomPage.body} onChange={event=>updateCustomPage({body:event.target.value})}/><label>Image URLs · one per line (up to 4)</label><textarea value={activeCustomPage.images.join('\n')} onChange={event=>updateCustomPage({images:event.target.value.split('\n').slice(0,4)})}/>{activeCustomPage.images.map((_,index)=><React.Fragment key={'custom-upload-'+index}><label>Custom page photo {index+1}</label><input type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadDesignImage(file,'customPages',index);event.currentTarget.value='';}}/></React.Fragment>)}<button className="cs-btn cs-btn-primary" onClick={saveDesign}><Save size={16}/>Save Custom Page</button></div>}
+        {isProductPage && activeProduct && activeProductData && <>
         <label>Product title</label><input value={activeDraft.title ?? data?.title ?? ''} onChange={event => update({title:event.target.value})}/>
         <label>Subtitle</label><input value={activeDraft.subtitle ?? data?.subtitle ?? ''} onChange={event => update({subtitle:event.target.value})}/>
         <label>Model / series</label><input value={activeDraft.modelNumber ?? data?.modelNumber ?? ''} onChange={event => update({modelNumber:event.target.value})}/>
@@ -382,14 +406,10 @@ export const CatalogueStudio: React.FC = () => {
         {(['specifications','features','variants','cct'] as const).map(key => <label key={key} className="cs-check"><input type="checkbox" checked={activeDraft.visibleSections?.[key] ?? data?.visibleSections[key] ?? false} onChange={event=>update({visibleSections:{...activeDraft.visibleSections,[key]:event.target.checked}})}/>{key}</label>)}
         {(!data?.mainImage || data.additionalImages.length < 2) && <p className="cs-warning">This product has fewer than three distinct photos. Empty frames are shown; no images are fabricated or duplicated.</p>}
         <p style={{fontSize:11,color:'#718398'}}>Inherited values update from Product Settings until overridden. Catalogue Studio never writes to Product Settings.</p>
+        </>}
       </aside>
       <section className="cs-preview">
-        <div className="cs-preview-modes" role="group" aria-label="Catalogue page preview">
-          <button type="button" className={previewMode==='product'?'active':''} onClick={()=>setPreviewMode('product')}>Product page</button>
-          <button type="button" className={previewMode==='cover'?'active':''} onClick={()=>setPreviewMode('cover')}>Front cover</button>
-          <button type="button" className={previewMode==='intro'?'active':''} onClick={()=>setPreviewMode('intro')}>Introduction page</button><button type="button" className={previewMode==='back'?'active':''} onClick={()=>setPreviewMode('back')}>Back cover</button>
-        </div>
-        <CataloguePreview pages={previewMode==='cover'?[<CatalogueCover key="preview-cover" productCount={printData.length} design={designDraft} featuredImages={featuredPhotos}/>]:previewMode==='intro'?[<CatalogueIntroduction key="preview-intro" design={designDraft} hocImages={hocIntroPhotos} lactoImages={lactoIntroPhotos}/>]:previewMode==='back'?[<CatalogueBackCover key="preview-back" pageNumber={printData.length+3} design={designDraft}/>]:data?[<CataloguePage key={'preview-product-'+data.id} data={data} design={designDraft} pageNumber={1}/>]:cataloguePages} pageSetKey={currentId+'|'+previewMode}/>
+        <CataloguePreview pages={[renderPage(activePageKey,activePageIndex)].filter(Boolean)} pageSetKey={activePageKey+'|'+activePageIndex}/>
       </section>
     </div>
   </div>;
