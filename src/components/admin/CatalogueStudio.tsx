@@ -386,9 +386,8 @@ export const CatalogueStudio: React.FC = () => {
     window.setTimeout(() => URL.revokeObjectURL(url), 30000);
   };
   const exportRenderedPages = async (includeAllProducts: boolean) => {
-    const root = document.querySelector('.cs-print-root') as HTMLElement | null;
+    const root = document.querySelector('.cs-export-preview-root') as HTMLElement | null;
     if (!root) { setStatus('The catalogue pages are not ready. Please try again.'); return; }
-    root.classList.add('cs-rasterizing');
     try {
       await new Promise<void>(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve())));
       try { await document.fonts.ready; } catch { /* Continue when the browser does not expose font readiness. */ }
@@ -463,8 +462,6 @@ export const CatalogueStudio: React.FC = () => {
       setStatus(format === 'jpeg' ? `Current page JPEG downloaded at 3000 × 4000 (${Math.round((singleJpeg?.size || 0)/1024)} KB).` : `PDF downloaded with ${pageNodes.length} compressed 3:4 pages at 3000 × 4000 each.`);
     } catch (error) {
       setStatus(error instanceof Error ? 'Export failed: ' + error.message : 'Catalogue export failed.');
-    } finally {
-      root.classList.remove('cs-rasterizing');
     }
   };
   const exportCurrent = () => { setFullCatalogueMode(false); setStatus('Preparing the current page JPEG…'); window.setTimeout(() => void exportRenderedPages(false), 120); };
@@ -474,7 +471,7 @@ export const CatalogueStudio: React.FC = () => {
 
   if (!products.length) return <div className="cs-studio"><div className="cs-warning">Product data is not available yet. Catalogue Studio reads the existing authenticated product catalogue.</div></div>;
   return <div className="cs-studio">
-    {createPortal(<div className="cs-print-root">{cataloguePages}</div>, document.body)}
+    {createPortal(<div className="cs-export-preview-root" aria-hidden="true">{cataloguePages.map((page,index)=><div className="cs-preview-export-frame" key={index}><div className="cs-preview-scaled-page">{page}</div></div>)}</div>, document.body)}
     <div className="cs-head"><div><h1>Catalogue Studio</h1><p>Build reference-based, price-free 3:4 product catalogue pages.</p></div>
       <div className="cs-controls"><button className={designMode?'cs-btn cs-btn-primary':'cs-btn'} onClick={()=>{setDesignMode(value=>!value);setSelectedComponents([]);}}>{designMode?'Exit Design Mode':'Design Mode'}</button><button className="cs-btn cs-btn-primary" onClick={saveActivePage}><Save size={16}/>Save Current Page</button><button className="cs-btn cs-btn-primary" onClick={exportCurrent}><Download size={16}/>Download Current Page JPG</button><button className="cs-btn" onClick={exportFullCatalogue}><Download size={16}/>Full Catalogue PDF</button></div>
     </div>
