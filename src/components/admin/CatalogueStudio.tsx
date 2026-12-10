@@ -10,6 +10,25 @@ import { CATALOGUE_PAGE_PIXEL_HEIGHT, CATALOGUE_PAGE_PIXEL_WIDTH, CATALOGUE_PDF_
 import { CatalogueBackCover, CatalogueBrandHeader, CatalogueCover, CatalogueCustomPage, CatalogueIntroduction, CatalogueLayoutStyles, CatalogueWatermark } from './CatalogueStudioPages';
 import './CatalogueStudio.css';
 
+async function hasTransparentPixels(file: File): Promise<boolean> {
+  const bitmap = await createImageBitmap(file);
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) return false;
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+    for (let alphaIndex = 3; alphaIndex < pixels.length; alphaIndex += 4) {
+      if (pixels[alphaIndex] < 255) return true;
+    }
+    return false;
+  } finally {
+    bitmap.close();
+  }
+}
+
 type SavedOverrides = Record<string, CatalogueOverride>;
 
 function catalogueLayoutScope(pageType: string, component: string): string {
@@ -217,6 +236,21 @@ export const CatalogueStudio: React.FC = () => {
   const updateDesign = (patch: Partial<CatalogueDesignSettings>) => setDesignDraft(value => ({...value, ...patch}));
   const uploadDesignImage = async (file: File, field: 'canvasBackgroundUrl'|'coverHeroImageUrl'|'hocLogoUrl'|'secondaryLogoUrl'|'backQrUrl'|'coverProductImages'|'introProductImages'|'customPages', index = 0) => {
     if (!['image/png','image/webp','image/jpeg'].includes(file.type)) { setStatus('Choose a PNG, WebP, or JPEG image.'); return; }
+    if (field === 'coverProductImages') {
+      if (!['image/png', 'image/webp'].includes(file.type)) {
+        setStatus('Front cover photos must be transparent PNG or WebP images.');
+        return;
+      }
+      try {
+        if (!(await hasTransparentPixels(file))) {
+          setStatus('This front cover photo has no transparent pixels. Upload a cutout PNG or WebP.');
+          return;
+        }
+      } catch {
+        setStatus('Could not verify transparency. Choose a transparent PNG or WebP image.');
+        return;
+      }
+    }
     setImageUploadBusy(true); setStatus('Uploading catalogue artwork…');
     try {
       let uploadFile=file;
@@ -418,8 +452,8 @@ export const CatalogueStudio: React.FC = () => {
         {designMode && activeLayoutPageType==='product' && /^extraPhoto-[12]$/.test(selectedComponent) && <div className="cs-custom-editor"><b>Replace extra photo {selectedComponent.slice(-1)}</b><input type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadCatalogueImage(file,'additional',Number(selectedComponent.slice(-1))-1);event.currentTarget.value='';}}/></div>}
         {designMode && selectedLogoField && <div className="cs-custom-editor"><b>Selected: {selectedLogoField==='hocLogoUrl'?'HOC Light logo':'LACTO Enterprise logo'}</b><label>Replace selected logo</label><input type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadDesignImage(file,selectedLogoField);event.currentTarget.value='';}}/><button className="cs-btn cs-btn-primary" onClick={saveActivePage}><Save size={16}/>Save Logo</button></div>}
         {designMode && activeLayoutPageType==='cover' && selectedComponent==='scene' && <div className="cs-custom-editor"><b>Replace selected cover scene</b><input type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadDesignImage(file,'coverHeroImageUrl');event.currentTarget.value='';}}/><button className="cs-btn cs-btn-primary" onClick={saveDesign}><Save size={16}/>Save Scene</button></div>}
-        {designMode && activeLayoutPageType==='cover' && selectedComponent.startsWith('coverProduct-') && <div className="cs-custom-editor"><b>Edit featured photo {Number(selectedComponent.slice('coverProduct-'.length))+1}</b><label>Replace this photo</label><input type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadDesignImage(file,'coverProductImages',Number(selectedComponent.slice('coverProduct-'.length)));event.currentTarget.value='';}}/><small>Photo stays fixed inside its octagon. Select and move or resize the complete frame with the design controls.</small><button className="cs-btn cs-btn-primary" onClick={saveDesign}><Save size={16}/>Save Photo</button></div>}
-        {designMode && activeLayoutPageType==='cover' && selectedComponent==='products' && <div className="cs-custom-editor"><b>Replace all featured cover photos</b>{designDraft.coverProductImages.map((_,index)=><React.Fragment key={index}><label>Product photo {index+1}</label><input type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadDesignImage(file,'coverProductImages',index);event.currentTarget.value='';}}/></React.Fragment>)}<button className="cs-btn cs-btn-primary" onClick={saveDesign}><Save size={16}/>Save Photos</button></div>}
+        {designMode && activeLayoutPageType==='cover' && selectedComponent.startsWith('coverProduct-') && <div className="cs-custom-editor"><b>Edit featured photo {Number(selectedComponent.slice('coverProduct-'.length))+1}</b><label>Replace this photo</label><input type="file" accept="image/png,image/webp" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadDesignImage(file,'coverProductImages',Number(selectedComponent.slice('coverProduct-'.length)));event.currentTarget.value='';}}/><small>Photo stays fixed inside its octagon. Select and move or resize the complete frame with the design controls.</small><button className="cs-btn cs-btn-primary" onClick={saveDesign}><Save size={16}/>Save Photo</button></div>}
+        {designMode && activeLayoutPageType==='cover' && selectedComponent==='products' && <div className="cs-custom-editor"><b>Replace all featured cover photos</b>{designDraft.coverProductImages.map((_,index)=><React.Fragment key={index}><label>Product photo {index+1}</label><input type="file" accept="image/png,image/webp" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadDesignImage(file,'coverProductImages',index);event.currentTarget.value='';}}/></React.Fragment>)}<button className="cs-btn cs-btn-primary" onClick={saveDesign}><Save size={16}/>Save Photos</button></div>}
         {designMode && activeLayoutPageType==='introduction' && /^((hoc|lacto)Photo)-[0-3]$/.test(selectedComponent) && <div className="cs-custom-editor"><b>Replace selected introduction photo</b><input type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file){const [,brand,indexText]=selectedComponent.match(/^(hoc|lacto)Photo-([0-3])$/)!;const index=Number(indexText)+(brand==='lacto'?4:0);void uploadDesignImage(file,'introProductImages',index);}event.currentTarget.value='';}}/><button className="cs-btn cs-btn-primary" onClick={saveDesign}><Save size={16}/>Save Photo</button></div>}
         {designMode && activeLayoutPageType==='introduction' && (selectedComponent==='hocPanel'||selectedComponent==='lactoPanel'||selectedComponent==='hoc'||selectedComponent==='lacto') && <div className="cs-custom-editor"><b>Replace introduction photos</b>{[0,1,2,3].map(index=>{const imageIndex=(selectedComponent.startsWith('lacto')?4:0)+index;return <React.Fragment key={imageIndex}><label>Product photo {index+1}</label><input type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadDesignImage(file,'introProductImages',imageIndex);event.currentTarget.value='';}}/></React.Fragment>;})}<button className="cs-btn cs-btn-primary" onClick={saveDesign}><Save size={16}/>Save Photos</button></div>}
         {designMode && activeLayoutPageType==='back' && selectedComponent==='qr' && <div className="cs-custom-editor"><b>Replace selected QR code</b><input type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadDesignImage(file,'backQrUrl');event.currentTarget.value='';}}/><button className="cs-btn cs-btn-primary" onClick={saveDesign}><Save size={16}/>Save QR Code</button></div>}
@@ -452,7 +486,7 @@ export const CatalogueStudio: React.FC = () => {
           <label>Front cover logo position</label><select value={designDraft.coverLogoPosition} onChange={event=>updateDesign({coverLogoPosition:event.target.value as CatalogueDesignSettings['coverLogoPosition']})}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select>
           <label>Front cover logo opacity · {Math.round(designDraft.coverLogoOpacity*100)}%</label><input type="range" min="0" max="1" step="0.05" value={designDraft.coverLogoOpacity} onChange={event=>updateDesign({coverLogoOpacity:Number(event.target.value)})}/>
           <label>Front cover hero / office scene</label><input type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadDesignImage(file,'coverHeroImageUrl');event.currentTarget.value='';}}/>
-          <label>Front cover featured product photos · 5 slots</label>{designDraft.coverProductImages.map((url,index)=><input key={'cover-image-'+index} type="file" aria-label={'Front cover product photo '+(index+1)} accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadDesignImage(file,'coverProductImages',index);event.currentTarget.value='';}}/>)}
+          <label>Front cover featured product photos · 5 slots</label>{designDraft.coverProductImages.map((url,index)=><input key={'cover-image-'+index} type="file" aria-label={'Front cover product photo '+(index+1)} accept="image/png,image/webp" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadDesignImage(file,'coverProductImages',index);event.currentTarget.value='';}}/>)}
           <label>Introduction page title</label><input value={designDraft.introTitle} onChange={event=>updateDesign({introTitle:event.target.value})}/>
           <label>Company overview</label><textarea value={designDraft.introSummary} onChange={event=>updateDesign({introSummary:event.target.value})}/>
           <label>HOC Light introduction</label><textarea value={designDraft.hocIntroduction} onChange={event=>updateDesign({hocIntroduction:event.target.value})}/>
