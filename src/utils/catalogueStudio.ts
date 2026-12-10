@@ -46,6 +46,18 @@ export function getCatalogueExportFormat(pageCount: number): CatalogueExportForm
   return pageCount === 1 ? 'jpeg' : 'pdf';
 }
 
+/** Front and back covers are unnumbered; every interior page starts at 1. */
+export function getCataloguePrintedPageNumber(pageKeys: string[], pageKey: string): number | null {
+  if (pageKey === 'front-cover' || pageKey === 'back-cover') return null;
+  const currentIndex = pageKeys.indexOf(pageKey);
+  if (currentIndex < 0) return null;
+  return pageKeys.slice(0, currentIndex).filter(key => key !== 'front-cover' && key !== 'back-cover').length + 1;
+}
+
+export function isCatalogueComponentLayoutKey(key: string): boolean {
+  return /^(cover|introduction|product|back|custom|global):[a-zA-Z0-9_.-]{1,100}$/.test(key);
+}
+
 export const DEFAULT_CATALOGUE_DESIGN: CatalogueDesignSettings = {
   designSchemaVersion: 2,
   cataloguePageOrder: [], customPages: [],

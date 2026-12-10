@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import sharp from 'sharp';
 import { inspectCatalogueImageDataUrl } from '../server/catalogueImageValidation';
 import type { Product } from '../src/types';
-import { CATALOGUE_PAGE_PIXEL_HEIGHT, CATALOGUE_PAGE_PIXEL_WIDTH, CATALOGUE_PDF_PAGE_HEIGHT_PT, CATALOGUE_PDF_PAGE_WIDTH_PT, getCatalogueExportFormat, mapProductToCatalogue, patchCatalogueDraft, resolveCatalogueDraft } from '../src/utils/catalogueStudio';
+import { CATALOGUE_PAGE_PIXEL_HEIGHT, CATALOGUE_PAGE_PIXEL_WIDTH, CATALOGUE_PDF_PAGE_HEIGHT_PT, CATALOGUE_PDF_PAGE_WIDTH_PT, getCatalogueExportFormat, getCataloguePrintedPageNumber, isCatalogueComponentLayoutKey, mapProductToCatalogue, patchCatalogueDraft, resolveCatalogueDraft } from '../src/utils/catalogueStudio';
 
 assert.equal(CATALOGUE_PAGE_PIXEL_WIDTH, 3000);
 assert.equal(CATALOGUE_PAGE_PIXEL_HEIGHT, 4000);
@@ -11,6 +11,15 @@ assert.equal(CATALOGUE_PAGE_PIXEL_WIDTH / CATALOGUE_PAGE_PIXEL_HEIGHT, 0.75);
 assert.equal(CATALOGUE_PDF_PAGE_WIDTH_PT / CATALOGUE_PDF_PAGE_HEIGHT_PT, 0.75);
 assert.equal(getCatalogueExportFormat(1), 'jpeg');
 assert.equal(getCatalogueExportFormat(2), 'pdf');
+const pageOrder = ['front-cover', 'introduction', 'product:101', 'custom:terms', 'back-cover'];
+assert.equal(getCataloguePrintedPageNumber(pageOrder, 'front-cover'), null);
+assert.equal(getCataloguePrintedPageNumber(pageOrder, 'introduction'), 1);
+assert.equal(getCataloguePrintedPageNumber(pageOrder, 'product:101'), 2);
+assert.equal(getCataloguePrintedPageNumber(pageOrder, 'custom:terms'), 3);
+assert.equal(getCataloguePrintedPageNumber(pageOrder, 'back-cover'), null);
+assert.equal(isCatalogueComponentLayoutKey('global:footerWebsite'), true);
+assert.equal(isCatalogueComponentLayoutKey('global:footerPageNumber'), true);
+assert.equal(isCatalogueComponentLayoutKey('unsupported:footerWebsite'), false);
 
 const source = {
   id: 'catalogue-test',
