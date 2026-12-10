@@ -72,7 +72,14 @@ export const CatalogueCover: React.FC<{ productCount: number; pageNumber?: numbe
       {design.coverSubtitle && <h2 data-catalogue-edit="subtitle" data-catalogue-text="true">{design.coverSubtitle}</h2>}
       <div className="cs-cover-rule"/>
       <img data-catalogue-edit="scene" className="cs-cover-hero" src={design.coverHeroImageUrl || '/catalogue/office-scene.jpg'} alt="HOC Light showroom lighting scene"/>
-      <div className="cs-cover-products">{design.coverProductImages.map((src,index)=>{const image=src||featuredImages[index]||'';return <div data-catalogue-edit={`coverProduct-${index}`} className="cs-cover-product-slot" key={index}>{image&&<img draggable={false} src={image} alt={`Featured product ${index+1}`}/>}</div>;})}</div>
+      <div className="cs-cover-products">{design.coverProductImages.map((src,index)=>{const image=src||featuredImages[index]||'';return <div data-catalogue-edit={`coverProduct-${index}`} className="cs-cover-product-slot" key={index}>
+          {image&&<img draggable={false} src={image} alt={`Featured product ${index+1}`}/>}
+          <svg aria-hidden="true" focusable="false" className="cs-cover-product-outline" viewBox="0 0 100 100" preserveAspectRatio="none">
+            <polygon points="31.36,5 68.64,5 95,31.36 95,68.64 68.64,95 31.36,95 5,68.64 5,31.36" fill="none" stroke="#000" strokeWidth="22" strokeOpacity=".14" style={{filter:'blur(4px)'}}/>
+            <polygon points="31.36,5 68.64,5 95,31.36 95,68.64 68.64,95 31.36,95 5,68.64 5,31.36" fill="none" stroke="#000" strokeWidth="16" strokeOpacity=".28" style={{filter:'blur(2px)'}}/>
+            <polygon points="31.36,5 68.64,5 95,31.36 95,68.64 68.64,95 31.36,95 5,68.64 5,31.36" fill="none" stroke="#000" strokeWidth="12"/>
+          </svg>
+        </div>;})}</div>
       <p data-catalogue-edit="introduction" data-catalogue-text="true" className="cs-cover-intro">{design.coverIntroduction || `${productCount} product models`}</p>
       <SocialLinks links={design.companySocialLinks}/>
     </div>
