@@ -123,7 +123,14 @@ export const CatalogueStudio: React.FC = () => {
   const selected = selectedIds.flatMap(id => { const match = products.find(item => item.id === id); return match ? [match] : []; });
   const printData = selected.length ? selected.map(item => mapProductToCatalogue(item, productDrafts[item.id] ?? overrides[item.id], designDraft)) : data ? [data] : [];
   const defaultPageKeys = ['front-cover','introduction',...products.map(item => `product:${item.id}`),'back-cover',...designDraft.customPages.map(page => `custom:${page.id}`)];
-  const pageKeys = [...new Set([...designDraft.cataloguePageOrder.filter(key => defaultPageKeys.includes(key)), ...defaultPageKeys.filter(key => !designDraft.cataloguePageOrder.includes(key))])];
+  const savedPageKeys = [...new Set(designDraft.cataloguePageOrder.filter(key => defaultPageKeys.includes(key)))];
+  const missingPageKeys = defaultPageKeys.filter(key => !savedPageKeys.includes(key));
+  const missingProductKeys = missingPageKeys.filter(key => key.startsWith('product:'));
+  const missingOtherKeys = missingPageKeys.filter(key => !key.startsWith('product:'));
+  const backPageIndex = savedPageKeys.indexOf('back-cover');
+  const pageKeys = savedPageKeys.length === 0 ? defaultPageKeys : backPageIndex >= 0
+    ? [...savedPageKeys.slice(0, backPageIndex), ...missingProductKeys, ...savedPageKeys.slice(backPageIndex), ...missingOtherKeys]
+    : [...savedPageKeys, ...missingProductKeys, ...missingOtherKeys];
   const activePageIndex = Math.max(0, pageKeys.indexOf(activePageKey));
   const activeCustomPage = activePageKey.startsWith('custom:') ? designDraft.customPages.find(page => `custom:${page.id}` === activePageKey) : undefined;
   const isProductPage = activePageKey.startsWith('product:');
