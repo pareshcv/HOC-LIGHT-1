@@ -1,9 +1,10 @@
 import React from 'react';
 import type { CatalogueDesignSettings, CatalogueProductData } from '../../utils/catalogueStudio';
 
-export function CatalogueLayoutStyles({ pageType, design }: { pageType: 'cover'|'introduction'|'product'|'back'|'custom'; design: CatalogueDesignSettings }) {
-  const rules = Object.entries(design.componentLayouts).filter(([key]) => key.startsWith(pageType + ':')).map(([key, layout]) => {
-    const target = key.slice(pageType.length + 1).replace(/[^a-zA-Z0-9_.-]/g, '');
+export function CatalogueLayoutStyles({ pageType, design }: { pageType: 'cover'|'introduction'|'product'|'back'|'custom'|'contents'; design: CatalogueDesignSettings }) {
+  const rules = Object.entries(design.componentLayouts).filter(([key]) => key.startsWith(pageType + ':') || key.startsWith('global:')).map(([key, layout]) => {
+    const scopeLength = key.startsWith('global:') ? 'global:'.length : pageType.length + 1;
+    const target = key.slice(scopeLength).replace(/[^a-zA-Z0-9_.-]/g, '');
     return `[data-catalogue-edit="${target}"]{transform:translate(${layout.x}mm,${layout.y}mm) scale(${layout.scale})!important;transform-origin:top left!important;${layout.fontSize > 0 ? `font-size:${layout.fontSize}px!important;` : ''}}`;
   }).join('\n');
   return <style>{rules}</style>;
@@ -58,7 +59,7 @@ function SocialLinks({ links }: { links: CatalogueDesignSettings['companySocialL
 }
 
 function PageFooter({ pageNumber, website, links = [] }: { pageNumber: number; website: string; links?: CatalogueDesignSettings['companySocialLinks'] }) {
-  return <footer className="cs-footer"><span>◎　{displayWebsite(website)}</span><SocialLinks links={links}/><span>Page {String(pageNumber).padStart(2, '0')}</span></footer>;
+  return <footer className="cs-footer"><span data-catalogue-edit="footerWebsite" data-catalogue-text="true">◎　{displayWebsite(website)}</span><SocialLinks links={links}/><span data-catalogue-edit="footerPageNumber">Page {String(pageNumber).padStart(2, '0')}</span></footer>;
 }
 
 export const CatalogueCover: React.FC<{ productCount: number; pageNumber?: number; design: CatalogueDesignSettings; featuredImages?: string[] }> = ({ productCount, pageNumber = 1, design, featuredImages = [] }) => (
@@ -71,7 +72,7 @@ export const CatalogueCover: React.FC<{ productCount: number; pageNumber?: numbe
       {design.coverSubtitle && <h2 data-catalogue-edit="subtitle" data-catalogue-text="true">{design.coverSubtitle}</h2>}
       <div className="cs-cover-rule"/>
       <img data-catalogue-edit="scene" className="cs-cover-hero" src={design.coverHeroImageUrl || '/catalogue/office-scene.jpg'} alt="HOC Light showroom lighting scene"/>
-      <div className="cs-cover-products">{design.coverProductImages.map((src,index)=>{const image=src||featuredImages[index]||'';const crop=design.coverProductImageCrops?.[index]||{x:0,y:0,zoom:1};return <div data-catalogue-edit={`coverProduct-${index}`} className="cs-cover-product-slot" key={index}>{image&&<img data-catalogue-crop-image="true" draggable={false} style={{transform:`translate(${crop.x}%, ${crop.y}%) scale(${crop.zoom})`}} src={image} alt={`Featured product ${index+1}`}/>}</div>;})}</div>
+      <div className="cs-cover-products">{design.coverProductImages.map((src,index)=>{const image=src||featuredImages[index]||'';return <div data-catalogue-edit={`coverProduct-${index}`} className="cs-cover-product-slot" key={index}>{image&&<img draggable={false} src={image} alt={`Featured product ${index+1}`}/>}</div>;})}</div>
       <p data-catalogue-edit="introduction" data-catalogue-text="true" className="cs-cover-intro">{design.coverIntroduction || `${productCount} product models`}</p>
       <SocialLinks links={design.companySocialLinks}/>
     </div>
@@ -97,7 +98,8 @@ export const CatalogueContents: React.FC<{
   productStartPage: number;
   design: CatalogueDesignSettings;
 }> = ({ products, startIndex, pageNumber, productStartPage, design }) => (
-  <article className="cs-page cs-contents" style={{"--cs-blue":design.themeColor, "--cs-background":`url(${design.canvasBackgroundUrl})`} as React.CSSProperties}>
+  <article className="cs-page cs-contents" data-catalogue-page="contents" style={{"--cs-blue":design.themeColor, "--cs-background":`url(${design.canvasBackgroundUrl})`} as React.CSSProperties}>
+    <CatalogueLayoutStyles pageType="contents" design={design}/>
     <div className="cs-top-wave"/>
     <CatalogueBrandHeader label="CONTENTS" selection={design.productLogoSelection} opacity={design.productLogoOpacity} position={design.productLogoPosition} design={design}/>
     <h1 className="cs-title">Table of Contents</h1>
