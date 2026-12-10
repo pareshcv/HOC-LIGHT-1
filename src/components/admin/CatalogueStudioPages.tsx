@@ -28,7 +28,7 @@ export function CatalogueBrandHeader({ label, selection, opacity, position, desi
     <div className="cs-brand" style={{justifyContent: position === "left" ? "flex-start" : position === "right" ? "flex-end" : "center"}}>
       <CatalogueLogoGroup selection={selection} opacity={opacity} design={design}/>
     </div>
-    {label && <div className="cs-category">{label}</div>}
+    {label && <div className="cs-category" data-catalogue-edit="category" data-catalogue-text="true">{label}</div>}
   </header>;
 }
 
@@ -71,7 +71,7 @@ export const CatalogueCover: React.FC<{ productCount: number; pageNumber?: numbe
       {design.coverSubtitle && <h2 data-catalogue-edit="subtitle" data-catalogue-text="true">{design.coverSubtitle}</h2>}
       <div className="cs-cover-rule"/>
       <img data-catalogue-edit="scene" className="cs-cover-hero" src={design.coverHeroImageUrl || '/catalogue/office-scene.jpg'} alt="HOC Light showroom lighting scene"/>
-      <div data-catalogue-edit="products" className="cs-cover-products">{design.coverProductImages.map((src,index)=>{const image=src||featuredImages[index]||'';return <div key={index}>{image&&<img src={image} alt={`Featured product ${index+1}`}/>}</div>;})}</div>
+      <div className="cs-cover-products">{design.coverProductImages.map((src,index)=>{const image=src||featuredImages[index]||'';const crop=design.coverProductImageCrops?.[index]||{x:0,y:0,zoom:1};return <div data-catalogue-edit={`coverProduct-${index}`} className="cs-cover-product-slot" key={index}>{image&&<img data-catalogue-crop-image="true" draggable={false} style={{transform:`translate(${crop.x}%, ${crop.y}%) scale(${crop.zoom})`}} src={image} alt={`Featured product ${index+1}`}/>}</div>;})}</div>
       <p data-catalogue-edit="introduction" data-catalogue-text="true" className="cs-cover-intro">{design.coverIntroduction || `${productCount} product models`}</p>
       <SocialLinks links={design.companySocialLinks}/>
     </div>
@@ -83,9 +83,9 @@ export const CatalogueIntroduction: React.FC<{ pageNumber?: number; design: Cata
   <article className="cs-page cs-introduction" data-catalogue-page="introduction" style={{"--cs-blue":design.themeColor, "--cs-background":`url(${design.canvasBackgroundUrl})`} as React.CSSProperties}>
     <CatalogueLayoutStyles pageType="introduction" design={design}/><div className="cs-top-wave"/><CatalogueBrandHeader label="" selection="both" opacity={1} position="left" design={design}/>
     <main className="cs-intro-content"><h1 data-catalogue-edit="title" data-catalogue-text="true">{design.introTitle}</h1><p data-catalogue-edit="summary" data-catalogue-text="true" className="cs-intro-summary">{design.introSummary}</p>
-      <section data-catalogue-edit="hoc"><h2>HOC LIGHT</h2><p data-catalogue-edit="hocText" data-catalogue-text="true">{design.hocIntroduction}</p><div className="cs-intro-images">{design.introProductImages.slice(0,4).map((src,i)=>{const image=src||hocImages[i]||'';return <div key={i}>{image&&<img src={image} alt={`HOC Light product ${i+1}`}/>}</div>;})}</div></section>
-      <section data-catalogue-edit="lacto"><h2>LACTO ENTERPRISE</h2><p data-catalogue-edit="lactoText" data-catalogue-text="true">{design.lactoIntroduction}</p><div className="cs-intro-images">{design.introProductImages.slice(4,8).map((src,i)=>{const image=src||lactoImages[i]||'';return <div key={i}>{image&&<img src={image} alt={`Lacto Enterprise product ${i+1}`}/>}</div>;})}</div></section>
-      <section data-catalogue-edit="approach" className="cs-approach"><h2>OUR APPROACH</h2><p data-catalogue-edit="approachText" data-catalogue-text="true">{design.approachText}</p></section>
+      <section data-catalogue-edit="hocPanel"><h2 data-catalogue-edit="hocTitle">HOC LIGHT</h2><p data-catalogue-edit="hocText" data-catalogue-text="true">{design.hocIntroduction}</p><div className="cs-intro-images">{design.introProductImages.slice(0,4).map((src,i)=>{const image=src||hocImages[i]||'';return <div data-catalogue-edit={`hocPhoto-${i}`} key={i}>{image&&<img src={image} alt={`HOC Light product ${i+1}`}/>}</div>;})}</div></section>
+      <section data-catalogue-edit="lactoPanel"><h2 data-catalogue-edit="lactoTitle">LACTO ENTERPRISE</h2><p data-catalogue-edit="lactoText" data-catalogue-text="true">{design.lactoIntroduction}</p><div className="cs-intro-images">{design.introProductImages.slice(4,8).map((src,i)=>{const image=src||lactoImages[i]||'';return <div data-catalogue-edit={`lactoPhoto-${i}`} key={i}>{image&&<img src={image} alt={`Lacto Enterprise product ${i+1}`}/>}</div>;})}</div></section>
+      <section data-catalogue-edit="approachPanel" className="cs-approach"><h2 data-catalogue-edit="approachTitle">OUR APPROACH</h2><p data-catalogue-edit="approachText" data-catalogue-text="true">{design.approachText}</p></section>
     </main><PageFooter pageNumber={pageNumber} website={design.companyWebsite || 'https://hoclight.in'}/>
   </article>
 );
@@ -119,12 +119,12 @@ export const CatalogueBackCover: React.FC<{ pageNumber: number; design: Catalogu
       <h1 data-catalogue-edit="title" data-catalogue-text="true">{design.backThankYou || 'Thank You'}</h1><p data-catalogue-edit="message" data-catalogue-text="true" className="cs-back-thanks">{design.backMessage}</p>
       <div data-catalogue-edit="contactTitle" data-catalogue-text="true" className="cs-contact-ribbon">{design.backTitle || 'GET IN TOUCH'}</div>
       {design.backDescription && <p className="cs-back-description">{design.backDescription}</p>}
-      <div data-catalogue-edit="contact" className="cs-contact-card"><div className="cs-contact-details">
+      <div data-catalogue-edit="contactPanel" className="cs-contact-card"><div data-catalogue-edit="contactDetails" className="cs-contact-details">
         {design.companyAddress && <section><b>Address</b><span data-catalogue-edit="address" data-catalogue-text="true">{design.companyAddress}</span></section>}
         {design.companyPhone && <section><b>Phone / WhatsApp</b><span data-catalogue-edit="phone" data-catalogue-text="true">{design.companyPhone}</span></section>}
         {design.companyEmail && <section><b>Email</b><span data-catalogue-edit="email" data-catalogue-text="true">{design.companyEmail}</span></section>}
         {design.companyWebsite && <section><b>Website</b><span data-catalogue-edit="website" data-catalogue-text="true">{displayWebsite(design.companyWebsite)}</span></section>}
-      </div><div className="cs-contact-qr"><img data-catalogue-edit="qr" className="cs-qr" src={design.backQrUrl || '/catalogue/hoclight-qr.png'} alt="Company QR code"/><b>Scan to visit</b></div></div>
+      </div><div className="cs-contact-qr" data-catalogue-edit="qrPanel"><img data-catalogue-edit="qr" className="cs-qr" src={design.backQrUrl || '/catalogue/hoclight-qr.png'} alt="Company QR code"/><b>Scan to visit</b></div></div>
       <div data-catalogue-edit="social" className="cs-connect"><b>Connect with Us</b>{design.companySocialLinks.length > 0 ? <SocialLinks links={design.companySocialLinks}/> : <div className="cs-social-placeholders" aria-label="Social media link slots"><span>in</span><span>▶</span><span>◎</span><span>f</span></div>}</div>
     </main>
     <PageFooter pageNumber={pageNumber} website={design.companyWebsite || 'https://hoclight.in'}/>
