@@ -353,18 +353,44 @@ export const ProductGalleryModal: React.FC<ProductGalleryModalProps> = ({
   };
 
   // Download photo
-  const handleDownload = (e: React.MouseEvent) => {
+  const handleDownload = async (e: React.MouseEvent) => {
     e.stopPropagation();
     const currentImg = images[currentIndex];
     if (!currentImg) return;
-    const a = document.createElement('a');
-    a.href = currentImg;
-    a.download = `${product?.modelNumber || 'product'}-photo-${currentIndex + 1}.jpg`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setDownloaded(true);
-    setTimeout(() => setDownloaded(false), 2000);
+    try {
+      // Download the stored, already-compressed product asset without re-encoding it.
+      const response = await fetch(currentImg, { credentials: 'same-origin' });
+      if (!response.ok) throw new Error(`Photo download failed (HTTP ${response.status}).`);
+      const blob = await response.blob();
+      const extension = blob.type.toLowerCase().includes('webp') ? 'webp'
+        : blob.type.toLowerCase().includes('png') ? 'png'
+          : blob.type.toLowerCase().includes('jpeg') || blob.type.toLowerCase().includes('jpg') ? 'jpg'
+            : ((new URL(currentImg, window.location.href).pathname.match(/\.(webp|png|jpe?g|gif|avif)$/i)?.[1]) || 'webp').toLowerCase();
+      const a = document.createElement('a');
+      const objectUrl = URL.createObjectURL(blob);
+      a.href = objectUrl;
+      a.download = `${product?.modelNumber || 'product'}-photo-${currentIndex + 1}.${extension}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 30000);
+      setDownloaded(true);
+      setTimeout(() => setDownloaded(false), 2000);
+    } catch (error) {
+      console.error('Product photo download failed:', error);
+      // Some remote object stores do not expose CORS for blob reads. Fall back
+      // to the stored asset URL so the original compressed file remains downloadable.
+      const extension = ((new URL(currentImg, window.location.href).pathname.match(/\.(webp|png|jpe?g|gif|avif)$/i)?.[1]) || 'webp').toLowerCase();
+      const a = document.createElement('a');
+      a.href = currentImg;
+      a.download = `${product?.modelNumber || 'product'}-photo-${currentIndex + 1}.${extension}`;
+      a.rel = 'noopener';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setDownloaded(true);
+      setTimeout(() => setDownloaded(false), 2000);
+    }
   };
 
   if (!product || images.length === 0) return null;

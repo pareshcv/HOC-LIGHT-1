@@ -2,7 +2,7 @@
  * Client-side image preparation for photo and document uploads.
  * Uses high-quality multi-step downscaling and WebP output for dashboard image uploads.
  */
-export type ImageUploadPreset = 'photo-3:4' | 'document';
+export type ImageUploadPreset = 'photo-3:4' | 'photo-4:3' | 'document';
 
 export interface CompressImageForUploadOptions {
   preset?: ImageUploadPreset;
@@ -36,6 +36,8 @@ export interface ImageUploadResult {
 
 const PHOTO_WIDTH = 1920;
 const PHOTO_HEIGHT = 2560;
+const PRODUCT_PHOTO_WIDTH = 1600;
+const PRODUCT_PHOTO_HEIGHT = 1200;
 const DOCUMENT_MAX_DIMENSION = 2560;
 const DEFAULT_MAX_BYTES = 400 * 1024;
 const DEFAULT_TARGET_MIN_BYTES = 300 * 1024;
@@ -124,8 +126,10 @@ function renderDownscaled(
 }
 
 function getSourceRect(width: number, height: number, preset: ImageUploadPreset) {
-  if (preset !== 'photo-3:4') return { x: 0, y: 0, width, height };
-  const ratio = PHOTO_WIDTH / PHOTO_HEIGHT;
+  if (preset !== 'photo-3:4' && preset !== 'photo-4:3') return { x: 0, y: 0, width, height };
+  const ratio = preset === 'photo-3:4'
+    ? PHOTO_WIDTH / PHOTO_HEIGHT
+    : PRODUCT_PHOTO_WIDTH / PRODUCT_PHOTO_HEIGHT;
   const sourceRatio = width / height;
   if (sourceRatio > ratio) {
     const cropWidth = height * ratio;
@@ -142,6 +146,7 @@ function getInitialDimensions(
   options: CompressImageForUploadOptions
 ) {
   if (options.preset === 'photo-3:4') return { width: PHOTO_WIDTH, height: PHOTO_HEIGHT };
+  if (options.preset === 'photo-4:3') return { width: PRODUCT_PHOTO_WIDTH, height: PRODUCT_PHOTO_HEIGHT };
   const maxDimension = Math.max(1, Math.min(options.maxDimension ?? DOCUMENT_MAX_DIMENSION, options.maxWidth ?? Infinity, options.maxHeight ?? Infinity));
   const scale = Math.min(1, maxDimension / Math.max(sourceWidth, sourceHeight),
     options.maxWidth ? options.maxWidth / sourceWidth : 1,
@@ -234,8 +239,8 @@ export async function compressImageForUpload(
   const initial = getInitialDimensions(sourceWidth, sourceHeight, crop, options);
   const isAlreadyWithinBounds = !isCanvasSource(input) &&
     input.type.toLowerCase() === 'image/webp' &&
-    (preset === 'photo-3:4'
-      ? sourceWidth === PHOTO_WIDTH && sourceHeight === PHOTO_HEIGHT
+    (preset === 'photo-3:4' || preset === 'photo-4:3'
+      ? sourceWidth === (preset === 'photo-3:4' ? PHOTO_WIDTH : PRODUCT_PHOTO_WIDTH) && sourceHeight === (preset === 'photo-3:4' ? PHOTO_HEIGHT : PRODUCT_PHOTO_HEIGHT)
       : Math.max(sourceWidth, sourceHeight) <= (options.maxDimension ?? DOCUMENT_MAX_DIMENSION) &&
         (!options.maxWidth || sourceWidth <= options.maxWidth) &&
         (!options.maxHeight || sourceHeight <= options.maxHeight));
@@ -251,6 +256,7 @@ export async function compressImageForUpload(
     options.maxResolutionReductionPercent ?? DEFAULT_PHOTO_MAX_RESOLUTION_REDUCTION_PERCENT));
   const maxAttempts = preset === 'photo-3:4'
     ? Math.ceil(maxPhotoReduction / PHOTO_RESOLUTION_STEP_PERCENT) + 1
+    : preset === 'photo-4:3' ? 1
     : 64;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     if (preset === 'photo-3:4') {
@@ -285,6 +291,9 @@ export async function compressImageForUpload(
     const minimumWidth = Math.round(PHOTO_WIDTH * (1 - maxPhotoReduction / 100));
     const minimumHeight = Math.round(PHOTO_HEIGHT * (1 - maxPhotoReduction / 100));
     throw new Error(`Could not prepare the photo within the 400 KB upload limit after reducing it by up to ${Math.round(maxPhotoReduction)}% (minimum ${minimumWidth} × ${minimumHeight}). Choose another photo or try again.`);
+  }
+  if (preset === 'photo-4:3') {
+    throw new Error(`Could not compress this product photo to 1600 × 1200 within the ${Math.round(maxBytes / 1024)} KB upload limit. Choose a simpler image or try again.`);
   }
   throw new Error('Could not prepare an image within the 400 KB upload limit.');
 }
