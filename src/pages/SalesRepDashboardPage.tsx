@@ -3106,6 +3106,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                         title: `Estimate Proforma Invoice - ${inq.shopName || inq.customerShopName || inq.name || 'Commercial Client'}`,
                                         subtitle: `Model: ${inq.modelNumber} • Created: ${new Date(inq.createdAt).toLocaleDateString()}`,
                                         customerName: inq.shopName || inq.customerShopName || inq.name,
+                                        shareMessage: formatPiSplitShareMessage((inq as any).inquiryPiPaymentBreakdown),
                                         documentType: 'PI'
                                       })}
                                       className="px-2.5 py-1 bg-white hover:bg-blue-50 text-blue-700 border border-blue-300 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors shadow-2xs shrink-0 ml-auto"
@@ -3158,6 +3159,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                               title: `Estimate Proforma Invoice - ${inq.shopName || inq.customerShopName || inq.name || 'Commercial Client'}`,
                                               subtitle: `Inquiry #${inq.id} • Created: ${new Date(inq.createdAt).toLocaleDateString()}`,
                                               customerName: inq.shopName || inq.customerShopName || inq.name,
+                                              shareMessage: formatPiSplitShareMessage((inq as any).inquiryPiPaymentBreakdown),
                                               documentType: 'PI'
                                             })}
                                             className="px-3 py-1.5 bg-white hover:bg-blue-50 text-blue-700 border border-blue-300 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
@@ -3223,6 +3225,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                             title: `Verified Estimate PI - ${inq.shopName || inq.customerShopName || inq.name || 'Commercial Client'}`,
                                             subtitle: `Inquiry #${inq.id}`,
                                             customerName: inq.shopName || inq.customerShopName || inq.name,
+                                            shareMessage: formatPiSplitShareMessage((inq as any).inquiryPiPaymentBreakdown),
                                             documentType: 'PI'
                                           })}
                                           className="text-emerald-700 hover:text-emerald-800 underline font-semibold flex items-center gap-1 cursor-pointer"

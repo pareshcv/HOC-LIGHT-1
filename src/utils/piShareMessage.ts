@@ -19,6 +19,17 @@ function asNonNegativeAmount(value: unknown): number | null {
   return Number.isFinite(amount) && amount >= 0 ? Math.round((amount + Number.EPSILON) * 100) / 100 : null;
 }
 
+function readPaymentBreakdown(value: PiSharePaymentBreakdown | string | null | undefined): PiSharePaymentBreakdown {
+  if (value && typeof value === 'object' && !Array.isArray(value)) return value;
+  if (typeof value !== 'string') return {};
+  try {
+    const parsed = JSON.parse(value);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
 function readGeneratorSnapshot(value: unknown): Record<string, any> {
   if (value && typeof value === 'object' && !Array.isArray(value)) return value as Record<string, any>;
   if (typeof value !== 'string') return {};
@@ -31,24 +42,25 @@ function readGeneratorSnapshot(value: unknown): Record<string, any> {
 }
 
 /** Format only applicable current and old PI payment amounts for the image-share caption. */
-export function formatPiSplitShareMessage(value: PiSharePaymentBreakdown | null | undefined, _context?: PiShareMessageContext): string {
+export function formatPiSplitShareMessage(value: PiSharePaymentBreakdown | string | null | undefined, _context?: PiShareMessageContext): string {
   const message = 'Please find attached PI for your review and approval.';
   if (!value) return message;
 
-  const snapshot = readGeneratorSnapshot(value.generatorSnapshot);
-  const bankWithOld = asNonNegativeAmount(value.bankAmount);
-  const cashWithOld = asNonNegativeAmount(value.cashAmount);
-  const oldBankAmount = asNonNegativeAmount(value.oldBankAmount) ?? asNonNegativeAmount(snapshot.oldBankAmount) ?? 0;
-  const oldCashAmount = asNonNegativeAmount(value.oldCashAmount) ?? asNonNegativeAmount(snapshot.oldCashAmount) ?? 0;
+  const payment = readPaymentBreakdown(value);
+  const snapshot = readGeneratorSnapshot(payment.generatorSnapshot);
+  const bankWithOld = asNonNegativeAmount(payment.bankAmount);
+  const cashWithOld = asNonNegativeAmount(payment.cashAmount);
+  const oldBankAmount = asNonNegativeAmount(payment.oldBankAmount) ?? asNonNegativeAmount(snapshot.oldBankAmount) ?? 0;
+  const oldCashAmount = asNonNegativeAmount(payment.oldCashAmount) ?? asNonNegativeAmount(snapshot.oldCashAmount) ?? 0;
   const bankAmount = bankWithOld === null ? null : Math.max(0, Math.round((bankWithOld - oldBankAmount + Number.EPSILON) * 100) / 100);
   const cashAmount = cashWithOld === null ? null : Math.max(0, Math.round((cashWithOld - oldCashAmount + Number.EPSILON) * 100) / 100);
   const oldTotal = Math.round((oldBankAmount + oldCashAmount + Number.EPSILON) * 100) / 100;
-  const currentPiTotal = asNonNegativeAmount(value.billingComparableTotal)
+  const currentPiTotal = asNonNegativeAmount(payment.billingComparableTotal)
     ?? Math.round((((bankAmount ?? 0) + (cashAmount ?? 0) + Number.EPSILON) * 100)) / 100;
-  const totalAmount = asNonNegativeAmount(value.totalAmount)
+  const totalAmount = asNonNegativeAmount(payment.totalAmount)
     ?? Math.round((currentPiTotal + oldTotal + Number.EPSILON) * 100) / 100;
 
-  const rawMode = String(value.paymentMode || '').trim().toLowerCase();
+  const rawMode = String(payment.paymentMode || '').trim().toLowerCase();
   const isSplit = /split/.test(rawMode) || (!rawMode && (bankAmount ?? 0) > 0 && (cashAmount ?? 0) > 0);
   const isCash = /cash/.test(rawMode);
   const isBank = /bank/.test(rawMode);

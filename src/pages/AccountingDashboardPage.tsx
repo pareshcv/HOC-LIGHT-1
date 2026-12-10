@@ -3952,6 +3952,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                                 url: insAny.inquiryPiFileUrl,
                                 title: `Enquiry Estimate PI - Order #${insAny.masterOrderId || insAny.id}`,
                                 customerName: insAny.customerShopName || insAny.customerName,
+                                shareMessage: formatPiSplitShareMessage(insAny.inquiryPiPaymentBreakdown, getPiShareMessageContext(insAny)),
                                 documentType: 'PI'
                               })}
                               className="px-2.5 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
