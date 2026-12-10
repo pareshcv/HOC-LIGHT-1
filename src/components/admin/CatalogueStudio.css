@@ -123,6 +123,70 @@
 .cs-page[data-catalogue-page="product"] .cs-grid { grid-template-rows:60mm 32mm 22mm 18mm 28mm; gap:1.5mm; margin-top:4mm; }
 .cs-page[data-catalogue-page="product"] .cs-cct { transform:translateY(-1mm); }
 .cs-page[data-catalogue-page="product"] .cs-title { font-size:28pt; margin-top:6mm; }
-.cs-page[data-catalogue-page="cover"] [data-catalogue-edit="logo"] .cs-logo-group img,
-.cs-page[data-catalogue-page="introduction"] [data-catalogue-edit="logo"] .cs-logo-group img,
-.cs-page[data-catalogue-page="back"] [data-catalogue-edit="logo"] .cs-logo-group img { width:50mm!important; min-width:50mm!important; max-width:50mm!important; height:27mm!important; }
+.cs-page[data-catalogue-page="cover"] img[data-catalogue-edit^="logo-"],
+.cs-page[data-catalogue-page="introduction"] img[data-catalogue-edit^="logo-"],
+.cs-page[data-catalogue-page="product"] img[data-catalogue-edit^="logo-"],
+.cs-page[data-catalogue-page="back"] img[data-catalogue-edit^="logo-"] { width:50mm!important; min-width:50mm!important; max-width:50mm!important; height:27mm!important; }
+.cs-main-photo { overflow:visible; }
+.cs-product-image-frame { box-sizing:border-box; width:80mm; max-width:100%; aspect-ratio:4/3; max-height:100%; border:1.2px solid #123b67; background:#fff; overflow:hidden; display:flex; align-items:center; justify-content:center; }
+.cs-product-image-frame img,.cs-product-image-frame .cs-empty { width:100%; height:100%; object-fit:contain; }
+.cs-extra-photo { box-sizing:border-box; width:42mm; max-width:100%; aspect-ratio:4/3; height:auto; max-height:100%; justify-self:center; align-self:center; border:1.2px solid #123b67!important; border-radius:0!important; background:#fff; }
+.cs-extra-photo img { width:100%; height:100%; object-fit:contain; }
+.cs-variants>.cs-ribbon,.cs-cct>.cs-ribbon { box-sizing:border-box; padding-left:10mm!important; clip-path:polygon(7% 0,100% 0,95% 100%,0 100%); }
+
+/* Match every product-page and back-cover heading to the compact model ribbon. */
+.cs-page[data-catalogue-page="product"] .cs-category,
+.cs-page[data-catalogue-page="product"] .cs-model,
+.cs-page[data-catalogue-page="product"] .cs-ribbon,
+.cs-page[data-catalogue-page="back"] .cs-contact-ribbon {
+  position:relative;
+  display:inline-flex;
+  align-items:center;
+  box-sizing:border-box;
+  width:max-content;
+  max-width:100%;
+  min-height:9mm;
+  height:9mm;
+  padding:0 16mm 0 5mm!important;
+  margin:0 0 1.5mm;
+  overflow:hidden;
+  white-space:nowrap;
+  text-overflow:ellipsis;
+  color:#fff!important;
+  -webkit-text-fill-color:#fff;
+  font:700 9pt Arial,sans-serif!important;
+  line-height:1!important;
+  background:linear-gradient(100deg,var(--cs-blue,#075a9c),#168ed0)!important;
+  clip-path:polygon(4% 0,100% 0,95% 100%,0 100%)!important;
+}
+.cs-page[data-catalogue-page="product"] .cs-category { max-width:70mm; }
+.cs-page[data-catalogue-page="product"] .cs-ribbon::after,
+.cs-page[data-catalogue-page="product"] .cs-model::after,
+.cs-page[data-catalogue-page="product"] .cs-category::after,
+.cs-page[data-catalogue-page="back"] .cs-contact-ribbon::after {
+  content:"";
+  position:absolute;
+  right:3mm;
+  top:0;
+  width:9mm;
+  height:100%;
+  background:repeating-linear-gradient(118deg,transparent 0 2mm,rgba(255,255,255,.9) 2mm 3.2mm);
+  clip-path:polygon(28% 0,100% 0,72% 100%,0 100%);
+  pointer-events:none;
+}
+.cs-page[data-catalogue-page="product"] .cs-specs>.cs-ribbon,
+.cs-page[data-catalogue-page="product"] .cs-features>.cs-ribbon,
+.cs-page[data-catalogue-page="product"] .cs-variants>.cs-ribbon,
+.cs-page[data-catalogue-page="product"] .cs-cct>.cs-ribbon { width:max-content; }
+.cs-page[data-catalogue-page="product"] .cs-variants>.cs-ribbon,
+.cs-page[data-catalogue-page="product"] .cs-cct>.cs-ribbon { padding-left:5mm!important; }
+
+/* Keep editor actions readable when the surrounding admin theme is dark. */
+.cs-studio .cs-btn-primary {
+  color:#fff!important;
+  -webkit-text-fill-color:#fff!important;
+  background:var(--primary-color,var(--theme-primary,#0876c9))!important;
+  border-color:var(--primary-color,var(--theme-primary,#0876c9))!important;
+}
+.cs-studio .cs-btn-primary:hover { filter:brightness(1.08); }
+.cs-studio .cs-btn-primary:focus-visible { outline:3px solid #38bdf8; outline-offset:2px; }

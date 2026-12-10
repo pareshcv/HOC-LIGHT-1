@@ -12,7 +12,7 @@ import {
   Check,
   AlertCircle
 } from 'lucide-react';
-import { compressMultipleImageFiles } from '../../utils/imageCompressor';
+import { compressImageForUpload } from '../../utils/imageCompression';
 import { useDocumentViewer } from '../../context/DocumentViewerContext';
 
 interface ProductImageUploaderProps {
@@ -46,6 +46,24 @@ export const ProductImageUploader: React.FC<ProductImageUploaderProps> = ({
 
   const activeCover = mainImage || allImages[0] || '';
 
+  const uploadProductPhoto = async (file: File, adminToken: string): Promise<string> => {
+    const prepared = await compressImageForUpload(file, { preset: 'photo-4:3' });
+    const response = await fetch('/api/upload/image', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}`, 'x-auth-token': adminToken },
+      body: JSON.stringify({ dataUrl: prepared.dataUrl, name: prepared.file.name })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.url) {
+      const message = response.status === 401 || response.status === 403
+        ? data.message || data.error || 'Access denied: Valid administrator session required.'
+        : data.message || data.error || `Server storage error (HTTP ${response.status})`;
+      throw new Error(message);
+    }
+    if (data.warning) console.warn('[Storage Notice]', data.warning);
+    return data.url;
+  };
+
   const handleFiles = async (files: FileList | File[]) => {
     const fileArray = Array.from(files).filter(f => f.type.startsWith('image/'));
     if (fileArray.length === 0) {
@@ -56,15 +74,7 @@ export const ProductImageUploader: React.FC<ProductImageUploaderProps> = ({
 
     try {
       setIsProcessing(true);
-      setProcessStatus(`Optimizing ${fileArray.length} photo${fileArray.length > 1 ? 's' : ''}...`);
-      
-      const compressedDataUrls = await compressMultipleImageFiles(fileArray, {
-        maxWidth: 2560,
-        maxHeight: 2560,
-        quality: 0.75
-      });
-
-      // Upload each compressed image to server for permanent file persistence
+      setProcessStatus('Compressing photos to 1600 × 1200…');
       const savedUrls: string[] = [];
       let uploadFailCount = 0;
       let lastErrorMessage = '';
@@ -75,36 +85,10 @@ export const ProductImageUploader: React.FC<ProductImageUploaderProps> = ({
         localStorage.getItem('hoc_token') || 
         '';
 
-      for (const dataUrl of compressedDataUrls) {
+      for (let index = 0; index < fileArray.length; index++) {
         try {
-          const res = await fetch('/api/upload/image', {
-            method: 'POST',
-            headers: { 
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${adminToken}`,
-              'x-auth-token': adminToken
-            },
-            body: JSON.stringify({ dataUrl, name: 'product' })
-          });
-
-          if (res.ok) {
-            const data = await res.json();
-            if (data.url) {
-              savedUrls.push(data.url);
-              if (data.warning) {
-                console.warn('[Storage Notice]', data.warning);
-              }
-              continue;
-            }
-          }
-
-          const errJson = await res.json().catch(() => ({}));
-          if (res.status === 401 || res.status === 403) {
-            lastErrorMessage = errJson.message || errJson.error || 'Access denied: Valid administrator session required.';
-          } else {
-            lastErrorMessage = errJson.message || errJson.error || `Server storage error (HTTP ${res.status})`;
-          }
-          uploadFailCount++;
+          setProcessStatus(`Compressing and saving photo ${index + 1} of ${fileArray.length}…`);
+          savedUrls.push(await uploadProductPhoto(fileArray[index], adminToken));
         } catch (e: any) {
           console.error('Image upload request failed:', e);
           lastErrorMessage = e?.message || 'Network error';
@@ -193,15 +177,30 @@ export const ProductImageUploader: React.FC<ProductImageUploaderProps> = ({
     onChange(copy, newCover);
   };
 
-  const handleAddFromUrl = (e: React.FormEvent) => {
+  const handleAddFromUrl = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!urlInputValue.trim()) return;
-    const url = urlInputValue.trim();
-    const updated = [...allImages, url];
-    const newCover = activeCover || url;
-    onChange(updated, newCover);
-    setUrlInputValue('');
-    setShowUrlInput(false);
+    setIsProcessing(true);
+    setProcessStatus('Importing and compressing product photo…');
+    setErrorMessage('');
+    try {
+      const response = await fetch(urlInputValue.trim());
+      if (!response.ok) throw new Error(`Could not import image (HTTP ${response.status}).`);
+      const blob = await response.blob();
+      if (!blob.type.startsWith('image/')) throw new Error('The URL did not return an image.');
+      const imageName = decodeURIComponent(new URL(urlInputValue.trim()).pathname.split('/').pop() || 'product-photo');
+      const file = new File([blob], imageName, { type: blob.type });
+      const adminToken = localStorage.getItem('hoc_admin_token') || localStorage.getItem('hoc_member_token') || localStorage.getItem('hoc_token') || '';
+      const url = await uploadProductPhoto(file, adminToken);
+      onChange([...allImages, url], activeCover || url);
+      setUrlInputValue('');
+      setShowUrlInput(false);
+    } catch (error: any) {
+      setErrorMessage(error?.message || 'Could not import and compress this image.');
+    } finally {
+      setIsProcessing(false);
+      setProcessStatus('');
+    }
   };
 
   return (
@@ -212,7 +211,7 @@ export const ProductImageUploader: React.FC<ProductImageUploaderProps> = ({
             Product Photos
           </label>
           <p className="text-[11px] text-slate-500 mt-0.5">
-            Select multiple photos from mobile or desktop. The first image is the main cover photo, and others appear in the zoomable gallery.
+            Photos are centered to 4:3, resized to 1600 × 1200, and compressed before saving. The first image is the main cover photo.
           </p>
         </div>
         <span className="px-2.5 py-1 bg-amber-100 text-amber-900 rounded-lg text-xs font-bold shrink-0">
@@ -263,7 +262,7 @@ export const ProductImageUploader: React.FC<ProductImageUploaderProps> = ({
               + Add Photos (Select photos from device)
             </div>
             <p className="text-xs text-slate-600 mt-1">
-              Select multiple photos at once (JPG, PNG, WEBP)
+              4:3 · 1600 × 1200 · compressed WebP
             </p>
             <div className="mt-3.5 inline-flex items-center gap-2 px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl text-xs shadow-sm transition-transform active:scale-95">
               <Plus className="w-4 h-4" />
