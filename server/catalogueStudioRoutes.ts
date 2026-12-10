@@ -66,6 +66,12 @@ function cleanDesignSettings(value: unknown): Record<string, unknown> {
       if (!id) return [];
       return [{ id, title: cleanText(page?.title, 160), body: cleanText(page?.body, 5000), images: Array.isArray(page?.images) ? page.images.slice(0, 4).map(cleanImage) : [] }];
     }) : [],
+    componentLayouts: source.componentLayouts && typeof source.componentLayouts === 'object' && !Array.isArray(source.componentLayouts)
+      ? Object.fromEntries(Object.entries(source.componentLayouts).slice(0, 150).flatMap(([key, raw]: [string, any]) => {
+        if (!/^(cover|introduction|product|back|custom):[a-zA-Z0-9_.-]{1,100}$/.test(key) || !raw || typeof raw !== 'object') return [];
+        const finite = (value: unknown, fallback: number, min: number, max: number) => Number.isFinite(Number(value)) ? Math.min(max, Math.max(min, Number(value))) : fallback;
+        return [[key, { x: finite(raw.x, 0, -100, 100), y: finite(raw.y, 0, -100, 100), scale: finite(raw.scale, 1, 0.25, 3), fontSize: finite(raw.fontSize, 0, 0, 100) }]];
+      })) : {},
     canvasBackgroundUrl: cleanImage(source.canvasBackgroundUrl) || '/catalogue/master-canvas.jpg', coverHeroImageUrl: cleanImage(source.coverHeroImageUrl),
     coverProductImages: Array.isArray(source.coverProductImages) ? source.coverProductImages.slice(0,5).map(cleanImage) : ['', '', '', '', ''],
     introTitle: cleanText(source.introTitle,120), introSummary: cleanText(source.introSummary,1000), hocIntroduction: cleanText(source.hocIntroduction,3000), lactoIntroduction: cleanText(source.lactoIntroduction,3000), approachText: cleanText(source.approachText,500), introProductImages: Array.isArray(source.introProductImages) ? source.introProductImages.slice(0,8).map(cleanImage) : Array(8).fill(''),

@@ -1,6 +1,14 @@
 import React from 'react';
 import type { CatalogueDesignSettings, CatalogueProductData } from '../../utils/catalogueStudio';
 
+export function CatalogueLayoutStyles({ pageType, design }: { pageType: 'cover'|'introduction'|'product'|'back'|'custom'; design: CatalogueDesignSettings }) {
+  const rules = Object.entries(design.componentLayouts).filter(([key]) => key.startsWith(pageType + ':')).map(([key, layout]) => {
+    const target = key.slice(pageType.length + 1).replace(/[^a-zA-Z0-9_.-]/g, '');
+    return `[data-catalogue-edit="${target}"]{transform:translate(${layout.x}mm,${layout.y}mm) scale(${layout.scale})!important;transform-origin:top left!important;${layout.fontSize > 0 ? `font-size:${layout.fontSize}px!important;` : ''}}`;
+  }).join('\n');
+  return <style>{rules}</style>;
+}
+
 export function CatalogueLogoGroup({ selection, opacity, design }: {
   selection: 'hoc'|'secondary'|'both'|'none'; opacity: number; design: CatalogueDesignSettings;
 }) {
@@ -54,16 +62,17 @@ function PageFooter({ pageNumber, website, links = [] }: { pageNumber: number; w
 }
 
 export const CatalogueCover: React.FC<{ productCount: number; pageNumber?: number; design: CatalogueDesignSettings; featuredImages?: string[] }> = ({ productCount, pageNumber = 1, design, featuredImages = [] }) => (
-  <article className="cs-page cs-cover" style={{"--cs-blue":design.themeColor, "--cs-background":`url(${design.canvasBackgroundUrl})`} as React.CSSProperties}>
+  <article className="cs-page cs-cover" data-catalogue-page="cover" style={{"--cs-blue":design.themeColor, "--cs-background":`url(${design.canvasBackgroundUrl})`} as React.CSSProperties}>
+    <CatalogueLayoutStyles pageType="cover" design={design}/>
     <div className="cs-top-wave" style={{opacity:design.backgroundWaveOpacity}}/>
-    <CatalogueBrandHeader label="" selection={design.coverLogoSelection} opacity={design.coverLogoOpacity} position={design.coverLogoPosition} design={design}/>
+    <div data-catalogue-edit="logo"><CatalogueBrandHeader label="" selection={design.coverLogoSelection} opacity={design.coverLogoOpacity} position={design.coverLogoPosition} design={design}/></div>
     <div className="cs-cover-content">
-      <h1>{design.coverTitle || 'PRODUCT CATALOGUE'}</h1>
-      {design.coverSubtitle && <h2>{design.coverSubtitle}</h2>}
+      <h1 data-catalogue-edit="title" data-catalogue-text="true">{design.coverTitle || 'PRODUCT CATALOGUE'}</h1>
+      {design.coverSubtitle && <h2 data-catalogue-edit="subtitle" data-catalogue-text="true">{design.coverSubtitle}</h2>}
       <div className="cs-cover-rule"/>
-      <img className="cs-cover-hero" src={design.coverHeroImageUrl || '/catalogue/office-scene.jpg'} alt="HOC Light showroom lighting scene"/>
-      <div className="cs-cover-products">{design.coverProductImages.map((src,index)=>{const image=src||featuredImages[index]||'';return <div key={index}>{image&&<img src={image} alt={`Featured product ${index+1}`}/>}</div>;})}</div>
-      <p className="cs-cover-intro">{design.coverIntroduction || `${productCount} product models`}</p>
+      <img data-catalogue-edit="scene" className="cs-cover-hero" src={design.coverHeroImageUrl || '/catalogue/office-scene.jpg'} alt="HOC Light showroom lighting scene"/>
+      <div data-catalogue-edit="products" className="cs-cover-products">{design.coverProductImages.map((src,index)=>{const image=src||featuredImages[index]||'';return <div key={index}>{image&&<img src={image} alt={`Featured product ${index+1}`}/>}</div>;})}</div>
+      <p data-catalogue-edit="introduction" data-catalogue-text="true" className="cs-cover-intro">{design.coverIntroduction || `${productCount} product models`}</p>
       <SocialLinks links={design.companySocialLinks}/>
     </div>
     <PageFooter pageNumber={pageNumber} website={design.companyWebsite || 'https://hoclight.in'} links={design.companySocialLinks}/>
@@ -71,12 +80,12 @@ export const CatalogueCover: React.FC<{ productCount: number; pageNumber?: numbe
 );
 
 export const CatalogueIntroduction: React.FC<{ pageNumber?: number; design: CatalogueDesignSettings; hocImages?: string[]; lactoImages?: string[] }> = ({ pageNumber = 2, design, hocImages = [], lactoImages = [] }) => (
-  <article className="cs-page cs-introduction" style={{"--cs-blue":design.themeColor, "--cs-background":`url(${design.canvasBackgroundUrl})`} as React.CSSProperties}>
-    <div className="cs-top-wave"/><CatalogueBrandHeader label="" selection="both" opacity={1} position="left" design={design}/>
-    <main className="cs-intro-content"><h1>{design.introTitle}</h1><p className="cs-intro-summary">{design.introSummary}</p>
-      <section><h2>HOC LIGHT</h2><p>{design.hocIntroduction}</p><div className="cs-intro-images">{design.introProductImages.slice(0,4).map((src,i)=>{const image=src||hocImages[i]||'';return <div key={i}>{image&&<img src={image} alt={`HOC Light product ${i+1}`}/>}</div>;})}</div></section>
-      <section><h2>LACTO ENTERPRISE</h2><p>{design.lactoIntroduction}</p><div className="cs-intro-images">{design.introProductImages.slice(4,8).map((src,i)=>{const image=src||lactoImages[i]||'';return <div key={i}>{image&&<img src={image} alt={`Lacto Enterprise product ${i+1}`}/>}</div>;})}</div></section>
-      <section className="cs-approach"><h2>OUR APPROACH</h2><p>{design.approachText}</p></section>
+  <article className="cs-page cs-introduction" data-catalogue-page="introduction" style={{"--cs-blue":design.themeColor, "--cs-background":`url(${design.canvasBackgroundUrl})`} as React.CSSProperties}>
+    <CatalogueLayoutStyles pageType="introduction" design={design}/><div className="cs-top-wave"/><div data-catalogue-edit="logo"><CatalogueBrandHeader label="" selection="both" opacity={1} position="left" design={design}/></div>
+    <main className="cs-intro-content"><h1 data-catalogue-edit="title" data-catalogue-text="true">{design.introTitle}</h1><p data-catalogue-edit="summary" data-catalogue-text="true" className="cs-intro-summary">{design.introSummary}</p>
+      <section data-catalogue-edit="hoc"><h2>HOC LIGHT</h2><p data-catalogue-edit="hocText" data-catalogue-text="true">{design.hocIntroduction}</p><div className="cs-intro-images">{design.introProductImages.slice(0,4).map((src,i)=>{const image=src||hocImages[i]||'';return <div key={i}>{image&&<img src={image} alt={`HOC Light product ${i+1}`}/>}</div>;})}</div></section>
+      <section data-catalogue-edit="lacto"><h2>LACTO ENTERPRISE</h2><p data-catalogue-edit="lactoText" data-catalogue-text="true">{design.lactoIntroduction}</p><div className="cs-intro-images">{design.introProductImages.slice(4,8).map((src,i)=>{const image=src||lactoImages[i]||'';return <div key={i}>{image&&<img src={image} alt={`Lacto Enterprise product ${i+1}`}/>}</div>;})}</div></section>
+      <section data-catalogue-edit="approach" className="cs-approach"><h2>OUR APPROACH</h2><p data-catalogue-edit="approachText" data-catalogue-text="true">{design.approachText}</p></section>
     </main><PageFooter pageNumber={pageNumber} website={design.companyWebsite || 'https://hoclight.in'}/>
   </article>
 );
@@ -103,29 +112,29 @@ export const CatalogueContents: React.FC<{
 );
 
 export const CatalogueBackCover: React.FC<{ pageNumber: number; design: CatalogueDesignSettings }> = ({ pageNumber, design }) => (
-  <article className="cs-page cs-back-cover" style={{"--cs-blue":design.themeColor, "--cs-background":`url(${design.canvasBackgroundUrl})`} as React.CSSProperties}>
-    <div className="cs-top-wave"/>
-    <CatalogueBrandHeader label="" selection={design.backLogoSelection} opacity={design.backLogoOpacity} position={design.backLogoPosition} design={design}/>
+  <article className="cs-page cs-back-cover" data-catalogue-page="back" style={{"--cs-blue":design.themeColor, "--cs-background":`url(${design.canvasBackgroundUrl})`} as React.CSSProperties}>
+    <CatalogueLayoutStyles pageType="back" design={design}/><div className="cs-top-wave"/>
+    <div data-catalogue-edit="logo"><CatalogueBrandHeader label="" selection={design.backLogoSelection} opacity={design.backLogoOpacity} position={design.backLogoPosition} design={design}/></div>
     <main className="cs-back-content">
-      <h1>{design.backThankYou || 'Thank You'}</h1><p className="cs-back-thanks">{design.backMessage}</p>
-      <div className="cs-contact-ribbon">{design.backTitle || 'GET IN TOUCH'}</div>
+      <h1 data-catalogue-edit="title" data-catalogue-text="true">{design.backThankYou || 'Thank You'}</h1><p data-catalogue-edit="message" data-catalogue-text="true" className="cs-back-thanks">{design.backMessage}</p>
+      <div data-catalogue-edit="contactTitle" data-catalogue-text="true" className="cs-contact-ribbon">{design.backTitle || 'GET IN TOUCH'}</div>
       {design.backDescription && <p className="cs-back-description">{design.backDescription}</p>}
-      <div className="cs-contact-card"><div className="cs-contact-details">
-        {design.companyAddress && <section><b>Address</b><span>{design.companyAddress}</span></section>}
-        {design.companyPhone && <section><b>Phone / WhatsApp</b><span>{design.companyPhone}</span></section>}
-        {design.companyEmail && <section><b>Email</b><span>{design.companyEmail}</span></section>}
-        {design.companyWebsite && <section><b>Website</b><span>{displayWebsite(design.companyWebsite)}</span></section>}
-      </div><div className="cs-contact-qr"><img className="cs-qr" src={design.backQrUrl || '/catalogue/hoclight-qr.png'} alt="Company QR code"/><b>Scan to visit</b></div></div>
-      <div className="cs-connect"><b>Connect with Us</b>{design.companySocialLinks.length > 0 ? <SocialLinks links={design.companySocialLinks}/> : <div className="cs-social-placeholders" aria-label="Social media link slots"><span>in</span><span>▶</span><span>◎</span><span>f</span></div>}</div>
+      <div data-catalogue-edit="contact" className="cs-contact-card"><div className="cs-contact-details">
+        {design.companyAddress && <section><b>Address</b><span data-catalogue-edit="address" data-catalogue-text="true">{design.companyAddress}</span></section>}
+        {design.companyPhone && <section><b>Phone / WhatsApp</b><span data-catalogue-edit="phone" data-catalogue-text="true">{design.companyPhone}</span></section>}
+        {design.companyEmail && <section><b>Email</b><span data-catalogue-edit="email" data-catalogue-text="true">{design.companyEmail}</span></section>}
+        {design.companyWebsite && <section><b>Website</b><span data-catalogue-edit="website" data-catalogue-text="true">{displayWebsite(design.companyWebsite)}</span></section>}
+      </div><div className="cs-contact-qr"><img data-catalogue-edit="qr" className="cs-qr" src={design.backQrUrl || '/catalogue/hoclight-qr.png'} alt="Company QR code"/><b>Scan to visit</b></div></div>
+      <div data-catalogue-edit="social" className="cs-connect"><b>Connect with Us</b>{design.companySocialLinks.length > 0 ? <SocialLinks links={design.companySocialLinks}/> : <div className="cs-social-placeholders" aria-label="Social media link slots"><span>in</span><span>▶</span><span>◎</span><span>f</span></div>}</div>
     </main>
     <PageFooter pageNumber={pageNumber} website={design.companyWebsite || 'https://hoclight.in'}/>
   </article>
 );
 
 export const CatalogueCustomPage: React.FC<{ pageNumber: number; design: CatalogueDesignSettings; title: string; body: string; images: string[] }> = ({ pageNumber, design, title, body, images }) => (
-  <article className="cs-page cs-custom-page" style={{"--cs-blue":design.themeColor, "--cs-background":`url(${design.canvasBackgroundUrl})`} as React.CSSProperties}>
-    <div className="cs-top-wave"/><CatalogueBrandHeader label="" selection="both" opacity={1} position="left" design={design}/>
-    <main className="cs-custom-content"><h1>{title || 'Catalogue Page'}</h1>{body && <p>{body}</p>}<div className="cs-custom-images">{images.slice(0,4).map((url,index)=><div key={index}>{url && <img src={url} alt={`Catalogue image ${index+1}`}/>}</div>)}</div></main>
+  <article className="cs-page cs-custom-page" data-catalogue-page="custom" style={{"--cs-blue":design.themeColor, "--cs-background":`url(${design.canvasBackgroundUrl})`} as React.CSSProperties}>
+    <CatalogueLayoutStyles pageType="custom" design={design}/><div className="cs-top-wave"/><div data-catalogue-edit="logo"><CatalogueBrandHeader label="" selection="both" opacity={1} position="left" design={design}/></div>
+    <main className="cs-custom-content"><h1 data-catalogue-edit="title" data-catalogue-text="true">{title || 'Catalogue Page'}</h1>{body && <p data-catalogue-edit="body" data-catalogue-text="true">{body}</p>}<div data-catalogue-edit="images" className="cs-custom-images">{images.slice(0,4).map((url,index)=><div key={index}>{url && <img src={url} alt={`Catalogue image ${index+1}`}/>}</div>)}</div></main>
     <PageFooter pageNumber={pageNumber} website={design.companyWebsite || 'https://hoclight.in'}/>
   </article>
 );
