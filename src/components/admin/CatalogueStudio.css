@@ -52,3 +52,36 @@
 .cs-cover-hero{display:block;width:100%;height:104mm;object-fit:cover;object-position:center;margin:7mm 0 3mm;border-radius:2mm;mask-image:linear-gradient(to bottom,transparent 0%,#000 10%,#000 86%,transparent 100%)}.cs-cover-products{margin-top:2mm!important}.cs-cover-content>p.cs-cover-intro{font-size:10pt;line-height:1.35;text-align:left;margin:4mm auto;max-width:175mm}
 
 .cs-cover-content .cs-cover-intro{font-size:10pt;line-height:1.35;letter-spacing:0;margin:3mm auto;max-width:180mm}
+
+/* Catalogue reference layout corrections */
+.cs-logo-group{display:flex!important;flex:0 0 auto!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:flex-start!important;gap:5mm!important;width:auto!important;max-width:none!important;white-space:nowrap}
+.cs-logo-group img{display:block;flex:0 0 42mm!important;width:42mm!important;min-width:42mm!important;max-width:42mm!important;height:22mm!important;object-fit:contain}
+.cs-header .cs-brand{flex:1 1 auto;min-width:0}
+.cs-header .cs-category:empty{display:none}
+.cs-master-canvas-upload{display:grid;gap:8px;padding:12px;margin:12px 0;border:1px solid #9fc5e1;border-radius:10px;background:#eef7ff;color:#164b75}
+.cs-master-canvas-upload b{font-size:13px}.cs-master-canvas-upload small{font-size:11px;color:#58728a;line-height:1.4}
+.cs-master-canvas-upload label{margin:0!important;justify-content:center}.cs-master-canvas-upload input[type=file]{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.cs-cover-content{width:180mm!important;margin:30mm auto 0!important}
+.cs-cover-content h1{font:800 30pt Arial,sans-serif!important;text-align:left!important;margin:4mm 0 0!important;letter-spacing:1px}
+.cs-cover-content h2{font:500 14pt Arial,sans-serif!important;text-align:left!important;letter-spacing:3px;margin:1mm 0 2mm}
+.cs-cover-rule{margin:0 0 3mm!important;width:28mm!important;height:1.2mm!important}
+.cs-cover-hero{height:102mm!important;object-fit:cover!important;object-position:center!important;margin:1mm 0 2mm!important;border-radius:0!important;mask-image:linear-gradient(to bottom,transparent 0%,#000 7%,#000 92%,transparent 100%)!important}
+.cs-cover-products{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:2mm!important;margin:1mm auto 2mm!important}
+.cs-cover-products>div{height:28mm!important;clip-path:polygon(12% 0,88% 0,100% 12%,100% 88%,88% 100%,12% 100%,0 88%,0 12%)!important;background:#ffffffaa!important}
+.cs-cover-content .cs-cover-intro{font-size:10pt!important;line-height:1.35!important;letter-spacing:0!important;margin:2mm auto!important;text-align:left!important;max-width:none!important}
+.cs-back-content{max-width:178mm!important;margin:13mm auto 0!important;color:#123d70}
+.cs-back-content h1{font:700 23pt Arial,sans-serif!important;text-align:center!important;margin:0 0 2mm!important}
+.cs-back-thanks{font:400 11pt Arial,sans-serif!important;line-height:1.45!important;white-space:pre-line;text-align:center;margin:0 auto 7mm!important;max-width:150mm}
+.cs-contact-ribbon{display:inline-block;background:linear-gradient(100deg,#0876bd,#1596d8);color:#fff;font:bold 14pt Arial,sans-serif;padding:3mm 12mm 3mm 8mm;clip-path:polygon(7% 0,100% 0,92% 100%,0 100%);margin:0 0 3mm}
+.cs-contact-card{display:grid!important;grid-template-columns:minmax(0,1fr) 42mm!important;gap:7mm!important;margin:2mm auto 7mm!important;padding:6mm!important;border:1px solid #bad5e9!important;border-radius:4mm!important;background:#ffffffd9!important;align-items:center}
+.cs-contact-details section{display:grid!important;grid-template-columns:32mm minmax(0,1fr)!important;gap:3mm!important;padding:3mm 0!important;border-bottom:1px solid #d9e6ef!important;font:400 10pt Arial,sans-serif!important;line-height:1.35!important;white-space:pre-line}
+.cs-contact-details section:last-child{border-bottom:0!important}.cs-contact-details section b{color:#1268a3}
+.cs-contact-qr{display:grid;justify-items:center;gap:2mm;border-left:1px solid #9fc5e1;padding-left:5mm;text-align:center;color:#174f82;font-size:9pt}
+.cs-qr{width:34mm!important;height:34mm!important;object-fit:contain}
+.cs-connect{display:flex;align-items:center;justify-content:center;gap:8mm;color:#124d83;font-size:14pt}.cs-connect .cs-social-links{display:flex;gap:4mm}
+.cs-connect .cs-social-links a{display:grid;place-items:center;width:10mm;height:10mm;border-radius:50%;background:#0876bd;color:#fff;font-weight:700;text-decoration:none}
+@media(max-width:900px){.cs-master-canvas-upload{margin-top:8px}.cs-logo-group img{flex-basis:30mm!important;width:30mm!important;min-width:30mm!important;max-width:30mm!important;height:16mm!important}.cs-logo-group{gap:2mm!important}}
+.cs-master-canvas-upload label{position:relative!important;overflow:hidden}.cs-master-canvas-upload input[type=file]{inset:0!important;width:100%!important;height:100%!important;cursor:pointer}
+
+.cs-footer{color:#fff!important;text-shadow:0 1px 2px #063d6f}.cs-back-content{margin-top:18mm!important}.cs-back-thanks{margin-bottom:12mm!important}.cs-contact-ribbon{margin-bottom:5mm}.cs-connect{margin-top:18mm}
+.cs-social-placeholders{display:flex;gap:4mm}.cs-social-placeholders span{display:grid;place-items:center;width:10mm;height:10mm;border-radius:50%;background:#0876bd;color:#fff;font:bold 12pt Arial,sans-serif}

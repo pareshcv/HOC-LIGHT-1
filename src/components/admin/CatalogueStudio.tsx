@@ -104,7 +104,7 @@ export const CatalogueStudio: React.FC = () => {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.message || 'Could not load saved catalogue overrides.');
       return payload;
-    }).then(data => { if (active) { const saved = data.overrides || {}; const productOverrides = Object.fromEntries(Object.entries(saved).filter(([id]) => id !== '_master')) as SavedOverrides; setOverrides(productOverrides); setProductDrafts(productOverrides); setDesignDraft({...DEFAULT_CATALOGUE_DESIGN, ...(saved._master?.designSettings || {})}); } })
+    }).then(data => { if (active) { const saved = data.overrides || {}; const productOverrides = Object.fromEntries(Object.entries(saved).filter(([id]) => id !== '_master')) as SavedOverrides; setOverrides(productOverrides); setProductDrafts(productOverrides); const storedDesign=saved._master?.designSettings || {}; const mergedDesign={...DEFAULT_CATALOGUE_DESIGN,...storedDesign}; if(Number(storedDesign.designSchemaVersion||0)<2){ if(!storedDesign.coverHeroImageUrl) mergedDesign.coverHeroImageUrl=DEFAULT_CATALOGUE_DESIGN.coverHeroImageUrl; if(!storedDesign.backQrUrl) mergedDesign.backQrUrl=DEFAULT_CATALOGUE_DESIGN.backQrUrl; if(!storedDesign.companyAddress) mergedDesign.companyAddress=DEFAULT_CATALOGUE_DESIGN.companyAddress; if(!storedDesign.companyPhone) mergedDesign.companyPhone=DEFAULT_CATALOGUE_DESIGN.companyPhone; if(!storedDesign.companyEmail) mergedDesign.companyEmail=DEFAULT_CATALOGUE_DESIGN.companyEmail; if(storedDesign.backTitle==='CONTACT & COMPANY DETAILS') mergedDesign.backTitle=DEFAULT_CATALOGUE_DESIGN.backTitle; mergedDesign.designSchemaVersion=2; } setDesignDraft(mergedDesign); } })
       .catch(error => { if (active) setStatus(error.message); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -115,6 +115,10 @@ export const CatalogueStudio: React.FC = () => {
     (String(product.name + ' ' + product.modelNumber + ' ' + product.categoryName).toLowerCase().includes(query.toLowerCase()))
   ), [products, category, query]);
   const product = products.find(item => item.id === currentId) || filtered[0] || products[0];
+  const cataloguePhotos = [...new Set(products.map(item => item.mainImage).filter((url): url is string => Boolean(url)))];
+  const featuredPhotos = cataloguePhotos.slice(0, 5);
+  const hocIntroPhotos = cataloguePhotos.slice(0, 4);
+  const lactoIntroPhotos = cataloguePhotos.slice(4, 8).length ? cataloguePhotos.slice(4, 8) : cataloguePhotos.slice(-4);
   const activeDraft = product ? resolveCatalogueDraft(product.id, productDrafts, overrides) : {};
   const data = product ? mapProductToCatalogue(product, activeDraft, designDraft) : null;
   const selected = selectedIds.flatMap(id => { const match = products.find(item => item.id === id); return match ? [match] : []; });
@@ -122,8 +126,8 @@ export const CatalogueStudio: React.FC = () => {
   const includeCovers = fullCatalogueMode || selected.length > 1;
   const cataloguePages: React.ReactNode[] = [];
   if (includeCovers) {
-    cataloguePages.push(<CatalogueCover key='cover' productCount={printData.length} design={designDraft}/>);
-    cataloguePages.push(<CatalogueIntroduction key='introduction' pageNumber={2} design={designDraft}/>);
+    cataloguePages.push(<CatalogueCover key='cover' productCount={printData.length} design={designDraft} featuredImages={featuredPhotos}/>);
+    cataloguePages.push(<CatalogueIntroduction key='introduction' pageNumber={2} design={designDraft} hocImages={hocIntroPhotos} lactoImages={lactoIntroPhotos}/>);
   }
   printData.forEach((item,index) => cataloguePages.push(<CataloguePage key={'product-'+item.id} data={item} design={designDraft} pageNumber={includeCovers ? index+3 : 1}/>));
   if (includeCovers) cataloguePages.push(<CatalogueBackCover key='back-cover' pageNumber={printData.length+3} design={designDraft}/>);
@@ -183,8 +187,13 @@ export const CatalogueStudio: React.FC = () => {
       const dataUrl = await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(new Error('Could not read this image.'));reader.onload=()=>typeof reader.result==='string'?resolve(reader.result):reject(new Error('Could not read this image.'));reader.readAsDataURL(uploadFile);});
       const response=await fetch('/api/catalogue-studio/assets',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({dataUrl})});
       const result=await response.json().catch(()=>({})); if(!response.ok) throw new Error(result.message||result.error||'Could not upload catalogue artwork.');
-      if(field==='coverProductImages'||field==='introProductImages'){const list=[...designDraft[field]];list[index]=result.url;updateDesign({[field]:list} as Partial<CatalogueDesignSettings>);} else updateDesign({[field]:result.url} as Partial<CatalogueDesignSettings>);
-      setStatus('Catalogue artwork uploaded. Save Master Design to keep it.');
+      if(field==='coverProductImages'||field==='introProductImages'){const list=[...designDraft[field]];list[index]=result.url;updateDesign({[field]:list} as Partial<CatalogueDesignSettings>);setStatus('Catalogue artwork uploaded. Save Master Design to keep it.');}
+      else if(field==='canvasBackgroundUrl') {
+        const nextDesign={...designDraft,canvasBackgroundUrl:result.url}; setDesignDraft(nextDesign);
+        const saveResponse=await fetch('/api/catalogue-studio/overrides/_master',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({designSettings:nextDesign})});
+        const saved=await saveResponse.json().catch(()=>({})); if(!saveResponse.ok) throw new Error(saved.message||'Canvas uploaded but could not save the master design.');
+        setStatus('Master canvas saved and applied to all catalogue pages.');
+      } else {updateDesign({[field]:result.url} as Partial<CatalogueDesignSettings>);setStatus('Catalogue artwork uploaded. Save Master Design to keep it.');}
     } catch(error) { setStatus(error instanceof Error?error.message:'Could not upload catalogue artwork.'); } finally { setImageUploadBusy(false); }
   };
   const save = async () => {
@@ -291,6 +300,7 @@ export const CatalogueStudio: React.FC = () => {
     <div className="cs-workspace">
       <aside className="cs-editor">
         <div className="cs-picker"><Search size={16}/><input aria-label="Search products" placeholder="Search products or models" value={query} onChange={event => setQuery(event.target.value)}/></div>
+        <div className="cs-master-canvas-upload"><b>Master canvas · 3000 × 4000</b><label className="cs-btn cs-btn-primary"><span>{imageUploadBusy?'Uploading…':'Add / Change Master Canvas'}</span><input type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadDesignImage(file,'canvasBackgroundUrl');event.currentTarget.value='';}}/></label><small>Exact 3:4 resize; artwork is not cropped. Saved canvas applies to every page.</small></div>
         <label>Category</label><select value={category} onChange={event => setCategory(event.target.value)}><option value="all">All categories</option>{categories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
         <div className="cs-product-list">{filtered.map(item => <button key={item.id} className={item.id === product?.id ? 'active' : ''} onClick={() => { setCurrentId(item.id);  }}><span>{item.name}</span><small style={{display:'block',opacity:.7}}>{item.modelNumber} · {item.categoryName}</small></button>)}</div>
         <label className="cs-check"><input type="checkbox" checked={product ? selectedIds.includes(product.id) : false} onChange={() => { setFullCatalogueMode(false); if (product) setSelectedIds(ids => ids.includes(product.id) ? ids.filter(id => id !== product.id) : [...ids, product.id]); }}/>Include in selected PDF</label>
@@ -298,8 +308,6 @@ export const CatalogueStudio: React.FC = () => {
         <details className="cs-settings">
           <summary>Master Design Settings · all catalogue pages</summary>
           <p className="cs-settings-note">These controls apply to the shared 3:4 canvas, brand marks and all editable front, introduction and back page content.</p>
-          <label>Master canvas background · 3000 × 4000</label><input type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadDesignImage(file,'canvasBackgroundUrl');event.currentTarget.value='';}}/>
-          <p className="cs-settings-note">All four page types share this 3:4 canvas. Uploads are resized to 3000 × 4000 without cropping.</p>
           <label>HOC Light logo URL</label><input value={designDraft.hocLogoUrl} onChange={event=>updateDesign({hocLogoUrl:event.target.value})}/><input aria-label="Upload HOC Light logo" type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadDesignImage(file,'hocLogoUrl');event.currentTarget.value='';}}/>
           <label>Secondary brand logo URL</label><input value={designDraft.secondaryLogoUrl} onChange={event=>updateDesign({secondaryLogoUrl:event.target.value})}/><input aria-label="Upload LACTO logo" type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadDesignImage(file,'secondaryLogoUrl');event.currentTarget.value='';}}/>
           <label>Secondary logo name</label><input value={designDraft.secondaryLogoLabel} onChange={event=>updateDesign({secondaryLogoLabel:event.target.value})}/>
@@ -381,7 +389,7 @@ export const CatalogueStudio: React.FC = () => {
           <button type="button" className={previewMode==='cover'?'active':''} onClick={()=>setPreviewMode('cover')}>Front cover</button>
           <button type="button" className={previewMode==='intro'?'active':''} onClick={()=>setPreviewMode('intro')}>Introduction page</button><button type="button" className={previewMode==='back'?'active':''} onClick={()=>setPreviewMode('back')}>Back cover</button>
         </div>
-        <CataloguePreview pages={previewMode==='cover'?[<CatalogueCover key="preview-cover" productCount={printData.length} design={designDraft}/>]:previewMode==='intro'?[<CatalogueIntroduction key="preview-intro" design={designDraft}/>]:previewMode==='back'?[<CatalogueBackCover key="preview-back" pageNumber={printData.length+3} design={designDraft}/>]:data?[<CataloguePage key={'preview-product-'+data.id} data={data} design={designDraft} pageNumber={1}/>]:cataloguePages} pageSetKey={currentId+'|'+previewMode}/>
+        <CataloguePreview pages={previewMode==='cover'?[<CatalogueCover key="preview-cover" productCount={printData.length} design={designDraft} featuredImages={featuredPhotos}/>]:previewMode==='intro'?[<CatalogueIntroduction key="preview-intro" design={designDraft} hocImages={hocIntroPhotos} lactoImages={lactoIntroPhotos}/>]:previewMode==='back'?[<CatalogueBackCover key="preview-back" pageNumber={printData.length+3} design={designDraft}/>]:data?[<CataloguePage key={'preview-product-'+data.id} data={data} design={designDraft} pageNumber={1}/>]:cataloguePages} pageSetKey={currentId+'|'+previewMode}/>
       </section>
     </div>
   </div>;
