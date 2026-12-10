@@ -259,3 +259,37 @@
   background:transparent!important;
   clip-path:polygon(29.2893% 0,70.7107% 0,100% 29.2893%,100% 70.7107%,70.7107% 100%,29.2893% 100%,0 70.7107%,0 29.2893%)!important;
 }
+
+
+/* Draw all eight sides with SVG strokes; CSS borders get clipped at octagon diagonals. */
+.cs-page .cs-cover-products .cs-cover-product-slot {
+  box-sizing:border-box!important;
+  width:100%!important;
+  height:auto!important;
+  min-height:0!important;
+  aspect-ratio:1 / 1!important;
+  position:relative!important;
+  border:0!important;
+  background:transparent!important;
+  clip-path:none!important;
+  overflow:visible!important;
+}
+.cs-page .cs-cover-products .cs-cover-product-slot img {
+  width:100%!important;
+  height:100%!important;
+  max-width:none!important;
+  max-height:none!important;
+  object-fit:contain!important;
+  pointer-events:none!important;
+  clip-path:polygon(29.2893% 0,70.7107% 0,100% 29.2893%,100% 70.7107%,70.7107% 100%,29.2893% 100%,0 70.7107%,0 29.2893%)!important;
+}
+.cs-page .cs-cover-products { gap:3mm!important; }
+.cs-cover-product-outline {
+  position:absolute!important;
+  inset:0!important;
+  width:100%!important;
+  height:100%!important;
+  overflow:visible!important;
+  pointer-events:none!important;
+  z-index:2!important;
+}
