@@ -362,7 +362,7 @@ export const CatalogueStudio: React.FC = () => {
         const jpegBlob = await new Promise<Blob>((resolve, reject) => {
           const encode = (quality: number) => canvas.toBlob(blob => {
             if (!blob) return reject(new Error('Could not compress the rendered page.'));
-            if (blob.size > 700 * 1024 && quality > 0.18) return encode(Number((quality - 0.06).toFixed(2)));
+            if (blob.size > 700 * 1024 && quality > 0.04) return encode(Number(Math.max(0.04, quality - 0.05).toFixed(2)));
             resolve(blob);
           }, 'image/jpeg', quality);
           encode(0.84);
