@@ -1,4 +1,5 @@
 import { clampGalleryZoom, MAX_GALLERY_ZOOM, resizeGalleryAtPoint } from '../utils/galleryZoom';
+import { formatPiSplitShareMessage, type PiSharePaymentBreakdown } from '../utils/piShareMessage';
 import { triggerStoredFileDownload } from '../utils/storedFileDownload';
 import { convertPhotoBlobToJpeg } from '../utils/imageExport';
 import { createPortal } from 'react-dom';
@@ -47,6 +48,7 @@ export interface DocumentViewerPayload {
   fileName?: string;
   /** Internal payment summary sent alongside the attached photocopy. */
   shareMessage?: string;
+  paymentBreakdown?: PiSharePaymentBreakdown | string;
   shareFile?: File;
 }
 
@@ -200,7 +202,10 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
   }, []);
 
   const openDocumentViewer = useCallback((payload: DocumentViewerPayload) => {
-    setCurrentDocument(payload);
+    const normalizedPayload = payload.documentType === 'PI'
+      ? { ...payload, shareMessage: payload.shareMessage?.trim() || formatPiSplitShareMessage(payload.paymentBreakdown) }
+      : payload;
+    setCurrentDocument(normalizedPayload);
     setCurrentIndex(payload.initialIndex || 0);
     setRotation(0);
     setDownloaded(false);
