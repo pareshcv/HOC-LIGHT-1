@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { initMySQLPool } from './mysqlAdapter';
 import { inspectCatalogueImageDataUrl } from './catalogueImageValidation';
 import { resolveHostingerPersistentUploadsDir } from './uploadStorageUtils';
+import { isCatalogueComponentLayoutKey } from '../src/utils/catalogueStudio';
 
 const TABLE = 'catalogue_product_overrides';
 const ALLOWED_SECTIONS = new Set(['specifications', 'features', 'variants', 'cct']);
@@ -68,7 +69,7 @@ function cleanDesignSettings(value: unknown): Record<string, unknown> {
     }) : [],
     componentLayouts: source.componentLayouts && typeof source.componentLayouts === 'object' && !Array.isArray(source.componentLayouts)
       ? Object.fromEntries(Object.entries(source.componentLayouts).slice(0, 150).flatMap(([key, raw]: [string, any]) => {
-        if (!/^(cover|introduction|product|back|custom):[a-zA-Z0-9_.-]{1,100}$/.test(key) || !raw || typeof raw !== 'object') return [];
+        if (!isCatalogueComponentLayoutKey(key) || !raw || typeof raw !== 'object') return [];
         const finite = (value: unknown, fallback: number, min: number, max: number) => Number.isFinite(Number(value)) ? Math.min(max, Math.max(min, Number(value))) : fallback;
         return [[key, { x: finite(raw.x, 0, -100, 100), y: finite(raw.y, 0, -100, 100), scale: finite(raw.scale, 1, 0.25, 3), fontSize: finite(raw.fontSize, 0, 0, 100) }]];
       })) : {},

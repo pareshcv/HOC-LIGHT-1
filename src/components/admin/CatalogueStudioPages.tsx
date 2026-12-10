@@ -58,8 +58,8 @@ function SocialLinks({ links }: { links: CatalogueDesignSettings['companySocialL
   return <nav className="cs-social-links" aria-label="Company social links">{links.map(link => <a key={link.label + link.url} href={link.url}>{link.label}</a>)}</nav>;
 }
 
-function PageFooter({ pageNumber, website, links = [] }: { pageNumber: number; website: string; links?: CatalogueDesignSettings['companySocialLinks'] }) {
-  return <footer className="cs-footer"><span data-catalogue-edit="footerWebsite" data-catalogue-text="true">◎　{displayWebsite(website)}</span><SocialLinks links={links}/><span data-catalogue-edit="footerPageNumber">Page {String(pageNumber).padStart(2, '0')}</span></footer>;
+function PageFooter({ pageNumber, website, links = [] }: { pageNumber: number | null; website: string; links?: CatalogueDesignSettings['companySocialLinks'] }) {
+  return <footer className="cs-footer"><span data-catalogue-edit="footerWebsite" data-catalogue-text="true">◎　{displayWebsite(website)}</span><SocialLinks links={links}/>{pageNumber !== null && <span data-catalogue-edit="footerPageNumber">Page {String(pageNumber).padStart(2, '0')}</span>}</footer>;
 }
 
 type OctagonPoint = readonly [number, number];
@@ -112,7 +112,7 @@ export const CatalogueCover: React.FC<{ productCount: number; pageNumber?: numbe
       <p data-catalogue-edit="introduction" data-catalogue-text="true" className="cs-cover-intro">{design.coverIntroduction || `${productCount} product models`}</p>
       <SocialLinks links={design.companySocialLinks}/>
     </div>
-    <PageFooter pageNumber={pageNumber} website={design.companyWebsite || 'https://hoclight.in'} links={design.companySocialLinks}/>
+    <PageFooter pageNumber={null} website={design.companyWebsite || 'https://hoclight.in'} links={design.companySocialLinks}/>
   </article>
 );
 
@@ -149,7 +149,7 @@ export const CatalogueContents: React.FC<{
   </article>
 );
 
-export const CatalogueBackCover: React.FC<{ pageNumber: number; design: CatalogueDesignSettings }> = ({ pageNumber, design }) => (
+export const CatalogueBackCover: React.FC<{ pageNumber: number | null; design: CatalogueDesignSettings }> = ({ pageNumber, design }) => (
   <article className="cs-page cs-back-cover" data-catalogue-page="back" style={{"--cs-blue":design.themeColor, "--cs-background":`url(${design.canvasBackgroundUrl})`} as React.CSSProperties}>
     <CatalogueLayoutStyles pageType="back" design={design}/><div className="cs-top-wave"/>
     <CatalogueBrandHeader label="" selection={design.backLogoSelection} opacity={design.backLogoOpacity} position={design.backLogoPosition} design={design}/>
