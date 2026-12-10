@@ -190,3 +190,55 @@
 }
 .cs-studio .cs-btn-primary:hover { filter:brightness(1.08); }
 .cs-studio .cs-btn-primary:focus-visible { outline:3px solid #38bdf8; outline-offset:2px; }
+
+/* Independent selection and layout controls for headings, content panels and image slots. */
+.cs-page[data-catalogue-page="product"] .cs-ribbon,
+.cs-page[data-catalogue-page="product"] .cs-model,
+.cs-page[data-catalogue-page="product"] .cs-category,
+.cs-page[data-catalogue-page="back"] .cs-contact-ribbon,
+.cs-intro-content section h2,
+.cs-approach h2 {
+  min-height:9mm!important;
+  height:9mm!important;
+  box-sizing:border-box!important;
+  display:inline-flex!important;
+  align-items:center!important;
+  font:700 9pt Arial,sans-serif!important;
+  line-height:1!important;
+  padding:0 17mm 0 5mm!important;
+  margin:0 0 1.5mm!important;
+  white-space:nowrap!important;
+  overflow:hidden!important;
+  width:max-content!important;
+  max-width:100%!important;
+  border-radius:0!important;
+  color:#fff!important;
+  -webkit-text-fill-color:#fff!important;
+  background:linear-gradient(100deg,var(--cs-blue,#075a9c),#168ed0)!important;
+  clip-path:polygon(4% 0,100% 0,95% 100%,0 100%)!important;
+  position:relative!important;
+}
+.cs-page[data-catalogue-page="product"] .cs-ribbon::after,
+.cs-page[data-catalogue-page="product"] .cs-model::after,
+.cs-page[data-catalogue-page="product"] .cs-category::after,
+.cs-page[data-catalogue-page="back"] .cs-contact-ribbon::after,
+.cs-intro-content section h2::after,
+.cs-approach h2::after {
+  content:""; position:absolute; right:3mm; top:0; width:10mm; height:100%;
+  background:repeating-linear-gradient(118deg,transparent 0 2mm,rgba(255,255,255,.9) 2mm 3.2mm);
+  clip-path:polygon(28% 0,100% 0,72% 100%,0 100%); pointer-events:none;
+}
+.cs-intro-content section h2 { width:max-content!important; }
+.cs-intro-content section h2::after,.cs-approach h2::after { right:3mm; }
+.cs-approach { display:flex!important; align-items:center!important; flex-wrap:nowrap!important; gap:4mm!important; }
+.cs-approach h2 { flex:0 0 auto!important; min-width:0!important; }
+.cs-approach p { min-width:0; flex:1 1 auto; }
+.cs-cover-product-slot { position:relative!important; border:1.2px solid #111!important; background:#fff!important; clip-path:polygon(24% 0,76% 0,100% 25%,100% 75%,76% 100%,24% 100%,0 75%,0 25%)!important; overflow:hidden!important; touch-action:none; }
+.cs-cover-product-slot img[data-catalogue-crop-image] { position:absolute!important; inset:0!important; width:100%!important; height:100%!important; max-width:none!important; max-height:none!important; object-fit:cover!important; transform-origin:center!important; cursor:grab; touch-action:none; }
+.cs-cover-product-slot img[data-catalogue-crop-image]:active { cursor:grabbing; }
+.cs-design-mode .cs-cover-product-slot { cursor:move; }
+.cs-design-mode .cs-cover-product-slot[data-catalogue-selected="true"] { outline:2px solid #14a7dc!important; outline-offset:2px; }
+.cs-design-mode .cs-cover-product-slot img[data-catalogue-crop-image] { cursor:grab; }
+.cs-design-mode .cs-cover-product-slot img[data-catalogue-crop-image]:active { cursor:grabbing; }
+.cs-design-mode [data-catalogue-edit] { touch-action:none; }
+.cs-design-mode [data-catalogue-text="true"][data-catalogue-selected="true"] { touch-action:auto; }
