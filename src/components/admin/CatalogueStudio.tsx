@@ -12,6 +12,10 @@ import './CatalogueStudio.css';
 
 type SavedOverrides = Record<string, CatalogueOverride>;
 
+function catalogueLayoutScope(pageType: string, component: string): string {
+  return component === 'footerWebsite' || component === 'footerPageNumber' ? 'global' : pageType;
+}
+
 const SectionRibbon: React.FC<{ children: React.ReactNode; editKey: string }> = ({ children, editKey }) => <div className="cs-ribbon" data-catalogue-edit={editKey} data-catalogue-text="true">{children}</div>;
 
 function displayCatalogueWebsite(value: string): string {
@@ -78,7 +82,7 @@ function CataloguePage({ data, pageNumber = 1, design }: { data: CatalogueProduc
         </>}
       </section>
     </main>
-    <footer className="cs-footer"><span>◎　{displayCatalogueWebsite(design.companyWebsite || 'https://hoclight.in')}</span><span>Page {String(pageNumber).padStart(2, '0')}</span></footer>
+    <footer className="cs-footer"><span data-catalogue-edit="footerWebsite" data-catalogue-text="true">◎　{displayCatalogueWebsite(design.companyWebsite || 'https://hoclight.in')}</span><span data-catalogue-edit="footerPageNumber">Page {String(pageNumber).padStart(2, '0')}</span></footer>
   </article>;
 }
 
@@ -100,7 +104,6 @@ export const CatalogueStudio: React.FC = () => {
   const [selectedComponents, setSelectedComponents] = useState<string[]>([]);
   const previewRef = React.useRef<HTMLElement>(null);
   const dragRef = React.useRef<{ keys: string[]; startX: number; startY: number; layouts: Record<string,{x:number;y:number;scale:number;fontSize:number}>; pageWidth: number } | null>(null);
-  const cropDragRef = React.useRef<{ index:number; startX:number; startY:number; x:number; y:number; pageWidth:number } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -143,19 +146,20 @@ export const CatalogueStudio: React.FC = () => {
   const activeProductData = activeProduct ? mapProductToCatalogue(activeProduct, activeProductDraft, designDraft) : null;
   const activeLayoutPageType = activePageKey === 'front-cover' ? 'cover' : activePageKey === 'introduction' ? 'introduction' : activePageKey === 'back-cover' ? 'back' : activePageKey.startsWith('product:') ? 'product' : 'custom';
   const selectedComponent = selectedComponents[selectedComponents.length - 1] || '';
-  const activeLayoutKey = selectedComponent ? `${activeLayoutPageType}:${selectedComponent}` : '';
+  const activeLayoutKey = selectedComponent ? `${catalogueLayoutScope(activeLayoutPageType, selectedComponent)}:${selectedComponent}` : '';
   const selectedLogoField = selectedComponent === 'logo-hoc' ? 'hocLogoUrl' : selectedComponent === 'logo-secondary' ? 'secondaryLogoUrl' : null;
   const selectedLayout = designDraft.componentLayouts[activeLayoutKey] || {x:0,y:0,scale:1,fontSize:0};
   const updateSelectedLayout = (patch: Partial<typeof selectedLayout>) => {
     if (!selectedComponents.length) return;
-    setDesignDraft(value=>({...value,componentLayouts:{...value.componentLayouts,...Object.fromEntries(selectedComponents.map(component=>{const key=`${activeLayoutPageType}:${component}`;return [key,{...(value.componentLayouts[key]||{x:0,y:0,scale:1,fontSize:0}),...patch}]}))}}));
+    setDesignDraft(value=>({...value,componentLayouts:{...value.componentLayouts,...Object.fromEntries(selectedComponents.map(component=>{const key=`${catalogueLayoutScope(activeLayoutPageType,component)}:${component}`;return [key,{...(value.componentLayouts[key]||{x:0,y:0,scale:1,fontSize:0}),...patch}]}))}}));
   };
   useEffect(() => {
     const root=previewRef.current; if(!root) return;
     root.querySelectorAll<HTMLElement>('[data-catalogue-edit]').forEach(element=>{
       const target=element.closest<HTMLElement>('[data-catalogue-page]');
       const pageType=target?.dataset.cataloguePage||'';
-      const key=`${pageType}:${element.dataset.catalogueEdit||''}`;
+      const component=element.dataset.catalogueEdit||'';
+      const key=`${catalogueLayoutScope(pageType,component)}:${component}`;
       element.contentEditable=designMode&&key===activeLayoutKey&&element.dataset.catalogueText==='true'?'true':'false';
       if (designMode && selectedComponents.includes(element.dataset.catalogueEdit||'')) element.dataset.catalogueSelected='true'; else delete element.dataset.catalogueSelected;
       element.spellcheck=false;
@@ -277,38 +281,24 @@ export const CatalogueStudio: React.FC = () => {
     if(!target||!page) return;
     const pageType=page.dataset.cataloguePage||'custom';
     const component=target.dataset.catalogueEdit||'';
-    const key=`${pageType}:${component}`;
+    const key=`${catalogueLayoutScope(pageType,component)}:${component}`;
     setSelectedComponents(previous=>event.ctrlKey||event.metaKey||event.shiftKey
       ? previous.includes(component)?previous.filter(item=>item!==component):[...previous,component]
       : previous.includes(component)?previous:[component]);
-    if(pageType==='cover'&&component.startsWith('coverProduct-')&&(event.target as HTMLElement).closest('[data-catalogue-crop-image]')) {
-      const index=Number(component.slice('coverProduct-'.length));
-      const crop=designDraft.coverProductImageCrops?.[index]||{x:0,y:0,zoom:1};
-      const bounds=page.getBoundingClientRect(); cropDragRef.current={index,startX:event.clientX,startY:event.clientY,x:crop.x,y:crop.y,pageWidth:bounds.width};
-      try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* Optional on older browsers. */ }
-      return;
-    }
     if(target.dataset.catalogueText==='true'&&activeLayoutKey===key) return;
     const bounds=page.getBoundingClientRect();
     const selected=event.ctrlKey||event.metaKey||event.shiftKey
       ? (selectedComponents.includes(component)?selectedComponents.filter(item=>item!==component):[...selectedComponents,component])
       : selectedComponents.includes(component)?selectedComponents:[component];
-    dragRef.current={keys:selected.map(item=>`${pageType}:${item}`),startX:event.clientX,startY:event.clientY,pageWidth:bounds.width,layouts:Object.fromEntries(selected.map(item=>{const selectedKey=`${pageType}:${item}`;const layout=designDraft.componentLayouts[selectedKey]||{x:0,y:0,scale:1,fontSize:0};return [selectedKey,{...layout}]}))};
+    dragRef.current={keys:selected.map(item=>`${catalogueLayoutScope(pageType,item)}:${item}`),startX:event.clientX,startY:event.clientY,pageWidth:bounds.width,layouts:Object.fromEntries(selected.map(item=>{const selectedKey=`${catalogueLayoutScope(pageType,item)}:${item}`;const layout=designDraft.componentLayouts[selectedKey]||{x:0,y:0,scale:1,fontSize:0};return [selectedKey,{...layout}]}))};
     try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* Pointer capture is optional on older mobile browsers. */ }
   };
   const handleDesignPointerMove = (event: React.PointerEvent<HTMLElement>) => {
-    const crop=cropDragRef.current;
-    if(designMode&&crop){
-      const dx=(event.clientX-crop.startX)*100/crop.pageWidth,dy=(event.clientY-crop.startY)*100/crop.pageWidth;
-      const crops=[...(designDraft.coverProductImageCrops||Array.from({length:5},()=>({x:0,y:0,zoom:1})))];
-      crops[crop.index]={...crops[crop.index],x:Math.max(-60,Math.min(60,crop.x+dx)),y:Math.max(-60,Math.min(60,crop.y+dy))};
-      updateDesign({coverProductImageCrops:crops});crop.startX=event.clientX;crop.startY=event.clientY;crop.x=crops[crop.index].x;crop.y=crops[crop.index].y;return;
-    }
     const drag=dragRef.current; if(!designMode||!drag) return;
     const dx=(event.clientX-drag.startX)*210/drag.pageWidth,dy=(event.clientY-drag.startY)*210/drag.pageWidth;
     setDesignDraft(value=>({...value,componentLayouts:{...value.componentLayouts,...Object.fromEntries(drag.keys.map(key=>[key,{...drag.layouts[key],x:drag.layouts[key].x+dx,y:drag.layouts[key].y+dy}]))}}));
   };
-  const handleDesignPointerUp = () => { dragRef.current=null; cropDragRef.current=null; };
+  const handleDesignPointerUp = () => { dragRef.current=null; };
   const handleDesignSelect = (event: React.MouseEvent<HTMLElement>) => {
     if(!designMode) return;
     const target=(event.target as HTMLElement).closest<HTMLElement>('[data-catalogue-edit]');
@@ -331,7 +321,8 @@ export const CatalogueStudio: React.FC = () => {
       : type==='introduction' ? {title:'introTitle',summary:'introSummary',hocText:'hocIntroduction',lactoText:'lactoIntroduction',approachText:'approachText'}
         : type==='back' ? {title:'backThankYou',message:'backMessage',contactTitle:'backTitle',address:'companyAddress',phone:'companyPhone',email:'companyEmail',website:'companyWebsite'} : {};
     const designField=designFields[key];
-    if(designField) setDesignDraft(current=>({...current,[designField]:value}));
+    if(key==='footerWebsite') setDesignDraft(current=>({...current,companyWebsite:value.replace(/^◎\s*/, '').replace(/^https?:\/\//i, 'https://')}));
+    else if(designField) setDesignDraft(current=>({...current,[designField]:value}));
     else if(type==='product'&&key==='title') update({title:value});
     else if(type==='product'&&key==='category') update({categoryName:value});
     else if(type==='product'&&/^([a-z]+)Title$/.test(key)) { const [,label]=key.match(/^([a-z]+)Title$/)!; const labelKey=label==='specifications'?'specifications':label==='features'?'features':label==='variants'?'variants':label==='cct'?'cct':''; if(labelKey) update({sectionLabels:{...(activeDraft.sectionLabels||{}),[labelKey]:value}}); }
@@ -427,7 +418,7 @@ export const CatalogueStudio: React.FC = () => {
         {designMode && activeLayoutPageType==='product' && /^extraPhoto-[12]$/.test(selectedComponent) && <div className="cs-custom-editor"><b>Replace extra photo {selectedComponent.slice(-1)}</b><input type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadCatalogueImage(file,'additional',Number(selectedComponent.slice(-1))-1);event.currentTarget.value='';}}/></div>}
         {designMode && selectedLogoField && <div className="cs-custom-editor"><b>Selected: {selectedLogoField==='hocLogoUrl'?'HOC Light logo':'LACTO Enterprise logo'}</b><label>Replace selected logo</label><input type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadDesignImage(file,selectedLogoField);event.currentTarget.value='';}}/><button className="cs-btn cs-btn-primary" onClick={saveActivePage}><Save size={16}/>Save Logo</button></div>}
         {designMode && activeLayoutPageType==='cover' && selectedComponent==='scene' && <div className="cs-custom-editor"><b>Replace selected cover scene</b><input type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadDesignImage(file,'coverHeroImageUrl');event.currentTarget.value='';}}/><button className="cs-btn cs-btn-primary" onClick={saveDesign}><Save size={16}/>Save Scene</button></div>}
-        {designMode && activeLayoutPageType==='cover' && selectedComponent.startsWith('coverProduct-') && <div className="cs-custom-editor"><b>Edit featured photo {Number(selectedComponent.slice('coverProduct-'.length))+1}</b><label>Replace this photo</label><input type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadDesignImage(file,'coverProductImages',Number(selectedComponent.slice('coverProduct-'.length)));event.currentTarget.value='';}}/><label>Crop zoom</label><input type="range" min="1" max="2.5" step="0.05" value={designDraft.coverProductImageCrops?.[Number(selectedComponent.slice('coverProduct-'.length))]?.zoom||1} onChange={event=>{const index=Number(selectedComponent.slice('coverProduct-'.length));const crops=[...(designDraft.coverProductImageCrops||Array.from({length:5},()=>({x:0,y:0,zoom:1})))];crops[index]={...crops[index],zoom:Number(event.target.value)};updateDesign({coverProductImageCrops:crops});}}/><small>Drag the image inside its hexagon on the preview to adjust the crop.</small><button className="cs-btn cs-btn-primary" onClick={saveDesign}><Save size={16}/>Save Photo and Crop</button></div>}
+        {designMode && activeLayoutPageType==='cover' && selectedComponent.startsWith('coverProduct-') && <div className="cs-custom-editor"><b>Edit featured photo {Number(selectedComponent.slice('coverProduct-'.length))+1}</b><label>Replace this photo</label><input type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadDesignImage(file,'coverProductImages',Number(selectedComponent.slice('coverProduct-'.length)));event.currentTarget.value='';}}/><small>Photo stays fixed inside its octagon. Select and move or resize the complete frame with the design controls.</small><button className="cs-btn cs-btn-primary" onClick={saveDesign}><Save size={16}/>Save Photo</button></div>}
         {designMode && activeLayoutPageType==='cover' && selectedComponent==='products' && <div className="cs-custom-editor"><b>Replace all featured cover photos</b>{designDraft.coverProductImages.map((_,index)=><React.Fragment key={index}><label>Product photo {index+1}</label><input type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadDesignImage(file,'coverProductImages',index);event.currentTarget.value='';}}/></React.Fragment>)}<button className="cs-btn cs-btn-primary" onClick={saveDesign}><Save size={16}/>Save Photos</button></div>}
         {designMode && activeLayoutPageType==='introduction' && /^((hoc|lacto)Photo)-[0-3]$/.test(selectedComponent) && <div className="cs-custom-editor"><b>Replace selected introduction photo</b><input type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file){const [,brand,indexText]=selectedComponent.match(/^(hoc|lacto)Photo-([0-3])$/)!;const index=Number(indexText)+(brand==='lacto'?4:0);void uploadDesignImage(file,'introProductImages',index);}event.currentTarget.value='';}}/><button className="cs-btn cs-btn-primary" onClick={saveDesign}><Save size={16}/>Save Photo</button></div>}
         {designMode && activeLayoutPageType==='introduction' && (selectedComponent==='hocPanel'||selectedComponent==='lactoPanel'||selectedComponent==='hoc'||selectedComponent==='lacto') && <div className="cs-custom-editor"><b>Replace introduction photos</b>{[0,1,2,3].map(index=>{const imageIndex=(selectedComponent.startsWith('lacto')?4:0)+index;return <React.Fragment key={imageIndex}><label>Product photo {index+1}</label><input type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadDesignImage(file,'introProductImages',imageIndex);event.currentTarget.value='';}}/></React.Fragment>;})}<button className="cs-btn cs-btn-primary" onClick={saveDesign}><Save size={16}/>Save Photos</button></div>}
