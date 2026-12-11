@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { toCanvas } from 'html-to-image';
 import html2canvas from 'html2canvas';
 import { PDFDocument } from 'pdf-lib';
 import { Activity, CircleHelp, CircleOff, Download, Eye, EyeOff, Grid2X2, Layers, Palette, Save, Search, ShieldCheck, Star, Thermometer, Triangle, Waves, Wrench, Zap } from 'lucide-react';
@@ -392,7 +391,15 @@ export const CatalogueStudio: React.FC = () => {
       await new Promise<void>(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve())));
       try { await document.fonts.ready; } catch { /* Continue when the browser does not expose font readiness. */ }
       await Promise.all(Array.from(root.querySelectorAll('img')).map(image => image.decode().catch(() => undefined)));
-      const pageNodes = Array.from(root.querySelectorAll<HTMLElement>('.cs-page'));
+      // For a single download, capture the page node that is actually visible
+      // in the preview. Full-catalogue pages use the same page components in
+      // the complete preview-backed export list.
+      const visiblePreviewPage = !includeAllProducts
+        ? previewRef.current?.querySelector<HTMLElement>('.cs-page') || null
+        : null;
+      const pageNodes = visiblePreviewPage
+        ? [visiblePreviewPage]
+        : Array.from(root.querySelectorAll<HTMLElement>('.cs-page'));
       if (!pageNodes.length) throw new Error('No catalogue pages are available to export.');
       const format = getCatalogueExportFormat(pageNodes.length, includeAllProducts);
       const activeFilename = activeProductData?.modelNumber || activeProductData?.title || activePageKey.replace(/[^a-z0-9-]+/gi,'-');
@@ -401,50 +408,28 @@ export const CatalogueStudio: React.FC = () => {
       let singleJpeg: Blob | null = null;
       for (let index = 0; index < pageNodes.length; index++) {
         setStatus(`Rendering page ${index + 1} of ${pageNodes.length} at 3000 × 4000…`);
-        let canvas: HTMLCanvasElement;
-        try {
-          canvas = await toCanvas(pageNodes[index], {
-            canvasWidth: CATALOGUE_PAGE_PIXEL_WIDTH,
-            canvasHeight: CATALOGUE_PAGE_PIXEL_HEIGHT,
-            pixelRatio: 1,
-            cacheBust: true,
-            backgroundColor: '#ffffff'
-          });
-        } catch (primaryError) {
-          const width = pageNodes[index].offsetWidth;
-          const height = pageNodes[index].offsetHeight;
-          if (!width || !height) throw new Error('The selected catalogue page has no renderable size.');
-          try {
-            const fallbackCanvas = document.createElement('canvas');
-            fallbackCanvas.width = CATALOGUE_PAGE_PIXEL_WIDTH;
-            fallbackCanvas.height = CATALOGUE_PAGE_PIXEL_HEIGHT;
-            canvas = await html2canvas(pageNodes[index], {
-              canvas: fallbackCanvas,
-              backgroundColor: '#ffffff',
-              width,
-              height,
-              scale: CATALOGUE_PAGE_PIXEL_WIDTH / width,
-              windowWidth: Math.max(window.innerWidth, width),
-              windowHeight: Math.max(window.innerHeight, height),
-              useCORS: true,
-              allowTaint: false
-            });
-          } catch (fallbackError) {
-            const primaryMessage = primaryError instanceof Error ? primaryError.message : String(primaryError);
-            const fallbackMessage = fallbackError instanceof Error ? fallbackError.message : String(fallbackError);
-            throw new Error(`Page render failed (${primaryMessage || 'primary renderer error'}; fallback: ${fallbackMessage || 'canvas renderer error'}).`);
-          }
-        }
+        const width = pageNodes[index].offsetWidth;
+        const height = pageNodes[index].offsetHeight;
+        if (!width || !height) throw new Error('The selected catalogue page has no renderable size.');
+        const canvas = await html2canvas(pageNodes[index], {
+          backgroundColor: '#ffffff',
+          width,
+          height,
+          scale: CATALOGUE_PAGE_PIXEL_WIDTH / width,
+          windowWidth: Math.max(window.innerWidth, width),
+          windowHeight: Math.max(window.innerHeight, height),
+          scrollX: 0,
+          scrollY: 0,
+          useCORS: true,
+          allowTaint: false,
+          foreignObjectRendering: true,
+          removeContainer: true
+        });
         if (canvas.width !== CATALOGUE_PAGE_PIXEL_WIDTH || canvas.height !== CATALOGUE_PAGE_PIXEL_HEIGHT) {
           throw new Error('The renderer did not produce the required 3000 × 4000 page.');
         }
         const jpegBlob = await new Promise<Blob>((resolve, reject) => {
-          const encode = (quality: number) => canvas.toBlob(blob => {
-            if (!blob) return reject(new Error('Could not compress the rendered page.'));
-            if (blob.size > 700 * 1024 && quality > 0.04) return encode(Number(Math.max(0.04, quality - 0.05).toFixed(2)));
-            resolve(blob);
-          }, 'image/jpeg', quality);
-          encode(0.84);
+          canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not encode the rendered page.')), 'image/jpeg', 0.94);
         });
         if (format === 'jpeg') {
           singleJpeg = jpegBlob;
