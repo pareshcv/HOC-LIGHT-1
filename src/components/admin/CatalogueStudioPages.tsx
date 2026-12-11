@@ -114,6 +114,9 @@ export const CatalogueCover: React.FC<{ productCount: number; pageNumber?: numbe
         <g mask={`url(#${maskId}-mx)`}><image href={design.coverHeroImageUrl || '/catalogue/office-scene.jpg'} x="0" y="0" width="100" height="100" preserveAspectRatio="xMidYMid slice" mask={`url(#${maskId}-my)`}/></g>
       </svg>
       <div className="cs-cover-products">{design.coverProductImages.map((src,index)=>{const image=src||featuredImages[index]||'';const crop=normalizeCatalogueCoverPhotoFit(design.coverProductImageCrops[index]);return <div data-catalogue-edit={`coverProduct-${index}`} className="cs-cover-product-slot" key={index}>
+          <svg aria-hidden="true" focusable="false" className="cs-cover-product-background" viewBox="0 0 100 100" preserveAspectRatio="none">
+            <polygon points="32.598,8 67.402,8 92,32.598 92,67.402 67.402,92 32.598,92 8,67.402 8,32.598" fill="#000" fillOpacity="0.2"/>
+          </svg>
           {image&&<img data-catalogue-edit={`coverProductImage-${index}`} draggable={false} src={image} alt={`Featured product ${index+1}`} style={{transform:getCatalogueCoverPhotoTransform(crop)}}/>}
           <svg aria-hidden="true" focusable="false" className="cs-cover-product-outline" viewBox="0 0 100 100" preserveAspectRatio="none">
             {Array.from({length:10},(_,fadeStep)=><path
