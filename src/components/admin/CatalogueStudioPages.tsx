@@ -3,9 +3,13 @@ import type { CatalogueDesignSettings, CatalogueProductData } from '../../utils/
 
 export function CatalogueLayoutStyles({ pageType, design }: { pageType: 'cover'|'introduction'|'product'|'back'|'custom'|'contents'; design: CatalogueDesignSettings }) {
   const rules = Object.entries(design.componentLayouts).filter(([key]) => key.startsWith(pageType + ':') || key.startsWith('global:')).map(([key, layout]) => {
-    const scopeLength = key.startsWith('global:') ? 'global:'.length : pageType.length + 1;
+    const isGlobal = key.startsWith('global:');
+    const scopeLength = isGlobal ? 'global:'.length : pageType.length + 1;
     const target = key.slice(scopeLength).replace(/[^a-zA-Z0-9_.-]/g, '');
-    return `[data-catalogue-edit="${target}"]{transform:translate(${layout.x}mm,${layout.y}mm) scale(${layout.scale})!important;transform-origin:top left!important;${layout.fontSize > 0 ? `font-size:${layout.fontSize}px!important;` : ''}}`;
+    const selector = isGlobal
+      ? `.cs-page [data-catalogue-edit="${target}"]`
+      : `.cs-page[data-catalogue-page="${pageType}"] [data-catalogue-edit="${target}"]`;
+    return `${selector}{transform:translate(${layout.x}mm,${layout.y}mm) scale(${layout.scale})!important;transform-origin:top left!important;${layout.fontSize > 0 ? `font-size:${layout.fontSize}px!important;` : ''}}`;
   }).join('\n');
   return <style>{rules}</style>;
 }

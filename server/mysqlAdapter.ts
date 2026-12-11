@@ -2129,6 +2129,16 @@ async function syncRelationalTables(
           const nextVersion = Number(order.version) || 1;
           if (currentVersion === undefined) {
             if (nextVersion !== 1) throw new Error(`New order ${id} must start at version 1.`);
+          } else if (nextVersion <= currentVersion && onlyCollection !== 'orders' && !transactionOptions.connection) {
+            // A generic background snapshot can lag behind an order mutation
+            // already committed to SQL. Keep SQL authoritative and omit that
+            // stale header and its items from this snapshot sync.
+            const rowIndex = orderRows.findIndex(row => String(row[0]) === id);
+            if (rowIndex >= 0) orderRows.splice(rowIndex, 1);
+            for (let itemIndex = orderItemRows.length - 1; itemIndex >= 0; itemIndex--) {
+              if (String(orderItemRows[itemIndex][1]) === id) orderItemRows.splice(itemIndex, 1);
+            }
+            console.info(`[Hostinger MySQL] Skipping stale order snapshot ${id} (snapshot version ${nextVersion}, SQL version ${currentVersion}).`);
           } else if (nextVersion !== currentVersion + 1) {
             const conflict: any = new Error(`Order ${id} version conflict: expected ${currentVersion + 1}, received ${nextVersion}.`);
             conflict.code = 'ORDER_VERSION_CONFLICT';
