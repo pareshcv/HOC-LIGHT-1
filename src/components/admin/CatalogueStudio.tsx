@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { toCanvas } from 'html-to-image';
 import html2canvas from 'html2canvas';
 import { PDFDocument } from 'pdf-lib';
 import { Activity, CircleHelp, CircleOff, Download, Eye, EyeOff, Grid2X2, Layers, Palette, Save, Search, ShieldCheck, Star, Thermometer, Triangle, Waves, Wrench, Zap } from 'lucide-react';
@@ -443,25 +444,35 @@ export const CatalogueStudio: React.FC = () => {
         const width = Number.parseFloat(pageStyle.width);
         const height = Number.parseFloat(pageStyle.height);
         if (!width || !height) throw new Error('The selected catalogue page has no renderable size.');
-        // Capture through the browser layout engine at native page coordinates.
-        // html-to-image's SVG foreignObject path re-applies saved component
-        // transforms differently from the live preview, causing headings and
-        // logos to overlap in exported pages. html2canvas reads the page node's
-        // computed layout directly and renders the same 3:4 composition.
-        const renderedCanvas = await html2canvas(pageNode, {
-          backgroundColor: '#ffffff',
-          width,
-          height,
-          scale: CATALOGUE_PAGE_PIXEL_WIDTH / width,
-          windowWidth: Math.max(window.innerWidth, width),
-          windowHeight: Math.max(window.innerHeight, height),
-          scrollX: 0,
-          scrollY: 0,
-          useCORS: true,
-          allowTaint: false,
-          foreignObjectRendering: true,
-          removeContainer: true
-        });
+        let renderedCanvas: HTMLCanvasElement;
+        try {
+          // Use the same CSS serialization path as the visible preview. Keeping
+          // layout rules in document.head prevents transformed styles from being
+          // cloned into and applied twice within the exported page.
+          renderedCanvas = await toCanvas(pageNode, {
+            canvasWidth: CATALOGUE_PAGE_PIXEL_WIDTH,
+            canvasHeight: CATALOGUE_PAGE_PIXEL_HEIGHT,
+            pixelRatio: 1,
+            cacheBust: true,
+            backgroundColor: '#ffffff'
+          });
+        } catch {
+          // Keep a native-canvas fallback for browsers that cannot serialize
+          // a page's CSS or embedded image assets.
+          renderedCanvas = await html2canvas(pageNode, {
+            backgroundColor: '#ffffff',
+            width,
+            height,
+            scale: CATALOGUE_PAGE_PIXEL_WIDTH / width,
+            windowWidth: Math.max(window.innerWidth, width),
+            windowHeight: Math.max(window.innerHeight, height),
+            scrollX: 0,
+            scrollY: 0,
+            useCORS: true,
+            allowTaint: false,
+            removeContainer: true
+          });
+        }
         if (!hasCatalogueArtwork(renderedCanvas)) {
           throw new Error('The browser renderer returned a blank page.');
         }
