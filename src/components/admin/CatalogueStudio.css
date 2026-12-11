@@ -146,6 +146,11 @@
 .cs-page .cs-cct-card b { font-size:8.5pt; padding:.5mm; }
 .cs-page .cs-cct-card small { font-size:6.5pt; padding:.3mm; }
 .cs-cover-hero { height:104mm!important; object-fit:contain!important; object-position:center!important; margin:0 0 2mm!important; border-radius:0!important; transform:none!important; mask-image:none!important;-webkit-mask-image:none!important; }
+/* Cover stack: the page canvas is the base, the scene sits over it, and editable content stays on top. */
+.cs-cover .cs-header { position:relative!important; z-index:3!important; }
+.cs-cover .cs-cover-content { position:relative!important; isolation:isolate!important; z-index:2!important; }
+.cs-cover .cs-cover-content > .cs-cover-hero { position:relative!important; z-index:0!important; }
+.cs-cover .cs-cover-content > :not(.cs-cover-hero) { position:relative!important; z-index:1!important; }
 /* Keep catalogue content clear of the master-canvas footer waves. */
 .cs-page[data-catalogue-page="product"] .cs-grid { grid-template-rows:60mm 32mm 22mm 18mm 28mm; gap:1.5mm; margin-top:13mm; }
 .cs-page[data-catalogue-page="product"] .cs-cct { transform:translateY(-1mm); }
