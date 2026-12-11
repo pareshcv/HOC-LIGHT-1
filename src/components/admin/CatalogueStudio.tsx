@@ -459,6 +459,7 @@ export const CatalogueStudio: React.FC = () => {
           scrollY: 0,
           useCORS: true,
           allowTaint: false,
+          foreignObjectRendering: true,
           removeContainer: true
         });
         if (!hasCatalogueArtwork(renderedCanvas)) {
