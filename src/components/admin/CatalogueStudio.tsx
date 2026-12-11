@@ -2,12 +2,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { toCanvas } from 'html-to-image';
 import html2canvas from 'html2canvas';
 import { PDFDocument } from 'pdf-lib';
-import { Activity, CircleHelp, CircleOff, Download, Eye, EyeOff, Grid2X2, Layers, Palette, Save, Search, ShieldCheck, Star, Thermometer, Triangle, Waves, Wrench, Zap } from 'lucide-react';
+import { Activity, CircleHelp, CircleOff, Download, Eye, EyeOff, Grid2X2, Layers, Palette, Redo2, Save, Search, ShieldCheck, Star, Thermometer, Triangle, Undo2, Waves, Wrench, Zap } from 'lucide-react';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { createPortal } from 'react-dom';
 import { compressImageForUpload } from '../../utils/imageCompression';
 import { CataloguePreview } from './CataloguePreview';
 import { CATALOGUE_PAGE_PIXEL_HEIGHT, CATALOGUE_PAGE_PIXEL_WIDTH, CATALOGUE_PDF_PAGE_HEIGHT_PT, CATALOGUE_PDF_PAGE_WIDTH_PT, DEFAULT_CATALOGUE_DESIGN, getCatalogueExportFormat, getCataloguePrintedPageNumber, getVisibleCataloguePageKeys, mapProductToCatalogue, normalizeCatalogueCoverPhotoFit, patchCatalogueDraft, resolveCatalogueDraft, type CatalogueDesignSettings, type CatalogueOverride, type CatalogueProductData } from '../../utils/catalogueStudio';
+import { createUndoRedoHistory } from '../../utils/undoRedoHistory';
 import { CatalogueBackCover, CatalogueBrandHeader, CatalogueCover, CatalogueCustomPage, CatalogueIntroduction, CatalogueLayoutStyles, CatalogueWatermark } from './CatalogueStudioPages';
 import './CatalogueStudio.css';
 
@@ -31,6 +32,7 @@ async function hasTransparentPixels(file: File): Promise<boolean> {
 }
 
 type SavedOverrides = Record<string, CatalogueOverride>;
+type CatalogueEditorSnapshot = { designDraft: CatalogueDesignSettings; productDrafts: SavedOverrides };
 
 function hasCatalogueArtwork(canvas: HTMLCanvasElement): boolean {
   const sample = document.createElement('canvas');
@@ -146,9 +148,9 @@ export const CatalogueStudio: React.FC = () => {
   const [query, setQuery] = useState('');
   const [currentId, setCurrentId] = useState('');
   const [overrides, setOverrides] = useState<SavedOverrides>({});
-  const [designDraft, setDesignDraft] = useState<CatalogueDesignSettings>(DEFAULT_CATALOGUE_DESIGN);
+  const [designDraft, setDesignDraftState] = useState<CatalogueDesignSettings>(DEFAULT_CATALOGUE_DESIGN);
   const [fullCatalogueMode, setFullCatalogueMode] = useState(false);
-  const [productDrafts, setProductDrafts] = useState<SavedOverrides>({});
+  const [productDrafts, setProductDraftsState] = useState<SavedOverrides>({});
   const [status, setStatus] = useState('');
   const [loading, setLoading] = useState(true);
   const [imageUploadBusy, setImageUploadBusy] = useState(false);
@@ -156,6 +158,50 @@ export const CatalogueStudio: React.FC = () => {
   const [designMode, setDesignMode] = useState(false);
   const [multiSelectMode, setMultiSelectMode] = useState(false);
   const [selectedComponents, setSelectedComponents] = useState<string[]>([]);
+  const editorSnapshotRef = React.useRef<CatalogueEditorSnapshot>({designDraft,productDrafts});
+  const historyRef = React.useRef(createUndoRedoHistory<CatalogueEditorSnapshot>(20));
+  const [historyAvailability, setHistoryAvailability] = useState({canUndo:false,canRedo:false});
+  const refreshHistoryAvailability = () => setHistoryAvailability({canUndo:historyRef.current.canUndo(),canRedo:historyRef.current.canRedo()});
+  const setDesignDraft: React.Dispatch<React.SetStateAction<CatalogueDesignSettings>> = action => {
+    const current = editorSnapshotRef.current;
+    const next = typeof action === 'function' ? action(current.designDraft) : action;
+    if (next === current.designDraft || JSON.stringify(next) === JSON.stringify(current.designDraft)) return;
+    historyRef.current.record(current);
+    const snapshot = {...current,designDraft:next};
+    editorSnapshotRef.current = snapshot;
+    setDesignDraftState(next);
+    refreshHistoryAvailability();
+  };
+  const setProductDrafts: React.Dispatch<React.SetStateAction<SavedOverrides>> = action => {
+    const current = editorSnapshotRef.current;
+    const next = typeof action === 'function' ? action(current.productDrafts) : action;
+    if (next === current.productDrafts || JSON.stringify(next) === JSON.stringify(current.productDrafts)) return;
+    historyRef.current.record(current);
+    const snapshot = {...current,productDrafts:next};
+    editorSnapshotRef.current = snapshot;
+    setProductDraftsState(next);
+    refreshHistoryAvailability();
+  };
+  const replaceEditorSnapshot = (snapshot: CatalogueEditorSnapshot) => {
+    historyRef.current.reset();
+    editorSnapshotRef.current = snapshot;
+    setDesignDraftState(snapshot.designDraft);
+    setProductDraftsState(snapshot.productDrafts);
+    refreshHistoryAvailability();
+  };
+  const applyHistorySnapshot = (snapshot: CatalogueEditorSnapshot | null) => {
+    if (!snapshot) return;
+    editorSnapshotRef.current = snapshot;
+    setDesignDraftState(snapshot.designDraft);
+    setProductDraftsState(snapshot.productDrafts);
+    refreshHistoryAvailability();
+  };
+  const undoLastChange = () => applyHistorySnapshot(historyRef.current.undo(editorSnapshotRef.current));
+  const redoLastChange = () => applyHistorySnapshot(historyRef.current.redo(editorSnapshotRef.current));
+  const beginEditorControlChange = (event: React.FocusEvent<HTMLElement> | React.PointerEvent<HTMLElement>) => {
+    if ((event.target as HTMLElement).matches('input,textarea,select')) historyRef.current.begin(editorSnapshotRef.current);
+  };
+  const endEditorControlChange = () => { historyRef.current.end(); refreshHistoryAvailability(); };
   const previewRef = React.useRef<HTMLElement>(null);
   const dragRef = React.useRef<{ keys: string[]; startX: number; startY: number; layouts: Record<string,{x:number;y:number;scale:number;fontSize:number}>; pageWidth: number } | null>(null);
 
@@ -165,7 +211,7 @@ export const CatalogueStudio: React.FC = () => {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.message || 'Could not load saved catalogue overrides.');
       return payload;
-    }).then(data => { if (active) { const saved = data.overrides || {}; const productOverrides = Object.fromEntries(Object.entries(saved).filter(([id]) => id !== '_master')) as SavedOverrides; setOverrides(productOverrides); setProductDrafts(productOverrides); const storedDesign=saved._master?.designSettings || {}; const componentLayouts={...DEFAULT_CATALOGUE_DESIGN.componentLayouts,...(storedDesign.componentLayouts||{})}; ['product:title','product:model'].forEach(key=>{const layout=componentLayouts[key]; if(layout && layout.y<0) componentLayouts[key]={...layout,y:0};}); const mergedDesign={...DEFAULT_CATALOGUE_DESIGN,...storedDesign,componentLayouts}; if(Number(storedDesign.designSchemaVersion||0)<2){ if(!storedDesign.coverHeroImageUrl) mergedDesign.coverHeroImageUrl=DEFAULT_CATALOGUE_DESIGN.coverHeroImageUrl; if(!storedDesign.backQrUrl) mergedDesign.backQrUrl=DEFAULT_CATALOGUE_DESIGN.backQrUrl; if(!storedDesign.companyAddress) mergedDesign.companyAddress=DEFAULT_CATALOGUE_DESIGN.companyAddress; if(!storedDesign.companyPhone) mergedDesign.companyPhone=DEFAULT_CATALOGUE_DESIGN.companyPhone; if(!storedDesign.companyEmail) mergedDesign.companyEmail=DEFAULT_CATALOGUE_DESIGN.companyEmail; if(storedDesign.backTitle==='CONTACT & COMPANY DETAILS') mergedDesign.backTitle=DEFAULT_CATALOGUE_DESIGN.backTitle; mergedDesign.designSchemaVersion=2; } setDesignDraft(mergedDesign); } })
+    }).then(data => { if (active) { const saved = data.overrides || {}; const productOverrides = Object.fromEntries(Object.entries(saved).filter(([id]) => id !== '_master')) as SavedOverrides; setOverrides(productOverrides); const storedDesign=saved._master?.designSettings || {}; const componentLayouts={...DEFAULT_CATALOGUE_DESIGN.componentLayouts,...(storedDesign.componentLayouts||{})}; ['product:title','product:model'].forEach(key=>{const layout=componentLayouts[key]; if(layout && layout.y<0) componentLayouts[key]={...layout,y:0};}); const mergedDesign={...DEFAULT_CATALOGUE_DESIGN,...storedDesign,componentLayouts}; if(Number(storedDesign.designSchemaVersion||0)<2){ if(!storedDesign.coverHeroImageUrl) mergedDesign.coverHeroImageUrl=DEFAULT_CATALOGUE_DESIGN.coverHeroImageUrl; if(!storedDesign.backQrUrl) mergedDesign.backQrUrl=DEFAULT_CATALOGUE_DESIGN.backQrUrl; if(!storedDesign.companyAddress) mergedDesign.companyAddress=DEFAULT_CATALOGUE_DESIGN.companyAddress; if(!storedDesign.companyPhone) mergedDesign.companyPhone=DEFAULT_CATALOGUE_DESIGN.companyPhone; if(!storedDesign.companyEmail) mergedDesign.companyEmail=DEFAULT_CATALOGUE_DESIGN.companyEmail; if(storedDesign.backTitle==='CONTACT & COMPANY DETAILS') mergedDesign.backTitle=DEFAULT_CATALOGUE_DESIGN.backTitle; mergedDesign.designSchemaVersion=2; } replaceEditorSnapshot({designDraft:mergedDesign,productDrafts:productOverrides}); } })
       .catch(error => { if (active) setStatus(error.message); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -374,6 +420,7 @@ export const CatalogueStudio: React.FC = () => {
       return;
     }
     if(target.dataset.catalogueText==='true'&&activeLayoutKey===key&&selectedComponents.length<=1&&!toggleSelection) return;
+    historyRef.current.begin(editorSnapshotRef.current);
     const bounds=page.getBoundingClientRect();
     const selected=toggleSelection
       ? (selectedComponents.includes(component)?selectedComponents.filter(item=>item!==component):[...selectedComponents,component])
@@ -386,7 +433,7 @@ export const CatalogueStudio: React.FC = () => {
     const dx=(event.clientX-drag.startX)*210/drag.pageWidth,dy=(event.clientY-drag.startY)*210/drag.pageWidth;
     setDesignDraft(value=>({...value,componentLayouts:{...value.componentLayouts,...Object.fromEntries(drag.keys.map(key=>[key,{...drag.layouts[key],x:drag.layouts[key].x+dx,y:drag.layouts[key].y+dy}]))}}));
   };
-  const handleDesignPointerUp = () => { dragRef.current=null; };
+  const handleDesignPointerUp = () => { dragRef.current=null; historyRef.current.end(); refreshHistoryAvailability(); };
   const handleDesignSelect = (event: React.MouseEvent<HTMLElement>) => {
     if(!designMode) return;
     const target=(event.target as HTMLElement).closest<HTMLElement>('[data-catalogue-edit]');
@@ -553,7 +600,7 @@ function prepareCataloguePageForExport(source: HTMLElement): HTMLElement {
       <div className="cs-controls" aria-label="Catalogue actions"><button className={designMode?'cs-btn cs-btn-primary':'cs-btn'} aria-label={designMode?'Exit design mode':'Enter design mode'} title={designMode?'Exit design mode':'Enter design mode'} onClick={()=>{setDesignMode(value=>!value);setSelectedComponents([]);}}>{designMode?'Exit':'Design'}</button><button className="cs-btn cs-btn-primary" aria-label="Save current page" title="Save current page" onClick={saveActivePage}><Save size={16}/>Save</button><button className="cs-btn cs-btn-primary" aria-label="Download current page as JPG" title="Download current page as JPG" onClick={exportCurrent}><Download size={16}/>JPG</button><button className="cs-btn" aria-label="Download full catalogue PDF" title="Download full catalogue PDF" onClick={exportFullCatalogue}><Download size={16}/>PDF</button></div>
     </div>
     <div className="cs-workspace">
-      <aside className="cs-editor">
+      <aside className="cs-editor" onFocusCapture={beginEditorControlChange} onBlurCapture={endEditorControlChange} onPointerDownCapture={beginEditorControlChange} onPointerUpCapture={endEditorControlChange} onPointerCancelCapture={endEditorControlChange}>
         <div className="cs-picker"><Search size={16}/><input aria-label="Search pages and products" placeholder="Search pages or products" value={query} onChange={event => setQuery(event.target.value)}/></div>
         <div className="cs-master-canvas-upload"><b>Master canvas · 3000 × 4000</b><label className="cs-btn cs-btn-primary"><span>{imageUploadBusy?'Uploading…':'Add / Change Master Canvas'}</span><input type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadDesignImage(file,'canvasBackgroundUrl');event.currentTarget.value='';}}/></label><small>Exact 3:4 resize; artwork is not cropped. Saved canvas applies to every page.</small></div>
         <label htmlFor="catalogue-page-picker">Catalogue page</label><select id="catalogue-page-picker" value={activePageKey} onChange={event=>{setSelectedComponents([]);setActivePageKey(event.target.value);setFullCatalogueMode(false);if(event.target.value.startsWith('product:'))setCurrentId(event.target.value.slice(8));}}>{pageKeys.filter(key=>{if(key.startsWith('product:')){const p=products.find(item=>item.id===key.slice(8));return Boolean(p&&String(p.name+' '+p.modelNumber).toLowerCase().includes(query.toLowerCase()));}if(key.startsWith('custom:'))return Boolean(designDraft.customPages.find(item=>`custom:${item.id}`===key)?.title.toLowerCase().includes(query.toLowerCase()));return !query||key.toLowerCase().includes(query.toLowerCase());}).map(key=>{const p=key.startsWith('product:')?products.find(item=>item.id===key.slice(8)):undefined;const custom=key.startsWith('custom:')?designDraft.customPages.find(item=>`custom:${item.id}`===key):undefined;const label=key==='front-cover'?'Front cover':key==='introduction'?'Introduction page':key==='back-cover'?'Back cover':p?`${p.modelNumber} · ${p.name}`:custom?.title||'Custom page';return <option key={key} value={key}>{String(pageKeys.indexOf(key)+1).padStart(2,'0')} · {label}</option>;})}</select>
@@ -654,6 +701,8 @@ function prepareCataloguePageForExport(source: HTMLElement): HTMLElement {
       </aside>
       <section ref={previewRef} className={'cs-preview'+(designMode?' cs-editing':'')} onPointerDown={handleDesignPointerDown} onPointerMove={handleDesignPointerMove} onPointerUp={handleDesignPointerUp} onPointerCancel={handleDesignPointerUp} onClick={handleDesignSelect} onBlurCapture={handleEditableTextBlur}>
         {designMode && <div className="cs-mobile-edit-tools" aria-label="Selected component controls">
+          <button type="button" className="cs-btn" aria-label="Undo last change" title="Undo last change · up to 20 steps" disabled={!historyAvailability.canUndo} onClick={undoLastChange}><Undo2 size={16}/>Undo</button>
+          <button type="button" className="cs-btn" aria-label="Redo last undone change" title="Redo last undone change · up to 20 steps" disabled={!historyAvailability.canRedo} onClick={redoLastChange}><Redo2 size={16}/>Redo</button>
           <button type="button" className={multiSelectMode?'cs-btn cs-btn-primary':'cs-btn'} aria-pressed={multiSelectMode} onClick={()=>setMultiSelectMode(value=>!value)}>{multiSelectMode?'Multi-select on':'Multi-select'}</button>
           {selectedComponent && <><span className="cs-edit-selection-label">{selectedComponents.length>1?`${selectedComponents.length} selected`:selectedComponent}</span>
             <div className="cs-edit-control-group" aria-label="Move selected items">
