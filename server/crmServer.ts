@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 247298)
-Total output lines: 18091
-
 import { accountingHistoryMonth, hasInquiryPiInMonth, hasOrderPiInMonth } from '../src/utils/accountingHistoryMonth';
 import { encodeVisitThumbnail } from './operationalThumbnail';
 import { classifyFactoryOrderTab } from '../src/utils/crmOrderStatusUtils';
@@ -4248,7 +4245,10396 @@ identifier, password } = req.body;
         r.id === id.replace('member-', '') ||
         (r.employeeId && r.employeeId.toUpperCase() === id.toUpperCase()) || 
         (cleanDigits.length === 10 && normalizeMobile(r.mobile) === cleanDigits) ||
-        ((r as any).username && (r as any…147298 tokens truncated…uthUser.userId;
+        ((r as any).username && (r as any).username.toLowerCase() === id.toLowerCase()) ||
+        (r.email && r.email.toLowerCase() === id.toLowerCase())
+      );
+      if (rep && rep.status !== 'inactive') {
+        const linkedMember = findMemberForSalesRep(db, rep);
+        return res.json({ 
+          valid: true, 
+          rep: { 
+            id: rep.id, 
+            name: linkedMember?.name || rep.name,
+            employeeId: linkedMember?.memberId || rep.employeeId,
+            mobile: linkedMember?.mobile || rep.mobile,
+            email: linkedMember?.email || rep.email,
+            city: rep.city,
+            photoUrl: linkedMember?.photoUrl || rep.photoUrl,
+            avatarUrl: linkedMember?.avatarUrl || rep.avatarUrl,
+            status: linkedMember?.status || rep.status,
+            canPlaceDirectFactoryOrder: linkedMember?.canPlaceDirectFactoryOrder ?? rep.canPlaceDirectFactoryOrder,
+            canViewAccountingData: linkedMember?.canViewAccountingData ?? rep.canViewAccountingData,
+            canPlaceCustomOrder: linkedMember?.canPlaceCustomOrder ?? rep.canPlaceCustomOrder,
+            canViewOrderHistoryTimeline: linkedMember?.canViewOrderHistoryTimeline ?? rep.canViewOrderHistoryTimeline,
+            canEditOrders: linkedMember?.canEditOrders ?? rep.canEditOrders,
+            monthlyTarget: (linkedMember as any)?.monthlyTarget ?? rep.monthlyTarget ?? 30,
+            monthlyInquiryTarget: (linkedMember as any)?.monthlyInquiryTarget ?? rep.monthlyInquiryTarget ?? 50,
+            monthlyOrderTarget: (linkedMember as any)?.monthlyOrderTarget ?? rep.monthlyOrderTarget ?? 20,
+            monthlyAmountTarget: (linkedMember as any)?.monthlyAmountTarget ?? rep.monthlyAmountTarget ?? 500000
+          } 
+        });
+      }
+
+      // Fallback check in db.members for SALES_REPRESENTATIVE
+      const member = db.members.find(m =>
+        (m.id === id || m.id === `member-${id}` || m.memberId === id || (cleanDigits.length === 10 && normalizeMobile(m.mobile) === cleanDigits)) && 
+        m.role === 'SALES_REPRESENTATIVE' && 
+        m.status !== 'inactive'
+      );
+      if (member) {
+        return res.json({ 
+          valid: true, 
+          rep: { 
+            id: member.id.replace('member-', ''), 
+            name: member.name, 
+            status: member.status 
+          } 
+        });
+      }
+
+      return res.json({ valid: false, reason: 'sales_rep_deleted_or_inactive' });
+    }
+
+    if (normalizedRole === 'PCB_JOB_WORK_PARTY') {
+      const party = ((db as any).mountingPcbParties || []).find((record: any) => record.id === id);
+      if (!party || party.active === false) return res.json({ valid: false, reason: 'party_deactivated' });
+      const mobile = normalizeMobileDigits(party.memberId || party.phone);
+      return res.json({
+        valid: true,
+        member: { id: party.id, memberId: mobile, name: party.name, role: 'PCB_JOB_WORK_PARTY', mobile, department: 'PCB Job-work Party', status: 'active' }
+      });
+    }
+
+    // Member roles
+    const cleanDigits = normalizeMobile(id);
+    const member = db.members.find(m =>
+      m.id === id || 
+      m.memberId === id || 
+      m.id === `member-${id}` || 
+      m.id === id.replace('member-', '') ||
+      (m.mobile && cleanDigits.length === 10 && normalizeMobile(m.mobile) === cleanDigits)
+    );
+    if (member) {
+      if (member.status === 'inactive') {
+        return res.json({ valid: false, reason: 'member_deactivated' });
+      }
+      const linkedRep = (member.role === 'SALES_REPRESENTATIVE' || member.role === 'SALES_HEAD')
+        ? findSalesRepForMember(db, member)
+        : undefined;
+      return res.json({
+        valid: true,
+        member: {
+          id: member.id,
+          memberId: member.memberId,
+          name: member.name,
+          role: member.role,
+          mobile: member.mobile,
+          email: member.email,
+          department: member.department,
+          photoUrl: member.photoUrl,
+          avatarUrl: member.avatarUrl,
+          status: member.status,
+          canPlaceDirectFactoryOrder: member.canPlaceDirectFactoryOrder,
+          canViewAccountingData: member.canViewAccountingData,
+          canPlaceCustomOrder: member.canPlaceCustomOrder,
+          canViewOrderHistoryTimeline: member.canViewOrderHistoryTimeline,
+          canEditOrders: member.canEditOrders,
+          monthlyTarget: (member as any).monthlyTarget,
+          monthlyInquiryTarget: (member as any).monthlyInquiryTarget,
+          monthlyOrderTarget: (member as any).monthlyOrderTarget,
+          monthlyAmountTarget: (member as any).monthlyAmountTarget
+        },
+        salesRep: linkedRep ? {
+          id: linkedRep.id,
+          name: member.name || linkedRep.name,
+          employeeId: member.memberId || linkedRep.employeeId,
+          mobile: member.mobile || linkedRep.mobile,
+          email: member.email || linkedRep.email,
+          city: linkedRep.city,
+          photoUrl: member.photoUrl || linkedRep.photoUrl,
+          avatarUrl: member.avatarUrl || linkedRep.avatarUrl,
+          status: member.status || linkedRep.status,
+          canPlaceDirectFactoryOrder: member.canPlaceDirectFactoryOrder ?? linkedRep.canPlaceDirectFactoryOrder,
+          canViewAccountingData: member.canViewAccountingData ?? linkedRep.canViewAccountingData,
+          canPlaceCustomOrder: member.canPlaceCustomOrder ?? linkedRep.canPlaceCustomOrder,
+          canViewOrderHistoryTimeline: member.canViewOrderHistoryTimeline ?? linkedRep.canViewOrderHistoryTimeline,
+          canEditOrders: member.canEditOrders ?? linkedRep.canEditOrders,
+          monthlyTarget: (member as any).monthlyTarget ?? linkedRep.monthlyTarget ?? 30,
+          monthlyInquiryTarget: (member as any).monthlyInquiryTarget ?? linkedRep.monthlyInquiryTarget ?? 50,
+          monthlyOrderTarget: (member as any).monthlyOrderTarget ?? linkedRep.monthlyOrderTarget ?? 20,
+          monthlyAmountTarget: (member as any).monthlyAmountTarget ?? linkedRep.monthlyAmountTarget ?? 500000
+        } : null
+      });
+    }
+
+    return res.json({ valid: false, reason: 'user_not_found' });
+  });
+
+  // Sales Head team overview. Restricted server-side to Sales Heads and Main Admins.
+  router.get('/sales-head/dashboard', async (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const actor = (req as any).user;
+    const actorRepId = String(actor?.userId || '').replace(/^member-/, '');
+    const actorMember = (db.members || []).find((m: any) =>
+      m.id === actor?.userId || m.id === `member-${actorRepId}` || m.memberId === actor?.identifier
+    );
+    const normalizeRole = (value: unknown) => String(value || '').trim().toUpperCase().replace(/[\s-]+/g, '_');
+    const isMainAdmin = ['MAIN_ADMIN', 'ADMIN'].includes(normalizeRole(actor?.role));
+    if (!isMainAdmin && String(actorMember?.role || '').trim().toUpperCase().replace(/[\s-]+/g, '_') !== 'SALES_HEAD') {
+      return res.status(403).json({ error: 'Sales Head access is required.' });
+    }
+
+    const customers = (db.customers || []).filter(c => canAccessSalesRecord(db, actor, c, ['assignedSalesRepId'])).map((customer: any) => publicCustomer(customer));
+    const scopedRepRecords = (db.salesReps || []).filter((rep: any) => canAccessSalesRecord(db, actor, { userId: rep.id }));
+    const scopedOrderRows = isMainAdmin ? (db.orders || []) : await loadScopedSalesOrders(db, actor);
+    const reps = scopedRepRecords.map((rep: any) => {
+      const member = findMemberForSalesRep(db, rep);
+      const repId = String(rep.id);
+      const repMobile = normalizeMobile(String(member?.mobile || rep.mobile || ''));
+      const assignedCustomers = customers.filter((customer: any) =>
+        customer.assignedSalesRepId === repId ||
+        (repMobile && normalizeMobile(String(customer.referenceId || '')) === repMobile)
+      );
+      const customerIds = new Set(assignedCustomers.map((customer: any) => customer.id));
+      const inquiries = (db.enquiries || []).filter((item: any) =>
+        item.salesRepId === repId ||
+        (repMobile && normalizeMobile(String(item.referenceId || '')) === repMobile) ||
+        customerIds.has(item.customerId)
+      );
+      const orders = scopedOrderRows.filter((item: any) =>
+        item.salesRepId === repId ||
+        (repMobile && normalizeMobile(String(item.referenceId || '')) === repMobile) ||
+        customerIds.has(item.customerId)
+      );
+      const inquiryStages = inquiries.reduce((counts: Record<string, number>, item: any) => {
+        const stage = String(item.status || 'pending');
+        counts[stage] = (counts[stage] || 0) + 1;
+        return counts;
+      }, {});
+      return {
+        id: rep.id,
+        name: member?.name || rep.name,
+        employeeId: member?.memberId || rep.employeeId,
+        photoUrl: member?.photoUrl || rep.photoUrl,
+        avatarUrl: member?.avatarUrl || rep.avatarUrl,
+        whatsappNumber: member?.whatsappNumber || rep.whatsappNumber,
+        mobile: member?.mobile || rep.mobile,
+        email: member?.email || rep.email,
+        city: rep.city,
+        status: member?.status || rep.status,
+        role: member?.role === 'SALES_HEAD' ? 'SALES_HEAD' : 'SALES_REPRESENTATIVE',
+        monthlyTarget: member?.monthlyTarget ?? rep.monthlyTarget ?? 30,
+        monthlyInquiryTarget: member?.monthlyInquiryTarget ?? rep.monthlyInquiryTarget ?? 50,
+        monthlyOrderTarget: member?.monthlyOrderTarget ?? rep.monthlyOrderTarget ?? 20,
+        monthlyAmountTarget: member?.monthlyAmountTarget ?? rep.monthlyAmountTarget ?? 500000,
+        totalCustomers: assignedCustomers.length,
+        totalInquiries: inquiries.length,
+        totalOrders: orders.length,
+        convertedInquiries: inquiries.filter((item: any) => item.status === 'converted').length,
+        completedOrders: orders.filter((item: any) => !isOrderCancelled(item) && (item.orderStatus === 'completed' || item.factoryStage === 'completed')).length,
+        runningOrders: orders.filter((item: any) => !isOrderCancelled(item) && item.orderStatus !== 'completed' && item.factoryStage !== 'completed').length,
+        inquiryStages
+      };
+    });
+
+    const scopedEnquiries = (db.enquiries || []).filter(e => canAccessSalesRecord(db, actor, e, ['salesRepId']));
+    const scopedOrders = scopedOrderRows.filter(o => canAccessSalesRecord(db, actor, o, ['salesRepId']));
+    const summary = {
+        salesRepresentatives: reps.filter((rep: any) => rep.role === 'SALES_REPRESENTATIVE').length,
+        totalCustomers: customers.length,
+        totalInquiries: scopedEnquiries.length,
+        totalOrders: scopedOrders.length,
+        activeFollowUps: scopedEnquiries.filter((item: any) => ['pending', 'contacted', 'pricing_shared', 'followup_1', 'followup_2', 'followup_3'].includes(item.status)).length
+      };
+    const ownSalesRepId = (db.salesReps || []).find((rep: any) => {
+      const member = findMemberForSalesRep(db, rep);
+      return String(rep.id) === actorRepId || Boolean(actorMember && member?.id === actorMember.id);
+    })?.id || actorRepId;
+
+    // The team landing view only needs aggregates. Details are fetched when a
+    // representative is opened, avoiding a large orders/customers payload on mobile.
+    const view = String(req.query.view || '').trim().toLowerCase();
+    if (view === 'summary') return res.json({ summary, salesReps: reps, ownSalesRepId });
+
+    const requestedRepId = String(req.query.repId || '').trim();
+    if (requestedRepId) {
+      const rep = reps.find((item: any) => String(item.id) === requestedRepId);
+      if (!rep) return res.status(404).json({ error: 'Sales representative is not available in this team.' });
+      const repMobile = normalizeMobile(String(rep.mobile || ''));
+      const customerIds = new Set(customers.filter((customer: any) =>
+        customer.assignedSalesRepId === requestedRepId ||
+        (repMobile && normalizeMobile(String(customer.referenceId || '')) === repMobile)
+      ).map((customer: any) => customer.id));
+      return res.json({
+        summary,
+        salesReps: reps,
+        ownSalesRepId,
+        customers: customers.filter((customer: any) => customerIds.has(customer.id)),
+        inquiries: scopedEnquiries.filter((item: any) =>
+          String(item.salesRepId || '') === requestedRepId ||
+          (repMobile && normalizeMobile(String(item.referenceId || '')) === repMobile) ||
+          customerIds.has(item.customerId)
+        ),
+        orders: scopedOrders.filter((item: any) =>
+          String(item.salesRepId || item.assignedSalesRepId || '') === requestedRepId ||
+          (repMobile && normalizeMobile(String(item.referenceId || '')) === repMobile) ||
+          customerIds.has(item.customerId)
+        )
+      });
+    }
+
+    return res.json({ summary, salesReps: reps, ownSalesRepId, customers, inquiries: scopedEnquiries, orders: scopedOrders });
+  });
+
+  // Sales Rep Dashboard Data: View ONLY Assigned Customers, Inquiries, Orders
+  router.get('/rep/:id/dashboard', async (req: Request, res: Response) => {
+    const authUser = (req as any).user;
+    if (!authUser) {
+      return res.status(401).json({ error: 'Authentication required. Please log in.' });
+    }
+
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const role = normalizeRole(authUser.role);
+
+    if (role === 'CUSTOMER') {
+      return res.status(403).json({ error: 'Access restricted to Sales Representatives.' });
+    }
+
+    if (role === 'SALES_HEAD' && !canAccessSalesRecord(db, authUser, { userId: id })) return res.status(403).json({ error: 'Representative is outside your team.' });
+    if (role === 'SALES_REPRESENTATIVE') {
+      const repId = String(authUser.userId || authUser.id || '').replace(/^member-/, '');
+      const cleanParamId = String(id).replace(/^member-/, '');
+      if (repId !== cleanParamId && authUser.identifier !== id) {
+        return res.status(403).json({ error: 'Unauthorized: You can only view your own dashboard.' });
+      }
+    }
+
+    const rep = db.salesReps.find(r => r.id === id || r.id === id.replace(/^member-/, ''));
+
+    if (!rep) {
+      return res.status(404).json({ error: 'Sales Representative not found.' });
+    }
+    // Filter ONLY assigned customers
+    const assignedCustomers = db.customers
+      .filter(c => c.assignedSalesRepId === id || normalizeMobile(c.referenceId) === normalizeMobile(rep.mobile))
+      .map((customer: any) => publicCustomer(customer));
+    // Filter ONLY assigned inquiries
+    const assignedInquiries = (db.enquiries || []).filter(e =>
+      e.salesRepId === id || 
+      (e.referenceId && normalizeMobile(e.referenceId) === normalizeMobile(rep.mobile)) ||
+      assignedCustomers.some(c => c.id === e.customerId)
+    );
+
+    // Read only this representative's relational order scope after cutover.
+    const scopedOrderRows = await loadScopedSalesOrders(db, {
+      ...authUser,
+      role: 'SALES_REPRESENTATIVE',
+      userId: rep.id
+    }, rep.id);
+    const assignedOrders = scopedOrderRows.filter(o =>
+      o.salesRepId === id ||
+      o.salesRepId === rep.id ||
+      (o.referenceId && normalizeMobile(o.referenceId) === normalizeMobile(rep.mobile)) ||
+      assignedCustomers.some(c => c.id === o.customerId)
+    );
+
+    const convertedInquiries = assignedInquiries.filter(e => e.status === 'converted').length;
+    const completedOrders = assignedOrders.filter(o => o.orderStatus === 'completed' || o.orderStatus === 'confirmed').length;
+    const target = rep.monthlyTarget || 30;
+    const achievementRate = target > 0 ? Math.round((completedOrders / target) * 100) : 0;
+    const conversionRate = assignedInquiries.length > 0 
+      ? Math.round((convertedInquiries / assignedInquiries.length) * 100) 
+      : 0;
+
+    return res.json({
+      rep: {
+        id: rep.id,
+        name: rep.name,
+        employeeId: rep.employeeId,
+        mobile: rep.mobile,
+        whatsappNumber: rep.whatsappNumber,
+        email: rep.email,
+        city: rep.city,
+        monthlyTarget: target
+      },
+      stats: {
+        totalCustomers: assignedCustomers.length,
+        totalInquiries: assignedInquiries.length,
+        convertedInquiries,
+        conversionRate,
+        totalOrders: assignedOrders.length,
+        completedOrders,
+        monthlyTarget: target,
+        achievementRate
+      },
+      customers: assignedCustomers,
+      inquiries: assignedInquiries,
+      orders: assignedOrders
+    });
+  });
+
+  // ==========================================
+  // 7. INQUIRY & WHATSAPP ROUTING SYSTEM
+  // ==========================================
+
+  // Helper to safely extract integer quantity from any number or string (e.g. "80 pieces", "80 pcs", 80)
+  const parseCleanQty = (raw: any, fallback = 10): number => {
+    if (typeof raw === 'number' && !isNaN(raw) && raw > 0) return Math.round(raw);
+    if (!raw) return fallback;
+    const str = String(raw).trim();
+    const match = str.match(/\d+/);
+    if (match) {
+      const val = parseInt(match[0], 10);
+      return isNaN(val) || val <= 0 ? fallback : val;
+    }
+    return fallback;
+  };
+
+  // Helper to extract structured item rows from message or fallback
+  const parseInquiryItemsFromMessage = (
+    rawMsg?: string,
+    fallbackModel?: string,
+    fallbackProductName?: string,
+    fallbackVariant?: string,
+    fallbackQty?: number | string
+  ): any[] => {
+    const items: any[] = [];
+    if (!rawMsg) {
+      if (fallbackModel && fallbackModel !== 'GENERAL') {
+        const isCustom = fallbackModel === 'Finish' || fallbackModel === 'SKD' || fallbackModel === 'Housing' || fallbackModel.toUpperCase().startsWith('CUSTOM-');
+        const unitMatch = fallbackVariant?.match(/\b(\d+)\s*(Mtrs|Mtr|Meter|Meters|Kgs|Kg|Ft|Gms|Sets|Set|Kits|Kit|Boxes|Box|Rolls|Roll|Pcs|Pieces)\b/i);
+        const textToCheck = [fallbackVariant, fallbackProductName, fallbackModel].filter(Boolean).join(' ');
+        const resolvedSupply = /\b(?:Housing)\b/i.test(textToCheck) ? 'Housing' : (/\b(?:SKD)\b/i.test(textToCheck) ? 'SKD' : (fallbackModel === 'Housing' ? 'Housing' : (fallbackModel === 'SKD' ? 'SKD' : 'Finish')));
+        return [{
+          id: `item-${Date.now()}-1`,
+          isCustom,
+          supplyType: resolvedSupply,
+          itemType: resolvedSupply,
+          modelNumber: fallbackModel,
+          productName: fallbackProductName || fallbackModel,
+          variant: fallbackVariant || 'Standard',
+          quantity: parseCleanQty(fallbackQty, 10),
+          unit: unitMatch?.[2] || 'Pcs',
+          status: 'active'
+        }];
+      }
+      return [];
+    }
+
+    // Parse each line looking for numbered order lines (e.g. "1. Finish 17mm...", "2. SKD 205...", "1. Model 101...")
+    const lines = rawMsg.split(/\r?\n/);
+    lines.forEach((rawLine, idx) => {
+      const line = rawLine.trim();
+      if (!line || line.startsWith('*') || line.startsWith('http') || line.startsWith('📝') || line.startsWith('📍') || line.startsWith('🏬') || line.startsWith('🏢') || line.startsWith('📊') || line.startsWith('📋') || line.startsWith('---')) return;
+
+      let rest = line;
+      const numMatch = line.match(/^(\d+)\.\s*(.+)$/);
+      if (numMatch) {
+        rest = numMatch[2].trim();
+      }
+      if (!rest || rest.startsWith('*') || rest.startsWith('http') || rest.startsWith('📝') || rest.startsWith('📍') || rest.startsWith('🏬') || rest.startsWith('🏢')) return;
+
+      let qty = 10;
+      let unit = 'Pcs';
+      let content = rest;
+
+      const endMatch = rest.match(/(?:[·•|,-]\s*)?(\d+)\s*(Mtrs|Mtr|Meter|Meters|Kgs|Kg|Ft|Gms|Sets|Set|Kits|Kit|Boxes|Box|Rolls|Roll|Pcs|Pieces|Units|Unit|\u0AAA\u0AC0\u0AB8)?\s*$/i);
+      if (endMatch) {
+        qty = parseInt(endMatch[1], 10) || 10;
+        if (endMatch[2]) {
+          unit = endMatch[2].trim();
+          if (unit === '\u0AAA\u0AC0\u0AB8') unit = 'Pcs';
+        }
+        content = rest.substring(0, endMatch.index).trim();
+      }
+
+      content = content.replace(/[\s·•|,-]+$/, '').trim();
+
+      let itemType = 'Finish';
+      if (/^(?:Complete\s+SKD|SKD)\b/i.test(content)) {
+        itemType = 'SKD';
+        content = content.replace(/^(?:Complete\s+SKD|SKD)\s*[·•|:-]?\s*/i, '').trim();
+      } else if (/^Finish\b/i.test(content)) {
+        itemType = 'Finish';
+        content = content.replace(/^Finish\s*[·•|:-]?\s*/i, '').trim();
+      } else if (/^Housing\b/i.test(content)) {
+        itemType = 'Housing';
+        content = content.replace(/^Housing\s*[·•|:-]?\s*/i, '').trim();
+      } else if (/\b(?:Housing)\b/i.test(content)) {
+        itemType = 'Housing';
+      } else if (/\b(?:SKD)\b/i.test(content)) {
+        itemType = 'SKD';
+      }
+
+      // Check for standard model number (e.g. "103 · 18W · Round..." or "Model 101 | ...")
+      const modelMatch = content.match(/^(?:Model\s+)?([A-Za-z0-9_-]{1,8})\s*(?:[·•|]\s*(.*))?$/);
+      const hasSpecsAfterModel = Boolean(modelMatch && modelMatch[2] && (
+        /\b(\d+W|Round|Square|White|Black|6K|4K|3K|3IN1|Philips|LPF|HPF|Driver)\b/i.test(modelMatch[2])
+      ));
+
+      // Also check space-separated universal model format: e.g. "213 12W BK BK" or "103 18W BK"
+      const spaceModelMatch = !hasSpecsAfterModel ? content.match(/^([A-Za-z0-9_-]{1,8})\s+(\d+W.*)$/) : null;
+
+      if (modelMatch && hasSpecsAfterModel) {
+        const cleanModel = modelMatch[1].replace(/^Model\s+/i, '').trim();
+        const specDetails = modelMatch[2].trim();
+        items.push({
+          id: `item-${Date.now()}-${idx + 1}`,
+          isCustom: false,
+          supplyType: itemType,
+          itemType,
+          modelNumber: cleanModel,
+          productName: `Model ${cleanModel}`,
+          variant: `${itemType} · ${specDetails}`,
+          quantity: qty,
+          unit,
+          status: 'active'
+        });
+      } else if (spaceModelMatch) {
+        const cleanModel = spaceModelMatch[1].replace(/^Model\s+/i, '').trim();
+        const specDetails = spaceModelMatch[2].trim();
+        items.push({
+          id: `item-${Date.now()}-${idx + 1}`,
+          isCustom: false,
+          supplyType: itemType,
+          itemType,
+          modelNumber: cleanModel,
+          productName: `Model ${cleanModel}`,
+          variant: `${itemType} ${cleanModel} ${specDetails}`,
+          description: specDetails,
+          quantity: qty,
+          unit,
+          status: 'active'
+        });
+      } else {
+        items.push({
+          id: `item-${Date.now()}-${idx + 1}`,
+          isCustom: true,
+          supplyType: itemType,
+          itemType,
+          modelNumber: itemType,
+          productName: content,
+          variant: content,
+          description: content,
+          quantity: qty,
+          unit,
+          status: 'active'
+        });
+      }
+    });
+
+    if (items.length > 0) return items;
+
+    if (fallbackModel && fallbackModel !== 'GENERAL') {
+      const isCustom = fallbackModel === 'Finish' || fallbackModel === 'SKD' || fallbackModel === 'Housing' || fallbackModel.toUpperCase().startsWith('CUSTOM-');
+      const unitMatch = fallbackVariant?.match(/\b(\d+)\s*(Mtrs|Mtr|Meter|Meters|Kgs|Kg|Ft|Gms|Sets|Set|Kits|Kit|Boxes|Box|Rolls|Roll|Pcs|Pieces)\b/i);
+      const resolvedSupply = fallbackModel === 'Housing' ? 'Housing' : (fallbackModel === 'SKD' ? 'SKD' : 'Finish');
+      return [{
+        id: `item-${Date.now()}-1`,
+        isCustom,
+        supplyType: isCustom ? resolvedSupply : undefined,
+        itemType: isCustom ? resolvedSupply : undefined,
+        modelNumber: fallbackModel,
+        productName: fallbackProductName || fallbackModel,
+        variant: fallbackVariant || 'Standard',
+        quantity: parseCleanQty(fallbackQty, 10),
+        unit: unitMatch?.[2] || 'Pcs',
+        status: 'active'
+      }];
+    }
+
+    return [];
+  };
+
+  // Helper to strip WhatsApp boilerplate text
+  const sanitizeInquiryMessage = (msg?: string): string => {
+    if (!msg) return '';
+    return msg
+      .replace(/Please share commercial B2B quotation and availability\.?/gi, '')
+      .replace(/Thank you!?/gi, '')
+      .trim();
+  };
+
+  // Customer or System Submits Product Inquiry / WhatsApp Inquiry
+  router.post('/crm/enquiries', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const {
+      customerId,
+      productId,
+      productModel,
+      productName,
+      selectedVariant,
+      quantity,
+      message,
+      shareInstructions,
+      orderInstructions,
+      items,
+      inquiryItems,
+      inquiryPiRequired,
+      inquiryPiInstructions,
+      source = 'whatsapp_button'
+    } = req.body;
+
+    let customer = customerId ? db.customers.find(c => c.id === customerId) : null;
+    let assignedRep: SalesRepresentative | undefined;
+
+    if (customer) {
+      if (customer.status === 'inactive') {
+        return res.status(403).json({ error: 'Your customer account is currently inactive. Please contact administration.' });
+      }
+      assignedRep = db.salesReps.find(r =>
+        r.id === customer!.assignedSalesRepId ||
+        normalizeMobile(r.mobile) === normalizeMobile(customer!.referenceId)
+      );
+
+      if (assignedRep && assignedRep.status === 'inactive') {
+        return res.status(403).json({ 
+          error: `Ordering is temporarily paused because your assigned sales representative (${assignedRep.name}) is currently inactive. Please contact administration to reactivate ordering privileges.`,
+          repInactive: true,
+          repName: assignedRep.name
+        });
+      }
+    }
+
+    // Fallback to first active rep if no assigned rep found
+    if (!assignedRep) {
+      assignedRep = db.salesReps.find(r => r.status === 'active');
+      if (!assignedRep) return res.status(409).json({ error: 'No active sales representative exists in the database.' });
+    }
+
+    const now = new Date();
+    const { dateStr, timeStr } = getIndianDateTime(now);
+
+    const resolvedInstructions = (orderInstructions || shareInstructions || '').trim();
+    const hasInstructionsInMsg = message && (message.includes('*Order Instructions:*') || message.includes('📝 Instructions:'));
+    const instructionNote = resolvedInstructions && !hasInstructionsInMsg ? `\n📝 Instructions: ${resolvedInstructions}` : '';
+    const cleanMsg = sanitizeInquiryMessage(message);
+
+    // Resolve structured item rows
+    const resolvedItems = Array.isArray(items) && items.length > 0 
+      ? items.map((it: any, idx: number) => ({
+          ...it,
+          id: it.id || `item-${Date.now()}-${idx + 1}`,
+          quantity: parseCleanQty(it.quantity, 10),
+          status: it.status || 'active'
+        }))
+      : (Array.isArray(inquiryItems) && inquiryItems.length > 0 
+          ? inquiryItems.map((it: any, idx: number) => ({
+              ...it,
+              id: it.id || `item-${Date.now()}-${idx + 1}`,
+              quantity: parseCleanQty(it.quantity, 10),
+              status: it.status || 'active'
+            }))
+          : parseInquiryItemsFromMessage(cleanMsg, productModel, productName, selectedVariant, quantity));
+
+    const totalQuantity = resolvedItems.length > 0 
+      ? resolvedItems.filter((i: any) => i.status !== 'rejected').reduce((sum: number, it: any) => sum + parseCleanQty(it.quantity, 0), 0)
+      : parseCleanQty(quantity, 10);
+
+    const newEnquiry: EnquiryRecord = {
+      id: generateEnterpriseInquiryId(db, now),
+      date: dateStr,
+      time: timeStr,
+      createdAt: now.toISOString(),
+      source,
+      productId,
+      productModel: productModel || 'GENERAL',
+      modelNumber: productModel || 'GENERAL',
+      productName: productName || 'Catalogue Inquiry',
+      selectedVariant,
+      quantity: totalQuantity,
+      message: `${cleanMsg}${instructionNote}`,
+      orderInstructions: resolvedInstructions || undefined,
+      shareInstructions: resolvedInstructions || undefined,
+      inquiryItems: resolvedItems,
+      status: 'pending',
+
+      // Inquiry-Stage Estimate PI Support
+      inquiryPiRequired: Boolean(inquiryPiRequired),
+      inquiryPiInstructions: inquiryPiInstructions ? String(inquiryPiInstructions).trim() : undefined,
+      inquiryPiStatus: inquiryPiRequired ? 'PENDING' : undefined,
+
+      // Enquiry Creator Identity
+      createdByName: req.body.createdByName || req.body.creatorName || (req.body.salesRepName ? req.body.salesRepName : (customer?.fullName || req.body.customerName || 'Sales Desk')),
+      createdByRole: req.body.createdByRole || req.body.creatorRole || 'SALES_REPRESENTATIVE',
+      createdById: req.body.createdById || req.body.creatorId,
+      visitorName: customer?.fullName || req.body.customerName || req.body.visitorName || 'B2B Client',
+
+      // Automated Customer & Rep Linking
+      customerId: customer?.id,
+      customerName: customer?.fullName || req.body.customerName || req.body.visitorName || 'B2B Client',
+      customerShopName: customer?.shopName || req.body.customerShopName || req.body.shopName || req.body.companyName || 'Direct B2B Buyer',
+      customerMobile: customer?.mobile || req.body.customerMobile || '',
+      customerPhone: customer?.mobile || req.body.customerPhone || '',
+      customerEmail: customer?.email || req.body.customerEmail || '',
+      city: customer?.city || req.body.city || '',
+
+      // Assigned Sales Rep Routing
+      salesRepId: assignedRep.id,
+      salesRepName: assignedRep.name,
+      salesRepMobile: assignedRep.mobile,
+      salesRepWhatsApp: assignedRep.whatsappNumber,
+      referenceId: assignedRep.mobile
+    };
+    appendWorkflowInstruction(newEnquiry, resolvedInstructions, 'INQUIRY', 'Inquiry / delivery instructions', newEnquiry.createdByName || assignedRep.name, newEnquiry.createdByRole || 'SALES_REPRESENTATIVE', 'ENQUIRY', newEnquiry.id);
+    appendWorkflowInstruction(newEnquiry, newEnquiry.inquiryPiInstructions, 'INQUIRY_PI', 'Inquiry PI', newEnquiry.createdByName || assignedRep.name, newEnquiry.createdByRole || 'SALES_REPRESENTATIVE', 'ENQUIRY', newEnquiry.id);
+
+    if (!db.enquiries) db.enquiries = [];
+    appendInquiryTimelineEvent(newEnquiry, 'INQUIRY_CREATED', 'Inquiry created', 'Inquiry was submitted and routed for follow-up.', newEnquiry.createdByName || 'System', newEnquiry.createdByRole || 'SYSTEM', { source: newEnquiry.source });
+    db.enquiries.unshift(newEnquiry);
+    addUserNotification(db, assignedRep.id, 'SALES_REPRESENTATIVE', 'New customer inquiry', `New inquiry for ${newEnquiry.productModel || newEnquiry.productName || 'a lighting product'} from ${newEnquiry.customerShopName || newEnquiry.customerName}.`, { type: 'order', enquiryId: newEnquiry.id, customerShopName: newEnquiry.customerShopName, customerName: newEnquiry.customerName });
+
+    // If product specified, increment view / enquiry counter
+    if (productId) {
+      const prod = db.products.find(p => p.id === productId);
+      if (prod) prod.enquiriesCount = (prod.enquiriesCount || 0) + 1;
+    }
+
+    if (newEnquiry.inquiryPiRequired) {
+      if (!db.notifications) db.notifications = [];
+      for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && m.role === 'ACCOUNTING')) addUserNotification(db, member.id, member.role, 'New estimate PI request', `Inquiry #${newEnquiry.id} from ${newEnquiry.customerShopName || newEnquiry.customerName} requires an estimate PI.`, { type: 'pi', enquiryId: newEnquiry.id });
+      db.notifications.unshift({
+        id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        recipientRole: 'ACCOUNTING',
+        title: 'New Estimate PI Request',
+        message: `Inquiry from ${newEnquiry.customerShopName} (${newEnquiry.customerName}) requires an Estimate Proforma Invoice.`,
+        type: 'pi',
+        createdAt: now.toISOString(),
+        read: false
+      });
+    }
+
+    logAudit(db, customer ? customer.username : 'Visitor', customer ? 'customer' : 'system', 'INQUIRY_SUBMITTED', `Inquiry on ${newEnquiry.modelNumber} routed to Rep ${assignedRep.name} (${assignedRep.mobile})`, getClientIp(req));
+    saveDatabase(db);
+
+    // Build the dynamic WhatsApp message for assigned Sales Representative
+    const waTextLines = [
+      `🌟 *INQUIRY - HOC LIGHTING & LACTO ENTERPRISE*`,
+      `----------------------------------------`,
+      `🏬 *Customer Shop Name:* ${newEnquiry.customerShopName}`,
+      `👤 *Contact Person:* ${newEnquiry.customerName}`,
+      `📱 *Customer Mobile:* ${newEnquiry.customerMobile}`,
+      customer?.city ? `📍 *Location / City:* ${customer.city}, ${customer.state}` : null,
+      `🔖 *Reference ID (Sales Rep):* ${assignedRep.mobile} (${assignedRep.name})`,
+      `📅 *Inquiry Date:* ${dateStr}`,
+      `⏰ *Inquiry Time:* ${timeStr}`,
+      `----------------------------------------`,
+      newEnquiry.productModel ? `📦 *Product Model:* ${newEnquiry.productModel}` : null,
+      newEnquiry.productName ? `💡 *Product Name:* ${newEnquiry.productName}` : null,
+      selectedVariant ? `⚙️ *Specifications / Variant:* ${selectedVariant}` : null,
+      quantity ? `🔢 *Required Quantity:* ${quantity}` : null,
+      message ? `💬 *Customer Notes:* ${message}` : null,
+      `----------------------------------------`,
+      `Please share commercial B2B quotation and availability.`,
+      `Thank you!`
+    ].filter(Boolean).join('\n');
+
+    const whatsappUrl = `https://wa.me/${assignedRep.whatsappNumber}?text=${encodeURIComponent(waTextLines)}`;
+
+    return res.status(201).json({
+      success: true,
+      enquiry: newEnquiry,
+      assignedRep: {
+        id: assignedRep.id,
+        name: assignedRep.name,
+        mobile: assignedRep.mobile,
+        whatsappNumber: assignedRep.whatsappNumber
+      },
+      whatsappUrl,
+      message: `Inquiry successfully created and routed to ${assignedRep.name} (${assignedRep.mobile}).`
+    });
+  });
+
+  // Get Inquiries (Filtered by Role: Admin gets all, Rep gets assigned, Customer gets own)
+  router.get('/crm/enquiries', (req: Request, res: Response) => {
+    const user = (req as any).user;
+    if (!user) {
+      return res.status(401).json({ error: 'Authentication required to access enquiries.' });
+    }
+
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { salesRepId, customerId } = req.query;
+
+    let filtered = [...(db.enquiries || [])];
+    const role = normalizeRole(user.role);
+
+    // Restrict customer strictly to their own data
+    if (role === 'CUSTOMER') {
+      const allowedId = user.userId;
+      filtered = filtered.filter(e => e.customerId === allowedId);
+    }
+
+    // Restrict sales rep strictly to their assigned inquiries
+    if (role === 'SALES_REPRESENTATIVE') {
+      const repId = user.userId;
+      const rep = db.salesReps.find(r => r.id === repId || (user.identifier && (r.employeeId === user.identifier || r.mobile === user.identifier)));
+      const repMobile = rep ? normalizeMobile(rep.mobile) : '';
+      const cleanRepId = rep?.id || repId;
+      filtered = filtered.filter(e =>
+        e.salesRepId === cleanRepId || 
+        (repMobile && e.referenceId && normalizeMobile(e.referenceId) === repMobile) ||
+        (db.customers || []).some((c: any) => c.id === e.customerId && (c.assignedSalesRepId === cleanRepId || (repMobile && normalizeMobile(c.referenceId) === repMobile)))
+      );
+    }
+
+    if (salesRepId) {
+      const rep = db.salesReps.find(r => r.id === salesRepId);
+      const repMobile = rep ? normalizeMobile(rep.mobile) : '';
+      filtered = filtered.filter(e =>
+        e.salesRepId === salesRepId || 
+        (repMobile && e.referenceId && normalizeMobile(e.referenceId) === repMobile)
+      );
+    }
+
+    if (customerId) {
+      filtered = filtered.filter(e => e.customerId === customerId);
+    }
+
+    const statusFilter = String(req.query.status || 'ALL').trim().toLowerCase();
+    if (statusFilter !== 'all') filtered = filtered.filter((entry: any) => String(entry.status || '').toLowerCase() === statusFilter);
+    const monthFilter = String(req.query.month || 'ALL').trim();
+    if (monthFilter && monthFilter.toUpperCase() !== 'ALL') {
+      filtered = filtered.filter((entry: any) => {
+        const timestamp = entry.createdAt || entry.createdDate || entry.date;
+        if (!timestamp) return false;
+        const date = new Date(timestamp);
+        return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 7) === monthFilter;
+      });
+    }
+    const query = String(req.query.q || '').trim().toLowerCase();
+    if (query) {
+      filtered = filtered.filter((entry: any) => {
+        const haystack = [
+          entry.id, entry.customerName, entry.customerShopName, entry.shopName, entry.companyName,
+          entry.customerPhone, entry.customerMobile, entry.customerEmail, entry.referenceId,
+          entry.salesRepName, entry.status, entry.message, entry.productName, entry.modelNumber,
+          ...(entry.items || []).flatMap((item: any) => [item.modelNumber, item.description, item.productName])
+        ].join(' ').toLowerCase();
+        const digits = query.replace(/\D/g, '');
+        const phone = String(entry.customerPhone || entry.customerMobile || '').replace(/\D/g, '');
+        return haystack.includes(query) || (digits && phone.includes(digits));
+      });
+    }
+    if (req.query.limit !== undefined || req.query.cursor !== undefined) {
+      const statusCounts = (filtered as any[]).reduce((counts: Record<string, number>, entry: any) => {
+        const status = String(entry.status || 'pending').trim().toLowerCase() || 'pending';
+        counts[status] = (counts[status] || 0) + 1;
+        return counts;
+      }, {});
+      const pageSize = Math.max(1, Math.min(50, Number(req.query.limit) || 50));
+      const rawCursor = Number(req.query.cursor || 0);
+      const offset = Number.isFinite(rawCursor) && rawCursor > 0 ? Math.floor(rawCursor) : 0;
+      const page = filtered.slice(offset, offset + pageSize);
+      const hasMore = offset + pageSize < filtered.length;
+      return res.json({ records: page, totalMatches: filtered.length, statusCounts, hasMore, nextCursor: hasMore ? String(offset + pageSize) : null });
+    }
+    return res.json(filtered);
+  });
+
+  // Update Inquiry Status (Pending -> Contacted -> Pricing Shared -> Follow-up 1/2/3 -> Converted / Rejected)
+    // ==========================================
+  // INQUIRY REMINDER / ALARM SYSTEM (Pricing & Follow-ups)
+  // ==========================================
+  router.put('/crm/enquiries/:id/reminder', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { reminderDate, reminderDescription } = req.body;
+    const item = (db.enquiries || []).find(e => e.id === id);
+    if (!item) {
+      return res.status(404).json({ error: 'Inquiry record not found.' });
+    }
+    item.reminderDate = reminderDate ? String(reminderDate).trim() : undefined;
+    item.reminderDescription = reminderDescription ? String(reminderDescription).trim() : undefined;
+    item.reminderCreatedAt = new Date().toISOString();
+    item.reminderStatus = 'pending';
+    saveDatabase(db);
+    return res.json({ success: true, enquiry: item });
+  });
+
+  router.post('/crm/enquiries/:id/complete-reminder', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const item = (db.enquiries || []).find(e => e.id === id);
+    if (!item) {
+      return res.status(404).json({ error: 'Inquiry record not found.' });
+    }
+    item.reminderStatus = 'completed';
+    saveDatabase(db);
+    return res.json({ success: true, enquiry: item });
+  });
+
+  // Legacy destructive endpoint is intentionally disabled: orders are permanent,
+  // and inquiries may only be removed through duplicate-record review.
+  router.post('/crm/clear-all-orders-enquiries', requireRoles('MAIN_ADMIN'), (_req: Request, res: Response) => {
+    return res.status(409).json({ error: 'Bulk deletion is disabled. Cancel individual orders and remove only verified duplicate inquiries.' });
+  });
+
+  router.put('/crm/enquiries/:id/status', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { status, rejectionReason, rejectionNotes } = req.body;
+
+    const item = (db.enquiries || []).find(e => e.id === id);
+    if (!item) {
+      return res.status(404).json({ error: 'Inquiry record not found.' });
+    }
+
+    const validStatuses = [
+      'pending', 
+      'contacted', 
+      'pricing_shared', 
+      'followup_1', 
+      'followup_2', 
+      'followup_3', 
+      'converted', 
+      'rejected'
+    ];
+
+    if (!validStatuses.includes(status)) {
+      return res.status(400).json({ error: `Invalid status. Must be one of: ${validStatuses.join(', ')}` });
+    }
+
+    // Lockdown: Do not allow moving converted inquiries back
+    if (item.status === 'converted' && status !== 'converted') {
+      return res.status(400).json({ error: 'This inquiry has already been converted to an order and cannot be moved back to previous stages.' });
+    }
+
+    // Lockdown for Inquiry PI: If inquiry requires PI, maximum allowed stage is 'contacted' until PI is accepted by Sales Rep!
+    const isPiVerified = item.inquiryPiStatus === 'VERIFIED' || item.inquiryPiStatus === 'ACCEPTED';
+    if (item.inquiryPiRequired && !isPiVerified) {
+      // Rejection is terminal and must remain available even when a pending
+      // estimate PI prevents *progressing* to pricing/follow-up/won.
+      if (status !== 'pending' && status !== 'contacted' && status !== 'rejected') {
+        return res.status(400).json({
+          error: 'This inquiry is awaiting Proforma Invoice (PI) verification by the Sales Representative. Only "contacted" stage is unlocked until PI is accepted.'
+        });
+      }
+    }
+
+    const previousStatus = item.status;
+    item.status = status as any;
+    if (previousStatus !== status) appendInquiryTimelineEvent(item, 'INQUIRY_STAGE_CHANGED', 'Inquiry stage updated', `Inquiry moved from ${previousStatus || 'unset'} to ${status}.`, (req as any).user?.name || 'Sales Representative', (req as any).user?.role || 'SALES_REPRESENTATIVE', { previousStatus, status });
+    // Auto-complete previous follow-up round reminder when advancing stage
+    if (item.reminderStatus === 'pending') {
+      item.reminderStatus = 'completed';
+    }
+    if (status === 'rejected') {
+      item.rejectionReason = rejectionReason || 'Price/Budget Issue';
+      item.rejectionNotes = rejectionNotes || '';
+    } else {
+      item.rejectionReason = undefined;
+      item.rejectionNotes = undefined;
+    }
+
+    if (status === 'followup_1') item.followupCount = 1;
+    else if (status === 'followup_2') item.followupCount = 2;
+    else if (status === 'followup_3') item.followupCount = 3;
+
+    if (status.startsWith('followup_')) {
+      item.lastFollowupDate = getIndianDateTime().dateStr;
+    }
+
+    logAudit(db, 'User', 'sales_rep', 'ADMIN_ACTION', `Updated inquiry ${id} status to ${status}${status === 'rejected' ? ` (Reason: ${item.rejectionReason})` : ''}`, getClientIp(req));
+    saveDatabase(db);
+
+    return res.json({ success: true, enquiry: item });
+  });
+
+  // Sales Representative Inquiry PI Decision: Accept or Reject
+  router.post('/crm/enquiries/:id/pi-decision', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { decision, reason, repName = 'Sales Representative' } = req.body;
+
+    const enquiry = (db.enquiries || []).find(e => e.id === id);
+    if (!enquiry) {
+      return res.status(404).json({ error: 'Inquiry record not found.' });
+    }
+
+    if (decision === 'ACCEPT' || decision === 'VERIFY') {
+      enquiry.inquiryPiStatus = 'VERIFIED';
+      const verifiedAt = new Date().toISOString();
+      const piHistory = getInquiryPiHistory(enquiry);
+      if (piHistory.length) { const latest = piHistory[piHistory.length - 1]; latest.status = 'VERIFIED'; latest.verifiedAt = verifiedAt; latest.verifiedBy = repName; enquiry.inquiryPiHistory = piHistory; }
+      appendInquiryTimelineEvent(enquiry, 'INQUIRY_PI_VERIFIED', 'Inquiry Estimate PI verified', `Inquiry Estimate PI accepted by ${repName}.`, repName, 'SALES_REPRESENTATIVE');
+      enquiry.inquiryPiVerifiedAt = new Date().toISOString();
+      enquiry.inquiryPiVerifiedBy = repName;
+      enquiry.inquiryPiRejectionReason = undefined;
+
+      // Notify Accounting that PI was verified/accepted
+      if (!db.notifications) db.notifications = [];
+      db.notifications.unshift({
+        id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        recipientRole: 'ACCOUNTING',
+        title: `Inquiry PI Accepted: #${enquiry.id}`,
+        message: `Sales Rep ${repName} accepted the Inquiry PI for ${enquiry.customerShopName || enquiry.customerName}. Ahead stages unlocked.`,
+        type: 'pi',
+        enquiryId: enquiry.id,
+        read: false,
+        createdAt: new Date().toISOString()
+      });
+
+      logAudit(db, repName, 'sales_rep', 'PI_VERIFIED', `Sales Rep accepted Inquiry PI #${id}. Ahead stages unlocked.`, getClientIp(req));
+      saveDatabase(db);
+
+      return res.json({ success: true, enquiry, message: 'Inquiry PI accepted! Ahead stages unlocked.' });
+    } else if (decision === 'REJECT') {
+      const cleanReason = String(reason || '').trim() || 'Terms or pricing modification required';
+      enquiry.inquiryPiStatus = 'REJECTED';
+      const piHistory = getInquiryPiHistory(enquiry);
+      if (piHistory.length) { const latest = piHistory[piHistory.length - 1]; latest.status = 'REJECTED'; latest.rejectedAt = enquiry.inquiryPiRejectedAt; latest.rejectedBy = repName; latest.rejectionReason = cleanReason; enquiry.inquiryPiHistory = piHistory; }
+      appendInquiryTimelineEvent(enquiry, 'INQUIRY_PI_REJECTED', 'Inquiry Estimate PI returned for revision', cleanReason, repName, 'SALES_REPRESENTATIVE');
+      enquiry.inquiryPiRejectionReason = cleanReason;
+      enquiry.inquiryPiRejectedAt = new Date().toISOString();
+      enquiry.inquiryPiRejectedBy = repName;
+
+      // Notify Accounting that PI was rejected and needs revision
+      if (!db.notifications) db.notifications = [];
+      db.notifications.unshift({
+        id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        recipientRole: 'ACCOUNTING',
+        title: `Inquiry PI Rejected: #${enquiry.id}`,
+        message: `Sales Rep ${repName} rejected Inquiry PI for ${enquiry.customerShopName || enquiry.customerName}. Reason: "${cleanReason}". Returned to Inquiry PI Pending.`,
+        type: 'pi',
+        enquiryId: enquiry.id,
+        read: false,
+        createdAt: new Date().toISOString()
+      });
+
+      logAudit(db, repName, 'sales_rep', 'STAGE_UPDATE', `Sales Rep rejected Inquiry PI #${id}: ${cleanReason}. Returned to Accounting.`, getClientIp(req));
+      appendWorkflowInstruction(enquiry, reason, 'INQUIRY_PI_DECISION', 'Inquiry PI decision', repName || 'Sales Representative', 'SALES_REPRESENTATIVE', 'ENQUIRY', enquiry.id);
+    saveDatabase(db);
+
+      return res.json({ success: true, enquiry, message: 'Inquiry PI rejected and sent back to Accounting.' });
+    }
+
+    return res.status(400).json({ error: 'Invalid decision. Must be ACCEPT or REJECT.' });
+  });
+
+  // Convert Inquiry to Factory Order with Spec Modifications, PI Decision & Instructions
+  router.post('/crm/enquiries/:id/convert-to-order', async (req: Request, res: Response) => {
+    const { id } = req.params;
+    const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+    const actor: any = (req as any).user || {};
+    const actorRole = normalizeRole(actor.role);
+    if (!id || id.length > 255) return res.status(400).json({ error: 'A valid inquiry ID is required.' });
+    if (!['MAIN_ADMIN', 'SALES_HEAD', 'SALES_REPRESENTATIVE'].includes(actorRole)) {
+      return res.status(403).json({ error: 'You are not allowed to convert this inquiry.' });
+    }
+
+    // These reads are used only for preflight authorization; gate evaluation happens before initialization or mutation.
+    const preflightDb = readOnlyDatabase();
+    const preflightEnquiry = (preflightDb.enquiries || []).find((entry: any) => String(entry?.id || '') === String(id));
+    if (preflightEnquiry && actorRole !== 'MAIN_ADMIN' &&
+        !canAccessSalesRecord(preflightDb, { ...actor, role: actorRole }, preflightEnquiry, ['salesRepId', 'assignedSalesRepId'])) {
+      return res.status(403).json({ error: 'You are not allowed to convert this inquiry.' });
+    }
+
+    const conversionGateState = evaluateConversionGateState();
+    if (conversionGateState === 'fail_closed_503') {
+      return res.status(503).json({
+        error: 'Atomic inquiry conversion is unavailable unless HOC_SQL_CUTOVER_CRM and HOC_SQL_CUTOVER_ORDERS are both enabled together.'
+      });
+    }
+
+    const { items, makePi, piInstructions, factoryInstructions, shareInstructions, notes,
+      readyStockQty = 0, toManufactureQty, convertedBy, convertedRole = 'sales_rep',
+      deliveryTimeline, emergencyProduction } = body;
+
+    const performConversion = async (db: ExtendedDatabase): Promise<any> => {
+      const existingAuditIds = new Set((db.auditLogs || []).map((entry: any) => String(entry?.id || '')));
+      const existingNotificationIds = new Set((db.notifications || []).map((entry: any) => String(entry?.id || '')));
+      const enquiry = (db.enquiries || []).find(e => e.id === id);
+      if (!enquiry) {
+        return { status: 404, body: { error: 'Inquiry record not found.' }, changed: false };
+      }
+  
+      // Lockdown: Prevent duplicate conversion (idempotent handling)
+      if (enquiry.status === 'converted' && enquiry.wonOrderId) {
+        const existingOrder = (db.orders || []).find(o => o.id === enquiry.wonOrderId);
+        if (existingOrder) {
+          return { status: 200, body: { success: true, order: existingOrder, message: `Inquiry already converted to Order #${enquiry.wonOrderId}.` }, changed: false };
+        }
+        return { status: 400, body: { error: `This inquiry has already been converted to Order #${enquiry.wonOrderId}. Duplicate orders cannot be created.` }, changed: false };
+      }
+  
+      const now = new Date();
+      const { dateStr, timeStr } = getIndianDateTime(now);
+      const orderId = await generateEnterpriseOrderId(db, now);
+  
+      let orderItems = Array.isArray(items) && items.length > 0 ? items : (enquiry.inquiryItems || []);
+      // Preserve ALL items including rejected items with isRejected: true flag and full supplyType retention
+      orderItems = orderItems.map((it: any, idx: number) => {
+        const origInqItem = Array.isArray(enquiry.inquiryItems) ? enquiry.inquiryItems[idx] : null;
+        let supplyType = (it as any)?.supplyType || (it as any)?.supply_type || (it as any)?.supplyPrefix || 
+          ((it as any)?.supplyMode === 'skd' ? 'SKD' : (it as any)?.supplyMode === 'housing' ? 'Housing' : undefined) ||
+          (it as any)?.itemType || 
+          (origInqItem as any)?.supplyType || (origInqItem as any)?.supply_type || (origInqItem as any)?.supplyPrefix ||
+          ((origInqItem as any)?.supplyMode === 'skd' ? 'SKD' : (origInqItem as any)?.supplyMode === 'housing' ? 'Housing' : undefined) ||
+          (origInqItem as any)?.itemType;
+        if (!supplyType) {
+          const textToCheck = [it.variant, it.description, it.productName, it.modelNumber, origInqItem?.variant, origInqItem?.description, enquiry.selectedVariant, enquiry.message].filter(Boolean).join(' ');
+          if (/\b(?:Housing)\b/i.test(textToCheck)) {
+            supplyType = 'Housing';
+          } else if (/\b(?:SKD)\b/i.test(textToCheck)) {
+            supplyType = 'SKD';
+          } else {
+            supplyType = 'Finish';
+          }
+        }
+        const quotedPrice = it.quotedPrice !== undefined && String(it.quotedPrice).trim() !== ''
+          ? String(it.quotedPrice).trim()
+          : (origInqItem?.quotedPrice !== undefined && String(origInqItem.quotedPrice).trim() !== '' ? String(origInqItem.quotedPrice).trim() : undefined);
+  
+        return {
+          ...it,
+          supplyType: supplyType,
+          itemType: supplyType,
+          unit: it.unit || origInqItem?.unit || 'PCS',
+          quotedPrice: quotedPrice,
+          isRejected: Boolean(it.isRejected || it.status === 'rejected'),
+          status: (it.isRejected || it.status === 'rejected') ? 'rejected' : 'active'
+        };
+      });
+  
+      if (orderItems.length === 0) {
+        orderItems = [{
+          productName: enquiry.productName || enquiry.productModel || 'Standard Factory Order Item',
+          modelNumber: enquiry.modelNumber || 'HOC-STD-01',
+          variant: enquiry.selectedVariant || 'Standard',
+          quantity: typeof enquiry.quantity === 'number' ? enquiry.quantity : (parseInt(String(enquiry.quantity), 10) || 100),
+          quotedPrice: (enquiry as any).quotedPrice ? String((enquiry as any).quotedPrice).trim() : undefined,
+          isRejected: false,
+          status: 'active'
+        }];
+      }
+  
+      // Active items only for manufacture calculations
+      const activeItems = orderItems.filter((it: any) => !it.isRejected && it.status !== 'rejected');
+      const totalQty = activeItems.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 0), 0);
+      const readyQty = Math.min(totalQty, Math.max(0, Number(readyStockQty) || 0));
+      const prodQty = typeof toManufactureQty === 'number' ? Math.max(0, toManufactureQty) : Math.max(0, totalQty - readyQty);
+  
+      const assignedRep = (enquiry.salesRepId ? db.salesReps.find(r => r.id === enquiry.salesRepId) : null) || db.salesReps.find(r => r.status === 'active');
+      if (!assignedRep) return { status: 409, body: { error: 'No active sales representative exists in the database.' }, changed: false };
+  
+      const isPiRequired = Boolean(makePi ?? req.body.piRequired);
+      const timelineVal = deliveryTimeline !== undefined ? Number(deliveryTimeline) : 4;
+      const isEmergency = Boolean(emergencyProduction);
+      const orderDueDate = new Date(now.getTime() + timelineVal * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  
+      const newOrder: OrderRecord = {
+        id: orderId,
+        masterOrderId: orderId,
+        inquiryId: id,
+        customerId: enquiry.customerId || `cust-${Date.now()}`,
+        customerName: enquiry.customerName || enquiry.customerShopName || 'Direct Customer',
+        customerShopName: enquiry.customerShopName || enquiry.companyName || enquiry.customerName || 'Direct Enterprise Client',
+        customerMobile: enquiry.customerMobile || enquiry.customerPhone || enquiry.visitorPhone || '',
+        customerCity: enquiry.city || '',
+        salesRepId: assignedRep.id,
+        salesRepName: assignedRep.name,
+        salesRepMobile: assignedRep.mobile,
+        referenceId: assignedRep.mobile,
+        items: orderItems,
+        totalQuantity: `${totalQty} Units`,
+        totalOrderedQty: totalQty,
+        totalDeliverableQty: totalQty,
+        acceptedQuantity: totalQty,
+        readyStockQty: readyQty,
+        toManufactureQty: prodQty,
+        orderStatus: 'pending',
+        date: dateStr,
+        time: timeStr,
+        createdAt: now.toISOString(),
+        piRequired: isPiRequired,
+        piStatus: isPiRequired ? 'PI_PENDING' : 'PI_NOT_REQUIRED',
+        piInstructions: isPiRequired ? (piInstructions ? String(piInstructions).trim() : '') : undefined,
+        factoryInstructions: (() => {
+          const cleanFact = factoryInstructions ? String(factoryInstructions).trim() : undefined;
+          const cleanShare = shareInstructions ? String(shareInstructions).trim() : undefined;
+          const cleanNote = notes ? String(notes).trim() : undefined;
+          const isLineList = (str?: string) => str ? /^#1\s*(\[|\w+|-|\(|\d)/i.test(str.trim()) || (str.includes('#1 ') && str.includes('#2 ') && !str.includes('📝 Instructions:')) : false;
+  
+          if (cleanFact && !isLineList(cleanFact)) return cleanFact;
+          if (cleanShare && !isLineList(cleanShare)) return cleanShare;
+          if (cleanNote && !isLineList(cleanNote)) return cleanNote;
+          if (enquiry.shareInstructions && !isLineList(enquiry.shareInstructions)) return String(enquiry.shareInstructions).trim();
+          if (enquiry.orderInstructions && !isLineList(enquiry.orderInstructions)) return String(enquiry.orderInstructions).trim();
+  
+          if (enquiry.message) {
+            const match = enquiry.message.match(/(?:\*Order Instructions:\*|📝 Instructions:)\s*([^\n|]+)/i);
+            if (match && match[1] && match[1].trim() && !isLineList(match[1])) {
+              return match[1].trim();
+            }
+          }
+          return undefined;
+        })(),
+        shareInstructions: (() => {
+          const cleanFact = factoryInstructions ? String(factoryInstructions).trim() : undefined;
+          const cleanShare = shareInstructions ? String(shareInstructions).trim() : undefined;
+          const cleanNote = notes ? String(notes).trim() : undefined;
+          const isLineList = (str?: string) => str ? /^#1\s*(\[|\w+|-|\(|\d)/i.test(str.trim()) || (str.includes('#1 ') && str.includes('#2 ') && !str.includes('📝 Instructions:')) : false;
+  
+          if (cleanShare && !isLineList(cleanShare)) return cleanShare;
+          if (cleanFact && !isLineList(cleanFact)) return cleanFact;
+          if (cleanNote && !isLineList(cleanNote)) return cleanNote;
+          if (enquiry.shareInstructions && !isLineList(enquiry.shareInstructions)) return String(enquiry.shareInstructions).trim();
+          if (enquiry.orderInstructions && !isLineList(enquiry.orderInstructions)) return String(enquiry.orderInstructions).trim();
+  
+          if (enquiry.message) {
+            const match = enquiry.message.match(/(?:\*Order Instructions:\*|📝 Instructions:)\s*([^\n|]+)/i);
+            if (match && match[1] && match[1].trim() && !isLineList(match[1])) {
+              return match[1].trim();
+            }
+          }
+          return undefined;
+        })(),
+        notes: (() => {
+          const cleanFact = factoryInstructions ? String(factoryInstructions).trim() : undefined;
+          const cleanShare = shareInstructions ? String(shareInstructions).trim() : undefined;
+          const cleanNote = notes ? String(notes).trim() : undefined;
+          const isLineList = (str?: string) => str ? /^#1\s*(\[|\w+|-|\(|\d)/i.test(str.trim()) || (str.includes('#1 ') && str.includes('#2 ') && !str.includes('📝 Instructions:')) : false;
+  
+          if (cleanNote && !isLineList(cleanNote)) return cleanNote;
+          if (cleanFact && !isLineList(cleanFact)) return cleanFact;
+          if (cleanShare && !isLineList(cleanShare)) return cleanShare;
+          if (enquiry.shareInstructions && !isLineList(enquiry.shareInstructions)) return String(enquiry.shareInstructions).trim();
+          if (enquiry.orderInstructions && !isLineList(enquiry.orderInstructions)) return String(enquiry.orderInstructions).trim();
+  
+          if (enquiry.message) {
+            const match = enquiry.message.match(/(?:\*Order Instructions:\*|📝 Instructions:)\s*([^\n|]+)/i);
+            if (match && match[1] && match[1].trim() && !isLineList(match[1])) {
+              return match[1].trim();
+            }
+          }
+          return undefined;
+        })(),
+        factoryStage: isPiRequired ? 'new_order' : 'order_confirmed',
+        billingStatus: 'NOT_TRIGGERED',
+        approvalPendingStatus: 'NONE',
+        deliveryTimeline: timelineVal,
+        emergencyProduction: isEmergency,
+        dueDate: orderDueDate,
+        inquiryPiFileUrl: enquiry.inquiryPiFileUrl,
+        inquiryPiFileName: enquiry.inquiryPiFileName,
+        orderAuditTrail: [],
+        stockJvRecords: [],
+        holdHistory: []
+      };
+  
+      // Prepend initial Inquiry audit record if present or create one
+      appendOrderAudit(
+        newOrder,
+        'INQUIRY_SUBMITTED',
+        'Original Inquiry Linked',
+        `Inquiry ${id} received from ${enquiry.customerName || enquiry.customerShopName} (${enquiry.customerMobile || 'N/A'}). Note: ${enquiry.message || 'No additional message'}`,
+        enquiry.customerName || 'Customer',
+        'CUSTOMER'
+      );
+  
+      appendOrderAudit(
+        newOrder,
+        'ORDER_PLACED',
+        'Inquiry Converted to Factory Order',
+        `Inquiry ${id} converted to Factory Order ${orderId} by ${convertedBy || assignedRep.name}. PI Decision: ${isPiRequired ? 'PI Required (Pending)' : 'Direct to Factory Floor'}. [Ready: ${readyQty}, Fresh: ${prodQty}, Total: ${totalQty}]`,
+        convertedBy || assignedRep.name,
+        convertedRole === 'admin' ? 'MAIN_ADMIN' : 'SALES_REPRESENTATIVE',
+        { inquiryId: id, isPiRequired, piInstructions, factoryInstructions, readyQty, prodQty, totalQty }
+      );
+  
+      if (!db.orders) db.orders = [];
+      newOrder.instructionHistory = (enquiry.instructionHistory || []).map(entry => ({ ...entry, sourceId: enquiry.id, sourceType: 'ENQUIRY' as const }));
+      appendWorkflowInstruction(newOrder, piInstructions || enquiry.inquiryPiInstructions, 'ORDER_PI', 'Order PI instructions', convertedBy || assignedRep.name, convertedRole === 'admin' ? 'MAIN_ADMIN' : 'SALES_REPRESENTATIVE');
+      appendWorkflowInstruction(newOrder, newOrder.factoryInstructions, 'FACTORY_ROUTING', 'Factory / delivery instructions', convertedBy || assignedRep.name, convertedRole === 'admin' ? 'MAIN_ADMIN' : 'SALES_REPRESENTATIVE');
+      // Snapshot the original inquiry context onto the order for its History view.
+      newOrder.sourceInquiryItems = Array.isArray(enquiry.inquiryItems) ? JSON.parse(JSON.stringify(enquiry.inquiryItems)) : [];
+      newOrder.sourceInquiryPiHistory = getInquiryPiHistory(enquiry);
+      newOrder.sourceInquiryTimeline = Array.isArray(enquiry.timelineEvents) ? JSON.parse(JSON.stringify(enquiry.timelineEvents)) : [];
+      db.orders.unshift(newOrder);
+  
+      // Update enquiry record and save linked order ID
+      enquiry.status = 'converted';
+      enquiry.wonOrderId = orderId;
+      enquiry.convertedAt = now.toISOString();
+      enquiry.convertedBy = convertedBy || assignedRep.name;
+      enquiry.convertedOrderItems = orderItems;
+      appendInquiryTimelineEvent(enquiry, 'INQUIRY_CONVERTED_TO_ORDER', 'Inquiry converted to order', `Inquiry #${id} converted to Order #${orderId}.`, enquiry.convertedBy, convertedRole, { orderId });
+      newOrder.sourceInquiryTimeline = JSON.parse(JSON.stringify(enquiry.timelineEvents || []));
+  
+      logAudit(
+        db,
+        convertedBy || assignedRep.name,
+        convertedRole === 'admin' ? 'super_admin' : 'sales_rep',
+        'ORDER_PLACED',
+        `Inquiry ${id} successfully converted to order ${orderId} (${newOrder.customerShopName})`,
+        getClientIp(req)
+      );
+  
+      // Notifications
+      if (!db.notifications) db.notifications = [];
+      if (isPiRequired) {
+        db.notifications.unshift({
+          id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          recipientRole: 'ACCOUNTING',
+          title: `Proforma Invoice Required: ${orderId}`,
+          message: `Commercial PI requested for ${newOrder.customerShopName} (${totalQty} units). Instructions: ${piInstructions || 'Standard Rates'}`,
+          type: 'pi',
+          masterOrderId: orderId,
+          read: false,
+          createdAt: now.toISOString()
+        });
+      } else {
+        db.notifications.unshift({
+          id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          recipientRole: 'FACTORY_MANAGER',
+          title: `New Production Order: ${orderId}`,
+          message: `Direct factory order for ${newOrder.customerShopName}. Fresh production needed: ${prodQty} pcs (Ready stock: ${readyQty} pcs).`,
+          type: 'factory',
+          masterOrderId: orderId,
+          read: false,
+          createdAt: now.toISOString()
+        });
+      }
+  
+      recordOrderEntryContext(db, newOrder, 'INQUIRY_CONVERSION', true);
+      return {
+        status: 200,
+        body: { success: true, order: newOrder, enquiry },
+        changed: true,
+        order: newOrder,
+        enquiry,
+        auditLogs: (db.auditLogs || []).filter((entry: any) => !existingAuditIds.has(String(entry?.id || ''))),
+        notifications: (db.notifications || []).filter((entry: any) => !existingNotificationIds.has(String(entry?.id || '')))
+      };
+    };
+
+    if (conversionGateState === 'legacy') {
+      const db = ensureCrmDataInitialized(preflightDb);
+      let result: any;
+      try {
+        result = await performConversion(db);
+      } catch (error) {
+        console.error('[Order ID Allocation] Inquiry conversion stopped:', error);
+        return res.status(503).json({ error: 'ORDER_ID_ALLOCATION_UNAVAILABLE', message: 'Order creation is temporarily unavailable. Please retry shortly.' });
+      }
+      if (result.changed) saveDatabase(db);
+      return res.status(result.status).json(result.body);
+    }
+
+    const requestBody = { ...body };
+    delete (requestBody as any).idempotencyKey;
+    const actorId = String(actor.userId || actor.id || actor.memberId || actor.identifier || actor.mobile || 'unknown').trim();
+    const requestHash = crypto.createHash('sha256')
+      .update(JSON.stringify({ actorId, id, body: requestBody }))
+      .digest('hex');
+    const providedKey = String(req.get('Idempotency-Key') || body.idempotencyKey || '').trim();
+    if (providedKey.length > 255) return res.status(400).json({ error: 'Idempotency-Key must be 255 characters or fewer.' });
+    const requestKey = providedKey || `crm-${crypto.createHash('sha256').update(`${actorId}:${id}:${requestHash}`).digest('hex')}`;
+
+    const fail = (status: number, response: any): never => {
+      const error: any = new Error(String(response?.error || 'Inquiry conversion failed.'));
+      error.httpStatus = status;
+      error.httpBody = response;
+      throw error;
+    };
+
+    let transactionResult: any;
+    try {
+      transactionResult = await withCrmTransaction(async (connection) => {
+        const claim = await claimOrderWriteIdempotency(requestKey, 'crm_conversion', requestHash, { connection });
+        if (!claim) fail(503, { error: 'SQL conversion idempotency storage is not ready.' });
+        if (claim.kind === 'key_conflict') fail(409, { error: 'Idempotency-Key was already used for a different conversion request.' });
+        if (claim.kind === 'in_flight') fail(409, { error: 'This conversion attempt is already in progress. Retry with the same Idempotency-Key.' });
+        if (claim.kind === 'replay') return { response: claim.response, replay: true, changed: false };
+
+        const [enquiryRows]: any = await connection.execute(
+          'SELECT id, status, data_json FROM enquiries WHERE id = ? FOR UPDATE',
+          [String(id)]
+        );
+        const storedEnquiry = Array.isArray(enquiryRows) ? enquiryRows[0] : null;
+        if (!storedEnquiry) fail(404, { error: 'Inquiry record not found.' });
+
+        let authoritativeEnquiry: any;
+        try { authoritativeEnquiry = JSON.parse(String(storedEnquiry.data_json || '{}')); }
+        catch { fail(503, { error: 'Stored inquiry data could not be read safely.' }); }
+        authoritativeEnquiry = {
+          ...authoritativeEnquiry,
+          id: String(storedEnquiry.id),
+          status: String(storedEnquiry.status || authoritativeEnquiry.status || 'new')
+        };
+        const currentVersion = Math.max(1, Number(authoritativeEnquiry.version) || 1);
+        if (body.version !== undefined && body.version !== null && String(body.version).trim() !== '') {
+          const requestedVersion = Number(body.version);
+          if (!Number.isFinite(requestedVersion)) fail(400, { error: 'Inquiry version must be a valid number.' });
+          if (requestedVersion !== currentVersion) {
+            if (actorRole !== 'MAIN_ADMIN' &&
+                !canAccessSalesRecord(preflightDb, { ...actor, role: actorRole }, authoritativeEnquiry, ['salesRepId', 'assignedSalesRepId'])) {
+              fail(403, { error: 'You are not allowed to access this inquiry.' });
+            }
+            fail(409, { error: 'Inquiry was updated by another user. Refresh and retry.', currentRecord: authoritativeEnquiry });
+          }
+        }
+        if (actorRole !== 'MAIN_ADMIN' &&
+            !canAccessSalesRecord(preflightDb, { ...actor, role: actorRole }, authoritativeEnquiry, ['salesRepId', 'assignedSalesRepId'])) {
+          fail(403, { error: 'You are not allowed to convert this inquiry.' });
+        }
+
+        const [entryRows]: any = await connection.execute(
+          'SELECT entry_type, entry_position, data_json FROM enquiry_entries WHERE enquiry_id = ? ORDER BY entry_type, entry_position FOR UPDATE',
+          [String(id)]
+        );
+        const inquiryItems: any[] = [];
+        const convertedItems: any[] = [];
+        for (const entry of Array.isArray(entryRows) ? entryRows : []) {
+          let value: any;
+          try { value = JSON.parse(String(entry.data_json || 'null')); } catch { continue; }
+          if (String(entry.entry_type).toUpperCase() === 'INQUIRY') inquiryItems[Number(entry.entry_position) || 0] = value;
+          if (String(entry.entry_type).toUpperCase() === 'CONVERTED_ORDER') convertedItems[Number(entry.entry_position) || 0] = value;
+        }
+        if (inquiryItems.length) authoritativeEnquiry.inquiryItems = inquiryItems;
+        if (convertedItems.length) authoritativeEnquiry.convertedOrderItems = convertedItems;
+
+        const workingDb = ensureCrmDataInitialized(JSON.parse(JSON.stringify(preflightDb)) as ExtendedDatabase);
+        workingDb.enquiries = (workingDb.enquiries || []).filter((entry: any) => String(entry?.id || '') !== String(id));
+        workingDb.enquiries.unshift(authoritativeEnquiry);
+
+        if (authoritativeEnquiry.status === 'converted' && authoritativeEnquiry.wonOrderId) {
+          const [orderRows]: any = await connection.execute(
+            'SELECT data_json FROM orders WHERE id = ? LIMIT 1 FOR UPDATE',
+            [String(authoritativeEnquiry.wonOrderId)]
+          );
+          const storedOrder = Array.isArray(orderRows) ? orderRows[0] : null;
+          if (storedOrder) {
+            let existingOrder: any;
+            try { existingOrder = JSON.parse(String(storedOrder.data_json || '{}')); }
+            catch { existingOrder = {}; }
+            existingOrder.id = String(authoritativeEnquiry.wonOrderId);
+            const [itemRows]: any = await connection.execute(
+              'SELECT data_json FROM order_items WHERE order_id = ? ORDER BY id',
+              [String(authoritativeEnquiry.wonOrderId)]
+            );
+            existingOrder.items = (Array.isArray(itemRows) ? itemRows : []).map((item: any) => {
+              try { return JSON.parse(String(item.data_json || '{}')); } catch { return {}; }
+            });
+            workingDb.orders = (workingDb.orders || []).filter((order: any) => String(order?.id || '') !== existingOrder.id);
+            workingDb.orders.unshift(existingOrder);
+          }
+        }
+
+        const result = await performConversion(workingDb);
+        if (result.status !== 200) fail(result.status, result.body);
+        if (!result.changed) {
+          await completeOrderWriteIdempotency(requestKey, 'crm_conversion', requestHash, 200, result.body, { connection });
+          return { response: result.body, replay: false, changed: false };
+        }
+
+        result.enquiry.version = currentVersion + 1;
+        const [existingOrderRows]: any = await connection.execute(
+          'SELECT id FROM orders WHERE id = ? FOR UPDATE',
+          [String(result.order.id)]
+        );
+        if (Array.isArray(existingOrderRows) && existingOrderRows.length) {
+          fail(409, { error: 'Generated order ID already exists. Refresh and retry the conversion.' });
+        }
+        const relationalSnapshot = {
+          orders: [result.order],
+          enquiries: [result.enquiry],
+          auditLogs: result.auditLogs,
+          notifications: result.notifications
+        };
+        await persistOrdersWithinTransaction(relationalSnapshot, connection);
+        await completeOrderWriteIdempotency(requestKey, 'crm_conversion', requestHash, 200, result.body, { connection });
+        return { response: result.body, replay: false, changed: true, relationalSnapshot, result };
+      });
+    } catch (error: any) {
+      const status = Number(error?.httpStatus) || 503;
+      const response = error?.httpBody || { error: 'Atomic inquiry conversion failed; no conversion changes were committed.' };
+      return res.status(status).json(response);
+    }
+
+    if (transactionResult.changed) {
+      try {
+        markRelationalSnapshotCommitted(transactionResult.relationalSnapshot);
+        onSqlCommit?.(preflightDb, ['orders', 'enquiries', 'notifications'], {
+          order: transactionResult.result.order,
+          enquiry: transactionResult.result.enquiry,
+          auditLogs: transactionResult.result.auditLogs,
+          notifications: transactionResult.result.notifications
+        });
+      } catch (error) {
+        console.error('[CRM SQL Cutover] Post-commit cache or revision update failed:', error);
+      }
+    }
+    return res.status(200).json(transactionResult.response);
+  });
+
+  let directOrderRecoveryInProgress = false;
+  // Recover only the six explicitly verified direct orders whose notifications exist but whose
+  // order and item rows are absent from the SQL source of truth. Existing IDs are preserved.
+  router.post('/admin/recover-missing-direct-factory-orders', requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
+    if (directOrderRecoveryInProgress) {
+      return res.status(409).json({ success: false, error: 'DIRECT_ORDER_RECOVERY_IN_PROGRESS', retryable: true });
+    }
+    if (!isOrdersSqlCutoverEnabled()) {
+      return res.status(503).json({ success: false, error: 'ORDERS_SQL_CUTOVER_REQUIRED' });
+    }
+    directOrderRecoveryInProgress = true;
+    const db = ensureCrmDataInitialized(getDatabase());
+    const planned: OrderRecord[] = [];
+    const skipped: Array<{ id: string; reason: string }> = [];
+
+    try {
+      for (const template of DIRECT_ORDER_RECOVERY_TEMPLATES) {
+        const relational = await loadOrderByIdFromRelational(template.id);
+        if (!relational?.available) throw new Error(`SQL lookup was unavailable for ${template.id}; no recovery records were changed.`);
+        if (relational.order) {
+          skipped.push({ id: template.id, reason: 'already-present-in-sql' });
+          continue;
+        }
+        const memoryMatch = (db.orders || []).find((row: any) =>
+          String(row?.id || row?.masterOrderId || '') === template.id
+        );
+        if (memoryMatch) {
+          skipped.push({ id: template.id, reason: 'already-present-in-snapshot' });
+          continue;
+        }
+        planned.push(buildDirectOrderRecoveryDraft(template.id, {
+          notifications: db.notifications || [],
+          salesReps: db.salesReps || [],
+          customers: db.customers || []
+        }));
+      }
+    } catch (error: any) {
+      directOrderRecoveryInProgress = false;
+      return res.status(409).json({
+        success: false,
+        error: 'DIRECT_ORDER_RECOVERY_PREFLIGHT_FAILED',
+        message: String(error?.message || 'Required notification or order metadata is unavailable.')
+      });
+    }
+
+    if (!planned.length) {
+      directOrderRecoveryInProgress = false;
+      return res.json({ success: true, created: [], skipped });
+    }
+    const recoveryOrderIds = new Set(planned.map(order => String(order.id)));
+    const recoveryDb = { ...db, orders: [...planned, ...(db.orders || [])] };
+    for (const order of planned) {
+      appendOrderAudit(
+        order,
+        'DIRECT_ORDER_RECOVERED',
+        'Missing direct factory order restored',
+        order.recoveryIncomplete
+          ? 'Restored from verified notification metadata as an incomplete placeholder; item details are required before stage processing.'
+          : 'Restored from verified notification metadata and owner-provided item details.',
+        'MAIN_ADMIN',
+        'MAIN_ADMIN',
+        { recovery: true, recoveryIncomplete: Boolean(order.recoveryIncomplete) }
+      );
+    }
+    try {
+      await withCrmTransaction(async connection => {
+        await persistOrdersWithinTransaction(recoveryDb, connection, recoveryOrderIds);
+      });
+      db.orders = recoveryDb.orders;
+      markRelationalSnapshotCommitted(recoveryDb, recoveryOrderIds);
+      try {
+        onSqlCommit?.(db, ['orders'], {
+          order: planned[0],
+          enquiry: null,
+          auditLogs: [],
+          notifications: []
+        });
+      } catch (error) {
+        console.error('[Direct Order Recovery] Post-commit revision notification failed:', error);
+      }
+    } catch (error: any) {
+      console.error('[Direct Order Recovery] Targeted SQL transaction failed:', error);
+      directOrderRecoveryInProgress = false;
+      return res.status(503).json({ success: false, error: 'PERSISTENCE_FAILED', retryable: true });
+    }
+    directOrderRecoveryInProgress = false;
+    return res.status(201).json({
+      success: true,
+      created: planned.map(order => ({ id: order.id, recoveryIncomplete: Boolean(order.recoveryIncomplete) })),
+      skipped
+    });
+  });
+
+  // Direct Factory Order (Create Order Directly Without Prior Inquiry by Authorized Sales Rep or Admin)
+  router.post('/crm/direct-factory-order', requireRoles('MAIN_ADMIN', 'ADMIN', 'SALES_REPRESENTATIVE', 'SALES_HEAD'), async (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const authSession = (req as any).user as any;
+    const authRole = String(authSession?.role || '').toUpperCase();
+    if (!hasDirectFactoryOrderPermission(db, authSession)) {
+      return res.status(403).json({ success: false, error: 'Unauthorized: Direct factory order placement permission is disabled for your account.' });
+    }
+
+    const clientSubmissionId = String(req.body?.clientSubmissionId || '').trim();
+    const submissionOwnerId = String(
+      authSession?.userId || authSession?.id || authSession?.identifier || authSession?.memberId ||
+      authSession?.mobile || `anonymous:${getClientIp(req)}`
+    ).trim().toLowerCase();
+    const submissionKeyHash = clientSubmissionId
+      ? crypto.createHash('sha256').update(JSON.stringify([submissionOwnerId, clientSubmissionId])).digest('hex')
+      : '';
+    if (submissionKeyHash) {
+      const existingOrder = (db.orders || []).find((order: any) =>
+        order.submissionKeyHash === submissionKeyHash
+      );
+      if (existingOrder) {
+        // The idempotency key is attached to an order that has already been
+        // committed. Replaying the request must return that row without starting
+        // a broad snapshot write that can conflict with newer orders.
+        return res.json({ success: true, order: existingOrder, idempotentReplay: true });
+      }
+    }
+
+    const {
+      customerId,
+      customerName,
+      customerShopName,
+      customerMobile,
+      customerCity,
+      customerAddress,
+      salesRepId,
+      salesRepName,
+      salesRepMobile,
+      items,
+      makePi,
+      piRequired,
+      piInstructions,
+      factoryInstructions,
+      shareInstructions,
+      notes,
+      readyStockQty = 0,
+      toManufactureQty,
+      deliveryTimeline,
+      emergencyProduction,
+      createdBy,
+      createdRole = 'sales_rep'
+    } = req.body;
+
+    const now = new Date();
+    const { dateStr, timeStr } = getIndianDateTime(now);
+    let orderId: string;
+    try {
+      orderId = await generateEnterpriseOrderId(db, now);
+    } catch (error) {
+      console.error('[Order ID Allocation] Direct factory order stopped:', error);
+      return res.status(503).json({ success: false, error: 'ORDER_ID_ALLOCATION_UNAVAILABLE', message: 'Order creation is temporarily unavailable. Please retry shortly.' });
+    }
+
+    let orderItems = Array.isArray(items) && items.length > 0 ? items : [];
+    orderItems = orderItems.map((it: any, itemIndex: number) => ({
+      id: String(it.id || `${orderId}_line_${itemIndex + 1}`),
+      productName: String(it.productName || it.description || 'Custom LED Fitting').trim(),
+      modelNumber: String(it.modelNumber || 'HOC-CUSTOM').trim(),
+      variant: String(it.variant || it.itemType || 'Finished').trim(),
+      description: it.description ? String(it.description).trim() : undefined,
+      itemType: String(it.itemType || it.supplyType || 'Finish').trim(),
+      supplyType: String(it.supplyType || it.itemType || 'Finish').trim(),
+      isCustom: Boolean(it.isCustom || String(it.modelNumber || '').toUpperCase() === 'HOC-DIRECT'),
+      quantity: Math.max(1, Number(it.quantity) || 1),
+      unit: String(it.unit || 'Pcs').trim(),
+      quotedPrice: it.quotedPrice !== undefined && String(it.quotedPrice).trim() !== '' ? String(it.quotedPrice).trim() : undefined,
+      isRejected: Boolean(it.isRejected || it.status === 'rejected'),
+      status: (it.isRejected || it.status === 'rejected') ? 'rejected' : 'active'
+    }));
+
+    if (orderItems.length === 0) {
+      return res.status(400).json({ error: 'At least one item is required to place a direct factory order.' });
+    }
+
+    const activeItems = orderItems.filter((it: any) => !it.isRejected && it.status !== 'rejected');
+    if (activeItems.length === 0) {
+      return res.status(400).json({ error: 'At least one active item is required.' });
+    }
+
+    const totalQty = activeItems.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 0), 0);
+    const readyQty = Math.min(totalQty, Math.max(0, Number(readyStockQty) || 0));
+    const prodQty = typeof toManufactureQty === 'number' ? Math.max(0, toManufactureQty) : Math.max(0, totalQty - readyQty);
+
+    const isPiRequired = Boolean(makePi ?? piRequired);
+    const timelineVal = deliveryTimeline !== undefined ? Number(deliveryTimeline) : 4;
+    const isEmergency = Boolean(emergencyProduction);
+    const orderDueDate = new Date(now.getTime() + timelineVal * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+    // Resolve Sales Rep
+    const rep = (salesRepId ? db.salesReps.find(r => r.id === salesRepId || r.mobile === salesRepMobile) : null) || db.salesReps.find(r => r.status === 'active');
+    if (!rep) return res.status(409).json({ error: 'No active sales representative exists in the database.' });
+
+    const finalShopName = String(customerShopName || customerName || 'Direct Factory Order Client').trim();
+    const finalCustName = String(customerName || customerShopName || 'Direct Client').trim();
+    const finalMobile = String(customerMobile || '').trim();
+    const finalCity = String(customerCity || 'Surat').trim();
+
+    const newOrder: OrderRecord = {
+      id: orderId,
+      masterOrderId: orderId,
+      version: 1,
+      customerId: customerId || `cust-${Date.now()}`,
+      customerName: finalCustName,
+      customerShopName: finalShopName,
+      customerMobile: finalMobile,
+      customerCity: finalCity,
+      customerAddress: customerAddress ? String(customerAddress).trim() : undefined,
+      salesRepId: rep.id,
+      salesRepName: salesRepName || rep.name,
+      salesRepMobile: salesRepMobile || rep.mobile,
+      referenceId: rep.mobile,
+      items: orderItems,
+      totalQuantity: `${totalQty} Units`,
+      totalOrderedQty: totalQty,
+      totalDeliverableQty: totalQty,
+      acceptedQuantity: totalQty,
+      readyStockQty: readyQty,
+      toManufactureQty: prodQty,
+      orderStatus: 'pending',
+      date: dateStr,
+      time: timeStr,
+      createdAt: now.toISOString(),
+      piRequired: isPiRequired,
+      piStatus: isPiRequired ? 'PI_PENDING' : 'PI_NOT_REQUIRED',
+      piInstructions: isPiRequired ? (piInstructions ? String(piInstructions).trim() : '') : undefined,
+      factoryInstructions: factoryInstructions ? String(factoryInstructions).trim() : undefined,
+      shareInstructions: shareInstructions ? String(shareInstructions).trim() : undefined,
+      notes: notes || factoryInstructions || shareInstructions,
+      factoryStage: isPiRequired ? 'new_order' : 'order_confirmed',
+      billingStatus: 'NOT_TRIGGERED',
+      approvalPendingStatus: 'NONE',
+      deliveryTimeline: timelineVal,
+      emergencyProduction: isEmergency,
+      dueDate: orderDueDate,
+      orderAuditTrail: [],
+      stockJvRecords: [],
+      holdHistory: []
+    };
+
+    appendWorkflowInstruction(newOrder, newOrder.piInstructions, 'ORDER_PI', 'Order PI instructions', createdBy || rep.name, createdRole === 'admin' ? 'MAIN_ADMIN' : 'SALES_REPRESENTATIVE');
+    appendWorkflowInstruction(newOrder, factoryInstructions || shareInstructions || notes, 'FACTORY_ROUTING', 'Factory / delivery instructions', createdBy || rep.name, createdRole === 'admin' ? 'MAIN_ADMIN' : 'SALES_REPRESENTATIVE');
+    appendOrderAudit(
+      newOrder,
+      'ORDER_PLACED',
+      'Direct Factory Order Placed',
+      `Direct Factory Order ${orderId} placed by ${createdBy || rep.name}. Client: ${finalShopName} (${finalCity}). PI Decision: ${isPiRequired ? 'PI Required (Pending)' : 'Direct to Factory Floor'}. [Ready: ${readyQty}, Fresh: ${prodQty}, Total: ${totalQty}]`,
+      createdBy || rep.name,
+      createdRole === 'admin' ? 'MAIN_ADMIN' : 'SALES_REPRESENTATIVE',
+      { isPiRequired, piInstructions, factoryInstructions, readyQty, prodQty, totalQty, client: finalShopName }
+    );
+
+    if (submissionKeyHash) {
+      Object.assign(newOrder as any, { submissionKeyHash });
+    }
+    if (!db.orders) db.orders = [];
+    db.orders.unshift(newOrder);
+
+    logAudit(
+      db,
+      createdBy || rep.name,
+      createdRole === 'admin' ? 'super_admin' : 'sales_rep',
+      'ORDER_PLACED',
+      `Direct Factory Order ${orderId} placed for ${newOrder.customerShopName} (${totalQty} units)`,
+      getClientIp(req)
+    );
+
+    // Notifications
+    if (!db.notifications) db.notifications = [];
+    if (isPiRequired) {
+      db.notifications.unshift({
+        id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        recipientRole: 'ACCOUNTING',
+        title: `Proforma Invoice Required: ${orderId}`,
+        message: `Commercial PI requested for Direct Factory Order ${newOrder.customerShopName} (${totalQty} units). Instructions: ${piInstructions || 'Standard Rates'}`,
+        type: 'pi',
+        masterOrderId: orderId,
+        read: false,
+        createdAt: now.toISOString()
+      });
+    } else {
+      db.notifications.unshift({
+        id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        recipientRole: 'FACTORY_MANAGER',
+        title: `New Direct Factory Order: ${orderId}`,
+        message: `Direct factory order for ${newOrder.customerShopName}. Fresh production needed: ${prodQty} pcs (Ready stock: ${readyQty} pcs).`,
+        type: 'factory',
+        masterOrderId: orderId,
+        read: false,
+        createdAt: now.toISOString()
+      });
+    }
+
+    recordOrderEntryContext(db, newOrder, 'DIRECT_FACTORY', true);
+    (req as any).hocOrderMutationIds = [String(orderId)];
+    await saveDatabase(db);
+    return res.status(201).json({ success: true, order: newOrder, message: `Direct Factory Order #${orderId} created successfully.` });
+  });
+
+  // Update Inquiry Items (Inline Edits, Adding New Item, Quantities & Strikethrough Rejections)
+  router.put('/crm/enquiries/:id/items', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { items, newItem, orderInstructions, shareInstructions, needChangeInPi, generatePiHere, updatedBy } = req.body;
+
+    const enquiry = (db.enquiries || []).find(e => e.id === id);
+    if (!enquiry) {
+      return res.status(404).json({ error: 'Inquiry record not found.' });
+    }
+
+    if (newItem) {
+      if (!Array.isArray(enquiry.inquiryItems)) {
+        enquiry.inquiryItems = [];
+      }
+      const addedItem = {
+        id: newItem.id || `item-${Date.now()}-${enquiry.inquiryItems.length + 1}`,
+        modelNumber: String(newItem.modelNumber || 'Model Custom').trim(),
+        productName: String(newItem.productName || newItem.modelNumber || 'Custom Model').trim(),
+        variant: newItem.variant ? String(newItem.variant).trim() : undefined,
+        quantity: parseCleanQty(newItem.quantity, 10),
+        status: newItem.status || 'active'
+      };
+      enquiry.inquiryItems.push(addedItem);
+      const activeTotal = enquiry.inquiryItems
+        .filter((it: any) => it.status !== 'rejected')
+        .reduce((sum: number, it: any) => sum + parseCleanQty(it.quantity, 0), 0);
+      enquiry.quantity = activeTotal;
+    } else if (Array.isArray(items)) {
+      enquiry.inquiryItems = items.map((it: any, idx: number) => ({
+        ...it,
+        id: it.id || `item-${Date.now()}-${idx + 1}`,
+        quantity: parseCleanQty(it.quantity, 10),
+        status: it.status || 'active'
+      }));
+      const activeTotal = enquiry.inquiryItems
+        .filter((it: any) => it.status !== 'rejected')
+        .reduce((sum: number, it: any) => sum + parseCleanQty(it.quantity, 0), 0);
+      enquiry.quantity = activeTotal;
+    }
+
+    if (orderInstructions !== undefined) {
+      enquiry.orderInstructions = orderInstructions ? String(orderInstructions).trim() : undefined;
+    }
+    if (shareInstructions !== undefined) {
+      enquiry.shareInstructions = shareInstructions ? String(shareInstructions).trim() : undefined;
+    }
+
+    if (needChangeInPi || generatePiHere) {
+      enquiry.inquiryPiRequired = true;
+      if (needChangeInPi && !generatePiHere) {
+        enquiry.inquiryPiStatus = 'PENDING';
+        appendInquiryTimelineEvent(
+          enquiry,
+          'INQUIRY_PI_REVISION_REQUESTED',
+          'Estimate PI change requested',
+          `A Proforma Invoice revision was requested after inquiry edits by ${updatedBy || 'Sales Representative'}.`,
+          updatedBy || 'Sales Representative',
+          String((req as any).user?.role || 'SALES_REPRESENTATIVE').toUpperCase()
+        );
+        if (!db.notifications) db.notifications = [];
+        db.notifications.unshift({
+          id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          recipientRole: 'ACCOUNTING',
+          title: 'Inquiry PI Change Requested',
+          message: `Inquiry #${id} was edited. Please create a revised Estimate PI.`,
+          type: 'pi',
+          enquiryId: id,
+          read: false,
+          createdAt: new Date().toISOString()
+        });
+      }
+    }
+
+    logAudit(db, updatedBy || 'Sales Representative', String((req as any).user?.role || 'SALES_REPRESENTATIVE').toLowerCase(), 'ADMIN_ACTION', `Updated item rows and rejection statuses on inquiry ${id}`, getClientIp(req));
+    saveDatabase(db);
+    return res.json({ success: true, enquiry });
+  });
+
+  // Get Inquiries requiring Estimate PI (Pending & Done)
+  router.get('/crm/inquiry-pis', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { status } = req.query;
+    const historyMonth = String(req.query.historyMonth || '');
+    const isPending = (entry: any) => entry.status !== 'converted' && !entry.wonOrderId &&
+      ['PENDING', 'NONE', 'REJECTED', ''].includes(String(entry.inquiryPiStatus || '').toUpperCase());
+    const hasHistory = (entry: any) => historyMonth
+      ? hasInquiryPiInMonth(entry, historyMonth) : getInquiryPiHistory(entry).length > 0;
+    let pis = (db.enquiries || []).filter(e => e.inquiryPiRequired);
+    if (status === 'pending') {
+      pis = pis.filter(isPending);
+    } else if (status === 'done') {
+      pis = pis.filter(e => ['GENERATED', 'VERIFIED', 'ACCEPTED'].includes(String(e.inquiryPiStatus || '').toUpperCase()) || getInquiryPiHistory(e).length > 0);
+    }
+    if (historyMonth) pis = pis.filter(entry => isPending(entry) || hasHistory(entry));
+    const query = String(req.query.q || '').trim().toLowerCase();
+    const filtered = query ? pis.filter((record: any) => [record.customerName, record.customerShopName, record.customerMobile, record.customerEmail, record.id, record.items?.map((item: any) => item.description).join(' ')].some(value => String(value || '').toLowerCase().includes(query))) : pis;
+    if (!req.query.limit) return res.json(filtered);
+    const pendingTotal = filtered.filter(isPending).length;
+    const doneTotal = filtered.filter(hasHistory).length;
+    const limit = Math.max(1, Math.min(50, Number(req.query.limit) || 50));
+    const offset = Math.max(0, Number(req.query.cursor) || 0);
+    const records = filtered.slice().sort((a: any, b: any) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))).slice(offset, offset + limit);
+    return res.json({ records, totalMatches: filtered.length, pendingTotal, doneTotal, hasMore: offset + records.length < filtered.length, nextCursor: offset + records.length < filtered.length ? String(offset + records.length) : null });
+  });
+
+  // Attach Estimate PI File / Mark Estimate PI Done (Supporting both POST & PUT, /inquiries and /enquiries)
+  const handleAttachInquiryPi = (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { fileUrl, fileName, notes, paymentBreakdown, accountantName = 'Accountant' } = req.body;
+    const actor = (req as any).user || {};
+    const actorRole = String(actor.role || '').toUpperCase();
+    const generateHere = req.body.generateHere === true;
+
+    const enquiry = (db.enquiries || []).find(e => e.id === id);
+    if (!enquiry) {
+      return res.status(404).json({ error: 'Inquiry not found.' });
+    }
+    const directGenerateRoles = ['SALES_REPRESENTATIVE', 'SALES_HEAD', 'ADMIN', 'MAIN_ADMIN'];
+    if (generateHere && !directGenerateRoles.includes(actorRole)) {
+      return res.status(403).json({ error: 'Generate here is available to Sales Representative, Sales Head, or Admin.' });
+    }
+    if (generateHere && actorRole === 'SALES_REPRESENTATIVE' &&
+        String(actor.id || actor.userId || actor.memberId || '') !== String(enquiry.salesRepId || '')) {
+      return res.status(403).json({ error: 'This inquiry is assigned to a different Sales Representative.' });
+    }
+
+    if ((generateHere || paymentBreakdown?.generatorSnapshot !== undefined) &&
+        !hasTaxableGeneratedPi(paymentBreakdown?.generatorSnapshot)) {
+      return res.status(422).json({ error: 'Generate a PI with GST. For cash-only payments, enable Force to Generate before saving.' });
+    }
+
+    enquiry.inquiryPiRequired = true;
+    enquiry.inquiryPiStatus = generateHere ? 'VERIFIED' : 'GENERATED';
+    const issuedAt = new Date().toISOString();
+    const history = getInquiryPiHistory(enquiry);
+    let snapshot: Record<string, any> | undefined;
+    let cleanBreakdown: Record<string, any> | undefined;
+    if (paymentBreakdown && typeof paymentBreakdown === 'object') {
+      cleanBreakdown = Object.fromEntries(['paymentMode', 'bankPercent', 'bankAmount', 'cashAmount', 'totalAmount', 'billingComparableTotal', 'oldBankAmount', 'oldCashAmount', 'transportationAmount', 'bankRoundOff', 'cashRoundOff']
+        .filter(key => paymentBreakdown[key] !== undefined && Number.isFinite(Number(paymentBreakdown[key])))
+        .map(key => [key, Number(paymentBreakdown[key])]));
+      if (typeof paymentBreakdown.paymentMode === 'string') cleanBreakdown.paymentMode = paymentBreakdown.paymentMode;
+      if (typeof paymentBreakdown.generatorSnapshot === 'string' && paymentBreakdown.generatorSnapshot.length <= 100000) {
+        try {
+          const parsed = JSON.parse(paymentBreakdown.generatorSnapshot);
+          if (parsed && typeof parsed === 'object' && Array.isArray(parsed.lines)) snapshot = parsed;
+        } catch { /* Ignore malformed optional snapshot data. */ }
+      }
+    }
+    const revision: any = {
+      id: `inquiry-pi-${enquiry.id}-${Date.now()}`, previousRevisionId: history.length ? history[history.length - 1].id : undefined,
+      createdById: String(actor.id || actor.userId || actor.memberId || ''),
+      createdByRole: String(actor.role || 'ACCOUNTING'),
+      snapshot, paymentBreakdown: cleanBreakdown,
+      fileUrl: fileUrl || '', fileName: fileName || 'Proforma_Invoice_Estimate.pdf',
+      notes: notes || '', issuedAt, issuedBy: actor.name || accountantName,
+      status: generateHere ? 'VERIFIED' : 'GENERATED',
+      ...(generateHere ? { verifiedAt: issuedAt, verifiedBy: actor.name || accountantName, isCurrentApproved: true } : {})
+    };
+    history.push(revision);
+    enquiry.inquiryPiHistory = history;
+    appendInquiryTimelineEvent(enquiry, 'INQUIRY_PI_GENERATED', 'Inquiry Estimate PI issued', `Estimate PI ${revision.fileName} generated by ${actor.name || accountantName}.`, actor.name || accountantName, generateHere ? actorRole : 'ACCOUNTING', { inquiryPiId: revision.id, fileUrl: revision.fileUrl });
+    if (generateHere) {
+      appendInquiryTimelineEvent(enquiry, 'INQUIRY_PI_VERIFIED', 'Inquiry Estimate PI approved', `Estimate PI approved by ${actor.name || accountantName} during generation.`, actor.name || accountantName, actorRole, { inquiryPiId: revision.id });
+      enquiry.inquiryPiVerifiedAt = issuedAt;
+      enquiry.inquiryPiVerifiedBy = actor.name || accountantName;
+    }
+    enquiry.inquiryPiFileUrl = fileUrl || enquiry.inquiryPiFileUrl;
+    enquiry.inquiryPiFileName = fileName || 'Proforma_Invoice_Estimate.pdf';
+    enquiry.inquiryPiDate = getIndianDateTime().dateStr;
+    enquiry.inquiryPiNotes = notes || enquiry.inquiryPiNotes;
+    appendWorkflowInstruction(enquiry, notes, 'INQUIRY_PI', 'Inquiry PI instructions / terms', actor.name || accountantName, generateHere ? actorRole : 'ACCOUNTING', 'ENQUIRY', enquiry.id);
+
+    // Notify assigned sales representative with WhatsApp sharing option
+    if (enquiry.salesRepId) {
+      if (!db.notifications) db.notifications = [];
+      const clientName = enquiry.customerShopName || enquiry.customerName || 'Trade Client';
+      const cleanPhone = (enquiry.customerMobile || enquiry.customerPhone || '').replace(/[^0-9]/g, '');
+      const shareMsg = encodeURIComponent(
+        `Dear ${clientName},\n\nYour formal Proforma Invoice Estimate (PI) for Inquiry #${enquiry.id} is ready!\nAttached Document: ${fileUrl}\nTerms: ${notes || 'Standard Trade Terms'}\n\nWarm regards,\nHOC Lighting Solutions`
+      );
+      const whatsappUrl = cleanPhone ? `https://wa.me/91${cleanPhone}?text=${shareMsg}` : undefined;
+
+      db.notifications.unshift({
+        id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        recipientId: enquiry.salesRepId,
+        recipientRole: 'SALES_REPRESENTATIVE',
+        title: generateHere ? `Approved Estimate PI Ready for Inquiry #${enquiry.id}` : `Estimate PI Ready for Inquiry #${enquiry.id}`,
+        message: generateHere
+          ? `${actor.name || accountantName} generated and approved Estimate PI for ${clientName}. File: ${fileName || 'PI.pdf'}. Ready to share on WhatsApp!`
+          : `Accounting generated Estimate PI for ${clientName}. File: ${fileName || 'PI.pdf'}. Ready to share on WhatsApp!`,
+        type: 'pi',
+        enquiryId: enquiry.id,
+        whatsappUrl,
+        read: false,
+        createdAt: new Date().toISOString()
+      });
+    }
+
+    logAudit(
+      db,
+      actor.name || accountantName,
+      generateHere ? actorRole.toLowerCase() : 'accounting',
+      generateHere ? 'PI_GENERATED_AND_APPROVED' : 'PI_CREATED',
+      `Estimate PI generated & attached for Inquiry ${id} (${enquiry.customerShopName || enquiry.customerName})`,
+      getClientIp(req)
+    );
+
+    saveDatabase(db);
+    return res.json({ success: true, enquiry });
+  };
+
+  router.post('/crm/inquiries/:id/pi', handleAttachInquiryPi);
+  router.put('/crm/inquiries/:id/pi', handleAttachInquiryPi);
+  router.post('/crm/enquiries/:id/pi', handleAttachInquiryPi);
+  router.put('/crm/enquiries/:id/inquiry-pi', handleAttachInquiryPi);
+
+  // Admin Edit Inquiry
+  router.put('/crm/enquiries/:id', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { customerName, customerShopName, customerMobile, customerEmail, city, message, items, inquiryItems, status, orderInstructions, shareInstructions } = req.body;
+
+    const enquiry = (db.enquiries || []).find(e => e.id === id);
+    if (!enquiry) {
+      return res.status(404).json({ error: 'Inquiry record not found.' });
+    }
+
+    if (customerName !== undefined) enquiry.customerName = customerName;
+    if (customerShopName !== undefined) enquiry.customerShopName = customerShopName;
+    if (customerMobile !== undefined) {
+      enquiry.customerMobile = customerMobile;
+      enquiry.customerPhone = customerMobile;
+    }
+    if (customerEmail !== undefined) enquiry.customerEmail = customerEmail;
+    if (city !== undefined) enquiry.city = city;
+    if (message !== undefined) enquiry.message = message;
+    if (status !== undefined && status !== enquiry.status) {
+      const previousStatus = enquiry.status;
+      enquiry.status = status;
+      appendInquiryTimelineEvent(enquiry, 'INQUIRY_STAGE_CHANGED', 'Inquiry stage updated', `Inquiry moved from ${previousStatus || 'unset'} to ${status}.`, 'Main Admin', 'MAIN_ADMIN', { previousStatus, status });
+    }
+    if (orderInstructions !== undefined) enquiry.orderInstructions = orderInstructions;
+    if (shareInstructions !== undefined) enquiry.shareInstructions = shareInstructions;
+
+    const resolvedItems = Array.isArray(items) ? items : (Array.isArray(inquiryItems) ? inquiryItems : null);
+    if (resolvedItems) {
+      enquiry.inquiryItems = resolvedItems;
+      const totalQuantity = resolvedItems.reduce((sum: number, it: any) => sum + (Number(it.quantity) || 0), 0);
+      enquiry.quantity = totalQuantity;
+    }
+
+    logAudit(db, 'Main Admin', 'super_admin', 'ADMIN_ACTION', `Edited Inquiry #${id} details`, getClientIp(req));
+    saveDatabase(db);
+    return res.json({ success: true, enquiry });
+  });
+
+  // Remove an inquiry only when a matching duplicate record exists.
+  router.delete('/crm/enquiries/:id', requireRoles('MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const enquiryIndex = (db.enquiries || []).findIndex(record => record.id === id);
+    if (enquiryIndex < 0) return res.status(404).json({ error: 'Inquiry record not found.' });
+    const target: any = db.enquiries[enquiryIndex];
+    const duplicate = hasDuplicateInquiryRecord(db.enquiries || [], target);
+    if (!duplicate) return res.status(409).json({ error: 'This inquiry has no matching duplicate with the same customer and item details, so it was kept.' });
+
+    const deleted = db.enquiries.splice(enquiryIndex, 1)[0];
+    if (!db.deletedRecordIds) db.deletedRecordIds = [];
+    if (!db.deletedRecordIds.includes(id)) db.deletedRecordIds.push(id);
+    logAudit(db, 'Main Admin', 'super_admin', 'ADMIN_ACTION',
+      `Removed duplicate Inquiry #${id} (${deleted.customerShopName || deleted.customerName}); matching inquiry retained.`, getClientIp(req));
+    saveDatabase(db);
+    if (!isCrmSqlCutoverEnabled()) deleteEnquiryFromMySQL(id).catch(() => {});
+    return res.json({ success: true, message: `Duplicate inquiry #${id} removed; its matching inquiry remains.` });
+  });
+
+  // Product Compatibility Rules CRUD Endpoints
+  router.get('/products/compatibility-rules', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    return res.json(db.compatibilityRules || []);
+  });
+
+  router.post('/products/compatibility-rules', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id, wattage, allowedCCTs, allowedDrivers, cctDriverMap, notes, isActive = true } = req.body;
+    if (!wattage || !Array.isArray(allowedCCTs)) {
+      return res.status(400).json({ error: 'Wattage and allowedCCTs array are required.' });
+    }
+
+    if (!db.compatibilityRules) db.compatibilityRules = [];
+    const existingIndex = db.compatibilityRules.findIndex(r => r.id === id || r.wattage.toLowerCase().trim() === wattage.toLowerCase().trim());
+    
+    const ruleRecord: ProductCompatibilityRule = {
+      id: id || `rule-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      wattage: wattage.trim(),
+      allowedCCTs: allowedCCTs.map((c: string) => c.trim()),
+      allowedDrivers: Array.isArray(allowedDrivers) ? allowedDrivers.map((d: string) => d.trim()) : undefined,
+      cctDriverMap: cctDriverMap || undefined,
+      notes: notes ? String(notes).trim() : undefined,
+      isActive,
+      updatedAt: new Date().toISOString()
+    };
+
+    if (existingIndex >= 0) {
+      ruleRecord.createdAt = db.compatibilityRules[existingIndex].createdAt || new Date().toISOString();
+      db.compatibilityRules[existingIndex] = ruleRecord;
+    } else {
+      ruleRecord.createdAt = new Date().toISOString();
+      db.compatibilityRules.unshift(ruleRecord);
+    }
+
+    saveDatabase(db);
+    return res.json({ success: true, rule: ruleRecord, rules: db.compatibilityRules });
+  });
+
+  router.delete('/products/compatibility-rules/:id', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    if (!db.compatibilityRules) db.compatibilityRules = [];
+    db.compatibilityRules = db.compatibilityRules.filter(r => r.id !== id);
+    saveDatabase(db);
+    return res.json({ success: true, rules: db.compatibilityRules });
+  });
+
+  // 5-Tier Comprehensive Compatibility Logic CRUD Endpoints
+  router.get('/products/compatibility-logic', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    
+    // Proactively self-heal and assign secure unique IDs to any legacy compatibility rule records
+    let databaseHealed = false;
+    if (db.comprehensiveLogic) {
+      if (!Array.isArray(db.comprehensiveLogic.voltageDriverRules)) {
+        db.comprehensiveLogic.voltageDriverRules = [];
+        databaseHealed = true;
+      }
+      db.comprehensiveLogic.voltageDriverRules.forEach((rule, idx) => {
+        if (!rule.id) {
+          rule.id = 'rule-vd-' + Date.now() + '-' + idx;
+          databaseHealed = true;
+        }
+      });
+      if (Array.isArray(db.comprehensiveLogic.modelCctRules)) {
+        db.comprehensiveLogic.modelCctRules.forEach((r, idx) => {
+          if (!r.id) {
+            r.id = `rule-mc-${Date.now()}-${idx}-${Math.floor(Math.random() * 1000)}`;
+            databaseHealed = true;
+          }
+        });
+      }
+      if (Array.isArray(db.comprehensiveLogic.modelDriverRules)) {
+        db.comprehensiveLogic.modelDriverRules.forEach((r, idx) => {
+          if (!r.id) {
+            r.id = `rule-md-${Date.now()}-${idx}-${Math.floor(Math.random() * 1000)}`;
+            databaseHealed = true;
+          }
+        });
+      }
+      if (Array.isArray(db.comprehensiveLogic.wattageCctRules)) {
+        db.comprehensiveLogic.wattageCctRules.forEach((r, idx) => {
+          if (!r.id) {
+            r.id = `rule-wc-${Date.now()}-${idx}-${Math.floor(Math.random() * 1000)}`;
+            databaseHealed = true;
+          }
+        });
+      }
+      if (Array.isArray(db.comprehensiveLogic.cctDriverRules)) {
+        db.comprehensiveLogic.cctDriverRules.forEach((r, idx) => {
+          if (!r.id) {
+            r.id = `rule-cd-${Date.now()}-${idx}-${Math.floor(Math.random() * 1000)}`;
+            databaseHealed = true;
+          }
+        });
+      }
+    }
+
+    if (databaseHealed) {
+      saveDatabase(db);
+    }
+
+    return res.json(db.comprehensiveLogic || {
+      modelCctRules: [],
+      modelDriverRules: [],
+      wattageCctRules: [],
+      cctDriverRules: [],
+      voltageDriverRules: []
+    });
+  });
+
+  router.post('/products/compatibility-logic', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    if (!db.comprehensiveLogic) {
+      db.comprehensiveLogic = {
+        modelCctRules: [],
+        modelDriverRules: [],
+        wattageCctRules: [],
+        cctDriverRules: [],
+        voltageDriverRules: []
+      };
+    }
+
+    const { ruleType, rule } = req.body;
+    if (!ruleType || !rule) {
+      // Allow saving whole state directly if provided
+      if (req.body.modelCctRules || req.body.modelDriverRules || req.body.wattageCctRules || req.body.cctDriverRules || req.body.voltageDriverRules) {
+        db.comprehensiveLogic = {
+          modelCctRules: Array.isArray(req.body.modelCctRules) ? req.body.modelCctRules : [],
+          modelDriverRules: Array.isArray(req.body.modelDriverRules) ? req.body.modelDriverRules : [],
+          wattageCctRules: Array.isArray(req.body.wattageCctRules) ? req.body.wattageCctRules : [],
+          cctDriverRules: Array.isArray(req.body.cctDriverRules) ? req.body.cctDriverRules : [],
+          voltageDriverRules: Array.isArray(req.body.voltageDriverRules) ? req.body.voltageDriverRules : db.comprehensiveLogic.voltageDriverRules || []
+        };
+        saveDatabase(db);
+        syncDocToFirestore('settings', 'compatibility_logic', db.comprehensiveLogic).catch(() => {});
+        return res.json({ success: true, comprehensiveLogic: db.comprehensiveLogic });
+      }
+      return res.status(400).json({ error: 'ruleType and rule object are required.' });
+    }
+
+    const now = new Date().toISOString();
+    const id = rule.id || `rule-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+
+    if (ruleType === 'model_cct') {
+      const idx = db.comprehensiveLogic.modelCctRules.findIndex(r => r.id === id || r.modelNumber.toLowerCase().trim() === String(rule.modelNumber || '').toLowerCase().trim());
+      const item: ModelCctRule = {
+        id,
+        modelNumber: String(rule.modelNumber || '').trim(),
+        allowedCcts: Array.isArray(rule.allowedCcts) ? rule.allowedCcts.map((c: string) => c.trim()) : [],
+        notes: rule.notes ? String(rule.notes).trim() : undefined,
+        isActive: rule.isActive !== false,
+        createdAt: idx >= 0 ? (db.comprehensiveLogic.modelCctRules[idx].createdAt || now) : now,
+        updatedAt: now
+      };
+      if (idx >= 0) db.comprehensiveLogic.modelCctRules[idx] = item;
+      else db.comprehensiveLogic.modelCctRules.unshift(item);
+    } else if (ruleType === 'model_driver') {
+      const idx = db.comprehensiveLogic.modelDriverRules.findIndex(r => r.id === id || r.modelNumber.toLowerCase().trim() === String(rule.modelNumber || '').toLowerCase().trim());
+      const item: ModelDriverRule = {
+        id,
+        modelNumber: String(rule.modelNumber || '').trim(),
+        allowedDrivers: Array.isArray(rule.allowedDrivers) ? rule.allowedDrivers.map((d: string) => d.trim()) : [],
+        notes: rule.notes ? String(rule.notes).trim() : undefined,
+        isActive: rule.isActive !== false,
+        createdAt: idx >= 0 ? (db.comprehensiveLogic.modelDriverRules[idx].createdAt || now) : now,
+        updatedAt: now
+      };
+      if (idx >= 0) db.comprehensiveLogic.modelDriverRules[idx] = item;
+      else db.comprehensiveLogic.modelDriverRules.unshift(item);
+    } else if (ruleType === 'wattage_cct') {
+      const idx = db.comprehensiveLogic.wattageCctRules.findIndex(r => r.id === id || r.wattage.toLowerCase().trim() === String(rule.wattage || '').toLowerCase().trim());
+      const item: WattageCctRule = {
+        id,
+        wattage: String(rule.wattage || '').trim(),
+        allowedCcts: Array.isArray(rule.allowedCcts) ? rule.allowedCcts.map((c: string) => c.trim()) : [],
+        notes: rule.notes ? String(rule.notes).trim() : undefined,
+        isActive: rule.isActive !== false,
+        createdAt: idx >= 0 ? (db.comprehensiveLogic.wattageCctRules[idx].createdAt || now) : now,
+        updatedAt: now
+      };
+      if (idx >= 0) db.comprehensiveLogic.wattageCctRules[idx] = item;
+      else db.comprehensiveLogic.wattageCctRules.unshift(item);
+    } else if (ruleType === 'cct_driver') {
+      const idx = db.comprehensiveLogic.cctDriverRules.findIndex(r => r.id === id || r.cct.toLowerCase().trim() === String(rule.cct || '').toLowerCase().trim());
+      const item: CctDriverRule = {
+        id,
+        cct: String(rule.cct || '').trim(),
+        allowedDrivers: Array.isArray(rule.allowedDrivers) ? rule.allowedDrivers.map((d: string) => d.trim()) : [],
+        notes: rule.notes ? String(rule.notes).trim() : undefined,
+        isActive: rule.isActive !== false,
+        createdAt: idx >= 0 ? (db.comprehensiveLogic.cctDriverRules[idx].createdAt || now) : now,
+        updatedAt: now
+      };
+      if (idx >= 0) db.comprehensiveLogic.cctDriverRules[idx] = item;
+      else db.comprehensiveLogic.cctDriverRules.unshift(item);
+    } else if (ruleType === 'voltage_driver') {
+      const voltage = String(rule.voltage || '').trim();
+      if (!voltage) return res.status(400).json({ error: 'Voltage is required for a Voltage → Driver rule.' });
+      const normalizeVoltage = (value: string) => value.toLowerCase().replace(/volts?/g, 'v').replace(/\s+/g, '');
+      const cleanVoltage = normalizeVoltage(voltage);
+      const idx = db.comprehensiveLogic.voltageDriverRules.findIndex(existing =>
+        existing.id === id || normalizeVoltage(existing.voltage || '') === cleanVoltage
+      );
+      const item: VoltageDriverRule = {
+        id,
+        voltage,
+        allowedDrivers: Array.isArray(rule.allowedDrivers) ? rule.allowedDrivers.map((driver: string) => String(driver).trim()).filter(Boolean) : [],
+        notes: rule.notes ? String(rule.notes).trim() : undefined,
+        isActive: rule.isActive !== false,
+        createdAt: idx >= 0 ? (db.comprehensiveLogic.voltageDriverRules[idx].createdAt || now) : now,
+        updatedAt: now
+      };
+      if (idx >= 0) db.comprehensiveLogic.voltageDriverRules[idx] = item;
+      else db.comprehensiveLogic.voltageDriverRules.unshift(item);
+    } else {
+      return res.status(400).json({ error: 'Invalid ruleType specified.' });
+    }
+
+    saveDatabase(db);
+    syncDocToFirestore('settings', 'compatibility_logic', db.comprehensiveLogic).catch(() => {});
+    return res.json({ success: true, comprehensiveLogic: db.comprehensiveLogic });
+  });
+
+  router.delete('/products/compatibility-logic/:ruleType/:id', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { ruleType, id } = req.params;
+    if (!db.comprehensiveLogic) {
+      db.comprehensiveLogic = { modelCctRules: [], modelDriverRules: [], wattageCctRules: [], cctDriverRules: [], voltageDriverRules: [] };
+    }
+
+    const cleanId = String(id || '').trim().toLowerCase();
+
+    if (ruleType === 'model_cct') {
+      db.comprehensiveLogic.modelCctRules = db.comprehensiveLogic.modelCctRules.filter(r =>
+        String(r.id || '').trim().toLowerCase() !== cleanId && 
+        String(r.modelNumber || '').trim().toLowerCase() !== cleanId
+      );
+    } else if (ruleType === 'model_driver') {
+      db.comprehensiveLogic.modelDriverRules = db.comprehensiveLogic.modelDriverRules.filter(r =>
+        String(r.id || '').trim().toLowerCase() !== cleanId && 
+        String(r.modelNumber || '').trim().toLowerCase() !== cleanId
+      );
+    } else if (ruleType === 'wattage_cct') {
+      db.comprehensiveLogic.wattageCctRules = db.comprehensiveLogic.wattageCctRules.filter(r =>
+        String(r.id || '').trim().toLowerCase() !== cleanId && 
+        String(r.wattage || '').trim().toLowerCase() !== cleanId
+      );
+    } else if (ruleType === 'cct_driver') {
+      db.comprehensiveLogic.cctDriverRules = db.comprehensiveLogic.cctDriverRules.filter(r =>
+        String(r.id || '').trim().toLowerCase() !== cleanId && 
+        String(r.cct || '').trim().toLowerCase() !== cleanId
+      );
+    }
+    else if (ruleType === 'voltage_driver') {
+      db.comprehensiveLogic.voltageDriverRules = db.comprehensiveLogic.voltageDriverRules.filter(r =>
+        String(r.id || '').trim().toLowerCase() !== cleanId &&
+        String(r.voltage || '').trim().toLowerCase() !== cleanId
+      );
+    }
+
+    saveDatabase(db);
+    syncDocToFirestore('settings', 'compatibility_logic', db.comprehensiveLogic).catch(() => {});
+    return res.json({ success: true, comprehensiveLogic: db.comprehensiveLogic });
+  });
+
+  router.post('/products/compatibility-logic/delete', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { ruleType, id, key } = req.body || {};
+    if (!db.comprehensiveLogic) {
+      db.comprehensiveLogic = { modelCctRules: [], modelDriverRules: [], wattageCctRules: [], cctDriverRules: [], voltageDriverRules: [] };
+    }
+
+    const cleanId = String(id || '').trim().toLowerCase();
+    const cleanKey = String(key || '').trim().toLowerCase();
+
+    const matchesTarget = (r: any, prop: string) => {
+      const rId = String(r.id || '').trim().toLowerCase();
+      const rProp = String(r[prop] || '').trim().toLowerCase();
+      if (cleanId && rId === cleanId) return true;
+      if (cleanKey && rProp === cleanKey) return true;
+      if (cleanId && rProp === cleanId) return true;
+      if (cleanKey && rId === cleanKey) return true;
+      return false;
+    };
+
+    if (ruleType === 'model_cct') {
+      db.comprehensiveLogic.modelCctRules = db.comprehensiveLogic.modelCctRules.filter(r => !matchesTarget(r, 'modelNumber'));
+    } else if (ruleType === 'model_driver') {
+      db.comprehensiveLogic.modelDriverRules = db.comprehensiveLogic.modelDriverRules.filter(r => !matchesTarget(r, 'modelNumber'));
+    } else if (ruleType === 'wattage_cct') {
+      db.comprehensiveLogic.wattageCctRules = db.comprehensiveLogic.wattageCctRules.filter(r => !matchesTarget(r, 'wattage'));
+    } else if (ruleType === 'cct_driver') {
+      db.comprehensiveLogic.cctDriverRules = db.comprehensiveLogic.cctDriverRules.filter(r => !matchesTarget(r, 'cct'));
+    }
+    else if (ruleType === 'voltage_driver') {
+      db.comprehensiveLogic.voltageDriverRules = db.comprehensiveLogic.voltageDriverRules.filter(r => !matchesTarget(r, 'voltage'));
+    }
+
+    saveDatabase(db);
+    syncDocToFirestore('settings', 'compatibility_logic', db.comprehensiveLogic).catch(() => {});
+    return res.json({ success: true, comprehensiveLogic: db.comprehensiveLogic });
+  });
+
+  // Custom Factory Order & Inquiry Creation (For extra unlisted models, bulk SKD & manual/unregistered client leads)
+  router.post('/crm/custom-order', async (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const authUser = (req as any).user;
+    const authRole = String(authUser?.role || '').toUpperCase();
+    if (authUser && !['MAIN_ADMIN', 'ADMIN', 'CUSTOMER'].includes(authRole) && !hasCustomFactoryOrderPermission(db, authUser)) {
+      return res.status(403).json({ error: 'Unauthorized: Custom order placement permission is disabled for your account.' });
+    }
+
+    const clientSubmissionId = String(req.body?.clientSubmissionId || '').trim();
+    const submissionOwnerId = String(
+      authUser?.userId || authUser?.id || authUser?.identifier || authUser?.memberId || authUser?.mobile ||
+      `anonymous:${getClientIp(req)}`
+    ).trim().toLowerCase();
+    const submissionKeyHash = clientSubmissionId
+      ? crypto.createHash('sha256').update(JSON.stringify([submissionOwnerId, clientSubmissionId])).digest('hex')
+      : '';
+    if (submissionKeyHash) {
+      const existingEnquiry = (db.enquiries || []).find((enquiry: any) => enquiry.submissionKeyHash === submissionKeyHash);
+      if (existingEnquiry) {
+        saveDatabase(db);
+        const whatsappNumber = String(existingEnquiry.salesRepWhatsApp || existingEnquiry.salesRepMobile || '').replace(/\D/g, '');
+        const normalizedWhatsappNumber = whatsappNumber.length === 10 ? `91${whatsappNumber}` : whatsappNumber;
+        const whatsappUrl = normalizedWhatsappNumber
+          ? `https://wa.me/${normalizedWhatsappNumber}?text=${encodeURIComponent(`Inquiry #${existingEnquiry.id} from ${existingEnquiry.customerShopName || existingEnquiry.customerName || 'customer'}. Please follow up.`)}`
+          : undefined;
+        return res.json({ success: true, enquiry: existingEnquiry, whatsappUrl, idempotentReplay: true });
+      }
+    }
+
+    const {
+      customerId,
+      customerName,
+      customerShopName,
+      customerMobile,
+      city,
+      address,
+      isUnregistered,
+      orderItemsText,
+      quantity,
+      shareInstructions,
+      salesRepId,
+      status = 'pending',
+      rejectionReason,
+      rejectionNotes,
+      creatorRole,
+      creatorName,
+      items,
+      inquiryItems
+    } = req.body;
+
+    if (!orderItemsText || !String(orderItemsText).trim()) {
+      return res.status(400).json({ error: 'Order details and product requirements are required.' });
+    }
+
+    const resolvedCustomItems = Array.isArray(items) && items.length > 0
+      ? items.map((it: any, idx: number) => ({
+          ...it,
+          id: it.id || `item-${Date.now()}-${idx + 1}`,
+          quantity: parseCleanQty(it.quantity, 1),
+          status: it.status || 'active'
+        }))
+      : (Array.isArray(inquiryItems) && inquiryItems.length > 0
+          ? inquiryItems.map((it: any, idx: number) => ({
+              ...it,
+              id: it.id || `item-${Date.now()}-${idx + 1}`,
+              quantity: parseCleanQty(it.quantity, 1),
+              status: it.status || 'active'
+            }))
+          : parseInquiryItemsFromMessage(orderItemsText));
+
+    const totalResolvedQty = resolvedCustomItems.length > 0
+      ? resolvedCustomItems.filter((i: any) => i.status !== 'rejected').reduce((sum: number, it: any) => sum + parseCleanQty(it.quantity, 0), 0)
+      : (parseInt(String(quantity), 10) || 100);
+
+    let finalCustomerId = customerId;
+    let finalCustomerName = customerName || 'Valued Client';
+    let finalShopName = customerShopName || 'Direct B2B Buyer';
+    let finalMobile = customerMobile ? normalizeMobile(customerMobile) : '';
+    let finalCity = city || 'Surat';
+
+    let assignedRep: SalesRepresentative | undefined;
+
+    if (customerId) {
+      const existing = db.customers.find(c => c.id === customerId);
+      if (existing) {
+        finalCustomerName = existing.fullName;
+        finalShopName = existing.shopName;
+        finalMobile = existing.mobile;
+        finalCity = existing.city;
+        assignedRep = db.salesReps.find(r => r.id === existing.assignedSalesRepId);
+      }
+    }
+
+    if (!assignedRep && salesRepId) {
+      assignedRep = db.salesReps.find(r => r.id === salesRepId);
+    }
+
+    if (!assignedRep) {
+      assignedRep = db.salesReps.find(r => r.status === 'active');
+      if (!assignedRep) return res.status(409).json({ error: 'No active sales representative exists in the database.' });
+    }
+
+    const now = new Date();
+    const { dateStr, timeStr } = getIndianDateTime(now);
+
+    const customInstructionNote = shareInstructions && String(shareInstructions).trim() 
+      ? `\n📝 Instructions: ${String(shareInstructions).trim()}` 
+      : '';
+
+    const newEnquiry: EnquiryRecord = {
+      id: generateEnterpriseInquiryId(db, now),
+      date: dateStr,
+      time: timeStr,
+      createdAt: now.toISOString(),
+      source: isUnregistered ? 'Custom Order (Unregistered Client)' : 'Custom Order (B2B Member)',
+      productModel: resolvedCustomItems.length > 0 ? resolvedCustomItems.map(i => i.itemType || i.modelNumber).join(', ') : 'CUSTOM-ORDER',
+      modelNumber: resolvedCustomItems.length > 0 ? resolvedCustomItems.map(i => i.itemType || i.modelNumber).join(', ') : 'CUSTOM-ORDER',
+      productName: resolvedCustomItems.length > 0 
+        ? resolvedCustomItems.map(i => `${i.itemType || i.modelNumber || 'Finish'} ${i.productName || i.description || ''}`).join(' • ')
+        : 'Custom Factory Order',
+      selectedVariant: resolvedCustomItems.length > 0
+        ? resolvedCustomItems.map(i => `${i.productName || i.description} (${i.quantity} ${i.unit || 'Pcs'})`).join(' • ')
+        : (isUnregistered ? 'Unregistered Client Lead' : 'Registered Client Order'),
+      message: `${String(orderItemsText).trim()}${customInstructionNote}`,
+      shareInstructions: shareInstructions ? String(shareInstructions).trim() : undefined,
+      quantity: totalResolvedQty,
+      inquiryItems: resolvedCustomItems,
+      status: (status === 'converted' ? 'converted' : (status === 'rejected' ? 'rejected' : 'pending')) as any,
+      rejectionReason: status === 'rejected' ? (rejectionReason || 'Stock Out / Spec Mismatch') : undefined,
+      rejectionNotes: status === 'rejected' ? rejectionNotes : undefined,
+
+      // Inquiry-Stage Estimate PI Support
+      inquiryPiRequired: Boolean(req.body.inquiryPiRequired),
+      inquiryPiInstructions: req.body.inquiryPiInstructions ? String(req.body.inquiryPiInstructions).trim() : undefined,
+      inquiryPiStatus: req.body.inquiryPiRequired ? (status === 'converted' ? 'ACCEPTED' : 'PENDING') : undefined,
+
+      // Enquiry Creator Identity
+      createdByName: req.body.createdByName || req.body.creatorName || (assignedRep?.name ? assignedRep.name : (finalCustomerName || 'Sales Desk')),
+      createdByRole: req.body.createdByRole || req.body.creatorRole || 'SALES_REPRESENTATIVE',
+      createdById: req.body.createdById || req.body.creatorId,
+      visitorName: finalCustomerName || req.body.visitorName || 'B2B Client',
+
+      customerId: finalCustomerId,
+      customerName: finalCustomerName || req.body.customerName || 'B2B Client',
+      customerShopName: finalShopName || req.body.customerShopName || req.body.shopName || 'Direct B2B Buyer',
+      customerMobile: finalMobile,
+      customerPhone: finalMobile,
+      customerEmail: req.body.email || '',
+      city: finalCity,
+
+      salesRepId: assignedRep.id,
+      salesRepName: assignedRep.name,
+      salesRepMobile: assignedRep.mobile,
+      salesRepWhatsApp: assignedRep.whatsappNumber,
+      referenceId: assignedRep.mobile
+    };
+    if (submissionKeyHash) (newEnquiry as any).submissionKeyHash = submissionKeyHash;
+    appendWorkflowInstruction(newEnquiry, shareInstructions, 'INQUIRY', 'Custom inquiry / delivery instructions', creatorName || assignedRep.name, creatorRole || 'SALES_REPRESENTATIVE', 'ENQUIRY', newEnquiry.id);
+    appendWorkflowInstruction(newEnquiry, newEnquiry.inquiryPiInstructions, 'INQUIRY_PI', 'Inquiry PI', creatorName || assignedRep.name, creatorRole || 'SALES_REPRESENTATIVE', 'ENQUIRY', newEnquiry.id);
+
+    if (!db.enquiries) db.enquiries = [];
+    appendInquiryTimelineEvent(newEnquiry, 'INQUIRY_CREATED', 'Inquiry created', 'Inquiry was submitted from the order request flow.', creatorName || assignedRep.name, creatorRole || 'SALES_REPRESENTATIVE', { source: newEnquiry.source });
+    db.enquiries.unshift(newEnquiry);
+    // Match the regular CRM enquiry path: the assigned representative must
+    // receive a new-inquiry notice without changing the inquiry or factory stage.
+    if (newEnquiry.status === 'pending') {
+      addUserNotification(db, assignedRep.id, 'SALES_REPRESENTATIVE', 'New customer inquiry',
+        `New custom inquiry #${newEnquiry.id} from ${newEnquiry.customerShopName || newEnquiry.customerName} requires follow-up.`,
+        { type: 'order', enquiryId: newEnquiry.id, customerShopName: newEnquiry.customerShopName, customerName: newEnquiry.customerName });
+    }
+
+    // If Estimate PI is requested for a NEW inquiry (not direct converted order), notify Accounting
+    if (newEnquiry.inquiryPiRequired && status !== 'converted') {
+      if (!db.notifications) db.notifications = [];
+      db.notifications.unshift({
+        id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        recipientRole: 'ACCOUNTING',
+        title: `Estimate PI Required: Inquiry #${newEnquiry.id}`,
+        message: `Inquiry from ${newEnquiry.customerShopName || newEnquiry.customerName} requires an Estimate Proforma Invoice.`,
+        type: 'pi',
+        enquiryId: newEnquiry.id,
+        createdAt: now.toISOString(),
+        read: false
+      });
+    }
+
+    let placedCustomOrder: OrderRecord | null = null;
+    if (status === 'converted') {
+      let orderId: string;
+      try {
+        orderId = await generateEnterpriseOrderId(db, now);
+      } catch (error) {
+        console.error('[Order ID Allocation] Inquiry order creation stopped:', error);
+        return res.status(503).json({ error: 'ORDER_ID_ALLOCATION_UNAVAILABLE', message: 'Order creation is temporarily unavailable. Please retry shortly.' });
+      }
+      placedCustomOrder = {
+        id: orderId,
+        masterOrderId: orderId,
+        customerId: finalCustomerId,
+        customerName: finalCustomerName,
+        customerShopName: finalShopName,
+        customerMobile: finalMobile,
+        customerCity: finalCity,
+        salesRepId: assignedRep.id,
+        salesRepName: assignedRep.name,
+        salesRepMobile: assignedRep.mobile,
+        referenceId: assignedRep.mobile,
+        items: resolvedCustomItems.length > 0
+          ? resolvedCustomItems.map((it: any) => {
+              const supply = it.supplyType || it.itemType || (it.modelNumber === 'Housing' ? 'Housing' : (it.modelNumber === 'SKD' ? 'SKD' : 'Finish'));
+              return {
+                productName: it.productName || it.description || 'Custom Item',
+                modelNumber: it.modelNumber || supply,
+                variant: it.variant || it.description || '',
+                description: it.description || it.variant || '',
+                quantity: parseCleanQty(it.quantity, 1),
+                unit: it.unit || 'Pcs',
+                isCustom: true,
+                supplyType: supply,
+                itemType: supply
+              };
+            })
+          : [{
+              productName: 'Unlisted Factory Model / Special SKD Order',
+              modelNumber: 'CUSTOM-FACTORY-ORDER',
+              variant: String(orderItemsText).slice(0, 100),
+              quantity: totalResolvedQty
+            }],
+        totalQuantity: `${totalResolvedQty} Units`,
+        totalOrderedQty: totalResolvedQty,
+        totalDeliverableQty: totalResolvedQty,
+        acceptedQuantity: totalResolvedQty,
+        readyStockQty: 0,
+        toManufactureQty: totalResolvedQty,
+        orderStatus: 'pending',
+        date: dateStr,
+        time: timeStr,
+        notes: shareInstructions ? String(shareInstructions).trim() : undefined,
+        shareInstructions: shareInstructions ? String(shareInstructions).trim() : undefined,
+        factoryInstructions: shareInstructions ? String(shareInstructions).trim() : undefined,
+        factoryStage: 'order_confirmed',
+        billingStatus: 'NOT_TRIGGERED',
+        createdAt: now.toISOString(),
+        approvalPendingStatus: 'NONE',
+        orderAuditTrail: [],
+        stockJvRecords: [],
+        holdHistory: []
+      };
+      if (!db.orders) db.orders = [];
+      placedCustomOrder.instructionHistory = (newEnquiry.instructionHistory || []).map(entry => ({ ...entry, sourceId: newEnquiry.id, sourceType: 'ENQUIRY' as const }));
+      appendWorkflowInstruction(placedCustomOrder, shareInstructions, 'FACTORY_ROUTING', 'Factory / delivery instructions', creatorName || finalCustomerName, creatorRole || 'CUSTOMER');
+      appendWorkflowInstruction(placedCustomOrder, req.body.inquiryPiInstructions, 'INQUIRY_PI', 'Inquiry PI', creatorName || finalCustomerName, creatorRole || 'CUSTOMER');
+      appendOrderAudit(placedCustomOrder, 'ORDER_PLACED', 'Custom Factory Order Placed', `Custom factory order created for ${finalShopName}.`, creatorName || finalCustomerName, creatorRole || 'CUSTOMER');
+      db.orders.unshift(placedCustomOrder);
+    }
+
+    const auditUser = creatorName || finalCustomerName;
+    const auditRole = creatorRole === 'sales_rep' ? 'sales_rep' : (creatorRole === 'admin' ? 'super_admin' : 'customer');
+    logAudit(
+      db, 
+      auditUser, 
+      auditRole, 
+      'ORDER_PLACED', 
+      `Custom Factory Order logged for ${finalShopName} (${finalCustomerName}) [Status: ${newEnquiry.status}${placedCustomOrder ? ` -> Order ${placedCustomOrder.id}` : ''}${newEnquiry.rejectionReason ? ` - ${newEnquiry.rejectionReason}` : ''}]`, 
+      getClientIp(req)
+    );
+    saveDatabase(db);
+
+    // Formatting concise WhatsApp message:
+    // Format 6: Unregistered / Walk-in Client Custom Order
+    // Format 1 & 5: Registered Customer Custom Order (Customer or Sales Rep)
+    let waLines: string;
+    if (isUnregistered) {
+      const parts: string[] = [
+        `🏬 *Shop:* ${finalShopName}`
+      ];
+      if (finalCustomerName && finalCustomerName.trim()) {
+        parts.push(`👤 *Client Name:* ${finalCustomerName.trim()}`);
+      }
+      if (finalMobile && finalMobile.trim()) {
+        parts.push(`📱 *Mobile:* +91 ${finalMobile.trim()}`);
+      }
+      if (finalCity && finalCity.trim()) {
+        parts.push(`📍 *City:* ${finalCity.trim()}`);
+      }
+      if (address && address.trim()) {
+        parts.push(`🏢 *Address:* ${address.trim()}`);
+      }
+      parts.push(``); // Blank line separation
+      parts.push(String(orderItemsText).trim());
+      if (shareInstructions && String(shareInstructions).trim()) {
+        parts.push(``);
+        parts.push(`📝 *Instructions / Notes:* ${String(shareInstructions).trim()}`);
+      }
+      waLines = parts.join('\n');
+    } else {
+      const parts: string[] = [
+        `🏬 *Shop:* ${finalShopName}`
+      ];
+      if (finalCity && finalCity.trim()) {
+        parts.push(`📍 *City:* ${finalCity.trim()}`);
+      }
+      parts.push(``); // Blank line separation
+      parts.push(String(orderItemsText).trim());
+      if (shareInstructions && String(shareInstructions).trim()) {
+        parts.push(``);
+        parts.push(`📝 *Instructions / Notes:* ${String(shareInstructions).trim()}`);
+      }
+      waLines = parts.join('\n');
+    }
+
+    // Routing destination:
+    // When Sales Rep or Admin creates custom order -> forward WhatsApp message to customer's mobile
+    // When Customer creates custom order -> forward to assigned Sales Rep's WhatsApp
+    let targetWhatsApp = '';
+    const cleanCustomerDigits = finalMobile ? normalizeMobile(finalMobile) : '';
+    if ((creatorRole === 'sales_rep' || creatorRole === 'admin') && cleanCustomerDigits) {
+      targetWhatsApp = `91${cleanCustomerDigits}`;
+    } else {
+      targetWhatsApp = assignedRep.whatsappNumber || `91${assignedRep.mobile}`;
+    }
+    const whatsappUrl = `https://wa.me/${targetWhatsApp}?text=${encodeURIComponent(waLines)}`;
+
+    return res.status(201).json({
+      success: true,
+      enquiry: newEnquiry,
+      assignedRep: {
+        id: assignedRep.id,
+        name: assignedRep.name,
+        mobile: assignedRep.mobile,
+        whatsappNumber: assignedRep.whatsappNumber
+      },
+      whatsappUrl,
+      message: 'Custom order successfully logged in CRM and ready for WhatsApp dispatch.'
+    });
+  });
+
+  // ==========================================
+  // 8. ORDERS SYSTEM
+  // ==========================================
+
+  // Customer Places Order Request (Auto routed to Assigned Sales Rep)
+  router.post('/orders', async (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { customerId, items, notes, totalQuantity, shareInstructions, deliveryTimeline, emergencyProduction } = req.body;
+    const authUser = (req as any).user;
+    const isCustomerSession = String(authUser?.role || '').toUpperCase() === 'CUSTOMER';
+    const effectiveCustomerId = isCustomerSession && authUser?.userId ? authUser.userId : customerId;
+
+    if (!effectiveCustomerId || !items || !Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({ error: 'Customer ID and at least one order item are required.' });
+    }
+
+    const customer = db.customers.find(c => c.id === effectiveCustomerId);
+    if (!customer) {
+      return res.status(404).json({ error: 'Customer not found.' });
+    }
+
+    if (customer.status === 'inactive') {
+      return res.status(403).json({ error: 'Your customer account is currently inactive. Please contact administration.' });
+    }
+
+    const assignedRep = db.salesReps.find(r =>
+      r.id === customer.assignedSalesRepId || 
+      normalizeMobile(r.mobile) === normalizeMobile(customer.referenceId)
+    ) || db.salesReps.find(r => r.status === 'active');
+    if (!assignedRep) return res.status(409).json({ error: 'No active sales representative exists in the database.' });
+
+    if (assignedRep && assignedRep.status === 'inactive') {
+      return res.status(403).json({ 
+        error: `Ordering is temporarily paused because your assigned sales representative (${assignedRep.name}) is currently inactive. Please contact your sales representative or admin to reactivate ordering privileges.`,
+        repInactive: true,
+        repName: assignedRep.name
+      });
+    }
+
+    const finalInstructions = shareInstructions && String(shareInstructions).trim() 
+      ? String(shareInstructions).trim() 
+      : (notes && String(notes).trim() ? String(notes).trim() : undefined);
+
+    const now = new Date();
+    const { dateStr, timeStr } = getIndianDateTime(now);
+    let orderId: string;
+    try {
+      orderId = await generateEnterpriseOrderId(db, now);
+    } catch (error) {
+      console.error('[Order ID Allocation] Customer order stopped:', error);
+      return res.status(503).json({ error: 'ORDER_ID_ALLOCATION_UNAVAILABLE', message: 'Order creation is temporarily unavailable. Please retry shortly.' });
+    }
+    const activeItems = (items || []).filter((it: any) => !it.isRejected && it.status !== 'rejected');
+    const computedTotalQty = activeItems.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 1), 0);
+
+    const timelineVal = deliveryTimeline !== undefined ? Number(deliveryTimeline) : 4;
+    const isEmergency = Boolean(emergencyProduction);
+    const orderDueDate = new Date(now.getTime() + timelineVal * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+    const newOrder: OrderRecord = {
+      id: orderId,
+      masterOrderId: orderId,
+      customerId: customer.id,
+      customerName: customer.fullName,
+      customerShopName: customer.shopName,
+      customerMobile: customer.mobile,
+      customerCity: customer.city,
+      salesRepId: assignedRep.id,
+      salesRepName: assignedRep.name,
+      salesRepMobile: assignedRep.mobile,
+      referenceId: assignedRep.mobile,
+      items,
+      totalQuantity: totalQuantity || `${computedTotalQty || items.length} Units`,
+      totalOrderedQty: computedTotalQty,
+      totalDeliverableQty: computedTotalQty,
+      acceptedQuantity: computedTotalQty,
+      readyStockQty: 0,
+      toManufactureQty: computedTotalQty,
+      orderStatus: 'pending',
+      date: dateStr,
+      time: timeStr,
+      notes: finalInstructions,
+      shareInstructions: finalInstructions,
+      billingStatus: 'NOT_TRIGGERED',
+      createdAt: now.toISOString(),
+      approvalPendingStatus: 'NONE',
+      deliveryTimeline: timelineVal,
+      emergencyProduction: isEmergency,
+      dueDate: orderDueDate,
+      orderAuditTrail: [],
+      stockJvRecords: [],
+      holdHistory: []
+    };
+
+    appendWorkflowInstruction(newOrder, finalInstructions, 'ORDER_CREATION', 'Order / delivery instructions', customer.fullName, 'CUSTOMER');
+    appendOrderAudit(
+      newOrder,
+      'ORDER_PLACED',
+      'Order Placed by Customer',
+      `Order placed by ${customer.shopName} (${customer.fullName}) and routed to Sales Rep ${assignedRep.name}${finalInstructions ? ` | Instructions: ${finalInstructions}` : ''}`,
+      customer.fullName,
+      'CUSTOMER',
+      { customerShopName: customer.shopName, totalQuantity: newOrder.totalQuantity, itemsCount: items.length, shareInstructions: finalInstructions }
+    );
+
+    if (!db.orders) db.orders = [];
+    db.orders.unshift(newOrder);
+    addUserNotification(db, assignedRep.id, 'SALES_REPRESENTATIVE', 'New customer order', `Order #${orderId} from ${customer.shopName || customer.fullName} is ready for review.`, { masterOrderId: orderId, customerShopName: customer.shopName, customerName: customer.fullName });
+    for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && m.role === 'FACTORY_MANAGER')) {
+      addUserNotification(db, member.id, member.role, 'New incoming factory order', `Order #${orderId} from ${customer.shopName || customer.fullName} is awaiting factory routing.`, { masterOrderId: orderId, customerShopName: customer.shopName, customerName: customer.fullName });
+    }
+    for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && String(m.role || '').toUpperCase() === 'SALES_HEAD')) {
+      addUserNotification(db, String(member.id), member.role, 'New team order', `Order #${orderId} from ${customer.shopName || customer.fullName} was placed by your sales team.`, { masterOrderId: orderId, customerShopName: customer.shopName, customerName: customer.fullName });
+    }
+    addUserNotification(db, 'member-admin-1', 'MAIN_ADMIN', 'New customer order', `Order #${orderId} from ${customer.shopName || customer.fullName} was created.`, { masterOrderId: orderId, customerShopName: customer.shopName, customerName: customer.fullName });
+
+    logAudit(db, customer.username, 'customer', 'ORDER_PLACED', `Order request ${newOrder.id} placed by ${customer.shopName} (${customer.fullName}) routed to ${assignedRep.name}`, getClientIp(req));
+    saveDatabase(db);
+    // Instant real-time sync of order to Hostinger MySQL
+
+    // Format WhatsApp summary
+    const itemDetails = items.map((it, idx) =>
+      `${idx + 1}. *Model:* ${it.modelNumber} (${it.productName}) | *Qty:* ${it.quantity}${it.variant ? ` | *Spec:* ${it.variant}` : ''}`
+    ).join('\n');
+
+    const waMsg = [
+      `📦 *ORDER REQUEST - HOC LIGHTING & LACTO ENTERPRISE*`,
+      `----------------------------------------`,
+      `🏬 *Shop Name:* ${customer.shopName}`,
+      `👤 *Customer:* ${customer.fullName}`,
+      `📱 *Mobile:* ${customer.mobile}`,
+      `📍 *Location:* ${customer.city}, ${customer.state}`,
+      `🔖 *Assigned Rep:* ${assignedRep.name} (${assignedRep.mobile})`,
+      `📅 *Date & Time:* ${newOrder.date} ${newOrder.time}`,
+      `----------------------------------------`,
+      `*ORDER ITEMS:*`,
+      itemDetails,
+      finalInstructions ? `\n📝 *Instructions:* ${finalInstructions}` : null,
+      `----------------------------------------`,
+      `Please confirm order dispatch and GST commercial invoice.`,
+      `Thank you!`
+    ].filter(Boolean).join('\n');
+
+    const whatsappUrl = `https://wa.me/${assignedRep.whatsappNumber}?text=${encodeURIComponent(waMsg)}`;
+
+    return res.status(201).json({
+      success: true,
+      order: newOrder,
+      whatsappUrl,
+      message: `Order request placed and assigned to ${assignedRep.name} (${assignedRep.mobile}).`
+    });
+  });
+
+  // F16 — explicit optional ownership; never suppress role-wide alerts.
+  // Return only an assignment-safe directory, never member credentials.
+  router.get('/orders/assignable-members', requireRoles('FACTORY_MANAGER', 'PRODUCTION_TEAM'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const authRole = normalizeRole((req as any).user?.role);
+    const allowed = authRole === 'PRODUCTION_TEAM'
+      ? ['STORE_KEEPER_WAREHOUSE']
+      : ['PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE', 'FACTORY_MANAGER', 'ACCOUNTING'];
+    return res.json((db.members || [])
+      .filter((m: any) => m.status !== 'inactive' && allowed.includes(String(m.role || '').toUpperCase()))
+      .map((m: any) => ({ id: m.id, name: m.name, role: m.role })));
+  });
+
+  router.post('/orders/:id/assign-responsible', requireRoles('FACTORY_MANAGER'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const order = (db.orders || []).find(o => o.id === req.params.id || o.masterOrderId === req.params.id);
+    if (!order) return res.status(404).json({ error: 'Order not found.' });
+    const targetId = String(req.body?.memberId || '').trim();
+    const member = targetId ? (db.members || []).find((m: any) =>
+      String(m.id) === targetId && m.status !== 'inactive' &&
+      ['PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE', 'FACTORY_MANAGER', 'ACCOUNTING'].includes(m.role)) : null;
+    if (targetId && !member) return res.status(400).json({ error: 'Select an active operational staff member.' });
+    if (member && order.factoryDivision === 'RAW_MATERIAL' && member.role === 'PRODUCTION_TEAM') {
+      return res.status(400).json({ error: 'Production Team cannot be assigned a Raw Material / SKD task.' });
+    }
+    if (member && order.factoryDivision === 'PRODUCTION_LINE' && member.role === 'STORE_KEEPER_WAREHOUSE') {
+      return res.status(400).json({ error: 'Store Keeper cannot be assigned a Production Line task.' });
+    }
+    if (String(order.responsibleMemberId || '') === targetId) return res.json({ success: true, order, unchanged: true });
+    
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+    const oldName = order.responsibleMemberName || 'unassigned';
+    order.responsibleMemberId = member ? String(member.id) : undefined;
+    order.responsibleMemberName = member ? String(member.name) : undefined;
+    order.responsibleDepartment = member ? String(member.role) : undefined;
+    const actor = String((req as any).user?.name || 'Factory Head');
+    const id = order.masterOrderId || order.id;
+    appendOrderAudit(order, 'RESPONSIBILITY_ASSIGNED', 'Responsible Staff Updated',
+      `Responsible staff changed from ${oldName} to ${member?.name || 'unassigned'} by ${actor}.`, actor, 'FACTORY_MANAGER');
+    if (member) addUserNotification(db, String(member.id), member.role,
+      'You are responsible for an order', `You were assigned to Order #${id} by ${actor}. Existing department alerts remain active.`,
+      { type: 'order', masterOrderId: id });
+    saveDatabase(db);
+    return res.json({ success: true, order });
+  });
+
+  // F17 — separate reversible archive. Existing DELETE/tombstones unchanged.
+  router.get('/orders/archived', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    return res.json((db.orders || []).filter(o => Boolean(o.archivedAt)));
+  });
+  router.post('/orders/:id/archive', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const order = (db.orders || []).find(o => o.id === req.params.id || o.masterOrderId === req.params.id);
+    if (!order) return res.status(404).json({ error: 'Order not found.' });
+    if (order.archivedAt) return res.json({ success: true, order, unchanged: true });
+    if (!isTerminalCancelledOrder(order) && order.orderStatus !== 'completed' && order.factoryStage !== 'completed') {
+      return res.status(409).json({ error: 'Only completed or cancelled orders may be archived.' });
+    }
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+    const actor = String((req as any).user?.name || 'Main Admin');
+    order.archivedAt = new Date().toISOString();
+    order.archivedBy = actor;
+    order.archiveReason = String(req.body?.reason || '').trim().slice(0, 500) || 'Non-destructive administrative archive';
+    appendOrderAudit(order, 'ORDER_ARCHIVED', 'Order Archived (Retained)', order.archiveReason, actor, 'MAIN_ADMIN');
+    logAudit(db, actor, 'super_admin', 'ADMIN_ACTION', `Archived Order #${order.id} without deleting financial records`, getClientIp(req));
+    saveDatabase(db);
+    return res.json({ success: true, order });
+  });
+  router.post('/orders/:id/restore', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const order = (db.orders || []).find(o => o.id === req.params.id || o.masterOrderId === req.params.id);
+    if (!order) return res.status(404).json({ error: 'Order not found.' });
+    if (!order.archivedAt) return res.json({ success: true, order, unchanged: true });
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+    const actor = String((req as any).user?.name || 'Main Admin');
+    order.archivedAt = undefined;
+    order.archivedBy = undefined;
+    order.archiveReason = undefined;
+    appendOrderAudit(order, 'ORDER_RESTORED', 'Order Restored from Archive', 'Order restored to standard dashboard lists.', actor, 'MAIN_ADMIN');
+    logAudit(db, actor, 'super_admin', 'ADMIN_ACTION', `Restored Order #${order.id} from archive`, getClientIp(req));
+    saveDatabase(db);
+    return res.json({ success: true, order });
+  });
+
+  // Read-only Company Running Orders endpoint for Sales Representatives, Sales Head, and Staff
+  // Stock Planning Reference: Strips private customer info, passwords, phones, balances, and billing documents
+  router.get(
+    '/company-running-orders',
+    requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE', 'ACCOUNTING'),
+    (req: Request, res: Response) => {
+      const db = ensureCrmDataInitialized(getDatabase());
+
+      const hours = Number(req.query.completedHours || 0);
+      if (![0, 12, 24, 168].includes(hours)) {
+        return res.status(400).json({ error: 'Invalid completed order window.' });
+      }
+      const now = Date.now();
+      const recentCompleted: typeof db.orders = [];
+      const activeRunningOrders = (db.orders || []).filter((o: any) => {
+        if (o.archivedAt || o.isArchived) return false;
+
+        const isCancelled =
+          String(o.orderStatus || '').toLowerCase() === 'cancelled' ||
+          String(o.status || '').toLowerCase() === 'cancelled' ||
+          String(o.cancellationStatus || '').toUpperCase() === 'APPROVED';
+        if (isCancelled) return false;
+
+        const isRejected =
+          String(o.orderStatus || '').toLowerCase() === 'rejected' ||
+          String(o.status || '').toLowerCase() === 'rejected' ||
+          Boolean(o.isRejected);
+        if (isRejected) return false;
+
+        const statuses = [o.factoryStage, o.orderStatus, o.status].map(value => String(value || '').toLowerCase());
+        const completed = statuses.includes('completed') || o.isCompleted ||
+          (statuses.includes('delivered') && statuses.includes('dispatched')) ||
+          (o.isBilled && o.isDispatched && (o.isDelivered || statuses.includes('delivered')));
+        if (!completed) return true;
+        const finishedAt = Date.parse(o.completedAt || o.completionDate || o.deliveredAt || o.dispatchedAt || '');
+        if (hours && finishedAt >= now - hours * 3600000 && finishedAt <= now) recentCompleted.push(o);
+        return false;
+      });
+
+      // Track consolidated model demand across running orders (grouped by model & exact specifications)
+      const modelMap = new Map<string, {
+        modelNumber: string;
+        productName: string;
+        supplyType: string;
+        wattage: string;
+        cct: string;
+        bodyColor: string;
+        reflectorColor: string;
+        variant: string;
+        unit: string;
+        totalRunningQty: number;
+        readyStockQty: number;
+        toManufactureQty: number;
+        orderIds: Set<string>;
+        stageCounts: Record<string, number>;
+        variants: Set<string>;
+      }>();
+
+      const projectOrder = (o: any, completed: boolean) => {
+        const orderId = String(o.id || '');
+        const masterOrderId = String(o.masterOrderId || o.id || '');
+        const stage = completed ? 'completed' : String(o.factoryStage || o.orderStatus || 'new_order');
+        const salesRepName = String(o.salesRepName || o.createdByName || o.salesPerson || 'Sales Team');
+
+        const activeItems = (o.items || []).filter((it: any) => !it.isRejected && it.status !== 'rejected' && !it.rejected);
+        const totalRunningQty = activeItems.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 0), 0);
+
+        // Map items safely without exposing customer private info
+        const sanitizedItems = (o.items || []).map((it: any, idx: number) => {
+          const isRej = Boolean(it.isRejected || it.status === 'rejected' || it.rejected);
+          const modelNum = String(it.modelNumber || 'HOC-CUSTOM').trim();
+          const prodName = String(it.productName || it.name || 'Factory Item').trim();
+          const qty = Number(it.quantity) || 0;
+          const unit = String(it.unit || 'PCS').trim();
+          const variant = String(it.variant || it.description || '').trim();
+          const supplyType = String(it.supplyType || it.itemType || 'Finish').trim();
+          const wattage = String(it.wattage || '').trim();
+          const cct = String(it.cct || '').trim();
+          const bodyColor = String(it.bodyColor || '').trim();
+          const reflectorColor = String(it.reflectorColor || '').trim();
+
+          // Aggregate into modelMap if active (grouped by exact model AND specifications)
+          if (!isRej) {
+            const mapKey = [
+              modelNum.toUpperCase(),
+              prodName.toUpperCase(),
+              supplyType.toUpperCase(),
+              wattage.toUpperCase(),
+              cct.toUpperCase(),
+              bodyColor.toUpperCase(),
+              reflectorColor.toUpperCase(),
+              variant.toUpperCase(),
+              unit.toUpperCase()
+            ].join('::');
+
+            if (!modelMap.has(mapKey)) {
+              modelMap.set(mapKey, {
+                modelNumber: modelNum,
+                productName: prodName,
+                supplyType,
+                wattage,
+                cct,
+                bodyColor,
+                reflectorColor,
+                variant,
+                unit,
+                totalRunningQty: 0,
+                readyStockQty: 0,
+                toManufactureQty: 0,
+                orderIds: new Set<string>(),
+                stageCounts: {},
+                variants: new Set<string>()
+              });
+            }
+            const m = modelMap.get(mapKey)!;
+            m.totalRunningQty += qty;
+            m.readyStockQty += Number(it.readyStockQty || 0);
+            m.toManufactureQty += Number(it.toManufactureQty || Math.max(0, qty - Number(it.readyStockQty || 0)));
+            m.orderIds.add(orderId);
+            m.stageCounts[stage] = (m.stageCounts[stage] || 0) + qty;
+            if (variant) m.variants.add(variant);
+          }
+
+          return {
+            id: it.id || `item-${orderId}-${idx + 1}`,
+            seq: idx + 1,
+            modelNumber: modelNum,
+            productName: prodName,
+            variant: variant,
+            supplyType: supplyType,
+            quantity: qty,
+            unit: unit,
+            // Quoted reference price: ONLY when explicitly recorded
+            quotedPrice: it.quotedPrice !== undefined && String(it.quotedPrice).trim() !== '' ? String(it.quotedPrice).trim() : undefined,
+            wattage: wattage,
+            shape: it.shape,
+            bodyColor: bodyColor,
+            reflectorColor: reflectorColor,
+            cct: cct,
+            driverType: it.driverType,
+            isRejected: isRej,
+            readyStockQty: it.readyStockQty,
+            toManufactureQty: it.toManufactureQty
+          };
+        });
+
+        return {
+          id: orderId,
+          masterOrderId: masterOrderId,
+          factoryStage: stage,
+          orderStatus: o.orderStatus || 'in_progress',
+          salesRepName: salesRepName,
+          salesRepId: o.salesRepId,
+          createdAt: o.createdAt || o.date,
+          date: o.date,
+          dueDate: o.dueDate || '',
+          deliveryTimeline: o.deliveryTimeline,
+          emergencyProduction: Boolean(o.emergencyProduction),
+          totalRunningQty: totalRunningQty || Number(o.totalOrderedQty) || 0,
+          customerId: o.customerId || undefined,
+          customerShopName: o.customerShopName || o.shopName || undefined,
+          customerCity: o.customerCity || o.city || undefined,
+          items: sanitizedItems
+        };
+      };
+      const runningOrders = activeRunningOrders.map(order => projectOrder(order, false));
+      const distinctModelsCount = modelMap.size;
+      const totalRunningUnits = Array.from(modelMap.values()).reduce((sum, model) => sum + model.totalRunningQty, 0);
+      const completedOrders = recentCompleted.map(order => projectOrder(order, true));
+
+      // Convert modelMap to list
+      const consolidatedModels = Array.from(modelMap.values()).map(m => ({
+        modelNumber: m.modelNumber,
+        productName: m.productName,
+        supplyType: m.supplyType,
+        wattage: m.wattage,
+        cct: m.cct,
+        bodyColor: m.bodyColor,
+        reflectorColor: m.reflectorColor,
+        variant: m.variant,
+        unit: m.unit,
+        totalRunningQty: m.totalRunningQty,
+        readyStockQty: m.readyStockQty,
+        toManufactureQty: m.toManufactureQty,
+        orderCount: m.orderIds.size,
+        stageCounts: m.stageCounts,
+        variants: Array.from(m.variants)
+      })).sort((a, b) => b.totalRunningQty - a.totalRunningQty);
+
+
+
+      return res.json({
+        success: true,
+        modelFinishes: (db.products || []).filter(product => product.modelNumber).map(product => ({
+          model: product.modelNumber,
+          colors: [product.bodyColor, product.reflectorColor, ...(product.availableBodyColors || []),
+            ...(product.availableReflectorColors || []), ...(product.variants || []).map(variant => variant.color)]
+            .filter((color): color is string => typeof color === 'string' && Boolean(color.trim()))
+        })),
+        totalRunningOrders: runningOrders.length,
+        totalRunningUnits,
+        distinctModelsCount,
+        completedOrders,
+        runningOrders,
+        consolidatedModels
+      });
+    }
+  );
+
+  // Get Orders
+  router.get('/orders', async (req: Request, res: Response) => {
+    const authUser = (req as any).user;
+    if (!authUser) {
+      return res.status(401).json({ error: 'Authentication required. Please log in.' });
+    }
+
+    const authRole = normalizeRole(authUser.role);
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { salesRepId, customerId } = req.query;
+
+    const orderWindowMode = String(req.query.window || '').toLowerCase();
+    const monthlyScope = String(req.query.scope || 'all').toLowerCase();
+    const orderQuery = String(req.query.q || '').trim().toLowerCase();
+    const summaryLoader = ordersReadAdapter ? ordersReadAdapter.loadMonthlySummary
+      : isOrdersSqlCutoverEnabled() ? loadMonthlyOrderSummaryRows : undefined;
+    const isAdmin = authRole === 'MAIN_ADMIN' || authRole === 'ADMIN';
+    const summary = summaryLoader && orderWindowMode === 'monthly-summary' && !orderQuery && !salesRepId && !customerId
+      && (((isAdmin || authRole === 'ACCOUNTING') && monthlyScope === 'accounting')
+        || ((isAdmin || authRole === 'STORE_KEEPER_WAREHOUSE') && monthlyScope === 'store'))
+      ? await summaryLoader(monthlyScope) : null;
+    // Duplicate legacy cancellation requests can change this flag during the
+    // full read's approval reconciliation. Use that path for ambiguous rows.
+    const projected = summary && !summary.orders.some(order =>
+      isOrderCancelled(order) && !isOrderCancelled({ ...order, approvalPendingStatus: undefined }))
+      ? summary : null;
+    let scopedOrders: any[] | null = null;
+    if (projected) {
+      scopedOrders = projected.orders;
+      res.setHeader('Server-Timing', Object.entries(projected.timing)
+        .map(([phase, duration]) => `orders-${phase};dur=${duration.toFixed(1)}`).join(', '));
+    } else if (authRole === 'CUSTOMER') {
+      scopedOrders = await loadOrdersForCustomer(String(authUser.userId || ''));
+    } else if (authRole === 'SALES_REPRESENTATIVE') {
+      const rep = db.salesReps.find((r: any) =>
+        r.id === authUser.userId ||
+        (authUser.identifier && (r.id === authUser.identifier || r.employeeId === authUser.identifier || r.mobile === authUser.identifier))
+      );
+      const repMobile = rep ? normalizeMobile(rep.mobile) : '';
+      const repId = String(rep?.id || authUser.userId || '');
+      const repIds = salesScopeIds(db, authUser);
+      if (repId) repIds.add(repId);
+      const assignedCustomerIds = (db.customers || [])
+        .filter((customer: any) =>
+          customer.assignedSalesRepId === repId ||
+          Boolean(repMobile && normalizeMobile(String(customer.referenceId || '')) === repMobile)
+        )
+        .map((customer: any) => String(customer.id || '').trim())
+        .filter(Boolean);
+      scopedOrders = await loadOrdersForSalesScope({
+        salesRepIds: Array.from(repIds),
+        customerIds: assignedCustomerIds,
+        referenceMobiles: repMobile ? [repMobile] : []
+      });
+    } else if (authRole === 'SALES_HEAD') {
+      scopedOrders = await loadOrdersForSalesScope({
+        salesRepIds: Array.from(salesScopeIds(db, authUser))
+      });
+    } else {
+      // Staff operations dashboards read the order domain directly after cutover.
+      scopedOrders = await (ordersReadAdapter?.loadAllOrders || loadOrdersFromRelational)();
+    }
+    if (isOrdersSqlCutoverRequested() && scopedOrders === null) {
+      return res.status(503).json({ error: 'Orders SQL read failed; refusing to serve a stale snapshot fallback.' });
+    }
+    if (!projected && !['CUSTOMER', 'SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(authRole)) {
+      // Normalize legacy approvals on an isolated read copy. The response must
+      // not turn GET /orders into an Orders SQL write with a stale row version.
+      const repairDb = {
+        ...db,
+        orders: JSON.parse(JSON.stringify(scopedOrders ?? db.orders ?? [])),
+        approvalRequests: JSON.parse(JSON.stringify(db.approvalRequests || [])),
+        orderRequests: JSON.parse(JSON.stringify(db.orderRequests || []))
+      };
+      let repairedApprovalState = false;
+      for (const order of repairDb.orders || []) {
+        const cancelled = String(order.orderStatus || '').toLowerCase() === 'cancelled' ||
+          String(order.cancellationStatus || '').toUpperCase() === 'APPROVED';
+        if (!cancelled) continue;
+        const resolvedAt = order.updatedAt || order.createdAt || new Date().toISOString();
+        for (const request of order.approvalHistory || []) {
+          if (request.type === 'CANCEL' && request.status === 'PENDING') {
+            request.status = 'APPROVED';
+            request.adminDecisionAt = request.adminDecisionAt || resolvedAt;
+            request.adminDecisionBy = request.adminDecisionBy || 'Admin';
+            repairedApprovalState = true;
+          }
+        }
+        if (order.pendingApproval?.type === 'CANCEL' && order.pendingApproval.status === 'PENDING') {
+          order.pendingApproval.status = 'APPROVED';
+          order.pendingApproval.adminDecisionAt = order.pendingApproval.adminDecisionAt || resolvedAt;
+          order.pendingApproval.adminDecisionBy = order.pendingApproval.adminDecisionBy || 'Admin';
+          order.pendingApproval = undefined;
+          repairedApprovalState = true;
+        }
+        for (const request of repairDb.approvalRequests || []) {
+          if ((request.orderId === order.id || request.masterOrderId === order.masterOrderId) && request.type === 'CANCEL' && request.status === 'PENDING') {
+            request.status = 'APPROVED';
+            request.adminDecisionAt = request.adminDecisionAt || resolvedAt;
+            request.adminDecisionBy = request.adminDecisionBy || 'Admin';
+            repairedApprovalState = true;
+          }
+        }
+      }
+      // Consolidate duplicate pending requests already stored by older clients.
+      // Collapse same-order duplicate approved cancellation history after the order is terminal.
+      for (const order of repairDb.orders || []) {
+        if (deduplicatePendingCancellationRequests(repairDb, order)) repairedApprovalState = true;
+        if (deduplicatePendingOrderRequests(repairDb, order)) repairedApprovalState = true;
+        if (deduplicatePendingApprovalRequests(repairDb, order)) repairedApprovalState = true;
+
+        const isCancelled = String(order.orderStatus || '').toLowerCase() === 'cancelled' ||
+          String(order.cancellationStatus || '').toUpperCase() === 'APPROVED';
+        if (!isCancelled) continue;
+
+        const orderKey = order.masterOrderId || order.id;
+        const approvedGateDuplicates = [
+          ...(order.approvalHistory || []),
+          ...(repairDb.approvalRequests || []).filter((request: any) =>
+            (request.orderId === order.id || request.masterOrderId === orderKey) &&
+            isCancellationType(request.type) && request.status === 'APPROVED'
+          )
+        ];
+        const gateCopies = uniqueRequestsById(approvedGateDuplicates)
+          .sort((a: any, b: any) =>
+            requestCreatedAt(a, 'requestedAt') - requestCreatedAt(b, 'requestedAt') ||
+            String(a.id).localeCompare(String(b.id))
+          );
+        const duplicateGateIds = new Set(gateCopies.slice(1).map((request: any) => request.id));
+        if (duplicateGateIds.size) {
+          const beforeHistory = (order.approvalHistory || []).length;
+          const beforeGlobal = (repairDb.approvalRequests || []).length;
+          order.approvalHistory = (order.approvalHistory || []).filter((request: any) =>
+            !(isCancellationType(request.type) && request.status === 'APPROVED' && duplicateGateIds.has(request.id))
+          );
+          repairDb.approvalRequests = (repairDb.approvalRequests || []).filter((request: any) =>
+            !((request.orderId === order.id || request.masterOrderId === orderKey) &&
+              isCancellationType(request.type) && request.status === 'APPROVED' && duplicateGateIds.has(request.id))
+          );
+          repairedApprovalState ||= beforeHistory !== order.approvalHistory.length || beforeGlobal !== repairDb.approvalRequests.length;
+        }
+
+        const approvedRequestDuplicates = [
+          ...(order.modificationRequests || []),
+          ...(repairDb.orderRequests || []).filter((request: any) =>
+            String(request.masterOrderId || request.orderId || '') === String(orderKey) &&
+            isCancellationType(request.requestType) && request.status === 'APPROVED'
+          )
+        ];
+        const requestCopies = uniqueRequestsById(approvedRequestDuplicates)
+          .sort((a: any, b: any) =>
+            requestCreatedAt(a, 'createdAt') - requestCreatedAt(b, 'createdAt') ||
+            String(a.id).localeCompare(String(b.id))
+          );
+        const duplicateRequestIds = new Set(requestCopies.slice(1).map((request: any) => request.id));
+        if (duplicateRequestIds.size) {
+          const beforeHistory = (order.modificationRequests || []).length;
+          const beforeGlobal = (repairDb.orderRequests || []).length;
+          order.modificationRequests = (order.modificationRequests || []).filter((request: any) =>
+            !(isCancellationType(request.requestType) &&
+              request.status === 'APPROVED' && duplicateRequestIds.has(request.id))
+          );
+          repairDb.orderRequests = (repairDb.orderRequests || []).filter((request: any) =>
+            !(String(request.masterOrderId || request.orderId || '') === String(orderKey) &&
+              isCancellationType(request.requestType) &&
+              request.status === 'APPROVED' && duplicateRequestIds.has(request.id))
+          );
+          repairedApprovalState ||= beforeHistory !== order.modificationRequests.length || beforeGlobal !== repairDb.orderRequests.length;
+        }
+      }
+      if (repairedApprovalState) {
+        if (!isOrdersSqlCutoverEnabled()) saveDatabase(repairDb);
+        scopedOrders = repairDb.orders;
+      }
+    }
+
+    let filtered = [...(scopedOrders ?? (db.orders || []))];
+    if (authRole === 'CUSTOMER') {
+      // Archived orders remain visible in a customer's own history.
+      filtered = filtered.filter(o => o.customerId === authUser.userId);
+    } else if (authRole === 'SALES_REPRESENTATIVE') {
+      const rep = db.salesReps.find((r: any) => r.id === authUser.userId || (authUser.identifier && (r.id === authUser.identifier || r.employeeId === authUser.identifier || r.mobile === authUser.identifier)));
+      const repMobile = rep ? normalizeMobile(rep.mobile) : '';
+      const repId = rep?.id || authUser.userId;
+      filtered = filtered.filter(o =>
+        o.salesRepId === repId ||
+        (repMobile && o.referenceId && normalizeMobile(o.referenceId) === repMobile) ||
+        (db.customers || []).some((c: any) => c.id === o.customerId && (c.assignedSalesRepId === repId || (repMobile && normalizeMobile(c.referenceId) === repMobile)))
+      );
+      filtered = filtered.filter(o => !o.archivedAt);
+    } else {
+      // Archives are hidden from active staff queues; Admin can view/restore
+      // them through /orders/archived. Old orders without this field unchanged.
+      filtered = filtered.filter(o => !o.archivedAt);
+    }
+
+    if (authRole === 'SALES_HEAD') filtered = filtered.filter(o => canAccessSalesRecord(db, authUser, o, ['salesRepId']));
+
+    // Keep Production Line ownership separate from the Store Keeper receiving its material request.
+    // Legacy requests without a recipient stay visible to all Store Keepers for safe recovery.
+    if (['PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)) {
+      const member = resolveMemberForAuthenticatedUser(db, authUser);
+      const memberId = String(member?.id || authUser.userId || '');
+      if (memberId && authRole === 'PRODUCTION_TEAM') {
+        filtered = filtered.filter((order: any) =>
+          !order.responsibleMemberId || String(order.responsibleMemberId) === memberId
+        );
+      } else if (memberId && authRole === 'STORE_KEEPER_WAREHOUSE') {
+        filtered = filtered.filter((order: any) => {
+          const isProductionMaterialRequest = (order.factoryDivision === 'PRODUCTION_LINE' || order.orderSource === 'PRODUCTION') &&
+            ['material_requested', 'material_issued'].includes(String(order.factoryStage || '').toLowerCase());
+          if (isProductionMaterialRequest) {
+            const assignedStoreKeeperId = String(order.materialStoreKeeperId || '');
+            return !assignedStoreKeeperId || assignedStoreKeeperId === memberId;
+          }
+          return !order.responsibleMemberId || String(order.responsibleMemberId) === memberId;
+        });
+      }
+    }
+
+    if (salesRepId) {
+      const rep = db.salesReps.find(r => r.id === salesRepId);
+      const repMobile = rep ? normalizeMobile(rep.mobile) : '';
+      filtered = filtered.filter(o =>
+        o.salesRepId === salesRepId || 
+        (repMobile && o.referenceId && normalizeMobile(o.referenceId) === repMobile)
+      );
+    }
+
+    if (customerId) {
+      filtered = filtered.filter(o => o.customerId === customerId);
+    }
+
+    // Keep global stage badges independent from any search text entered by the user.
+    const allVisibleOrders = filtered;
+    if (orderQuery) {
+      const digits = orderQuery.replace(/\D/g, '');
+      filtered = filtered.filter((order: any) => {
+        const itemText = (order.items || []).map((item: any) => [item.description, item.productName, item.modelNumber, item.sku].join(' ')).join(' ');
+        const haystack = [order.id, order.masterOrderId, order.orderNumber, order.customerName, order.customerShopName, order.companyName, order.customerPhone, order.customerMobile, order.salesRepName, order.status, order.orderStatus, order.factoryStage, order.invoiceNumber, itemText].join(' ').toLowerCase();
+        const phone = String(order.customerPhone || order.customerMobile || '').replace(/\D/g, '');
+        return haystack.includes(orderQuery) || Boolean(digits && phone.includes(digits));
+      });
+    }
+
+    const matchesMonthlyScope = (order: any) => {
+      if (monthlyScope === 'accounting') return isAccountingBillingHistory(order);
+      if (monthlyScope === 'production') return isProductionLineOrder(order);
+      if (monthlyScope !== 'store') return true;
+      const division = String(order.factoryDivision || '').toUpperCase();
+      const source = String(order.orderSource || '').toUpperCase();
+      const stage = normalizeOrderStage(order.factoryStage);
+      const materialStatus = String(order.materialStatus || '').toUpperCase();
+      if (division === 'PRODUCTION_LINE' && Number(order.toManufactureQty) === 0 && Number(order.readyStockQty || 0) > 0) return false;
+      return division === 'RAW_MATERIAL' || source === 'DIRECT_SKD' ||
+        ['material_requested', 'material_issued'].includes(stage) ||
+        ['REQUESTED', 'PARTIAL_ISSUED', 'PARTIALLY_ISSUED', 'FULL_ISSUED', 'ISSUED'].includes(materialStatus) ||
+        Boolean(order.materialAcceptedByFactory || order.storeCompleted);
+    };
+    if (orderWindowMode === 'monthly-summary') {
+      const canViewAccountingData = hasOrderAccountingDataPermission(db, authUser);
+      const monthlyCounts = new Map<string, { month: string; count: number; billedAmount: number; completedCount: number }>();
+      for (const order of (filtered as any[]).filter(matchesMonthlyScope)) {
+        const month = getYearMonth(order);
+        if (!month) continue;
+        const summary = monthlyCounts.get(month) || { month, count: 0, billedAmount: 0, completedCount: 0 };
+        summary.count += 1;
+        const billedAmount = Number(order.invoiceAmount || order.finalInvoiceAmount || order.billedAmount) || 0;
+        const partsAmount = Array.isArray(order.deliveryParts)
+          ? order.deliveryParts.reduce((sum: number, part: any) => sum + (Number(part.invoiceAmount) || 0), 0)
+          : 0;
+        summary.billedAmount += billedAmount || partsAmount;
+        const status = String(order.orderStatus || '').toLowerCase();
+        const factoryStage = String(order.factoryStage || '').toLowerCase();
+        if ((status === 'completed' || status === 'confirmed' || factoryStage === 'completed') && !isOrderCancelled(order)) summary.completedCount += 1;
+        monthlyCounts.set(month, summary);
+      }
+      const months = [...monthlyCounts.values()].sort((left, right) => right.month.localeCompare(left.month));
+      return res.json({
+        months: canViewAccountingData ? months : months.map(({ billedAmount, ...summary }) => summary),
+        ...(monthlyScope === 'all' ? { orderCount: filtered.length } : {})
+      });
+    }
+    if (orderWindowMode === 'monthly-report') {
+      const month = String(req.query.month || '').trim();
+      if (!/^\d{4}-(?:0[1-9]|1[0-2])$/.test(month)) return res.status(400).json({ error: 'A valid YYYY-MM month is required.' });
+      const matchingOrders = (filtered as any[])
+        .filter(order => matchesMonthlyScope(order))
+        .filter(order => getYearMonth(order) === month)
+        .slice()
+        .sort((left, right) => {
+          const leftRaw = left.createdAt || left.createdDate || left.date || '';
+          const rightRaw = right.createdAt || right.createdDate || right.date || '';
+          const leftTime = Date.parse(String(leftRaw));
+          const rightTime = Date.parse(String(rightRaw));
+          if (Number.isFinite(leftTime) && Number.isFinite(rightTime)) return rightTime - leftTime;
+          return String(rightRaw).localeCompare(String(leftRaw));
+        });
+      const pageSize = Math.max(1, Math.min(50, Number(req.query.limit) || 50));
+      const rawCursor = Number(req.query.cursor || 0);
+      const offset = Number.isFinite(rawCursor) && rawCursor > 0 ? Math.floor(rawCursor) : 0;
+      const page = matchingOrders.slice(offset, offset + pageSize);
+      const visible = page.map((order: any) => authRole === 'CUSTOMER'
+        ? projectOrderListSummary(sanitizeCustomerOrderNestedFinancials(order))
+        : {
+            ...projectOrderListSummary(
+              presentStaffOrder(db, authUser, order, authRole),
+              hasOrderHistoryTimelinePermission(db, authUser) ||
+                ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole),
+              ['SALES_REPRESENTATIVE', 'SALES_HEAD', 'ACCOUNTING', 'MAIN_ADMIN', 'ADMIN'].includes(authRole)
+            ),
+            stagePhotoPreview: buildStagePhotoPreview(order)
+          });
+      const hasMore = offset + page.length < matchingOrders.length;
+      return res.json({ records: visible, totalMatches: matchingOrders.length, hasMore, nextCursor: hasMore ? String(offset + page.length) : null });
+    }
+    if (authRole !== 'CUSTOMER') {
+      filtered = filtered.map((order: any) => {
+        if (!order.inquiryId || (order.sourceInquiryTimeline && order.sourceInquiryPiHistory)) return order;
+        const inquiry = (db.enquiries || []).find((entry: any) => entry.id === order.inquiryId || entry.wonOrderId === order.id);
+        if (!inquiry) return order;
+        const sourceTimeline = Array.isArray(inquiry.timelineEvents) ? [...inquiry.timelineEvents] : [];
+        if (!sourceTimeline.length) {
+          if (inquiry.createdAt) sourceTimeline.push({
+            id: `legacy-inquiry-created-${inquiry.id}`,
+            stage: 'INQUIRY_CREATED',
+            title: 'Inquiry created (legacy record)',
+            description: 'Original inquiry stage events were not retained in this legacy record.',
+            timestamp: inquiry.createdAt,
+            actorName: inquiry.createdByName || 'Not recorded',
+            actorRole: inquiry.createdByRole || 'INQUIRY'
+          });
+          const piHistory = getInquiryPiHistory(inquiry);
+          piHistory.forEach((pi: any) => sourceTimeline.push({
+            id: `legacy-inquiry-pi-${pi.id}`,
+            stage: 'INQUIRY_PI_GENERATED',
+            title: 'Inquiry Estimate PI issued (legacy record)',
+            description: pi.fileName || 'Estimate PI file',
+            timestamp: pi.issuedAt || inquiry.createdAt || order.createdAt || '',
+            actorName: pi.issuedBy || 'Not recorded',
+            actorRole: 'ACCOUNTING'
+          }));
+          sourceTimeline.push({
+            id: `legacy-inquiry-converted-${inquiry.id}`,
+            stage: 'INQUIRY_CONVERTED_TO_ORDER',
+            title: 'Inquiry converted to order (legacy record)',
+            description: `Inquiry #${inquiry.id} linked to Order #${order.id}.`,
+            timestamp: inquiry.convertedAt || order.createdAt || '',
+            actorName: inquiry.convertedBy || 'Not recorded',
+            actorRole: 'INQUIRY'
+          });
+        }
+        return {
+          ...order,
+          sourceInquiryTimeline: sourceTimeline,
+          sourceInquiryPiHistory: getInquiryPiHistory(inquiry),
+          sourceInquiryItems: order.sourceInquiryItems || []
+        };
+      });
+    }
+
+    if (orderWindowMode === 'summary') {
+      if (!['ACCOUNTING', 'MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(authRole)) {
+        return res.status(403).json({ error: 'Accounting summary access required.' });
+      }
+      const selectedMonth = String(req.query.month || 'ALL');
+      const monthOrders = allVisibleOrders.filter((order: any) => isItemInSelectedMonth(order, selectedMonth));
+      // Active queue work never expires at month-end: keep pending pipeline counts global.
+      const pendingOrders = allVisibleOrders;
+      const orderPiPending = pendingOrders.filter(isAccountingOrderPiPending).length;
+      const dispatchWithoutBill = pendingOrders.filter(isAccountingDispatchWithoutBill).length;
+      const dispatchWithBill = pendingOrders.filter(order => isAccountingDispatchWithBillInMonth(order, selectedMonth)).length;
+      const accountingOrderCounts = {
+        orderPiPending,
+        stockJvPending: pendingOrders.filter(isAccountingStockJournalPending).length,
+        finishedStockChangePending: pendingOrders.filter(isAccountingFinishedStockChangePending).length,
+        billingPending: pendingOrders.filter(isAccountingBillingPending).length,
+        piRevisions: pendingOrders.filter(isAccountingOrderPiRevision).length,
+        billingHistory: monthOrders.filter(isAccountingBillingHistory).length,
+        billingTotalAmount: monthOrders
+          .filter(isAccountingBillingHistory)
+          .reduce((total: number, order: any) => total + (Number(order.invoiceAmount || order.finalInvoiceAmount || order.billedAmount || order.totalAmount) || 0), 0),
+        dispatch: dispatchWithoutBill + dispatchWithBill,
+        dispatchWithoutBill,
+        dispatchWithBill
+      };
+      return res.json({ selectedMonth, orderCount: allVisibleOrders.length, accountingOrderCounts });
+    }
+    if (orderWindowMode === 'initial' || orderWindowMode === 'older') {
+      const requestedOrderMonth = String(req.query.orderMonth || '');
+      const orderMonth = /^\d{4}-(?:0[1-9]|1[0-2])$/.test(requestedOrderMonth) ? requestedOrderMonth : '';
+      const statusCounts: Record<string, number> = {};
+      const factoryOrderCounts = { total: allVisibleOrders.length, running: 0, completed: 0, cancelled: 0, rejected: 0 };
+      for (const order of allVisibleOrders) {
+        const bucket = classifyFactoryOrderTab(order);
+        if (bucket !== 'running' && orderMonth && getYearMonth(order) !== orderMonth) continue;
+        const status = String(order?.orderStatus || (order as any)?.status || order?.factoryStage || 'PENDING').toUpperCase();
+        statusCounts[status] = (statusCounts[status] || 0) + 1;
+        if (bucket === 'running') factoryOrderCounts.running++;
+        else if (bucket === 'completed') factoryOrderCounts.completed++;
+        else if (isOrderCancelled(order)) factoryOrderCounts.cancelled++;
+        else factoryOrderCounts.rejected++;
+      }
+      const dashboardStageCounts: Record<string, number> = {};
+      const incrementDashboardCount = (key: string, matches: boolean) => {
+        if (matches) dashboardStageCounts[key] = (dashboardStageCounts[key] || 0) + 1;
+      };
+      for (const order of allVisibleOrders as any[]) {
+        const cancelled = isOrderCancelled(order);
+        const status = String(order?.orderStatus || order?.status || '').toLowerCase();
+        const completed = cancelled || normalizeOrderStage(order.factoryStage) === 'completed' || status === 'completed';
+        const rejected = status === 'rejected' || order.rejectionStatus === 'APPROVED' ||
+          (Array.isArray(order.items) && order.items.length > 0 && order.items.every((item: any) => item.isRejected || item.status === 'rejected' || item.rejected));
+        const terminal = completed || rejected || status === 'cancelled';
+        const productionLine = isProductionLineOrder(order);
+        const directSkd = order.factoryDivision === 'RAW_MATERIAL' || order.division === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD';
+
+        incrementDashboardCount('factory_total', true);
+        incrementDashboardCount('factory_new', !cancelled && (!(order.factoryDivision || order.division) || normalizeOrderStage(order.factoryStage) === 'new_order'));
+        incrementDashboardCount('factory_running', Boolean(order.factoryDivision || order.division) && !cancelled && normalizeOrderStage(order.factoryStage) !== 'completed' && status !== 'completed' && status !== 'cancelled');
+        incrementDashboardCount('factory_completed', completed);
+        incrementDashboardCount('factory_production_total', !cancelled && productionLine);
+        incrementDashboardCount('factory_skd_total', !cancelled && directSkd);
+        if (productionLine && !terminal && order.factoryStage) {
+          const stage = normalizeOrderStage(order.factoryStage);
+          incrementDashboardCount(`factory_production_stage:${stage}`, true);
+        }
+        if (directSkd && !terminal) {
+          const stage = String(order.factoryStage || '').toLowerCase();
+          if (stage) incrementDashboardCount(`factory_skd_stage:${stage}`, true);
+          incrementDashboardCount('factory_skd_store_issue', order.materialStatus === 'PENDING' || order.factoryStage === 'material_skd');
+        }
+
+        if (productionLine) {
+          const stage = normalizeOrderStage(order.factoryStage);
+          const productionStatus = normalizeOrderStage(order.productionStatus);
+          const newQueue = !terminal && (stage === 'order_confirmed' || !stage || stage === 'new_order');
+          const stockCheck = newQueue && !order.readyStockQty && !order.materialRequestedQty;
+          incrementDashboardCount('production_total', true);
+          incrementDashboardCount('production_new', newQueue);
+          incrementDashboardCount('production_stock_check', stockCheck);
+          incrementDashboardCount('production_material_requested', !terminal && stage === 'material_requested');
+          incrementDashboardCount('production_material_issued', !terminal && (stage === 'material_issued' || (!stage && productionStatus === 'material_issued')));
+          incrementDashboardCount('production_in_production', !terminal && (stage === 'in_production' || (!stage && productionStatus === 'started')));
+          incrementDashboardCount('production_qc_inspection', !terminal && stage === 'qc_inspection');
+          incrementDashboardCount('production_packing', !terminal && stage === 'packing');
+          incrementDashboardCount('production_dispatch', !terminal && stage === 'dispatch');
+          incrementDashboardCount('production_completed', cancelled || stage === 'completed' || status === 'completed');
+        }
+
+        const bypassedToQc = order.factoryDivision === 'PRODUCTION_LINE' && order.toManufactureQty === 0 && (Number(order.readyStockQty) || 0) > 0;
+        const storeRelevant = !bypassedToQc && (
+          order.factoryDivision === 'RAW_MATERIAL' ||
+          order.orderSource === 'DIRECT_SKD' ||
+          order.factoryStage === 'material_requested' ||
+          order.factoryStage === 'material_issued' ||
+          order.materialStatus === 'REQUESTED' ||
+          order.materialStatus === 'PARTIAL_ISSUED' ||
+          order.materialStatus === 'FULL_ISSUED' ||
+          Boolean(order.materialAcceptedByFactory) ||
+          Boolean(order.storeCompleted)
+        );
+        if (storeRelevant) {
+          const storeDirectSkd = order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL';
+          const storeCompleted = cancelled || (storeDirectSkd
+            ? order.factoryStage === 'completed' || status === 'completed' || status === 'dispatched'
+            : Boolean(order.materialAcceptedByFactory || order.storeCompleted || order.productionStatus === 'STARTED' ||
+              order.productionStatus === 'COMPLETED' || ['in_production', 'qc_inspection', 'qc', 'packing', 'dispatch', 'completed'].includes(order.factoryStage) || status === 'completed'));
+          const storeNew = !bypassedToQc && !storeCompleted && order.factoryStage !== 'packing' && order.factoryStage !== 'dispatch' &&
+            (order.materialStatus === 'PENDING' || order.materialStatus === 'REQUESTED' || !order.materialStatus);
+          const storeIssued = !storeCompleted && order.factoryStage !== 'packing' && order.factoryStage !== 'dispatch' &&
+            (order.materialStatus === 'FULL_ISSUED' || order.materialStatus === 'PARTIAL_ISSUED' || order.factoryStage === 'material_issued');
+          incrementDashboardCount('store_total', true);
+          incrementDashboardCount('store_new', storeNew);
+          incrementDashboardCount('store_issued', storeIssued);
+          incrementDashboardCount('store_packing', !cancelled && storeDirectSkd && order.factoryStage === 'packing');
+          incrementDashboardCount('store_dispatch', !cancelled && storeDirectSkd && order.factoryStage === 'dispatch');
+          incrementDashboardCount('store_completed', storeCompleted);
+        }
+      }
+
+      const factoryBucket = String(req.query.factoryBucket || '').toLowerCase();
+      const windowPendingFirst = req.query.pendingFirst === '1';
+      const accountingHistoryWindow = windowPendingFirst && req.query.month === orderMonth &&
+        ['ACCOUNTING', 'MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(authRole);
+      const hasOutstandingAccountingAction = (order: any) =>
+        isAccountingOrderPiPending(order) || isAccountingStockJournalPending(order) ||
+        isAccountingFinishedStockChangePending(order) || isAccountingBillingPending(order);
+      let windowOrders = filtered.filter((order: any) => {
+        const bucket = classifyFactoryOrderTab(order);
+        if (['running', 'completed', 'cancelled_rejected'].includes(factoryBucket) && factoryBucket !== bucket) return false;
+        if (!orderMonth || getYearMonth(order) === orderMonth) return true;
+        if (accountingHistoryWindow && !factoryBucket && req.query.piHistoryMonth === orderMonth
+          && isAccountingOrderPiRevision(order) && hasOrderPiInMonth(order, orderMonth)) return true;
+        if (accountingHistoryWindow && !factoryBucket && bucket !== 'cancelled_rejected') {
+          if (isAccountingDispatchWithoutBill(order) || hasOutstandingAccountingAction(order)) return true;
+          if (isAccountingDispatchWithBill(order)) return false;
+        }
+        return bucket === 'running';
+      });
+      const orderQuery = String(req.query.q || '').trim().toLowerCase();
+      if (orderQuery) {
+        const digits = orderQuery.replace(/\D/g, '');
+        windowOrders = windowOrders.filter((order: any) => {
+          const haystack = [
+            order.id, order.masterOrderId, order.inquiryId, order.customerShopName, order.shopName,
+            order.customerName, order.customerMobile, order.salesRepName, order.salesRepId,
+            ...(order.items || []).flatMap((item: any) => [item.modelNumber, item.description, item.productName])
+          ].join(' ').toLowerCase();
+          const phone = String(order.customerMobile || '').replace(/\D/g, '');
+          return haystack.includes(orderQuery) || Boolean(digits && phone.includes(digits));
+        });
+      }
+      windowOrders.sort((a: any, b: any) =>
+        (new Date(b.createdAt || b.updatedAt || 0).getTime() - new Date(a.createdAt || a.updatedAt || 0).getTime()) ||
+        String(b.id).localeCompare(String(a.id))
+      );
+      const pageSize = Math.max(1, Math.min(50, Number(req.query.limit) || 50));
+      const rawCursor = Number(req.query.cursor || 0);
+      const offset = Number.isFinite(rawCursor) && rawCursor > 0 ? Math.floor(rawCursor) : 0;
+      const stableCursor = decodeOrderListCursor(req.query.cursor);
+      const loadAllRunning = factoryBucket === 'running';
+      const pendingFirst = windowPendingFirst;
+      let page: any[];
+      let hasMore: boolean;
+      let nextCursor: string | null;
+      if (pendingFirst) {
+        // Work queues must not hide old, still-actionable orders behind history pagination.
+        // Keep all pending factory/accounting work in the first response, then page terminal history only.
+        const pending: any[] = [];
+        const history: any[] = [];
+        for (const order of windowOrders as any[]) {
+          const status = String(order?.orderStatus || order?.status || '').toLowerCase();
+          const cancelled = isOrderCancelled(order);
+          const rejected = status === 'rejected' || order.rejectionStatus === 'APPROVED' ||
+            (Array.isArray(order.items) && order.items.length > 0 && order.items.every((item: any) => item.isRejected || item.status === 'rejected' || item.rejected));
+          const completed = order.factoryStage === 'completed' || status === 'completed';
+          const piPending = !cancelled && !rejected && isAccountingOrderPiPending(order);
+          const stockPending = !cancelled && !rejected && isAccountingStockJournalPending(order);
+          const otherAccountingPending = !cancelled && !rejected && (
+            isAccountingFinishedStockChangePending(order) || isAccountingBillingPending(order) || isAccountingDispatchWithoutBill(order)
+          );
+          const actionable = !cancelled && !rejected && (!completed || piPending || stockPending || otherAccountingPending);
+          if (actionable) pending.push(order);
+          else history.push(order);
+        }
+        if (orderWindowMode === 'initial') {
+          const initialHistory = history.slice(0, pageSize);
+          page = [...pending, ...initialHistory];
+          hasMore = initialHistory.length < history.length;
+          nextCursor = hasMore && initialHistory.length ? orderListCursor(initialHistory[initialHistory.length - 1]) : null;
+        } else {
+          const remainingHistory = stableCursor
+            ? history.filter((order: any) => isAfterOrderListCursor(order, stableCursor))
+            : history.slice(offset);
+          page = remainingHistory.slice(0, pageSize);
+          hasMore = remainingHistory.length > page.length;
+          nextCursor = hasMore && page.length ? orderListCursor(page[page.length - 1]) : null;
+        }
+      } else if (loadAllRunning) {
+        page = windowOrders;
+        hasMore = false;
+        nextCursor = null;
+      } else {
+        const remaining = stableCursor
+          ? windowOrders.filter((order: any) => isAfterOrderListCursor(order, stableCursor))
+          : windowOrders.slice(offset);
+        page = remaining.slice(0, pageSize);
+        hasMore = remaining.length > page.length;
+        nextCursor = hasMore && page.length ? orderListCursor(page[page.length - 1]) : null;
+      }
+      const visibleOrders = authRole === 'CUSTOMER'
+        ? page.map((order: any) => projectOrderListSummary(sanitizeCustomerOrderNestedFinancials(order)))
+        : page.map((order: any) => ({
+            ...projectOrderListSummary(
+              presentStaffOrder(db, authUser, order, authRole),
+              hasOrderHistoryTimelinePermission(db, authUser) ||
+                ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole),
+              ['SALES_REPRESENTATIVE', 'SALES_HEAD', 'ACCOUNTING', 'MAIN_ADMIN', 'ADMIN'].includes(authRole)
+            ),
+            // Keep list payloads small: return photo URLs and optional thumbnails only; media bytes stay lazy-loaded.
+            stagePhotoPreview: buildStagePhotoPreview(order),
+            ...(accountingHistoryWindow && req.query.piHistoryMonth === orderMonth && hasOrderPiInMonth(order, orderMonth)
+              ? { accountingPiHistoryMonth: orderMonth } : {})
+          }));
+      const summaryMonth = String(req.query.month || 'ALL');
+      const historyOrders = allVisibleOrders.filter((order: any) => summaryMonth === 'ALL' || getYearMonth(order) === summaryMonth);
+      const dispatchWithoutBill = allVisibleOrders.filter(isAccountingDispatchWithoutBill).length;
+      const dispatchWithBill = allVisibleOrders.filter(order => isAccountingDispatchWithBillInMonth(order, summaryMonth)).length;
+      const accountingOrderCounts = {
+        orderPiPending: allVisibleOrders.filter(isAccountingOrderPiPending).length,
+        stockJvPending: allVisibleOrders.filter(isAccountingStockJournalPending).length,
+        finishedStockChangePending: allVisibleOrders.filter(isAccountingFinishedStockChangePending).length,
+        billingPending: allVisibleOrders.filter(isAccountingBillingPending).length,
+        piRevisions: (accountingHistoryWindow && req.query.piHistoryMonth === orderMonth ? filtered : allVisibleOrders).filter(order => isAccountingOrderPiRevision(order) &&
+          (!accountingHistoryWindow || req.query.piHistoryMonth !== orderMonth || hasOrderPiInMonth(order, orderMonth))).length,
+        billingHistory: historyOrders.filter(isAccountingBillingHistory).length,
+        billingTotalAmount: historyOrders.filter(isAccountingBillingHistory)
+          .reduce((total: number, order: any) => total + (Number(order.invoiceAmount || order.finalInvoiceAmount || order.billedAmount || order.totalAmount) || 0), 0),
+        dispatch: dispatchWithoutBill + dispatchWithBill,
+        dispatchWithoutBill,
+        dispatchWithBill
+      };
+      const canViewAccountingSummary = ['ACCOUNTING', 'MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(authRole);
+      return res.json({ orders: visibleOrders, totalMatches: windowOrders.length, statusCounts, factoryOrderCounts, dashboardStageCounts,
+        ...(canViewAccountingSummary ? { accountingOrderCounts, orderCount: allVisibleOrders.length } : {}), hasMore, nextCursor });
+    }
+
+    res.setHeader('X-Orders-Total-Matches', String(filtered.length));
+    if (authRole === 'CUSTOMER') {
+      const customerFinancialMaster = db.settings?.customerFinancialDataEnabled !== false;
+      const customerOrders = String(req.query.window || '').toLowerCase() === 'all'
+        ? filtered
+        : selectDefaultOrderListPage(filtered);
+      const sanitized = customerOrders.map((order: any) => {
+        const visiblePi = customerFinancialMaster
+          ? (order.piRevisions || []).find((revision: any) => revision.isCurrentApproved && revision.visibleToCustomer === true)
+          : undefined;
+        const {
+          amount, invoiceAmount, finalInvoiceAmount, billedAmount, totalAmount, invoicePdfUrl, invoiceNumber, invoiceDate,
+          invoiceTotal, totalBilledAmount, taxableAmount, gstAmount, cgstAmount, sgstAmount, paymentTerms,
+          deliveryParts, piRevisions, currentApprovedPi, approvedPi, customerVisiblePi, piFileUrl, piFileName, inquiryPiFileUrl,
+          inquiryPiFileName, inquiryPiRequired, inquiryPiStatus, inquiryPiInstructions, sourceInquiryTimeline, sourceInquiryPiHistory, sourceInquiryItems, piRequired, piInstructions,
+          piStatus, billingStatus, billingNotes, billingNotesForAccounting, accountingMessage, ...customerOrder
+        } = order;
+        customerOrder.items = (order.items || []).map((item: any) => {
+          const { quotedPrice, unitPrice, price, totalPrice, amount: lineAmount, ...safeItem } = item;
+          return safeItem;
+        });
+        const safeOrder = sanitizeCustomerOrderNestedFinancials(customerOrder);
+        return projectOrderListSummary(visiblePi
+          ? { ...safeOrder, customerVisiblePi: { revisionNumber: visiblePi.revisionNumber, piFileUrl: visiblePi.piFileUrl, createdAt: visiblePi.createdAt } }
+          : safeOrder);
+      });
+      return res.json(sanitized);
+    }
+    const allRequested = String(req.query.window || '').toLowerCase() === 'all';
+    const defaultOrders = allRequested ? filtered : selectDefaultOrderListPage(filtered);
+    return res.json(defaultOrders.map((order: any) => projectOrderListSummary(
+      presentStaffOrder(db, authUser, order, authRole),
+      hasOrderHistoryTimelinePermission(db, authUser) ||
+        ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
+    )));
+  });
+
+  router.get('/orders/master-tracking', requireRoles('ACCOUNTING'), async (req: Request, res: Response) => {
+    // F14: a signed-in customer must not view staff financial/audit queues.
+    // Staff response shape and customer-owned /orders projections stay unchanged.
+    if (String((req as any).user?.role || '').toUpperCase() === 'CUSTOMER') {
+      return res.status(403).json({ error: 'Staff operational data is not available to customer accounts.' });
+    }
+    const db = ensureCrmDataInitialized(getDatabase());
+    const sqlOrderRows = await loadOrdersFromRelational();
+    if (isOrdersSqlCutoverRequested() && !sqlOrderRows) {
+      return res.status(503).json({ error: 'Orders SQL read failed; refusing to serve a stale snapshot fallback.' });
+    }
+    const orderRows = sqlOrderRows ?? (db.orders || []);
+
+    const trackingList = orderRows.map((o: any) => {
+      // Calculate SLA Due-date status:
+      // Day 1: Normal, Day 2: Priority, Day 3: Urgent, After 3 days: Delayed
+      const placedTime = new Date(o.createdAt || o.date).getTime();
+      const elapsedHours = (Date.now() - placedTime) / (1000 * 60 * 60);
+
+      let slaStatus: 'NORMAL' | 'PRIORITY' | 'URGENT' | 'DELAYED' = 'NORMAL';
+      if (elapsedHours > 72) {
+        slaStatus = 'DELAYED';
+      } else if (elapsedHours > 48) {
+        slaStatus = 'URGENT';
+      } else if (elapsedHours > 24) {
+        slaStatus = 'PRIORITY';
+      }
+
+      const totalOrderedQty = (o.items || []).reduce((sum: number, it: any) => {
+        const q = parseInt(String(it.quantity).replace(/[^0-9]/g, '')) || 0;
+        return sum + q;
+      }, 0);
+
+      const approvedPi = getApprovedPi(o);
+      const biltyPhoto = (o.factoryPhotos || []).find((p: any) => p.stage === 'BILTY');
+
+      return {
+        masterOrderId: o.masterOrderId || o.id,
+        orderId: o.id,
+        customerName: o.customerName,
+        customerShopName: o.customerShopName || o.shopName,
+        salesRepName: o.salesRepName,
+        orderType: o.orderType || 'FINISHED',
+        products: (o.items || []).map((it: any) => `${it.modelNumber} (${it.productName})`).join(', '),
+        orderedQuantity: totalOrderedQty,
+        currentStage: o.factoryStage || 'order_confirmed',
+        orderStatus: o.orderStatus,
+        dueDate: o.dueDate || new Date(placedTime + 3 * 86400000).toISOString(),
+        slaStatus,
+        isHold: Boolean(o.isHold),
+        holdReason: o.holdReason,
+        piStatus: o.piRequired ? (o.piStatus || 'PI_PENDING') : 'PI_NOT_REQUIRED',
+        hasApprovedPi: Boolean(approvedPi && (approvedPi.isCurrentApproved || approvedPi.verified)),
+        piFileUrl: approvedPi ? approvedPi.piFileUrl : undefined,
+        materialStatus: o.materialStatus || 'PENDING',
+        hasBilty: Boolean(biltyPhoto),
+        biltyUrl: biltyPhoto ? biltyPhoto.photoUrl : undefined,
+        billingStatus: o.billingStatus || 'NOT_TRIGGERED',
+        invoiceNumber: o.invoiceNumber,
+        invoiceAmount: o.invoiceAmount,
+        invoicePdfUrl: o.invoicePdfUrl,
+        deliveryPartsCount: (o.deliveryParts || []).length,
+        modificationStatus: (o.modificationRequests || []).length > 0 ? o.modificationRequests[0].status : 'NONE',
+        cancellationStatus: o.cancellationStatus || 'NONE',
+        createdAt: o.createdAt || o.date
+      };
+    });
+
+    return res.json(trackingList);
+  });
+
+
+
+  // Static search must precede the /orders/:id route.
+  router.get('/orders/universal-search', requireRoles('MAIN_ADMIN', 'ADMIN', 'SALES_HEAD', 'SALES_REPRESENTATIVE', 'ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'), async (req: Request, res: Response) => {
+    try {
+      const actor = (req as any).user || {};
+      const actorRole = String(actor.role || '').toUpperCase();
+      const actorId = String(actor.userId || actor.id || '');
+      if (actorRole === 'SALES_REPRESENTATIVE' && !actorId) {
+        return res.status(403).json({ error: 'Missing sales representative identity.' });
+      }
+      const query = String(req.query.q || '').trim().toLowerCase();
+      const statusFilter = String(req.query.status || 'ALL').toUpperCase();
+      const repFilter = String(req.query.rep || 'ALL');
+
+      // Universal Order Search is a read-only cross-department lookup. Every authorized staff member sees all factory orders;
+      // write APIs and the dedicated CRM dashboards continue to enforce their existing role and ownership scopes.
+      const windowMode = String(req.query.window || '').toLowerCase();
+      const isWindowRequest = (windowMode === 'initial' || windowMode === 'older') && !query && req.query.paginate !== '1';
+      if (isWindowRequest && ['MAIN_ADMIN', 'ADMIN'].includes(actorRole) && statusFilter === 'ALL' && repFilter === 'ALL') {
+        if (!isOrderListBackfillReady()) {
+          void startOrderListColumnBackfill();
+        } else {
+          const sqlWindow = await loadOrderListWindow({
+            window: windowMode as 'initial' | 'older',
+            limit: Number(req.query.limit) || 50,
+            cursor: typeof req.query.cursor === 'string' ? req.query.cursor : null
+          });
+          if (sqlWindow) return res.json(sqlWindow);
+        }
+      }
+      const db = ensureCrmDataInitialized(getDatabase());
+      const sqlOrders = await loadOrdersFromRelational();
+      if (isOrdersSqlCutoverRequested() && !sqlOrders) {
+        return res.status(503).json({ error: 'Orders SQL read failed; refusing to serve a stale snapshot fallback.' });
+      }
+      let allOrders = sqlOrders ?? (db.orders || []);
+
+      if (query) {
+        allOrders = allOrders.filter((ord: any) => {
+          if (!ord) return false;
+          // 1. Order ID & Master Order ID
+          const orderId = String(ord.id || '').toLowerCase();
+          const masterId = String(ord.masterOrderId || '').toLowerCase();
+          if (orderId.includes(query) || masterId.includes(query)) return true;
+
+          // 2. Customer Shop Name & Customer Name
+          const shopName = String(ord.shopName || ord.customerShopName || '').toLowerCase();
+          const customerName = String(ord.customerName || '').toLowerCase();
+          if (shopName.includes(query) || customerName.includes(query)) return true;
+
+          // 3. Customer Mobile Number
+          const mobile = String(ord.customerMobile || ord.mobile || '').replace(/\D/g, '');
+          const queryDigits = query.replace(/\D/g, '');
+          if (queryDigits && mobile.includes(queryDigits)) return true;
+
+          // 4. Sales Rep Name / ID
+          const repName = String(ord.salesRepName || '').toLowerCase();
+          const repId = String(ord.salesRepId || '').toLowerCase();
+          if (repName.includes(query) || repId.includes(query)) return true;
+
+          // 5. City / Location
+          const city = String(ord.customerCity || ord.city || '').toLowerCase();
+          if (city.includes(query)) return true;
+
+          // 6. Items / Product Models
+          if (Array.isArray(ord.items)) {
+            const itemMatch = ord.items.some((it: any) => {
+              const model = String(it.modelNumber || '').toLowerCase();
+              const desc = String(it.productName || it.description || '').toLowerCase();
+              const type = String(it.itemType || '').toLowerCase();
+              return model.includes(query) || desc.includes(query) || type.includes(query);
+            });
+            if (itemMatch) return true;
+          }
+
+          return false;
+        });
+      }
+
+      if (statusFilter && statusFilter !== 'ALL') {
+        allOrders = allOrders.filter((ord: any) => {
+          const s = String(ord.orderStatus || ord.status || '').toUpperCase();
+          if (statusFilter === 'HOLD') return s === 'HOLD' || ord.holdStatus === 'ON_HOLD';
+          return s === statusFilter;
+        });
+      }
+
+      if (repFilter && repFilter !== 'ALL') {
+        allOrders = allOrders.filter((ord: any) => ord.salesRepId === repFilter || ord.salesRepName === repFilter);
+      }
+
+      if (isWindowRequest) {
+        const now = Date.now();
+        const cutoff = now - 48 * 60 * 60 * 1000;
+        const terminal = (order: any) => {
+          const status = String(order?.orderStatus || (order as any)?.status || '').toUpperCase();
+          const stage = String(order?.factoryStage || '').toUpperCase();
+          return status === 'COMPLETED' || status === 'CANCELLED' || status === 'REJECTED' ||
+            stage === 'COMPLETED' || stage === 'CANCELLED' || stage === 'REJECTED' ||
+            String(order?.cancellationStatus || '').toUpperCase() === 'APPROVED' ||
+            String(order?.factoryAcceptanceStatus || '').toUpperCase() === 'REJECTED';
+        };
+        const terminalAt = (order: any) => {
+          const values = [order?.completedAt, order?.cancelledAt, order?.cancellationAt, order?.rejectedAt, order?.updatedAt];
+          for (const value of values) {
+            const timestamp = value ? new Date(value).getTime() : NaN;
+            if (Number.isFinite(timestamp)) return timestamp;
+          }
+          return 0;
+        };
+        const factoryOrderCounts = { total: allOrders.length, running: 0, completed: 0, cancelled: 0, rejected: 0 };
+        for (const order of allOrders) {
+          const status = String(order?.orderStatus || (order as any)?.status || '').toUpperCase();
+          const stage = String(order?.factoryStage || '').toUpperCase();
+          if (status === 'CANCELLED' || stage === 'CANCELLED' || String(order?.cancellationStatus || '').toUpperCase() === 'APPROVED') factoryOrderCounts.cancelled++;
+          else if (status === 'REJECTED' || stage === 'REJECTED' || String(order?.factoryAcceptanceStatus || '').toUpperCase() === 'REJECTED') factoryOrderCounts.rejected++;
+          else if (status === 'COMPLETED' || stage === 'COMPLETED') factoryOrderCounts.completed++;
+          else factoryOrderCounts.running++;
+        }
+        const statusCounts: Record<string, number> = {};
+        for (const order of db.orders || []) {
+          const key = String(order?.orderStatus || order?.factoryStage || 'PENDING').toUpperCase();
+          statusCounts[key] = (statusCounts[key] || 0) + 1;
+        }
+        let selected = windowMode === 'initial'
+          ? allOrders.filter((order: any) => !terminal(order) || terminalAt(order) >= cutoff)
+          : allOrders.filter((order: any) => terminal(order) && terminalAt(order) > 0 && terminalAt(order) < cutoff);
+        selected.sort((a: any, b: any) => terminalAt(b) - terminalAt(a) || String(b.id).localeCompare(String(a.id)));
+        let cursorIndex = 0;
+        if (windowMode === 'older' && typeof req.query.cursor === 'string') {
+          const cursor = Number(req.query.cursor);
+          if (Number.isFinite(cursor) && cursor >= 0) cursorIndex = cursor;
+        }
+        const totalMatches = allOrders.length;
+        const pageSize = Math.max(1, Math.min(50, Number(req.query.limit) || 50));
+        const page = windowMode === 'older' ? selected.slice(cursorIndex, cursorIndex + pageSize) : selected;
+        const hasOlderHistory = windowMode === 'initial'
+          ? allOrders.some((order: any) => terminal(order) && terminalAt(order) > 0 && terminalAt(order) < cutoff)
+          : cursorIndex + pageSize < selected.length;
+        const nextCursor = windowMode === 'older' && hasOlderHistory
+          ? String(cursorIndex + pageSize)
+          : windowMode === 'initial' && hasOlderHistory ? '0' : null;
+        const visible = page.map((order: any) => presentStaffOrder(db, actor, order, actorRole, false));
+        return res.json({
+          totalMatches,
+          statusCounts,
+          factoryOrderCounts,
+          orders: visible,
+          hasMore: hasOlderHistory,
+          nextCursor
+        });
+      }
+      if (req.query.paginate === '1') {
+        const pageSize = Math.max(1, Math.min(50, Number(req.query.limit) || 50));
+        const rawCursor = Number(req.query.cursor || 0);
+        const offset = Number.isFinite(rawCursor) && rawCursor > 0 ? Math.floor(rawCursor) : 0;
+        const page = allOrders.slice(offset, offset + pageSize);
+        const hasMore = offset + pageSize < allOrders.length;
+        const visible = page.map((order: any) => presentStaffOrder(db, actor, order, actorRole, false));
+        return res.json({
+          totalMatches: allOrders.length,
+          orders: visible,
+          hasMore,
+          nextCursor: hasMore ? String(offset + pageSize) : null
+        });
+      }
+      return res.json({
+        totalMatches: allOrders.length,
+        orders: allOrders.map((order: any) => presentStaffOrder(db, actor, order, actorRole, false))
+      });
+    } catch (error: any) {
+      console.error('[API Error] /orders/universal-search failed:', error);
+      return res.status(500).json({ error: 'Universal order search failed', details: error.message });
+    }
+  });
+
+  // Get Single Order with Full Audit Trail & Details
+  router.get('/orders/:id', async (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    let order: any;
+    if (isOrdersSqlCutoverRequested()) {
+      if (!isOrdersSqlCutoverEnabled()) {
+        return res.status(503).json({ error: 'Orders SQL is requested but its schema and snapshot readiness checks are not complete.' });
+      }
+      const sqlResult = await loadOrderByIdFromRelational(id);
+      if (!sqlResult.available) {
+        return res.status(503).json({ error: 'Order SQL detail read failed; refusing to serve a stale snapshot fallback.' });
+      }
+      order = sqlResult.order;
+    } else {
+      order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    }
+    if (!order) {
+      return res.status(404).json({ error: 'Order not found.' });
+    }
+
+    const authUser = (req as any).user;
+    const authRole = String(authUser?.role || '').toUpperCase();
+    if (authRole === 'CUSTOMER') {
+      if (order.customerId !== authUser.userId) return res.status(404).json({ error: 'Order not found.' });
+      const customerFinancialMaster = db.settings?.customerFinancialDataEnabled !== false;
+      const visiblePi = customerFinancialMaster
+        ? (order.piRevisions || []).find((revision: any) => revision.isCurrentApproved && revision.visibleToCustomer === true)
+        : undefined;
+      const {
+        amount, invoiceAmount, finalInvoiceAmount, billedAmount, totalAmount, invoicePdfUrl, invoiceNumber, invoiceDate,
+        invoiceTotal, totalBilledAmount, taxableAmount, gstAmount, cgstAmount, sgstAmount, paymentTerms,
+        deliveryParts, piRevisions, currentApprovedPi, approvedPi, customerVisiblePi, piFileUrl, piFileName, inquiryPiFileUrl,
+        inquiryPiFileName, inquiryPiRequired, inquiryPiStatus, inquiryPiInstructions, sourceInquiryTimeline, sourceInquiryPiHistory, sourceInquiryItems, piRequired, piInstructions,
+        piStatus, billingStatus, billingNotes, billingNotesForAccounting, accountingMessage, ...customerOrder
+      } = order as any;
+      customerOrder.items = (order.items || []).map((item: any) => {
+        const { quotedPrice, unitPrice, price, totalPrice, amount: lineAmount, ...safeItem } = item;
+        return safeItem;
+      });
+      customerOrder.version = Number((order as any).version) || 1;
+      const safeOrder = sanitizeCustomerOrderNestedFinancials(customerOrder);
+      return res.json(visiblePi
+        ? { ...safeOrder, customerVisiblePi: { revisionNumber: visiblePi.revisionNumber, piFileUrl: visiblePi.piFileUrl, createdAt: visiblePi.createdAt } }
+        : safeOrder);
+    }
+
+    const canViewFinancialDetails = hasOrderAccountingDataPermission(db, authUser);
+    const canViewOrderHistory = hasOrderHistoryTimelinePermission(db, authUser);
+    if (['SALES_HEAD', 'SALES_REPRESENTATIVE'].includes(authRole) && !canViewOrderHistory && !canAccessSalesRecord(db, authUser, order, ['salesRepId'])) return res.status(404).json({ error: 'Order not found.' });
+
+    if (!canViewOrderHistory && authRole === 'SALES_REPRESENTATIVE') {
+      const rep = db.salesReps.find((r: any) => r.id === authUser.userId || (authUser.identifier && (r.id === authUser.identifier || r.employeeId === authUser.identifier || r.mobile === authUser.identifier)));
+      const repMobile = rep ? normalizeMobile(rep.mobile) : '';
+      const repId = rep?.id || authUser.userId;
+      const isAssigned =
+        order.salesRepId === repId ||
+        (repMobile && order.referenceId && normalizeMobile(order.referenceId) === repMobile) ||
+        (db.customers || []).some((c: any) => c.id === order.customerId && (c.assignedSalesRepId === repId || (repMobile && normalizeMobile(c.referenceId) === repMobile)));
+      if (!isAssigned) {
+        return res.status(404).json({ error: 'Order not found.' });
+      }
+    }
+
+    return res.json(presentStaffOrder(db, authUser, order, authRole));
+  });
+
+  // Update Order Status
+  router.put('/orders/:id/status', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { orderStatus } = req.body;
+
+    const order = (db.orders || []).find(o => o.id === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Order not found.' });
+    }
+
+    const authUser = (req as any).user;
+    const authRole = String(authUser?.role || '').toUpperCase();
+    const versionCheck = assertAndBumpOrderVersion(order, req.body?.version ?? req.body?.expectedVersion);
+    if (versionCheck.invalid) return res.status(400).json({ error: 'A valid order version is required.' });
+    if (!versionCheck.matched) return res.status(409).json({
+      error: 'Order was updated by another user. Please refresh.',
+      currentVersion: versionCheck.currentVersion,
+      order: presentStaffOrder(db, authUser, order, authRole)
+    });
+
+    const previousStatus = order.orderStatus;
+    order.orderStatus = orderStatus;
+    appendOrderAudit(order, 'ORDER_STATUS_UPDATED', 'Order Status Updated', `Order status changed from ${previousStatus || 'unset'} to ${orderStatus}.`, 'System', 'SYSTEM', { previousStatus, orderStatus });
+    logAudit(db, 'User', 'sales_rep', 'ADMIN_ACTION', `Order ${id} status updated to ${orderStatus}`, getClientIp(req));
+    saveDatabase(db);
+
+    return res.json({ success: true, order });
+  });
+
+  // Admin Full Edit Order
+  router.put('/orders/:id', async (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { customerName, customerShopName, customerMobile, customerCity, items, orderStatus, factoryStage, piInstructions, factoryInstructions, notes } = req.body;
+
+    const order = (db.orders || []).find(o => o.id === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Order not found.' });
+    }
+
+    const authUser = (req as any).user;
+    const authRole = String(authUser?.role || '').toUpperCase();
+    const orderBefore = structuredClone(order);
+    const originalAlerts = [...(db.settings?.dashboardAlerts || [])];
+    const originalNotifications = [...(db.notifications || [])];
+    const versionCheck = assertAndBumpOrderVersion(order, req.body?.version ?? req.body?.expectedVersion);
+    if (versionCheck.invalid) return res.status(400).json({ error: 'A valid order version is required.' });
+    if (!versionCheck.matched) return res.status(409).json({
+      error: 'Order was updated by another user. Please refresh.',
+      currentVersion: versionCheck.currentVersion,
+      order: presentStaffOrder(db, authUser, order, authRole)
+    });
+
+    const previousItemSnapshot = JSON.stringify(order.items || []);
+    const previousOrderRevisionSnapshot = createAccountingOrderRevisionSnapshot(order);
+    if (customerName !== undefined) order.customerName = customerName;
+    if (customerMobile !== undefined) order.customerMobile = customerMobile;
+    if (customerCity !== undefined) order.customerCity = customerCity;
+    if (orderStatus !== undefined) order.orderStatus = orderStatus;
+    if (factoryStage !== undefined) order.factoryStage = factoryStage;
+    if (piInstructions !== undefined) order.piInstructions = piInstructions;
+    if (factoryInstructions !== undefined) order.factoryInstructions = factoryInstructions;
+    if (notes !== undefined) order.notes = notes;
+
+    applyOrderEditsAndAudit(order, { customerShopName, items }, 'Main Admin', 'MAIN_ADMIN');
+    order.isModifiedByAdmin = true;
+    order.isModifiedBySalesRep = false;
+    order.modifiedAt = new Date().toISOString();
+
+    if (Array.isArray(items) && items.length > 0) {
+      const activeItems = (order.items || []).filter((it: any) => !it.isRejected && it.status !== 'rejected' && !it.rejected);
+      const totalQty = activeItems.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 0), 0);
+      order.totalQuantity = `${totalQty} Units`;
+      order.totalOrderedQty = totalQty;
+      order.totalDeliverableQty = totalQty;
+    }
+
+    recommendPiReviewAfterChange(db, order, 'Main Admin', previousItemSnapshot);
+    reopenAccountingReviewAfterOrderEdit(db, order, 'Main Admin', previousOrderRevisionSnapshot);
+    appendOrderAudit(
+      order,
+      'STAGE_UPDATE',
+      'Admin Modified Order Specs',
+      `Order details modified by Main Admin.`,
+      'Main Admin',
+      'MAIN_ADMIN'
+    );
+
+    if (!db.settings) db.settings = {};
+    if (!Array.isArray(db.settings.dashboardAlerts)) db.settings.dashboardAlerts = [];
+    const division = String(order.factoryDivision || 'PRODUCTION_LINE').toUpperCase();
+    const editorName = String(authUser?.name || authUser?.identifier || 'Main Admin');
+    const eventId = crypto.randomUUID();
+    const reviewRecipients = getOrderEditReviewRecipients(db.members || [], orderBefore, order);
+    const alert = {
+      id: eventId,
+      eventId,
+      eventType: 'ORDER_MODIFIED',
+      orderId: order.id,
+      masterOrderId: order.masterOrderId || order.id,
+      customerShopName: order.customerShopName || order.shopName || '',
+      customerName: order.customerName || '',
+      title: `Order #${order.masterOrderId || order.id} changed · Review required`,
+      message: `Order #${order.masterOrderId || order.id} was edited by ${editorName}. Review every listed change before continuing.`,
+      division,
+      targetDepartment: division === 'RAW_MATERIAL' ? 'Storehouse / Storekeeper' : 'Production Line',
+      targetStage: String(order.factoryStage || 'running'),
+      targetDivision: division,
+      details: [`Editor: ${editorName} (${authRole || 'MAIN_ADMIN'})`, `Edited at: ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} (Asia/Kolkata)`, ...describeOrderEditDiff(orderBefore, order)],
+      changeRows: buildOrderEditReviewRows(orderBefore, order, true),
+      colorVariant: ['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(authRole) ? 'admin-edit' : 'rep-edit',
+      updatedBy: editorName,
+      updatedByRole: authRole || 'MAIN_ADMIN',
+      recipientIds: reviewRecipients.map(member => member.id),
+      recipientDetails: reviewRecipients,
+      createdAt: new Date().toISOString(),
+      acknowledgedBy: [],
+      requiresAcknowledgement: true
+    };
+    db.settings.dashboardAlerts.unshift(alert);
+    addBlockingAlertNotifications(db as ExtendedDatabase, alert, reviewRecipients);
+    logAudit(db, 'Main Admin', 'super_admin', 'ADMIN_ACTION', `Edited Order #${id} specs & details`, getClientIp(req));
+    try {
+      const persisted = await saveDatabase(db);
+      if (persisted === false) throw new Error('saveDatabase returned false');
+    } catch (error) {
+      Object.assign(order, orderBefore);
+      db.settings.dashboardAlerts = originalAlerts;
+      db.notifications = originalNotifications;
+      console.error('[Order Edit] Legacy order edit could not be committed:', error);
+      return res.status(503).json({ error: 'PERSISTENCE_FAILED', message: 'Order edit was not confirmed in storage. Refresh before retrying.' });
+    }
+    return res.json({ success: true, order });
+  });
+
+  // Orders are permanent business records. Cancel or archive them; never delete.
+  router.delete('/orders/:id', requireRoles('MAIN_ADMIN', 'ADMIN'), (_req: Request, res: Response) => {
+    return res.status(409).json({ error: 'Placed orders cannot be deleted. Cancel or archive this order to preserve its history.' });
+  });
+
+  // ==========================================
+  // ENTERPRISE WORKFLOW: WON & PI DECISION
+  // ==========================================
+  router.post('/orders/:id/won-decision', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { makePi, userRole, userName } = req.body;
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    if (String(order.orderStatus || '').toLowerCase() === 'cancelled' || String(order.cancellationStatus || '').toUpperCase() === 'APPROVED') {
+      return res.status(409).json({ error: 'Cancelled orders cannot be advanced.' });
+    }
+
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+    const piReq = Boolean(makePi);
+    order.piRequired = piReq;
+    order.orderStatus = 'confirmed';
+
+    if (piReq) {
+      order.piStatus = 'PI_PENDING';
+      // Create notification for Accounting
+      if (!db.notifications) db.notifications = [];
+      db.notifications.unshift({
+        id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        recipientRole: 'ACCOUNTING',
+        title: 'New WON Order: PI Required',
+        message: `Order #${order.masterOrderId || order.id} for ${order.customerShopName || order.customerName} requires Proforma Invoice (PI).`,
+        type: 'pi',
+        masterOrderId: order.masterOrderId || order.id,
+        read: false,
+        createdAt: new Date().toISOString()
+      });
+    } else {
+      order.piStatus = 'PI_NOT_REQUIRED';
+    }
+
+    // Direct to Factory stage: order_confirmed
+    order.factoryStage = 'order_confirmed';
+
+    const actor = userName || order.salesRepName || 'Sales Rep';
+    appendOrderAudit(
+      order,
+      'WON_DECISION',
+      `Order Confirmed WON (${piReq ? 'PI Required' : 'Direct Factory'})`,
+      `Sales Rep ${actor} marked order WON. ${piReq ? 'Queued in Accounting for PI preparation.' : 'Dispatched straight to Factory queue.'}`,
+      actor,
+      'SALES_REPRESENTATIVE',
+      { piRequired: piReq }
+    );
+    logAudit(db, actor, 'sales_rep', 'WON_DECISION', `Order ${order.id} marked WON. PI Required: ${piReq ? 'YES' : 'NO'}. Dispatched to factory workflow.`, getClientIp(req));
+    const wonOrderId = order.masterOrderId || order.id;
+    const wonCustomer = order.customerShopName || order.customerName || 'Customer';
+    const wonMessage = `Order #${wonOrderId} for ${wonCustomer} was confirmed by ${actor} and is ready for factory processing.${piReq ? ' PI preparation is also pending.' : ''}`;
+    if (order.salesRepId) addUserNotification(db, String(order.salesRepId), 'SALES_REPRESENTATIVE', 'Order confirmed', wonMessage, { masterOrderId: wonOrderId, customerShopName: order.customerShopName, customerName: order.customerName });
+    addUserNotification(db, 'member-admin-1', 'MAIN_ADMIN', 'Order confirmed', wonMessage, { masterOrderId: wonOrderId, customerShopName: order.customerShopName, customerName: order.customerName });
+    for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && String(m.role || '').toUpperCase() === 'FACTORY_MANAGER')) {
+      addUserNotification(db, String(member.id), member.role, 'New confirmed factory order', wonMessage, { masterOrderId: wonOrderId, customerShopName: order.customerShopName, customerName: order.customerName });
+    }
+    for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && String(m.role || '').toUpperCase() === 'SALES_HEAD')) {
+      addUserNotification(db, String(member.id), member.role, 'New team order', wonMessage, { masterOrderId: wonOrderId, customerShopName: order.customerShopName, customerName: order.customerName });
+    }
+    recordOrderEntryContext(db, order, 'WON', false);
+    saveDatabase(db);
+
+    return res.json({
+      success: true,
+      order,
+      message: piReq 
+        ? 'Order marked WON with PI Required. Sent to Accounting & Factory queue.' 
+        : 'Order marked WON without PI. Sent directly to Factory pipeline.'
+    });
+  });
+
+  // ==========================================
+  // ENTERPRISE WORKFLOW: ACCOUNTING PI CREATION & REVISIONS
+  // ==========================================
+  router.post('/orders/:id/pi', async (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { piFileUrl, accountingMessage, changeReason, createdBy, paymentBreakdown } = req.body;
+    const actor = (req as any).user || {};
+    const actorRole = String(actor.role || '').toUpperCase();
+    const directGenerateRoles = ['SALES_REPRESENTATIVE', 'SALES_HEAD'];
+    const canSubmitForReview = ['ACCOUNTING', 'ADMIN', 'MAIN_ADMIN'].includes(actorRole);
+    const generateHere = req.body.generateHere === true;
+    if (!actorRole || (!canSubmitForReview && !(generateHere && directGenerateRoles.includes(actorRole)))) {
+      return res.status(403).json({ error: 'Accounting or Admin can submit a PI for review. Sales Representative and Sales Head can use Generate here.' });
+    }
+
+    if (!piFileUrl) {
+      return res.status(400).json({ error: 'PI File is required.' });
+    }
+
+    const orderResult = await loadOrderForWorkflowMutation(db, id);
+    if (orderResult.unavailable) return res.status(503).json({ error: 'Order SQL read failed; refusing to mutate a stale snapshot order.' });
+    const order = orderResult.order;
+    if (!order) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    const linePrices: any[] = [];
+    if (req.body.linePrices !== undefined) {
+      if (!Array.isArray(req.body.linePrices)) return res.status(400).json({ error: 'PI line prices must be an array.' });
+      const seen = new Set<string>();
+      for (const entry of req.body.linePrices) {
+        const item = order.items?.find(i => i.id && String(i.id) === String(entry?.itemId));
+        if (!item || item.isRejected || item.rejected || item.status === 'rejected' || seen.has(String(item.id))) return res.status(400).json({ error: 'Each PI line must identify one valid active order item.' });
+        if (entry.unitPrice === '' || entry.quantity === '' || entry.unitPrice === null || entry.quantity === null || !Number.isFinite(Number(entry.unitPrice)) || !Number.isFinite(Number(entry.quantity)) || Number(entry.unitPrice) < 0 || Number(entry.quantity) <= 0) return res.status(400).json({ error: 'Enter an explicit non-negative PI unit rate and positive PI quantity.' });
+        const amount = Math.round(Number(entry.unitPrice) * Number(entry.quantity) * 100) / 100;
+        if (!Number.isFinite(amount)) return res.status(400).json({ error: 'Invalid PI line amount.' });
+        seen.add(String(item.id));
+        linePrices.push({ itemId: String(item.id), specification: formatUniversalItemLine(item, { includeQuantity: false }), quantity: Number(entry.quantity), unitPrice: Number(entry.unitPrice), amount });
+      }
+    }
+
+    if ((generateHere || paymentBreakdown?.generatorSnapshot !== undefined) &&
+        !hasTaxableGeneratedPi(paymentBreakdown?.generatorSnapshot)) {
+      return res.status(422).json({ error: 'Generate a PI with GST. For cash-only payments, enable Force to Generate before saving.' });
+    }
+
+    const createdAt = new Date().toISOString();
+    if (generateHere && actorRole === 'SALES_REPRESENTATIVE' && !canAccessSalesRecord(db, actor, order, ['salesRepId'])) {
+      return res.status(403).json({ error: 'This order is assigned to a different Sales Representative.' });
+    }
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+    if (!order.piRevisions) order.piRevisions = [];
+    let generatorSnapshot: Record<string, any> | undefined;
+    if (typeof paymentBreakdown?.generatorSnapshot === 'string' && paymentBreakdown.generatorSnapshot.length <= 100000) {
+      try {
+        const parsedSnapshot = JSON.parse(paymentBreakdown.generatorSnapshot);
+        if (parsedSnapshot && typeof parsedSnapshot === 'object' && Array.isArray(parsedSnapshot.lines)) {
+          generatorSnapshot = parsedSnapshot;
+        }
+      } catch { /* malformed client snapshot is ignored; totals remain stored separately */ }
+    }
+    const newRevision: PIRevision = {
+      linePrices,
+      id: `pi-rev-${Date.now()}-${order.piRevisions.length + 1}`,
+      revisionNumber: order.piRevisions.length + 1,
+      previousRevisionId: order.piRevisions.length ? order.piRevisions[order.piRevisions.length - 1].id : undefined,
+      createdById: String(actor.id || actor.userId || actor.memberId || ''),
+      createdByRole: String(actor.role || 'ACCOUNTING'),
+      createdDate: createdAt.slice(0, 10),
+      createdTime: createdAt.slice(11, 19),
+      snapshot: generatorSnapshot,
+      piFileUrl,
+      accountingMessage: String(accountingMessage || '').trim(),
+      createdBy: actor.name || (generateHere ? createdBy : 'Accounting Department') || 'Order Creator',
+      createdAt,
+      verified: generateHere,
+      verifiedBy: generateHere ? String(actor.name || createdBy || 'Order Creator') : undefined,
+      verifiedAt: generateHere ? createdAt : undefined,
+      isCurrentApproved: generateHere,
+      visibleToCustomer: generateHere,
+      changeReason
+    };
+
+    const cleanBreakdown: Record<string, any> | undefined = paymentBreakdown && typeof paymentBreakdown === 'object' ? {
+      paymentMode: String(paymentBreakdown.paymentMode || ''),
+      ...Object.fromEntries(['bankPercent', 'bankAmount', 'cashAmount', 'totalAmount', 'billingComparableTotal', 'oldBankAmount', 'oldCashAmount', 'transportationAmount', 'bankRoundOff', 'cashRoundOff']
+        .filter(key => Number.isFinite(Number(paymentBreakdown[key])))
+        .map(key => [key, Number(paymentBreakdown[key])]))
+    } : undefined;
+    if (cleanBreakdown && typeof paymentBreakdown?.generatorSnapshot === 'string' && paymentBreakdown.generatorSnapshot.length <= 100000) {
+      cleanBreakdown.generatorSnapshot = paymentBreakdown.generatorSnapshot;
+    }
+    if (cleanBreakdown && Number.isFinite(Number(cleanBreakdown.billingComparableTotal))) {
+      (order as any).piPaymentBreakdown = cleanBreakdown;
+      (newRevision as any).paymentBreakdown = cleanBreakdown;
+    }
+
+    const originalPiOrder = JSON.parse(JSON.stringify(order));
+    const originalPiNotifications = JSON.parse(JSON.stringify(db.notifications || []));
+    const originalPiAuditLogs = JSON.parse(JSON.stringify(db.auditLogs || []));
+    order.piRevisions.push(newRevision);
+    appendWorkflowInstruction(order, accountingMessage, 'ORDER_PI', 'Order PI instructions', newRevision.createdBy, generateHere ? actorRole : 'ACCOUNTING');
+    appendWorkflowInstruction(order, changeReason, 'ORDER_PI_REVISION', 'Order PI revision reason', newRevision.createdBy, generateHere ? actorRole : 'ACCOUNTING');
+    order.piRequired = true;
+    order.piStatus = generateHere ? 'PI_APPROVED' : 'PI_VERIFICATION_PENDING';
+    order.piRejectionReason = undefined;
+    if (generateHere) {
+      order.piRevisions.forEach(revision => { if (revision.id !== newRevision.id) revision.isCurrentApproved = false; });
+      order.currentApprovedPi = newRevision;
+      notifyFactoryPiApproved(db, order);
+      appendOrderAudit(
+        order,
+        'PI_APPROVED',
+        `PI Revision #${newRevision.revisionNumber} generated and approved`,
+        'PI was generated here and approved by its creator.',
+        newRevision.createdBy,
+        actorRole,
+        { revisionNumber: newRevision.revisionNumber, piFileUrl }
+      );
+    }
+
+    // Notify assigned sales rep only when the PI needs their review.
+    if (!generateHere && !db.notifications) db.notifications = [];
+    if (!generateHere) db.notifications.unshift({
+      id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      recipientId: order.salesRepId,
+      recipientRole: 'SALES_REPRESENTATIVE',
+      title: `PI Revision #${newRevision.revisionNumber} Ready for Verification`,
+      message: `Accounting prepared PI for Order #${order.masterOrderId || order.id}. Please verify amount, quantity and message.${cleanBreakdown ? ` Bank Amount: ₹${Number(cleanBreakdown.bankAmount || 0).toFixed(2)}; Cash Amount: ₹${Number(cleanBreakdown.cashAmount || 0).toFixed(2)}.` : ''}`,
+      type: 'pi',
+      masterOrderId: order.masterOrderId || order.id,
+      read: false,
+      createdAt: new Date().toISOString()
+    });
+
+    appendOrderAudit(
+      order,
+      'PI_CREATED',
+      generateHere ? `PI Revision #${newRevision.revisionNumber} generated and approved` : `PI Revision #${newRevision.revisionNumber} Uploaded`,
+      generateHere ? 'PI was generated and approved by its creator.' : `Accounting posted PI Revision #${newRevision.revisionNumber}. Message: "${newRevision.accountingMessage}"`,
+      newRevision.createdBy,
+      generateHere ? actorRole : 'ACCOUNTING',
+      { revisionNumber: newRevision.revisionNumber, piFileUrl }
+    );
+    logAudit(db, newRevision.createdBy, generateHere ? actorRole.toLowerCase() : 'accounting', generateHere ? 'PI_GENERATED_AND_APPROVED' : 'PI_CREATED', `Created PI Revision #${newRevision.revisionNumber} for Order #${order.id}`, getClientIp(req));
+    if (isOrdersSqlCutoverRequested()) {
+      try {
+        if (!isOrdersSqlCutoverEnabled()) throw new Error('Orders SQL cutover is not ready.');
+        const orderIds = new Set<string>([String(order.id)]);
+        await withCrmTransaction(async connection => {
+          await persistOrdersWithinTransaction(db, connection, orderIds);
+        });
+        markRelationalSnapshotCommitted(db, orderIds);
+      } catch (error) {
+        const orderIndex = (db.orders || []).findIndex((entry: any) => entry.id === order.id);
+        if (orderIndex >= 0) db.orders[orderIndex] = originalPiOrder;
+        db.notifications = originalPiNotifications;
+        db.auditLogs = originalPiAuditLogs;
+        console.error('[Order PI Submission] Relational persistence failed:', error);
+        return res.status(503).json({ error: 'PI submission could not be saved to the Orders database. Retry after refreshing the order.' });
+      }
+    }
+    saveDatabase(db);
+
+    return res.json({
+      success: true,
+      revision: newRevision,
+      order
+    });
+  });
+
+  // Sales Representative PI Decision: Approve or Reject with Revision Reason
+  router.post('/orders/:id/pi-decision', async (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { decision, reason, actorName, visibleToCustomer } = req.body;
+
+    const orderResult = await loadOrderForWorkflowMutation(db, id);
+    if (orderResult.unavailable) return res.status(503).json({ error: 'Order SQL read failed; refusing to decide on a stale snapshot order.' });
+    const order = orderResult.order;
+    if (!order) return res.status(404).json({ error: 'Master Order not found.' });
+
+    const actingUser = (req as any).user;
+    const actingRole = String(actingUser?.role || '').toUpperCase();
+    if (!actingUser || !['SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'].includes(actingRole)) {
+      return res.status(403).json({ error: 'Only the assigned Sales Representative or an administrator can approve this PI.' });
+    }
+    if (!canAccessSalesRecord(db, actingUser, order, ['salesRepId'])) {
+      return res.status(403).json({ error: 'This order is assigned to a different Sales Representative.' });
+    }
+    if (!['APPROVE', 'REJECT'].includes(String(decision))) return res.status(400).json({ error: 'Invalid decision: must be APPROVE or REJECT.' });
+    if (decision === 'REJECT' && (!reason || !String(reason).trim())) return res.status(400).json({ error: 'Rejection reason is mandatory.' });
+    if (decision === 'APPROVE' && order.piStatus === 'PI_APPROVED') {
+      return res.json({ success: true, order, message: 'PI was already approved.' });
+    }
+
+    const originalOrder = JSON.parse(JSON.stringify(order));
+    const originalNotifications = JSON.parse(JSON.stringify(db.notifications || []));
+    const originalAuditLogs = JSON.parse(JSON.stringify(db.auditLogs || []));
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+    const repName = actingUser?.name || actorName || order.salesRepName || 'Sales Representative';
+    const restoreMutation = () => {
+      const index = (db.orders || []).findIndex((entry: any) => entry.id === order.id);
+      if (index >= 0) db.orders[index] = originalOrder;
+      db.notifications = originalNotifications;
+      db.auditLogs = originalAuditLogs;
+    };
+    const persistDecision = async (): Promise<boolean> => {
+      try {
+        if (isOrdersSqlCutoverRequested()) {
+          if (!isOrdersSqlCutoverEnabled()) throw new Error('Orders SQL cutover is not ready.');
+          const orderIds = new Set<string>([String(order.id)]);
+          await withCrmTransaction(async connection => {
+            await persistOrdersWithinTransaction(db, connection, orderIds);
+          });
+          markRelationalSnapshotCommitted(db, orderIds);
+        } else {
+          saveDatabase(db);
+        }
+        return true;
+      } catch (error) {
+        restoreMutation();
+        console.error('[Order PI Decision] Persistence failed:', error);
+        return false;
+      }
+    };
+
+    if (decision === 'APPROVE') {
+      if (order.piRevisions && order.piRevisions.length > 0) {
+        const latestRev = order.piRevisions[order.piRevisions.length - 1];
+        latestRev.verified = true;
+        latestRev.verifiedBy = repName;
+        latestRev.verifiedAt = new Date().toISOString();
+        latestRev.isCurrentApproved = true;
+        latestRev.visibleToCustomer = Boolean(visibleToCustomer);
+        order.piRevisions.forEach(r => { if (r.id !== latestRev.id) r.isCurrentApproved = false; });
+        order.currentApprovedPi = latestRev;
+      }
+      order.piStatus = 'PI_APPROVED';
+      order.piRejectionReason = undefined;
+      order.piReviewRecommendedAt = undefined;
+      order.piReviewReason = undefined;
+      if (!(order as any).billingReviewRequired && !(order as any).stockJournalReviewRequired) {
+        (order as any).accountingReviewNotice = undefined;
+        (order as any).accountingReviewRequiredAt = undefined;
+        (order as any).accountingReviewRequiredBy = undefined;
+      }
+      notifyFactoryPiApproved(db, order);
+      appendOrderAudit(
+        order,
+        'PI_APPROVED',
+        'PI Verified & Approved',
+        `Sales Rep ${repName} verified and approved the PI. Ready for customer dispatch and factory production.`,
+        repName,
+        actingRole
+      );
+      logAudit(db, repName, actingRole.toLowerCase(), 'PI_VERIFIED', `Sales Rep approved PI for Order #${order.masterOrderId || order.id}`, getClientIp(req));
+      if (!(await persistDecision())) return res.status(503).json({ error: 'PI approval could not be saved to the database. The order was left unchanged.' });
+      return res.json({ success: true, order, message: 'PI successfully approved and unlocked for factory floor!' });
+    }
+
+    const cleanReason = String(reason).trim();
+    order.piStatus = 'PI_REVISION_REQUIRED';
+    order.piRejectionReason = cleanReason;
+    if (order.piRevisions && order.piRevisions.length > 0) {
+      const latestRev = order.piRevisions[order.piRevisions.length - 1];
+      latestRev.changeReason = `Sales Rep Rejection: ${cleanReason}`;
+    }
+    if (!db.notifications) db.notifications = [];
+    db.notifications.unshift({
+      id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      recipientRole: 'ACCOUNTING',
+      title: `PI Revision Required: Order #${order.masterOrderId || order.id}`,
+      message: `Sales Rep ${repName} rejected PI: "${cleanReason}". Please prepare revised PI.`,
+      type: 'pi',
+      masterOrderId: order.masterOrderId || order.id,
+      read: false,
+      createdAt: new Date().toISOString()
+    });
+    appendOrderAudit(
+      order,
+      'PI_REJECTED',
+      'PI Rejected (Revision Requested)',
+      `Sales Rep ${repName} requested revision for PI: "${cleanReason}". Returned to Accounting PI queue for revision.`,
+      repName,
+      actingRole,
+      { reason: cleanReason }
+    );
+    logAudit(db, repName, actingRole.toLowerCase(), 'STAGE_UPDATE', `Sales Rep rejected PI for Order #${order.masterOrderId || order.id}: ${cleanReason}`, getClientIp(req));
+    appendWorkflowInstruction(order, cleanReason, 'ORDER_PI_DECISION', 'Order PI decision', repName, actingRole);
+    if (!(await persistDecision())) return res.status(503).json({ error: 'PI rejection could not be saved to the database. The order was left unchanged.' });
+    return res.json({ success: true, order, message: 'PI rejected and returned to Accounting queue for revision.' });
+  });
+  // Sales Representative PI Verification (Backward compatible)
+  router.post('/orders/:id/pi/verify', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { verifiedBy } = req.body;
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order || !order.piRevisions || order.piRevisions.length === 0) {
+      return res.status(404).json({ error: 'Order or PI record not found.' });
+    }
+
+    if (!canAccessSalesRecord(db, (req as any).user, order, ['salesRepId'])) return res.status(403).json({ error: 'Order is outside your sales scope.' });
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+    const latestRev = order.piRevisions[order.piRevisions.length - 1];
+    latestRev.verified = true;
+    latestRev.verifiedBy = (req as any).user?.name || order.salesRepName || 'Sales Representative';
+    latestRev.verifiedAt = new Date().toISOString();
+    latestRev.isCurrentApproved = true;
+    // Legacy verification route cannot grant customer access; the explicit
+    // sharing choice is captured by the Sales Representative approval flow.
+    latestRev.visibleToCustomer = false;
+
+    // Mark prior revisions as superseded
+    order.piRevisions.forEach(r => {
+      if (r.id !== latestRev.id) {
+        r.isCurrentApproved = false;
+      }
+    });
+
+    order.currentApprovedPi = latestRev;
+    order.piStatus = 'PI_APPROVED';
+    order.piRejectionReason = undefined;
+    notifyFactoryPiApproved(db, order);
+
+    appendOrderAudit(
+      order,
+      'PI_APPROVED',
+      'PI Verified & Approved',
+      `Sales Rep ${latestRev.verifiedBy || order.salesRepName || 'Sales Representative'} verified and approved PI Revision #${latestRev.revisionNumber}.`,
+      latestRev.verifiedBy || order.salesRepName || 'Sales Representative',
+      'SALES_REPRESENTATIVE',
+      { revisionNumber: latestRev.revisionNumber }
+    );
+    logAudit(db, latestRev.verifiedBy || order.salesRepName || 'Sales Representative', 'sales_rep', 'PI_VERIFIED', `Approved PI Revision #${latestRev.revisionNumber} for Order #${order.id}`, getClientIp(req));
+    saveDatabase(db);
+
+    return res.json({
+      success: true,
+      approvedPi: latestRev,
+      order
+    });
+  });
+
+  // Approved PI WhatsApp Share Payload (Strictly Approved File + Exact Accounting Message)
+  router.get('/orders/:id/pi/share-data', async (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+
+    const loaded = await loadOrderForWorkflowMutation(db, id);
+    if (loaded.unavailable) return res.status(503).json({ error: 'ORDER_SQL_READ_UNAVAILABLE' });
+    const order = loaded.order;
+    if (!order) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    if (!order.currentApprovedPi) {
+      return res.status(400).json({ error: 'No approved PI is available for this order yet.' });
+    }
+
+    logAudit(db, order.salesRepName || 'Sales Rep', 'sales_rep', 'PI_SHARED', `Shared approved PI Revision #${order.currentApprovedPi.revisionNumber} to customer ${order.customerShopName}`, getClientIp(req));
+    saveDatabase(db);
+
+    const approvedPayment = (order.currentApprovedPi as any).paymentBreakdown || {};
+    const paymentBreakdown = {
+      paymentMode: approvedPayment.paymentMode,
+      bankAmount: Number.isFinite(Number(approvedPayment.bankAmount)) ? Number(approvedPayment.bankAmount) : 0,
+      cashAmount: Number.isFinite(Number(approvedPayment.cashAmount)) ? Number(approvedPayment.cashAmount) : 0,
+      totalAmount: Number.isFinite(Number(approvedPayment.totalAmount)) ? Number(approvedPayment.totalAmount) : 0
+    };
+
+    return res.json({
+      success: true,
+      customerMobile: order.customerMobile,
+      piFileUrl: order.currentApprovedPi.piFileUrl,
+      accountingMessage: order.currentApprovedPi.accountingMessage,
+      paymentBreakdown
+    });
+  });
+
+  // ==========================================
+  // FACTORY WORKFLOW & MANDATORY PHOTO VALIDATION
+  // ==========================================
+  router.post('/orders/:id/factory-stage', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { stage, newPhotos, notes, updatedBy } = req.body;
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    if (!order.factoryPhotos) order.factoryPhotos = [];
+
+    // Append newly uploaded photos if any
+    if (newPhotos && Array.isArray(newPhotos)) {
+      newPhotos.forEach((p: any) => {
+        if (p.photoUrl) {
+          order.factoryPhotos!.push({
+            id: `photo-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+            stage: p.stage || 'SKD_HOUSING',
+            photoUrl: p.photoUrl,
+            uploadedBy: updatedBy || 'Factory Team',
+            uploadedAt: new Date().toISOString(),
+            notes: p.notes
+          });
+        }
+      });
+    }
+
+    // Backend Validation for Mandatory Stage Photos:
+    // 1. Moving to packing / packed requires min 1 SKD_HOUSING photo
+    if (stage === 'packing' || stage === 'packed') {
+      const hasSkdPhoto = order.factoryPhotos.some(p => p.stage === 'SKD_HOUSING');
+      if (!hasSkdPhoto) {
+        return res.status(400).json({
+          error: 'Mandatory Photo Missing: Please upload at least 1 SKD / Housing Material Packing photo before moving to Packing stage.'
+        });
+      }
+    }
+
+    // 2. Moving to dispatch requires min 1 PARCEL photo
+    if (stage === 'dispatch') {
+      const hasParcelPhoto = order.factoryPhotos.some(p => p.stage === 'PARCEL' || p.stage === 'FINAL_PARCEL') || Boolean(order.parcelPhotoUrl) || Boolean(req.body.parcelPhotoUrl);
+      if (!hasParcelPhoto) {
+        return res.status(400).json({
+          error: 'Mandatory Photo Missing: Please upload at least 1 clear Parcel + Label photo before moving to Dispatch stage.'
+        });
+      }
+    }
+
+    // 3. Moving to completed requires min 1 PARCEL photo and min 1 BILTY photo (unless Local Delivery is selected)
+    if (stage === 'completed') {
+      const isLocal = Boolean(order.isLocalDelivery || order.noBiltyRequired || req.body.isLocalDelivery || req.body.noBiltyRequired);
+      const hasParcelPhoto = order.factoryPhotos.some(p => p.stage === 'PARCEL' || p.stage === 'FINAL_PARCEL') || Boolean(order.parcelPhotoUrl) || Boolean(req.body.parcelPhotoUrl);
+      if (!hasParcelPhoto) {
+        return res.status(400).json({
+          error: 'Mandatory Photo Missing: Please upload at least 1 clear Parcel Box photo.'
+        });
+      }
+
+      if (!isLocal) {
+        const hasBiltyPhoto = order.factoryPhotos.some(p => p.stage === 'BILTY' || p.stage === 'BILTY_RECEIPT') || Boolean(order.biltyPhotoUrl) || Boolean(req.body.biltyPhotoUrl);
+        if (!hasBiltyPhoto) {
+          return res.status(400).json({
+            error: 'Mandatory Photo Missing: Please upload at least 1 Bilty / Transport LR photo before marking order Completed (or select Local Delivery).'
+          });
+        }
+      }
+
+      order.isLocalDelivery = isLocal;
+      order.noBiltyRequired = isLocal;
+    }
+
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+    order.factoryStage = stage;
+    if (['qc', 'qc_inspection', 'billing', 'packing', 'packed', 'parcel_packed', 'dispatch', 'completed'].includes(stage)) {
+      queueOrderForAccountingBilling(db, order, `entered factory stage ${stage}`);
+    }
+
+    appendOrderAudit(
+      order,
+      `STAGE_${stage.toUpperCase()}`,
+      `Stage Moved to ${stage.replace('_', ' ').toUpperCase()}`,
+      `Factory team advanced order to stage ${stage}. Notes: ${notes || 'Stage requirements verified'}`,
+      updatedBy || 'Factory Manager',
+      'FACTORY_MANAGER',
+      { stage, notes }
+    );
+    logAudit(db, updatedBy || 'Factory Manager', 'factory_manager', 'STAGE_UPDATE', `Order #${order.id} factory stage updated to: ${stage}`, getClientIp(req));
+    if (String(notes || '').trim()) (order as any).factoryStageInstructions = String(notes).trim();
+    appendWorkflowInstruction(order, notes, 'FACTORY_STAGE', 'Factory stage', updatedBy || 'System', 'FACTORY_MANAGER');
+    saveDatabase(db);
+
+    return res.json({
+      success: true,
+      stage: order.factoryStage,
+      factoryPhotos: order.factoryPhotos,
+      order
+    });
+  });
+
+  // 0. Sales Rep / Admin: Pre-Factory Order Editing (Allowed only before Factory routes or accepts order)
+  const markPiRevisionPendingFromEdit = (db: any, order: any, actorName: string, actorRole: string) => {
+    order.piRequired = true;
+    order.piStatus = 'PI_REVISION_REQUIRED';
+    const requestedAt = new Date().toISOString();
+    if (!Array.isArray(order.piRevisions)) order.piRevisions = [];
+    if (order.piRevisions.length === 0 && (order.currentApprovedPi || order.piFileUrl)) {
+      const legacyPi = order.currentApprovedPi || {
+        id: `legacy-pi-${order.id}-${Date.now()}`,
+        revisionNumber: 1,
+        piFileUrl: order.piFileUrl,
+        paymentBreakdown: (order as any).piPaymentBreakdown,
+        accountingMessage: 'Previous PI retained as history after an order change.',
+        createdAt: (order as any).piGeneratedAt || requestedAt,
+        verified: String(order.piStatus || '').toUpperCase() === 'PI_APPROVED'
+      };
+      order.piRevisions.push({ ...legacyPi, isCurrentApproved: false, supersededForOrderRevisionAt: requestedAt, supersededForOrderRevisionBy: actorName } as any);
+    }
+    for (const revision of order.piRevisions) {
+      if (revision.isCurrentApproved) {
+        revision.isCurrentApproved = false;
+        (revision as any).supersededForOrderRevisionAt = requestedAt;
+        (revision as any).supersededForOrderRevisionBy = actorName;
+      }
+    }
+    order.currentApprovedPi = undefined;
+    order.piFileUrl = undefined;
+    (order as any).piPaymentBreakdown = undefined;
+    order.piReviewRecommendedAt = new Date().toISOString();
+    order.piReviewReason = 'Order was edited and the user requested a Proforma Invoice revision.';
+    if (!db.notifications) db.notifications = [];
+    db.notifications.unshift({
+      id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      recipientRole: 'ACCOUNTING',
+      title: 'PI Change Requested',
+      message: `Order #${order.masterOrderId || order.id} was edited. Please create a revised Proforma Invoice.`,
+      type: 'pi',
+      masterOrderId: order.masterOrderId || order.id,
+      read: false,
+      createdAt: new Date().toISOString()
+    });
+    appendOrderAudit(
+      order,
+      'PI_REVISION_REQUESTED',
+      'Proforma Invoice change requested',
+      `A revised PI was requested by ${actorName} after editing this order.`,
+      actorName,
+      actorRole,
+      { requestedBy: actorName }
+    );
+  };
+
+  const handleEditPreFactoryOrder = async (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { items, customerId, customerShopName, factoryInstructions, piInstructions, notes, deliveryTimeline, emergencyProduction, updatedBy, needChangeInPi, generatePiHere } = req.body;
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Order not found.' });
+    }
+
+    // Permission and ownership check for Sales Representative
+    const permCheck = checkSalesRepOrderEditPermission(req, db, order, true);
+    if (!permCheck.allowed) {
+      return res.status(403).json({ error: permCheck.error || 'Permission denied.' });
+    }
+
+    // Security check: Only allow editing BEFORE Factory accepts/routes the order
+    if (order.factoryDivision || order.factoryAcceptanceStatus === 'FULL_ACCEPTED' || (order.factoryStage && order.factoryStage !== 'order_confirmed' && order.factoryStage !== 'new_order')) {
+      return res.status(400).json({ error: 'This order has already been accepted/routed by the Factory and can no longer be edited.' });
+    }
+
+    const selectedCustomer = customerId
+      ? (db.customers || []).find(customer => String(customer.id) === String(customerId))
+      : undefined;
+    if (customerId && !selectedCustomer) return res.status(400).json({ error: 'Selected customer was not found.' });
+    const beforeOrderSnapshot = JSON.parse(JSON.stringify(order));
+    const beforeNotifications = Array.isArray(db.notifications) ? [...db.notifications] : undefined;
+    const beforeAuditLogs = Array.isArray(db.auditLogs) ? [...db.auditLogs] : undefined;
+    const beforeDashboardAlerts = Array.isArray(db.settings?.dashboardAlerts) ? [...db.settings.dashboardAlerts] : undefined;
+    const orderNumber = order.masterOrderId || order.id;
+    const relatedJournalSnapshots = (db.stockJvRecords || [])
+      .filter((record: any) => String(record.orderId || '') === String(order.id) || String(record.masterOrderId || '') === String(orderNumber))
+      .map((record: any) => ({ record, snapshot: JSON.parse(JSON.stringify(record)) }));
+    const editor = (req as any).user || {};
+    const actorRole = String(editor.role || 'SALES_REPRESENTATIVE').toUpperCase();
+    const editorName = String(editor.name || editor.identifier || editor.userId || 'Sales Representative');
+    const rollbackEdit = () => {
+      for (const key of Object.keys(order)) delete (order as any)[key];
+      Object.assign(order, beforeOrderSnapshot);
+      if (beforeNotifications) db.notifications = beforeNotifications; else delete (db as any).notifications;
+      if (beforeAuditLogs) db.auditLogs = beforeAuditLogs; else delete (db as any).auditLogs;
+      if (!db.settings) db.settings = {};
+      if (beforeDashboardAlerts) db.settings.dashboardAlerts = beforeDashboardAlerts;
+      else delete db.settings.dashboardAlerts;
+      for (const { record, snapshot } of relatedJournalSnapshots) {
+        for (const key of Object.keys(record)) delete record[key];
+        Object.assign(record, snapshot);
+      }
+    };
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+    const selectedShopName = selectedCustomer ? String(selectedCustomer.shopName || selectedCustomer.fullName || '').trim() : customerShopName;
+    const previousItemSnapshot = JSON.stringify(order.items || []);
+    const previousOrderRevisionSnapshot = createAccountingOrderRevisionSnapshot(order);
+    applyOrderEditsAndAudit(order, { customerShopName: selectedShopName, items }, editorName, actorRole);
+    order.isModifiedBySalesRep = true;
+    order.isModifiedByAdmin = false;
+    order.modifiedAt = new Date().toISOString();
+    if (order.recoveryIncomplete) {
+      const activeItems = (order.items || []).filter((item: any) =>
+        !item?.isRejected && item?.status !== 'rejected' && Number(item?.quantity) > 0
+      );
+      const hasUsableItems = activeItems.some((item: any) =>
+        !item?.recoveryPlaceholder && String(item?.modelNumber || '') !== 'RECOVERY-PENDING'
+      );
+      const hasRecoveryPlaceholder = activeItems.some((item: any) =>
+        item?.recoveryPlaceholder || String(item?.modelNumber || '') === 'RECOVERY-PENDING'
+      );
+      if (hasUsableItems && !hasRecoveryPlaceholder) {
+        order.recoveryIncomplete = false;
+        order.recoveryIncompleteAt = undefined;
+        order.notes = String(order.notes || '').replace('Recovery placeholder: add order item details before routing or processing this order.', '').trim() || undefined;
+      }
+    }
+    if (selectedCustomer) {
+      order.customerId = selectedCustomer.id;
+      order.customerName = selectedCustomer.fullName || selectedCustomer.shopName || order.customerName;
+      order.customerShopName = selectedShopName || order.customerShopName;
+      order.shopName = selectedShopName || order.shopName;
+      order.customerMobile = selectedCustomer.mobile || order.customerMobile;
+      order.customerCity = selectedCustomer.city || order.customerCity;
+      order.city = selectedCustomer.city || order.city;
+      order.customerAddress = selectedCustomer.address || order.customerAddress;
+    }
+
+    if (Array.isArray(items) && items.length > 0) {
+      // Recalculate quantities based on active (non-rejected) items
+      const activeItems = (order.items || []).filter((it: any) => !it.isRejected && it.status !== 'rejected');
+      const totalQty = activeItems.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 0), 0);
+      order.totalQuantity = `${totalQty} Units`;
+      order.totalOrderedQty = totalQty;
+      order.totalDeliverableQty = totalQty;
+      order.acceptedQuantity = totalQty;
+      order.toManufactureQty = Math.max(0, totalQty - (Number(order.readyStockQty) || 0));
+    }
+
+    if (factoryInstructions !== undefined) order.factoryInstructions = factoryInstructions ? String(factoryInstructions).trim() : undefined;
+    if (piInstructions !== undefined) order.piInstructions = piInstructions ? String(piInstructions).trim() : undefined;
+    if (notes !== undefined) order.notes = notes ? String(notes).trim() : undefined;
+
+    if (deliveryTimeline !== undefined) {
+      const tl = Number(deliveryTimeline);
+      order.deliveryTimeline = tl;
+      const orderDate = order.createdAt ? new Date(order.createdAt) : new Date();
+      order.dueDate = new Date(orderDate.getTime() + tl * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    }
+    if (emergencyProduction !== undefined) {
+      order.emergencyProduction = Boolean(emergencyProduction);
+    }
+
+    appendOrderAudit(
+      order,
+      'ORDER_UPDATED',
+      'Order Edited Before Factory Acceptance',
+      `Order specifications/quantities updated by ${editorName} prior to factory floor acceptance.`,
+      editorName,
+      actorRole,
+      { itemsCount: order.items.length, totalQuantity: order.totalQuantity }
+    );
+
+    recommendPiReviewAfterChange(db, order, String(editorName), previousItemSnapshot);
+    if (needChangeInPi && !generatePiHere) {
+      markPiRevisionPendingFromEdit(db, order, editorName, actorRole);
+    }
+    reopenAccountingReviewAfterOrderEdit(db, order, String(editorName), previousOrderRevisionSnapshot);
+    logAudit(db, editorName, actorRole.toLowerCase(), 'ADMIN_ACTION', `Edited pre-factory order ${id}`, getClientIp(req));
+    appendWorkflowInstruction(order, factoryInstructions, 'FACTORY_ROUTING', 'Factory / delivery instructions', editorName, actorRole);
+    appendWorkflowInstruction(order, piInstructions, 'ORDER_PI', 'Order PI instructions', editorName, actorRole);
+    appendWorkflowInstruction(order, notes, 'ORDER_EDIT', 'Order edit instructions', editorName, actorRole);
+
+    // Persist one recipient-scoped blocking review event with the order edit.
+    const eventId = crypto.randomUUID();
+    const changes = describeOrderEditDiff(beforeOrderSnapshot, order);
+    const reviewRecipients = getOrderEditReviewRecipients(db.members || [], beforeOrderSnapshot, order);
+    appendOrderAudit(
+      order,
+      'ORDER_MODIFIED',
+      'Order Modified Before Factory Acceptance',
+      `Order #${orderNumber} was edited by ${editorName}; assigned operational staff must review the exact changes.`,
+      editorName,
+      actorRole,
+      { eventId, changes, itemsCount: order.items.length, totalQuantity: order.totalQuantity }
+    );
+    if (!db.settings) db.settings = {};
+    if (!Array.isArray(db.settings.dashboardAlerts)) db.settings.dashboardAlerts = [];
+    const editedAt = new Date().toISOString();
+    if (reviewRecipients.length > 0) {
+      if (!Array.isArray(db.notifications)) db.notifications = [];
+      pendingOrderEditReviewEventIds.add(eventId);
+      db.settings.dashboardAlerts.unshift({
+        id: eventId,
+        eventId,
+        eventType: 'ORDER_MODIFIED',
+        title: `Order #${orderNumber} changed · Review required`,
+        orderId: orderNumber,
+        masterOrderId: orderNumber,
+        customerShopName: order.customerShopName || order.shopName || order.customerName || '',
+        customerName: order.customerName || '',
+        message: `Order #${orderNumber} was edited by ${editorName}. Review every listed change before continuing.`,
+        division: String(order.factoryDivision || (order as any).division || 'PRODUCTION_LINE').toUpperCase(),
+        targetDepartment: String(order.factoryDivision || '').toUpperCase() === 'RAW_MATERIAL' ? 'Storehouse / Storekeeper' : 'Production Line',
+        targetStage: String(order.factoryStage || 'new_order'),
+        targetDivision: String(order.factoryDivision || (order as any).division || 'PRODUCTION_LINE').toUpperCase(),
+        updatedBy: editorName,
+        updatedByRole: actorRole,
+        createdAt: editedAt,
+        details: [
+          `Editor: ${editorName} (${actorRole})`,
+          `Edited at: ${new Date(editedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} (Asia/Kolkata)`,
+          ...(changes.length ? changes : ['No business fields changed.'])
+        ],
+        changeRows: buildOrderEditReviewRows(beforeOrderSnapshot, order, true),
+        colorVariant: actorRole === 'MAIN_ADMIN' || actorRole === 'ADMIN' ? 'admin-edit' : 'rep-edit',
+        recipientIds: reviewRecipients.map(recipient => recipient.id),
+        recipientDetails: reviewRecipients,
+        acknowledgedBy: [],
+        requiresAcknowledgement: true
+      });
+      for (const recipient of reviewRecipients) {
+        db.notifications.unshift({
+          id: `notif-order-edit-${eventId}-${recipient.id}`,
+          recipientId: recipient.id,
+          recipientRole: recipient.role as AppNotificationRecord['recipientRole'],
+          title: `Order #${orderNumber} changed · Review required`,
+          message: `Edited by ${editorName} (${actorRole}). Review the changed order rows.`,
+          type: 'modification',
+          masterOrderId: orderNumber,
+          customerShopName: order.customerShopName || order.customerName || '',
+          customerName: order.customerName || '',
+          eventKey: `order-edit:${eventId}:${recipient.id}`,
+          details: changes.filter((line: string) => String(recipient.role).toUpperCase() === 'ACCOUNTING' || !/quoted price|unit price|selling price|price\s*:/i.test(line)),
+          changeRows: buildOrderEditReviewRows(beforeOrderSnapshot, order, String(recipient.role).toUpperCase() === 'ACCOUNTING'),
+          colorVariant: actorRole === 'MAIN_ADMIN' || actorRole === 'ADMIN' ? 'admin-edit' : 'rep-edit',
+          read: false,
+          readBy: [],
+          acknowledgedBy: [],
+          createdAt: editedAt
+        });
+      }
+      db.notifications = (db.notifications || []).slice(0, 5000);
+      db.settings.dashboardAlerts = db.settings.dashboardAlerts.slice(0, 5000);
+    }
+    logAudit(db, editorName, actorRole.toLowerCase(), 'ADMIN_ACTION',
+      `Edited pre-factory order ${id}; review event ${eventId} targets ${reviewRecipients.length} operational user(s).`, getClientIp(req));
+
+    try {
+      const persisted = await saveDatabase(db);
+      if (persisted === false) {
+        rollbackEdit();
+        return res.status(503).json({ error: 'PERSISTENCE_FAILED', message: 'Order edit was not confirmed in storage. Refresh before retrying.' });
+      }
+      return res.json({ success: true, order, reviewEventId: eventId, reviewRecipientIds: reviewRecipients.map(recipient => recipient.id) });
+    } catch (saveError) {
+      rollbackEdit();
+      console.error('[Order Edit] Pre-factory order edit could not be committed:', saveError);
+      return res.status(503).json({ error: 'PERSISTENCE_FAILED', message: 'Order edit was not confirmed in storage. Refresh before retrying.' });
+    } finally {
+      if (reviewRecipients.length > 0) pendingOrderEditReviewEventIds.delete(eventId);
+    }
+
+  };
+
+  router.put('/orders/:id/edit-pre-factory', handleEditPreFactoryOrder);
+  router.post('/orders/:id/edit-pre-factory', handleEditPreFactoryOrder);
+
+  // 1. Factory Manager: Dual Division Routing ([PRODUCTION LINE] vs [RAW MATERIAL / SKD LINE])
+  router.post('/orders/:id/route-division', requireRoles('FACTORY_MANAGER'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { division, notes, updatedBy } = req.body;
+    const requestedMemberId = String(req.body?.memberId || '').trim();
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    if (!enforceWorkflowTransition(req, res, db, order, ['new_order', 'order_confirmed', 'material_skd'], ['FACTORY_MANAGER'])) return;
+    if (division !== 'PRODUCTION_LINE' && division !== 'RAW_MATERIAL') {
+      return res.status(400).json({ error: 'Invalid division. Must be PRODUCTION_LINE or RAW_MATERIAL.' });
+    }
+    const requiredRole = division === 'RAW_MATERIAL' ? 'STORE_KEEPER_WAREHOUSE' : 'PRODUCTION_TEAM';
+    const assignedMember = requestedMemberId ? (db.members || []).find((member: any) =>
+      String(member.id) === requestedMemberId && member.status !== 'inactive' && member.role === requiredRole
+    ) : null;
+    if (!assignedMember) return res.status(400).json({ error: 'Select an active staff member for the chosen division.' });
+
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+    const activeItems = (order.items || []).filter((it: any) => !it.isRejected && it.status !== 'rejected');
+    const totalQty = activeItems.length > 0
+      ? activeItems.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 0), 0)
+      : (parseInt(String(order.totalQuantity).replace(/[^0-9]/g, '')) || 100);
+
+    order.factoryDivision = division;
+    order.orderSource = division === 'PRODUCTION_LINE' ? 'PRODUCTION' : 'DIRECT_SKD';
+    order.responsibleMemberId = String(assignedMember.id);
+    order.responsibleMemberName = String(assignedMember.name);
+    order.responsibleDepartment = String(assignedMember.role);
+    order.factoryAcceptanceStatus = 'FULL_ACCEPTED';
+    order.acceptedQuantity = totalQty;
+    order.totalOrderedQty = totalQty;
+    order.totalDeliverableQty = totalQty;
+
+    const hasZeroToMake = (order.toManufactureQty === 0 && (order.readyStockQty || 0) > 0) ||
+      (order.readyStockQty !== undefined && order.readyStockQty >= totalQty && order.readyStockQty > 0) ||
+      (order.items && order.items.length > 0 && order.items.every((it: any) => it.isRejected || it.toManufactureQty === 0));
+
+    if (division === 'PRODUCTION_LINE' && hasZeroToMake) {
+      // 0 to manufacture -> 100% ready stock available!
+      // Bypasses SKD/Store completely and routes directly to QC stage!
+      order.factoryDivision = 'PRODUCTION_LINE';
+      order.orderSource = 'PRODUCTION';
+      order.factoryStage = 'qc_inspection';
+      queueOrderForAccountingBilling(db, order, 'entered Quality Control with ready stock');
+      order.productionStatus = 'STARTED';
+      order.materialStatus = 'FULL_ISSUED';
+      order.toManufactureQty = 0;
+      order.readyStockQty = totalQty;
+      order.materialIssuedQty = totalQty;
+      (order as any).materialIssuedBy = 'Auto-Bypassed (100% Ready Stock Available)';
+      (order as any).materialAcceptedByFactory = true;
+      (order as any).materialAcceptedAt = new Date().toISOString();
+      (order as any).storeCompleted = true;
+      if (db.materialRequests) {
+        db.materialRequests = db.materialRequests.filter(m => m.masterOrderId !== (order.masterOrderId || order.id));
+      }
+    } else if (division === 'PRODUCTION_LINE') {
+      order.factoryStage = 'order_confirmed';
+      order.productionStatus = 'PENDING';
+      order.materialStatus = 'PENDING';
+    } else {
+      order.factoryStage = 'material_skd';
+      order.materialStatus = 'PENDING';
+
+      const activeItemsForMat = (order.items || []).filter((i: any) => !i.isRejected && i.status !== 'rejected' && !i.rejected);
+      // Create Store Keeper Material Request for SKD components
+      if (!db.materialRequests) db.materialRequests = [];
+      const existingSkdRequest = db.materialRequests.find(entry => entry.masterOrderId === (order.masterOrderId || order.id));
+      if (existingSkdRequest) {
+        existingSkdRequest.productModel = activeItemsForMat[0]?.modelNumber || order.items?.[0]?.modelNumber || 'SKD Kit Model';
+        existingSkdRequest.requiredMaterial = activeItemsForMat.map(i => `${i.productName || i.modelNumber} (${i.modelNumber}): Qty ${i.quantity}`).join('; ');
+        existingSkdRequest.requestedQuantity = totalQty;
+        existingSkdRequest.balanceQuantity = totalQty;
+        existingSkdRequest.status = 'PENDING';
+        existingSkdRequest.requesterId = updatedBy || 'factory_mgr';
+        existingSkdRequest.requesterName = updatedBy || 'Factory Head';
+      } else db.materialRequests.unshift({
+        id: `mat-req-${Date.now()}`,
+        masterOrderId: order.masterOrderId || order.id,
+        productModel: activeItemsForMat[0]?.modelNumber || order.items?.[0]?.modelNumber || 'SKD Kit Model',
+        materialType: 'SKD',
+        requiredMaterial: activeItemsForMat.map(i => `${i.productName || i.modelNumber} (${i.modelNumber}): Qty ${i.quantity}`).join('; '),
+        requestedQuantity: totalQty,
+        availableQuantity: totalQty,
+        issuedQuantity: 0,
+        balanceQuantity: totalQty,
+        status: 'PENDING',
+        requesterId: updatedBy || 'factory_mgr',
+        requesterName: updatedBy || 'Factory Head',
+        createdAt: new Date().toISOString()
+      });
+    }
+
+    appendOrderAudit(
+      order,
+      'DIVISION_ROUTED',
+      `Order Routed to ${division === 'PRODUCTION_LINE' ? 'Production Line' : 'Raw Material / SKD Line'}`,
+      `Factory Head ${updatedBy || 'Kishore Patel'} routed Order #${order.masterOrderId || order.id} to ${division === 'PRODUCTION_LINE' ? 'Production Line' : 'Store Keeper (SKD Line)'}. Notes: ${notes || 'Division assigned'}`,
+      updatedBy || 'Factory Head',
+      'FACTORY_MANAGER',
+      { division, totalQty, assignedMemberId: String(assignedMember.id), assignedMemberName: String(assignedMember.name), assignedDepartment: String(assignedMember.role) }
+    );
+
+    logAudit(db, updatedBy || 'Factory Head', 'factory_manager', 'STAGE_UPDATE', 
+      `Routed Order #${order.masterOrderId || order.id} to ${division}`, 
+      getClientIp(req)
+    );
+    const routedRole = order.factoryDivision === 'RAW_MATERIAL' ? 'STORE_KEEPER_WAREHOUSE' : (hasZeroToMake ? 'ACCOUNTING' : 'PRODUCTION_TEAM');
+    const routedMessage = `Order #${order.masterOrderId || order.id} from ${order.customerShopName || order.customerName} has been routed to ${order.factoryDivision === 'RAW_MATERIAL' ? 'the SKD / Store Keeper line' : 'the Production Line'}.`;
+    addUserNotification(db, String(assignedMember.id), assignedMember.role, 'New factory order assigned', routedMessage, {
+      type: 'factory', masterOrderId: order.masterOrderId || order.id,
+      targetStage: String(order.factoryStage || 'order_confirmed'), targetDivision: String(order.factoryDivision || division),
+      customerShopName: order.customerShopName, customerName: order.customerName
+    });
+    if (String(notes || '').trim()) {
+      (order as any).factoryRoutingNotes = String(notes).trim();
+      (order as any).factoryRoutingNoteBy = String(orderAuditContext.getStore()?.actorName || updatedBy || '').trim() || undefined;
+    }
+    (order as any).workflowGuardVersion = 1;
+    appendWorkflowInstruction(order, notes, 'FACTORY_ROUTING', 'Factory routing', updatedBy || 'System', 'FACTORY_MANAGER');
+    saveDatabase(db);
+
+    return res.json({
+      success: true,
+      order,
+      message: `Order #${order.masterOrderId || order.id} successfully routed to ${division === 'PRODUCTION_LINE' ? 'Production Line' : 'Raw Material / SKD Line'}!`
+    });
+  });
+
+  // 2. Production Manager: Check Ready Stock & Enter Manufacturing Qty
+  router.post('/orders/:id/production-stock-check', async (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { readyStockQty, manufacturingQty, itemStockSplits, notes, updatedBy, finishedStockChangeRequested, finishedStockChangeQty, finishedStockChangeNotes } = req.body;
+    const requestedStoreKeeperId = String(req.body?.storeKeeperId || '').trim();
+
+    const loaded = await loadOrderForWorkflowMutation(db, id, true);
+    if (loaded.unavailable) return res.status(503).json({ error: 'Order SQL read failed. Refresh the stock check and try again.' });
+    const order = loaded.order;
+    const issueReadyStock = req.body.readyStockIssue === true;
+    const readyStockOnly = issueReadyStock && req.body.readyStockOnly === true;
+    if (!order) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
+    if (order.factoryDivision && order.factoryDivision !== 'PRODUCTION_LINE' && order.orderSource !== 'PRODUCTION') return res.status(409).json({ error: 'Stock check is only valid for Production Line orders.', code: 'ORDER_WORKFLOW_STAGE_CONFLICT' });
+    if (!enforceWorkflowTransition(req, res, db, order, ['order_confirmed'], ['PRODUCTION_TEAM'])) return;
+    if (finishedStockChangeRequested === true && order.finishedStockChangeRequest?.status === 'POSTED') {
+      return res.status(409).json({ error: 'A posted finished stock change is historical; create a new order for another conversion.' });
+    }
+    const activeStoreKeepers = (db.members || []).filter((member: any) =>
+      member.status !== 'inactive' && normalizeRole(member.role) === 'STORE_KEEPER_WAREHOUSE'
+    );
+    let assignedStoreKeeper = requestedStoreKeeperId
+      ? activeStoreKeepers.find((member: any) => String(member.id) === requestedStoreKeeperId)
+      : undefined;
+    if (requestedStoreKeeperId && !assignedStoreKeeper) {
+      return res.status(400).json({ error: 'The selected Store Keeper is inactive or unavailable. Refresh the list and try again.' });
+    }
+    // Preserve compatibility with an already-open client while there is exactly one active Store Keeper.
+    if (!requestedStoreKeeperId && activeStoreKeepers.length === 1) assignedStoreKeeper = activeStoreKeepers[0];
+    const orderBeforeVersionCheck = JSON.parse(JSON.stringify(order));
+    if (issueReadyStock && (!Array.isArray(itemStockSplits) || itemStockSplits.length !== (order.items || []).length ||
+        itemStockSplits.some((split: any, index: number) => {
+          const item = order.items[index];
+          const quantity = Number(split?.readyStockQty);
+          return !split || (item.id && split.id !== item.id) || !Number.isFinite(quantity) ||
+            quantity < 0 || quantity > Number(item.quantity) || (split.isRejected && !(item.isRejected || item.status === 'rejected' || item.rejected));
+        }))) {
+      return res.status(400).json({ error: 'Enter a ready stock quantity from zero to the ordered quantity for every item.' });
+    }
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+
+    if (Array.isArray(itemStockSplits) && itemStockSplits.length > 0 && Array.isArray(order.items)) {
+      // Ensure all items in order have unique, persistent ids
+      order.items.forEach((it: any, iIdx: number) => {
+        if (!it.id) {
+          it.id = `item-${order.masterOrderId || order.id}-${iIdx + 1}`;
+        }
+      });
+
+      itemStockSplits.forEach((split: any, idx: number) => {
+        // Safe row-wise matching priority:
+        let targetItem: any = null;
+        if (split.id) {
+          targetItem = order.items.find((it: any) => it.id && it.id === split.id);
+        }
+        if (!targetItem && typeof split.itemIndex === 'number' && order.items[split.itemIndex]) {
+          targetItem = order.items[split.itemIndex];
+        }
+        if (!targetItem && order.items[idx]) {
+          targetItem = order.items[idx];
+        }
+        if (!targetItem && split.modelNumber) {
+          targetItem = order.items.find((it: any) =>
+            it.modelNumber === split.modelNumber && 
+            (it.productName === split.productName || it.variant === split.variant)
+          );
+        }
+        if (!targetItem) {
+          targetItem = order.items.find((it: any) => it.modelNumber === split.modelNumber);
+        }
+
+        if (targetItem) {
+          const isRej = Boolean(split.isRejected || split.status === 'rejected' || targetItem.isRejected || targetItem.status === 'rejected' || targetItem.rejected);
+          if (isRej) {
+            targetItem.isRejected = true;
+            targetItem.status = 'rejected';
+            targetItem.rejected = true;
+            targetItem.readyStockQty = 0;
+            targetItem.toManufactureQty = 0;
+            targetItem.materialRequestQty = 0;
+            targetItem.requiresProduction = false;
+            targetItem.finishedStockChangeQty = 0;
+            targetItem.issuedQuantity = 0;
+          } else {
+            // Classify from the saved order item on the server. Client-supplied
+            // flags cannot turn ready-made inventory into manufactured output.
+            targetItem.requiresProduction = isProductionLineManufacturedItem(targetItem);
+            const orderedItemQty = Math.max(0, Number(targetItem.quantity) || 0);
+            targetItem.readyStockQty = (targetItem.requiresProduction || issueReadyStock)
+              ? Math.min(orderedItemQty, Math.max(0, Number(split.readyStockQty) || 0))
+              : 0;
+            targetItem.toManufactureQty = targetItem.requiresProduction && !readyStockOnly
+              ? Math.max(0, orderedItemQty - targetItem.readyStockQty)
+              : 0;
+            targetItem.materialRequestQty = targetItem.requiresProduction
+              ? targetItem.toManufactureQty
+              : issueReadyStock ? 0 : orderedItemQty;
+            targetItem.finishedStockChangeQty = 0;
+          }
+        }
+      });
+    }
+
+    const activeItems = (order.items || []).filter((it: any) => !it.isRejected && it.status !== 'rejected' && !it.rejected);
+    const calculatedReady = activeItems.some((it: any) => it.readyStockQty !== undefined)
+      ? activeItems.reduce((sum: number, it: any) => sum + (Number(it.readyStockQty) || 0), 0)
+      : Math.max(0, Number(readyStockQty) || 0);
+
+    const calculatedManufacture = activeItems.some((it: any) => it.requiresProduction !== undefined)
+      ? activeItems.reduce((sum: number, it: any) => sum + (it.requiresProduction ? (Number(it.toManufactureQty) || 0) : 0), 0)
+      : activeItems.some((it: any) => it.toManufactureQty !== undefined)
+        ? activeItems.reduce((sum: number, it: any) => sum + (Number(it.toManufactureQty) || 0), 0)
+        : Math.max(0, Number(manufacturingQty) || 0);
+
+    const calculatedMaterialRequest = activeItems.some((it: any) => it.requiresProduction !== undefined)
+      ? activeItems.reduce((sum: number, it: any) => sum + (Number(it.materialRequestQty) || 0), 0)
+      : Math.max(0, Number(req.body?.materialRequestQty) || calculatedManufacture);
+
+    const rQty = calculatedReady;
+    const mQty = calculatedManufacture;
+    const requestQty = calculatedMaterialRequest;
+    if (requestQty > 0 && !assignedStoreKeeper) {
+      Object.assign(order, orderBeforeVersionCheck);
+      return res.status(400).json({ error: 'Select an active Store Keeper before submitting a production material request.' });
+    }
+    const totalOrderedSum = activeItems.reduce((sum: number, it: any) => sum + (Number(it.quantity) || 0
+), 0);
+    if (issueReadyStock) order.readyStockIssue = true;
+    const directPacking = issueReadyStock && requestQty === 0 && !finishedStockChangeRequested;
+    if (issueReadyStock && rQty + requestQty <= 0) {
+      Object.assign(order, orderBeforeVersionCheck);
+      return res.status(400).json({ error: 'Enter a ready stock quantity greater than zero before sending to Packing.' });
+    }
+    const delivQty = issueReadyStock ? rQty + requestQty : totalOrderedSum || (rQty + mQty);
+
+    order.readyStockQty = rQty;
+    order.toManufactureQty = mQty;
+    order.materialRequestedQty = requestQty;
+    if (requestQty > 0 && assignedStoreKeeper) {
+      order.materialStoreKeeperId = String(assignedStoreKeeper.id);
+      order.materialStoreKeeperName = String(assignedStoreKeeper.name || '');
+      order.materialRequestOriginMemberId = String(order.responsibleMemberId || '');
+      order.materialRequestOriginMemberName = String(order.responsibleMemberName || '');
+    } else if (mQty === 0) {
+      order.materialStoreKeeperId = undefined;
+      order.materialStoreKeeperName = undefined;
+    }
+    order.totalDeliverableQty = delivQty;
+    order.productionRequisitionNotes = requestQty > 0 ? String(notes || '').trim() : '';
+    (order as any).productionRequisitionNoteBy = order.productionRequisitionNotes
+      ? String(orderAuditContext.getStore()?.actorName || updatedBy || '').trim() || undefined
+      : undefined;
+    const requestFinishedChange = finishedStockChangeRequested === true;
+    const cleanFinishedChangeNotes = String(finishedStockChangeNotes || '').trim();
+    const requestedFinishedChangeQty = requestFinishedChange
+      ? parseFinishedStockChangeQuantity(cleanFinishedChangeNotes, rQty)
+      : 0;
+    activeItems.forEach((item: any) => { item.finishedStockChangeQty = 0; });
+    if (requestFinishedChange && rQty <= 0) {
+      Object.assign(order, orderBeforeVersionCheck);
+      return res.status(400).json({ error: 'Finished stock change requires at least one ready finished piece.' });
+    }
+    if (requestFinishedChange && (!Number.isSafeInteger(requestedFinishedChangeQty) || requestedFinishedChangeQty <= 0 || requestedFinishedChangeQty > rQty)) {
+      Object.assign(order, orderBeforeVersionCheck);
+      return res.status(400).json({ error: 'Include an unambiguous changed-piece quantity in the description and keep it within ready finished stock.' });
+    }
+    if (requestFinishedChange && cleanFinishedChangeNotes.length < 5) {
+      Object.assign(order, orderBeforeVersionCheck);
+      return res.status(400).json({ error: 'Describe the finished stock change (at least 5 characters).' });
+    }
+    const finishedOrderKey = order.masterOrderId || order.id;
+    if (requestFinishedChange) {
+      const finishedItems = [{
+        id: `finished-change-${finishedOrderKey}`,
+        modelNumber: 'Finished stock conversion',
+        productName: activeItems.filter((item: any) => item.requiresProduction).map((item: any) => String(item.productName || item.modelNumber || 'Finished product')).join(', ') || 'Finished stock conversion',
+        quantity: rQty,
+        changeQuantity: requestedFinishedChangeQty
+      }];
+      order.finishedStockChangeRequest = {
+        status: 'PENDING', readyStockQty: rQty, changeQuantity: requestedFinishedChangeQty, notes: cleanFinishedChangeNotes,
+        items: finishedItems, requestedAt: new Date().toISOString(),
+        requestedBy: String(orderAuditContext.getStore()?.actorName || updatedBy || 'Unknown').trim()
+      } as any;
+      if (!db.stockGeneral) db.stockGeneral = [];
+      const oldFinishedEntry = db.stockGeneral.find((entry: any) => entry.masterOrderId === finishedOrderKey && entry.recordType === 'FINISHED_STOCK_CHANGE');
+      const entry: any = {
+        id: oldFinishedEntry?.id || `sg-finish-${Date.now()}`, masterOrderId: finishedOrderKey,
+        productModel: finishedItems.map((item: any) => item.productName).join(', ') || 'Finished stock conversion',
+        materialType: 'FINISHED_STOCK_CHANGE', quantity: requestedFinishedChangeQty, readyStockQty: rQty, status: 'PENDING',
+        recordType: 'FINISHED_STOCK_CHANGE', finishedStockChangeNotes: cleanFinishedChangeNotes,
+        finishedStockChangeNoteBy: String(orderAuditContext.getStore()?.actorName || updatedBy || 'Unknown').trim(),
+        date: new Date().toLocaleDateString('en-GB'), createdAt: new Date().toISOString()
+      };
+      if (oldFinishedEntry) Object.assign(oldFinishedEntry, entry);
+      else db.stockGeneral.unshift(entry);
+    } else if (order.finishedStockChangeRequest?.status === 'PENDING') {
+      order.finishedStockChangeRequest.status = 'CANCELLED';
+      const oldFinishedEntry = (db.stockGeneral || []).find((entry: any) =>
+        entry.masterOrderId === finishedOrderKey && entry.recordType === 'FINISHED_STOCK_CHANGE' && String(entry.status || '').toUpperCase() === 'PENDING'
+      );
+      if (oldFinishedEntry) {
+        oldFinishedEntry.status = 'CANCELLED';
+        oldFinishedEntry.terminationReason = 'Production Manager withdrew the finished stock change request.';
+        oldFinishedEntry.terminatedBy = updatedBy || 'Production Manager';
+        oldFinishedEntry.terminatedAt = new Date().toISOString();
+      }
+    }
+
+    if (requestQty === 0) {
+      // No Store Keeper materials are required; route the ready stock directly to QC.
+      // Bypasses SKD/Raw Material division completely and moves directly to QC stage!
+      order.factoryDivision = 'PRODUCTION_LINE';
+      order.orderSource = 'PRODUCTION';
+      order.factoryStage = directPacking ? 'packing' : 'qc_inspection';
+      if (directPacking) {
+        order.totalQuantity = `${rQty} Units`;
+        for (const item of activeItems) {
+          item.acceptedQuantity = Number(item.readyStockQty) || 0;
+          item.issuedQuantity = 0;
+          item.actualIssuedQty = 0;
+        }
+      }
+      queueOrderForAccountingBilling(db, order, directPacking ? 'issued ready stock directly to Packing' : 'entered Quality Control with ready stock');
+      order.productionStatus = directPacking ? 'COMPLETED' : 'STARTED';
+      // Ready stock goes directly to QC and never represents material issued from Store.
+      order.materialStatus = 'NOT_APPLICABLE';
+      order.materialIssuedQty = 0;
+      order.stockJournalStatus = 'NOT_APPLICABLE';
+      order.stockJournalQuantity = 0;
+      (order as any).materialIssuedBy = undefined;
+      (order as any).materialAcceptedByFactory = undefined;
+      (order as any).materialAcceptedAt = undefined;
+      (order as any).storeCompleted = false;
+      // Keep any mistaken legacy Stock General queue row for audit, but remove it from pending work.
+      const readyOrderKey = order.masterOrderId || order.id;
+      for (const stockEntry of (db.stockGeneral || []).filter((entry: any) =>
+        entry.masterOrderId === readyOrderKey && entry.recordType !== 'FINISHED_STOCK_CHANGE' && String(entry.status || '').toUpperCase() === 'PENDING'
+      )) {
+        stockEntry.status = 'NOT_APPLICABLE';
+        stockEntry.terminationReason = '100% ready stock; no material was issued.';
+        stockEntry.terminatedBy = updatedBy || 'Production Supervisor';
+        stockEntry.terminatedAt = new Date().toISOString();
+      }
+      // Preserve mistaken request records for audit, while removing them from active Store Keeper work.
+      for (const request of (db.materialRequests || []).filter((entry: any) =>
+        entry.masterOrderId === readyOrderKey && ['PENDING', 'REQUESTED', 'PARTIAL_ISSUED'].includes(String(entry.status || '').toUpperCase())
+      )) {
+        request.status = 'NOT_APPLICABLE';
+        request.resolutionReason = '100% ready stock; no material required.';
+        request.resolvedBy = updatedBy || 'Production Supervisor';
+        request.resolvedAt = new Date().toISOString();
+      }
+      logAudit(db, updatedBy || 'Production Supervisor', 'production_team', 'ADMIN_ACTION', `Order #${order.masterOrderId || order.id} has 0 to manufacture (${rQty} units in ready stock). Bypassed SKD/Store and routed directly to ${directPacking ? 'Packing' : 'QC inspection'}.`, getClientIp(req));
+    } else {
+      order.factoryStage = 'material_requested';
+      order.materialStatus = 'REQUESTED';
+
+    const itemsDescription = activeItems.map((i: any) => {
+        const needMake = i.requiresProduction ? (Number(i.toManufactureQty) || 0) : 0;
+        const materialRequest = Number(i.materialRequestQty) || 0;
+        const ready = Number(i.readyStockQty) || 0;
+        const total = Number(i.quantity) || 0;
+        return `${i.productName || i.modelNumber}: Ordered ${total} pcs (Ready ${ready} pcs, Need Make ${needMake} pcs, Store Keeper Request ${materialRequest} pcs)`;
+      }).join('; ');
+
+      // Request manufacturing material for buildable lines and full ready-made quantities for all other supply types.
+      if (!db.materialRequests) db.materialRequests = [];
+      const existingReq = db.materialRequests.find(m => m.masterOrderId === (order.masterOrderId || order.id));
+      if (existingReq) {
+        existingReq.requestedQuantity = requestQty;
+        existingReq.balanceQuantity = requestQty;
+        existingReq.requiredMaterial = itemsDescription;
+        existingReq.productionRequisitionNotes = order.productionRequisitionNotes;
+        existingReq.productionRequisitionNoteBy = (order as any).productionRequisitionNoteBy;
+        existingReq.storeKeeperId = order.materialStoreKeeperId;
+        existingReq.storeKeeperName = order.materialStoreKeeperName;
+        existingReq.originMemberId = order.materialRequestOriginMemberId;
+        existingReq.originMemberName = order.materialRequestOriginMemberName;
+        existingReq.status = 'PENDING';
+      } else {
+        db.materialRequests.unshift({
+          id: `mat-req-${Date.now()}`,
+          masterOrderId: order.masterOrderId || order.id,
+          productModel: (order as any).productModel || activeItems[0]?.productName || activeItems[0]?.modelNumber || 'HOC Custom',
+          materialType: order.orderType === 'SKD' ? 'SKD' : 'RAW_MATERIAL',
+          requiredMaterial: itemsDescription,
+          requestedQuantity: requestQty,
+          availableQuantity: 0,
+          issuedQuantity: 0,
+          balanceQuantity: requestQty,
+          status: 'PENDING',
+          requesterId: String(order.responsibleMemberId || 'production_team'),
+          requesterName: order.responsibleMemberName || updatedBy || 'Production Team',
+          storeKeeperId: order.materialStoreKeeperId,
+          storeKeeperName: order.materialStoreKeeperName,
+          originMemberId: order.materialRequestOriginMemberId,
+          originMemberName: order.materialRequestOriginMemberName,
+          productionRequisitionNotes: order.productionRequisitionNotes,
+          requestedAt: new Date().toISOString()
+        } as any);
+      }
+    }
+
+    appendOrderAudit(
+      order,
+      'STOCK_CHECK_DONE',
+      requestQty > 0 ? 'Ready Stock Checked & Material Requested' : 'Ready Stock Checked',
+      `Production Manager checked stock: Ready Stock = ${rQty}, Manufacturing Deficit = ${mQty}, Total Deliverable = ${delivQty}. ${requestQty > 0 ? 'Material request submitted to Store Keeper.' : 'No Store Keeper issue required.'}`,
+      updatedBy || 'Production Supervisor',
+      'PRODUCTION_TEAM',
+      { readyStockQty: rQty, manufacturingQty: mQty, totalDeliverableQty: delivQty }
+    );
+
+    logAudit(db, updatedBy || 'Production Supervisor', 'production_team', 'STAGE_UPDATE',
+      `Stock check for Order #${order.masterOrderId || order.id}: Ready=${rQty}, Mfg=${mQty}, Finish change=${requestFinishedChange ? requestedFinishedChangeQty : 0}`,
+      getClientIp(req)
+    );
+    if (requestQty > 0 && assignedStoreKeeper) {
+      addUserNotification(db, assignedStoreKeeper.id, assignedStoreKeeper.role, 'New production material request',
+        `Order #${order.masterOrderId || order.id} needs ${requestQty} material units following production stock check.`,
+        { type: 'factory', masterOrderId: order.masterOrderId || order.id, customerShopName: order.customerShopName, customerName: order.customerName });
+    }
+    (order as any).workflowGuardVersion = 1;
+    if (String(notes || '').trim()) (order as any).productionStockCheckInstructions = String(notes).trim();
+    appendWorkflowInstruction(order, notes, 'PRODUCTION_STOCK_CHECK', 'Production stock check / material request', updatedBy || 'System', 'PRODUCTION_TEAM');
+    appendWorkflowInstruction(order, finishedStockChangeNotes, 'FINISHED_STOCK_CHANGE', 'Finished stock change', updatedBy || 'System', 'PRODUCTION_TEAM');
+    saveDatabase(db);
+
+    return res.json({
+      success: true,
+      order,
+      message: directPacking ? `${rQty} ready units sent to Packing and Billing Pending.` : requestQty > 0 ? `Material request for ${requestQty} units submitted to Store Keeper.` : 'Ready stock sent to QC.'
+    });
+  });
+
+  // 3. Store Keeper: Material Issue (Full vs Partial Forward with mandatory photo)
+  router.post('/orders/:id/store-issue-material', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { issueType, issuedQuantity, itemIssuedSplits, photoUrl, photoUrls, notes, updatedBy } = req.body;
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    const issueStages = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD' ? ['material_skd'] : ['material_requested', 'material_issued'];
+    if (!enforceWorkflowTransition(req, res, db, order, issueStages, ['STORE_KEEPER_WAREHOUSE'], 'materialStoreKeeperId')) return;
+    if (String(order.orderStatus || '').toLowerCase() === 'cancelled' || String(order.factoryStage || '').toLowerCase() === 'cancelled' || String(order.cancellationStatus || '').toUpperCase() === 'APPROVED') {
+      return res.status(409).json({ error: 'Cancelled orders cannot issue materials.' });
+    }
+
+    const authUser = (req as any).user;
+    const authRole = normalizeRole(authUser?.role);
+    const actorMember = resolveMemberForAuthenticatedUser(db, authUser);
+    const isProductionLineOrder = order.factoryDivision === 'PRODUCTION_LINE' || order.orderSource === 'PRODUCTION';
+    const assignedStoreKeeperId = String(order.materialStoreKeeperId || '');
+    if (isProductionLineOrder && authRole === 'STORE_KEEPER_WAREHOUSE' && assignedStoreKeeperId &&
+        String(actorMember?.id || authUser?.userId || '') !== assignedStoreKeeperId) {
+      return res.status(403).json({ error: 'This production material request is assigned to another Store Keeper.' });
+    }
+
+    const newReadyStockFlow = isProductionLineOrder && order.readyStockIssue === true;
+    if (newReadyStockFlow && (issueType === 'PARTIAL' && (!Array.isArray(itemIssuedSplits) ||
+        !itemIssuedSplits.some((split: any) => Number(split.issuedQty) > 0 && (order.items || []).some(item =>
+          item.id === split.id && Number(item.materialRequestQty) > 0))))) {
+      return res.status(400).json({ error: 'Enter an issued quantity for at least one requested manufacturing item.' });
+    }
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+    if (isProductionLineOrder && authRole === 'STORE_KEEPER_WAREHOUSE' && !assignedStoreKeeperId && actorMember) {
+      // Claim a legacy unassigned request when its first Store Keeper starts issuing it.
+      order.materialStoreKeeperId = String(actorMember.id);
+      order.materialStoreKeeperName = String(actorMember.name || updatedBy || 'Store Keeper');
+    }
+    const isDirectSkd = order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL';
+    (order as any).workflowGuardVersion = 1;
+    const activeItems = (order.items || []).filter((i: any) => !i.isRejected && i.status !== 'rejected' && !i.rejected);
+    
+    // For Production Line: Target qty is ONLY the toManufactureQty (deficit material requested)!
+    // Ready stock is already finished goods and does NOT require raw material issue or stock JV!
+    const targetQty = isDirectSkd
+      ? (activeItems.reduce((sum: number, it: any) => sum + (Number(it.quantity) || 0), 0) || order.totalOrderedQty || 100)
+      : (order.materialRequestedQty !== undefined ? order.materialRequestedQty : (order.toManufactureQty !== undefined ? order.toManufactureQty : activeItems.reduce((sum: number, it: any) => sum + (it.toManufactureQty !== undefined ? it.toManufactureQty : (Number(it.quantity) || 0)), 0)));
+
+    // Item-level issued quantities update
+    if (newReadyStockFlow && issueType !== 'PARTIAL') {
+      for (const item of activeItems) {
+        item.issuedQuantity = Number(item.materialRequestQty) || 0;
+        item.actualIssuedQty = item.issuedQuantity;
+      }
+    } else if (Array.isArray(itemIssuedSplits) && itemIssuedSplits.length > 0 && Array.isArray(order.items)) {
+      itemIssuedSplits.forEach((split: any, idx: number) => {
+        let targetItem: any = null;
+        if (split.id) {
+          targetItem = order.items.find((it: any) => it.id && it.id === split.id);
+        }
+        if (!targetItem && typeof split.itemIndex === 'number' && order.items[split.itemIndex]) {
+          targetItem = order.items[split.itemIndex];
+        }
+        if (!targetItem && order.items[idx]) {
+          targetItem = order.items[idx];
+        }
+        if (!targetItem && split.modelNumber) {
+          targetItem = order.items.find((it: any) => it.modelNumber === split.modelNumber);
+        }
+        if (targetItem) {
+          const isRej = Boolean(targetItem.isRejected || targetItem.status === 'rejected' || targetItem.rejected);
+          if (isRej) {
+            targetItem.issuedQuantity = 0;
+            targetItem.actualIssuedQty = 0;
+          } else {
+            const quantity = Math.max(0, Number(split.issuedQty) || 0);
+            const iss = order.readyStockIssue && !isDirectSkd ? Math.min(quantity, Number(targetItem.materialRequestQty) || 0) : quantity;
+            targetItem.issuedQuantity = iss;
+            targetItem.actualIssuedQty = iss;
+          }
+        }
+      });
+    } else {
+      if (Array.isArray(order.items)) {
+        order.items.forEach((it: any) => {
+          const isRej = Boolean(it.isRejected || it.status === 'rejected' || it.rejected);
+          if (isRej) {
+            it.issuedQuantity = 0;
+            it.actualIssuedQty = 0;
+          } else {
+            it.issuedQuantity = isDirectSkd 
+              ? (Number(it.quantity) || 0)
+              : (it.toManufactureQty !== undefined ? Number(it.toManufactureQty) : (Number(it.quantity) || 0));
+            it.actualIssuedQty = it.issuedQuantity;
+          }
+        });
+      }
+    }
+
+    const sumItemIssued = activeItems.reduce((acc: number, it: any) => acc + (Number(it.issuedQuantity) || 0), 0);
+    const actualIssued = issueType === 'PARTIAL'
+      ? (order.readyStockIssue && !isDirectSkd ? sumItemIssued : sumItemIssued > 0 ? sumItemIssued : Math.max(0, Number(issuedQuantity) || 0))
+      : targetQty;
+
+    const allMaterialPhotos: string[] = Array.isArray(photoUrls) && photoUrls.length > 0
+      ? photoUrls.filter(Boolean)
+      : photoUrl ? [photoUrl] : [];
+
+    order.materialIssuedQty = actualIssued;
+    const hasProductionClassifiedItems = activeItems.some((it: any) => it.requiresProduction !== undefined);
+    const actualManufacturingIssuedQty = hasProductionClassifiedItems
+      ? activeItems.reduce((sum: number, it: any) => sum + (it.requiresProduction ? (Number(it.issuedQuantity) || 0) : 0), 0)
+      : actualIssued;
+    const actualReadyMadeIssuedQty = hasProductionClassifiedItems
+      ? activeItems.reduce((sum: number, it: any) => sum + (!it.requiresProduction ? (Number(it.issuedQuantity) || 0) : 0), 0)
+      : 0;
+    order.manufacturingIssuedQty = actualManufacturingIssuedQty;
+    order.readyMadeIssuedQty = actualReadyMadeIssuedQty;
+    order.materialStatus = issueType === 'PARTIAL' ? 'PARTIAL_ISSUED' : 'FULL_ISSUED';
+    order.materialIssuedPhoto = allMaterialPhotos[0] || order.materialIssuedPhoto;
+    order.materialIssuedPhotos = allMaterialPhotos.length > 0 ? allMaterialPhotos : (order.materialIssuedPhoto ? [order.materialIssuedPhoto] : []);
+    order.materialPhotoUrls = order.materialIssuedPhotos;
+    order.materialIssuedByName = String(updatedBy || '').trim() || 'Store Keeper';
+    order.materialNotes = notes;
+
+    if (!order.factoryPhotos) order.factoryPhotos = [];
+    allMaterialPhotos.forEach((pUrl, idx) => {
+      order.factoryPhotos.push({
+        id: `photo-mat-${Date.now()}-${idx}`,
+        stage: 'MATERIAL',
+        photoUrl: pUrl,
+        uploadedBy: updatedBy || 'Store Keeper',
+        uploadedAt: new Date().toISOString(),
+        notes: `Store Keeper Material Issue (${issueType}): ${notes || 'Verified'} #${idx + 1}`
+      });
+    });
+
+    // Update material request status in db
+    if (db.materialRequests) {
+      const mReq = db.materialRequests.find(m => m.masterOrderId === (order.masterOrderId || order.id));
+      if (mReq) {
+        mReq.issuedQuantity = actualIssued;
+        mReq.balanceQuantity = Math.max(0, mReq.requestedQuantity - actualIssued);
+        mReq.status = issueType === 'PARTIAL' ? 'PARTIAL_ISSUED' : 'ISSUED';
+        mReq.issuedBy = updatedBy || 'Store Keeper';
+        mReq.storeKeeperId = order.materialStoreKeeperId || mReq.storeKeeperId;
+        mReq.storeKeeperName = order.materialStoreKeeperName || mReq.storeKeeperName;
+        mReq.originMemberId = order.materialRequestOriginMemberId || mReq.originMemberId;
+        mReq.originMemberName = order.materialRequestOriginMemberName || mReq.originMemberName;
+        mReq.issuedAt = new Date().toISOString();
+        mReq.productionRequisitionNotes = order.productionRequisitionNotes || mReq.productionRequisitionNotes;
+      }
+    }
+
+    // Branching by Source:
+    if (order.factoryDivision === 'PRODUCTION_LINE' || order.orderSource === 'PRODUCTION') {
+      // 1. Production Line Order:
+      order.factoryStage = 'material_issued';
+      order.productionStatus = 'MATERIAL_ISSUED';
+      // Stock Journal is required ONLY for Finished manufactured products with actual issued pieces!
+      order.stockJournalStatus = 'PENDING';
+      order.stockJournalQuantity = actualIssued; // e.g. 25 pieces, not 30!
+
+      // Billable output is ready finished stock + manufactured issue + ready-made items actually issued.
+      const readyQty = Number(order.readyStockQty) || 0;
+      const combinedBillingQty = readyQty + actualManufacturingIssuedQty + actualReadyMadeIssuedQty;
+      order.totalDeliverableQty = combinedBillingQty;
+      order.totalQuantity = `${combinedBillingQty} Units`;
+
+      // Add to db.stockGeneral for Accounting Stock Journal Pending with actual issued quantity
+      if (!db.stockGeneral) db.stockGeneral = [];
+      const existingSg = db.stockGeneral.find((sg: any) => sg.masterOrderId === (order.masterOrderId || order.id) && sg.recordType !== 'FINISHED_STOCK_CHANGE');
+      if (existingSg) {
+        existingSg.quantity = actualIssued;
+        existingSg.status = 'PENDING';
+        existingSg.productionRequisitionNotes = order.productionRequisitionNotes || '';
+        existingSg.productionRequisitionNoteBy = (order as any).productionRequisitionNoteBy;
+      } else {
+        db.stockGeneral.unshift({
+          id: `sg-${Date.now()}`,
+          masterOrderId: order.masterOrderId || order.id,
+          productModel: activeItems[0]?.productName || activeItems[0]?.modelNumber || 'HOC Finished Product',
+          materialType: 'RAW_MATERIAL',
+          recordType: 'MATERIAL_ISSUE',
+          quantity: actualIssued,
+          status: 'PENDING',
+          productionRequisitionNotes: order.productionRequisitionNotes || '',
+          date: new Date().toLocaleDateString('en-GB'),
+          createdAt: new Date().toISOString()
+        } as any);
+      }
+    } else {
+      // 2. Direct SKD Order (Directly routed to Storekeeper by Factory Head):
+      // SKD orders do NOT need stock journal!
+      order.factoryStage = 'packing';
+      order.stockJournalStatus = 'NOT_APPLICABLE';
+      order.stockJournalQuantity = 0;
+
+      // In SKD, the quantity issued by Storekeeper is the MAIN quantity for billing (e.g. 35 units)!
+      order.totalDeliverableQty = actualIssued;
+      order.totalQuantity = `${actualIssued} Units`;
+
+      if (order.billingStatus !== 'BILLING_COMPLETED') {
+        order.billingStatus = 'BILLING_PENDING';
+      }
+
+      // Ensure no stock general record exists for SKD
+      if (db.stockGeneral) {
+        db.stockGeneral = db.stockGeneral.filter(sg => sg.masterOrderId !== (order.masterOrderId || order.id));
+      }
+    }
+
+    appendOrderAudit(
+      order,
+      'MATERIAL_FORWARDED',
+      `Material Issued (${issueType}): ${actualIssued} units`,
+      `Store Keeper forwarded ${actualIssued} units (${issueType}). Next stage: ${order.factoryStage}.${order.stockJournalStatus === 'PENDING' ? ` Stock Journal pending in Accounting for ${actualIssued} units.` : ' (SKD Order - No Stock Journal needed).'} Deliverable Billing Quantity: ${order.totalDeliverableQty} units.`,
+      updatedBy || 'Store Keeper',
+      'STORE_KEEPER_WAREHOUSE',
+      { issueType, actualIssued, nextStage: order.factoryStage, totalDeliverableQty: order.totalDeliverableQty }
+    );
+
+    const issuedOrderId = order.masterOrderId || order.id;
+    const issuedCustomer = order.customerShopName || order.customerName || 'Customer';
+    const issuedMessage = `Materials for Order #${issuedOrderId} (${issuedCustomer}) have been issued by the Store Keeper. ${actualIssued} units were issued; the order is now at ${order.factoryStage}.`;
+    if (order.factoryStage !== 'packing') {
+      for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && String(m.role || '').toUpperCase() === 'PRODUCTION_TEAM')) {
+        addUserNotification(db, String(member.id), member.role, 'Material issued to production', issuedMessage, { type: 'factory', masterOrderId: issuedOrderId, customerShopName: order.customerShopName, customerName: order.customerName });
+      }
+    }
+    if (order.stockJournalStatus === 'PENDING') {
+      for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && String(m.role || '').toUpperCase() === 'ACCOUNTING')) {
+        addUserNotification(db, String(member.id), member.role, 'Stock journal pending', `Order #${issuedOrderId} (${issuedCustomer}) has issued material. A stock journal is pending for ${actualIssued} units.`, { type: 'billing', masterOrderId: issuedOrderId, customerShopName: order.customerShopName, customerName: order.customerName });
+      }
+    }
+    if (isDirectSkd && order.billingStatus === 'BILLING_PENDING') {
+      for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && m.role === 'ACCOUNTING')) {
+        addUserNotification(db, member.id, member.role, 'Direct SKD billing pending',
+          `Order #${issuedOrderId} (${issuedCustomer}) has ${actualIssued} SKD units issued and is ready for billing.`,
+          { type: 'billing', masterOrderId: issuedOrderId, customerShopName: order.customerShopName, customerName: order.customerName });
+      }
+    }
+
+    logAudit(db, updatedBy || 'Store Keeper', 'store_keeper', 'STAGE_UPDATE', 
+      `Store Keeper issued ${actualIssued} units for Order #${order.masterOrderId || order.id}`, 
+      getClientIp(req)
+    );
+    if (String(notes || '').trim()) (order as any).storeIssueInstructions = String(notes).trim();
+    appendWorkflowInstruction(order, notes, 'STORE_MATERIAL_ISSUE', 'Store material issue', updatedBy || 'System', 'STORE_KEEPER_WAREHOUSE');
+    saveDatabase(db);
+
+    return res.json({
+      success: true,
+      order,
+      message: `Materials successfully issued (${actualIssued} units). Forwarded to ${order.factoryStage === 'packing' ? 'Packing (Billing Pending)' : 'Production Manager'}!`
+    });
+  });
+
+  // 4. Production Manager: Accept Material from Store Keeper
+  router.post('/orders/:id/production-accept-material', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { notes, updatedBy } = req.body;
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    if (!enforceWorkflowTransition(req, res, db, order, ['material_issued'], ['PRODUCTION_TEAM'])) return;
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+
+    // Actual issued quantity becomes the new "toManufactureQty" of the order and its items!
+    if (order.manufacturingIssuedQty !== undefined) {
+      order.toManufactureQty = order.manufacturingIssuedQty;
+    } else if (order.materialIssuedQty !== undefined) {
+      order.toManufactureQty = order.materialIssuedQty;
+    }
+
+    if (Array.isArray(order.items)) {
+      order.items.forEach((it: any) => {
+        if (!it.isRejected && it.status !== 'rejected' && !it.rejected) {
+          if (it.requiresProduction) {
+            it.toManufactureQty = Number(it.issuedQuantity ?? it.actualIssuedQty) || 0;
+          } else if (it.requiresProduction === false) {
+            it.toManufactureQty = 0;
+          } else if (it.issuedQuantity !== undefined) {
+            it.toManufactureQty = it.issuedQuantity;
+          } else if (it.actualIssuedQty !== undefined) {
+            it.toManufactureQty = it.actualIssuedQty;
+          }
+        }
+      });
+    }
+
+    order.factoryStage = 'in_production';
+    order.productionStatus = 'STARTED';
+    (order as any).materialAcceptedByFactory = true;
+    (order as any).materialAcceptedAt = new Date().toISOString();
+    (order as any).storeCompleted = true;
+
+    if (db.materialRequests) {
+      const mReq = db.materialRequests.find(m => m.masterOrderId === (order.masterOrderId || order.id));
+      if (mReq) {
+        // Accepting the delivered material is not proof that the unissued
+        // remainder was supplied. Keep the Store Keeper's actual issue data.
+        const issuedQty = Math.max(0, Number(mReq.issuedQuantity) || 0);
+        const requestedQty = Math.max(0, Number(mReq.requestedQuantity) || 0);
+        mReq.balanceQuantity = Math.max(0, requestedQty - issuedQty);
+        mReq.status = mReq.balanceQuantity === 0 ? 'FULL_ISSUED' : (issuedQty > 0 ? 'PARTIAL_ISSUED' : 'PENDING');
+      }
+    }
+
+    appendOrderAudit(
+      order,
+      'MATERIAL_ACCEPTED',
+      'Material Accepted - Production Line Started',
+      `Production Manager accepted materials from Store Keeper. Manufacturing assembly actively running.`,
+      updatedBy || 'Production Supervisor',
+      'PRODUCTION_TEAM'
+    );
+
+    if (String(notes || '').trim()) (order as any).materialAcceptanceInstructions = String(notes).trim();
+    appendWorkflowInstruction(order, notes, 'MATERIAL_ACCEPTANCE', 'Material acceptance', updatedBy || 'System', 'PRODUCTION_TEAM');
+    saveDatabase(db);
+    return res.json({
+      success: true,
+      order,
+      message: 'Materials accepted! Order moved into active Production.'
+    });
+  });
+
+  // 5. Production Manager: Complete Production (Automatically triggers Billing Pending in Accounting)
+  router.post('/orders/:id/production-complete', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { producedQuantity, notes, updatedBy } = req.body;
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    if (!enforceWorkflowTransition(req, res, db, order, ['in_production'], ['PRODUCTION_TEAM'])) return;
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+    order.assemblyNotes = String(notes || '').trim();
+
+    const activeItems = (order.items || []).filter((it: any) => !it.isRejected && it.status !== 'rejected');
+    const maxActive = activeItems.length > 0 
+      ? activeItems.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 0), 0)
+      : (order.totalOrderedQty || 100);
+    
+    // Force the produced quantity to match the material issued by the storekeeper!
+    const pQty = order.manufacturingIssuedQty !== undefined ? order.manufacturingIssuedQty : (order.materialIssuedQty !== undefined ? order.materialIssuedQty : (order.toManufactureQty || maxActive));
+    order.producedQty = pQty;
+    // Keep the supervisor's submitted figure as separate audit data, without
+    // silently changing the established issued-based deliverable calculation.
+    const reportedQty = producedQuantity !== undefined && Number.isFinite(Number(producedQuantity)) && Number(producedQuantity) >= 0
+      ? Number(producedQuantity) : undefined;
+    if (reportedQty !== undefined) (order as any).productionReportedQty = reportedQty;
+    if (reportedQty !== undefined && reportedQty !== pQty) {
+      const id = order.masterOrderId || order.id;
+      const varianceMessage = `Order #${id}: Store-issued ${pQty} units; supervisor-reported ${reportedQty}; variance ${reportedQty - pQty}. Review at QC. Billable and stock quantities remain unchanged.`;
+      for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && ['PRODUCTION_TEAM', 'FACTORY_MANAGER'].includes(m.role))) {
+        const seen = (db.notifications || []).some((n: any) => n.recipientId === member.id && n.title === 'Production quantity variance (review)' && n.message === varianceMessage);
+        if (!seen) addUserNotification(db, String(member.id), member.role, 'Production quantity variance (review)', varianceMessage,
+          { type: 'factory', masterOrderId: id });
+      }
+    }
+
+
+    if (Array.isArray(order.items)) {
+      order.items.forEach((it: any) => {
+        if (!it.isRejected && it.status !== 'rejected' && !it.rejected) {
+          it.producedQuantity = it.issuedQuantity !== undefined ? it.issuedQuantity : (it.toManufactureQty !== undefined ? it.toManufactureQty : it.quantity);
+        }
+      });
+    }
+
+    order.productionStatus = 'COMPLETED';
+    order.factoryStage = 'qc_inspection';
+    order.qcStatus = 'PENDING';
+    order.totalDeliverableQty = (order.readyStockQty || 0) + pQty + (Number(order.readyMadeIssuedQty) || 0);
+    order.totalQuantity = `${order.totalDeliverableQty} Units`;
+
+    // Queue billing as soon as the completed order enters QC.
+    queueOrderForAccountingBilling(db, order, 'completed production and entered Quality Control');
+
+    appendOrderAudit(
+      order,
+      'PRODUCTION_COMPLETE',
+      'Production Assembly Complete → QC Inspection',
+      `Production completed: ${pQty} units manufactured (equal to material issued by storekeeper) + ${order.readyStockQty || 0} ready stock = ${order.totalDeliverableQty} Total Deliverable. Queued in Accounting Billing Pending and forwarded to QC.`,
+      updatedBy || 'Production Supervisor',
+      'PRODUCTION_TEAM',
+      { producedQuantity: pQty, reportedProducedQuantity: reportedQty, totalDeliverableQty: order.totalDeliverableQty, assemblyNotes: order.assemblyNotes }
+    );
+
+    appendWorkflowInstruction(order, notes, 'PRODUCTION_TO_QC', 'Production to QC', updatedBy || 'System', 'PRODUCTION_TEAM');
+    saveDatabase(db);
+    return res.json({
+      success: true,
+      order,
+      message: `Production completed! Order sent to QC and queued for Accounting Billing (${order.totalDeliverableQty} total units).`
+    });
+  });
+
+  // 6. Packing Done with Mandatory Photo(s) (Direct SKD or Production)
+  router.post('/orders/:id/packing-done', async (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { photoUrl, photoUrls, notes, updatedBy } = req.body;
+
+    const orderResult = await loadOrderForWorkflowMutation(db, id);
+    if (orderResult.unavailable) return res.status(503).json({ error: 'Order SQL read failed; refusing to save photos to a stale snapshot order.' });
+    const order = orderResult.order;
+    if (!order) return res.status(404).json({ error: 'Master Order not found.' });
+    const originalOrder = JSON.parse(JSON.stringify(order));
+
+    const allPackingPhotos: string[] = Array.isArray(photoUrls) && photoUrls.length > 0 
+      ? photoUrls.filter(Boolean) 
+      : photoUrl ? [photoUrl] : [];
+
+    if (!enforceWorkflowTransition(req, res, db, order, ['packing', 'packed', 'parcel_packed'], ['PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE', 'FACTORY_MANAGER'])) return;
+    if (allPackingPhotos.length === 0) {
+      return res.status(400).json({ error: 'Mandatory Packing Photo Missing: Please attach at least one photo of the packed parcel.' });
+    }
+
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+    order.packingPhotoUrl = allPackingPhotos[0];
+    order.packingPhotoUrls = allPackingPhotos;
+    order.factoryStage = 'dispatch';
+
+    queueOrderForAccountingBilling(db, order, 'entered dispatch after packing');
+
+    if (!order.factoryPhotos) order.factoryPhotos = [];
+    allPackingPhotos.forEach((pUrl, idx) => {
+      order.factoryPhotos.push({
+        id: `photo-pck-${Date.now()}-${idx}`,
+        stage: 'PACKING',
+        photoUrl: pUrl,
+        uploadedBy: updatedBy || 'Packaging In-Charge',
+        uploadedAt: new Date().toISOString(),
+        notes: notes || `Packaging photo #${idx + 1}`
+      });
+    });
+
+    appendOrderAudit(
+      order,
+      'PACKING_DONE',
+      'Packaging Completed with Verified Photo(s)',
+      `Packing completed with ${allPackingPhotos.length} photo(s). Order moved to Delivery / Dispatch queue.`,
+      updatedBy || 'Packaging In-Charge',
+      'PRODUCTION_TEAM',
+      { photoUrl: allPackingPhotos[0], photoUrls: allPackingPhotos }
+    );
+
+    if (String(notes || '').trim()) (order as any).packingInstructions = String(notes).trim();
+    appendWorkflowInstruction(order, notes, 'PACKING', 'Packing', updatedBy || 'System', 'PRODUCTION_TEAM');
+    if (isOrdersSqlCutoverRequested()) {
+      try {
+        if (!isOrdersSqlCutoverEnabled()) throw new Error('Orders SQL cutover is not ready.');
+        const orderIds = new Set<string>([String(order.id)]);
+        await withCrmTransaction(async connection => {
+          await persistOrdersWithinTransaction(db, connection, orderIds);
+        });
+        markRelationalSnapshotCommitted(db, orderIds);
+      } catch (error) {
+        const orderIndex = (db.orders || []).findIndex((entry: any) => entry.id === order.id);
+        if (orderIndex >= 0) db.orders[orderIndex] = originalOrder;
+        console.error('[Order Photo Workflow] Packing persistence failed:', error);
+        return res.status(503).json({ error: 'Packing could not be saved. Refresh the order and retry.' });
+      }
+    }
+    saveDatabase(db);
+    return res.json({
+      success: true,
+      order,
+      message: 'Packing completed! Order moved to Delivery / Dispatch.'
+    });
+  });
+
+  // 7. Dispatch Done with Mandatory Parcel Photo(s) (Multiple) + Bilty Photo (Single)
+  router.post('/orders/:id/dispatch-done', requireRoles('FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'), async (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { parcelPhotoUrl, parcelPhotoUrls, biltyPhotoUrl, transporterName, lrNumber, notes, updatedBy, isLocalDelivery, noBiltyRequired } = req.body;
+
+    const orderResult = await loadOrderForWorkflowMutation(db, id);
+    if (orderResult.unavailable) return res.status(503).json({ error: 'Order SQL read failed; refusing to save photos to a stale snapshot order.' });
+    const order = orderResult.order;
+    if (!order) return res.status(404).json({ error: 'Master Order not found.' });
+    const originalOrder = JSON.parse(JSON.stringify(order));
+
+    const localDelivery = Boolean(isLocalDelivery || noBiltyRequired);
+
+    const allParcelPhotos: string[] = Array.isArray(parcelPhotoUrls) && parcelPhotoUrls.length > 0 
+      ? parcelPhotoUrls.filter(Boolean) 
+      : parcelPhotoUrl ? [parcelPhotoUrl] : [];
+
+    if (!enforceWorkflowTransition(req, res, db, order, ['dispatch', 'packed', 'parcel_packed'], ['PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE', 'FACTORY_MANAGER'])) return;
+
+    // At least 1 Parcel Photo is ALWAYS mandatory
+    if (allParcelPhotos.length === 0) {
+      return res.status(400).json({ 
+        error: 'Mandatory Photos Missing: At least one Parcel Box photo is strictly required.' 
+      });
+    }
+
+    // Bilty is compulsory UNLESS No Bilty Required — Local Delivery is selected
+    if (!localDelivery && !biltyPhotoUrl) {
+      return res.status(400).json({ 
+        error: 'Mandatory Photos Missing: Bilty / LR Transport Receipt Photo is strictly required unless "No Bilty Required — Local Delivery" is selected.' 
+      });
+    }
+
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+    order.parcelPhotoUrl = allParcelPhotos[0];
+    order.parcelPhotoUrls = allParcelPhotos;
+    order.parcelLabelPhoto = allParcelPhotos[0];
+    order.isLocalDelivery = localDelivery;
+    order.noBiltyRequired = localDelivery;
+
+    // Genuine user-entered values only: blank remains blank, never invent or autofill fake defaults
+    order.transporterName = typeof transporterName === 'string' ? transporterName.trim() : (order.transporterName || '');
+    order.lrNumber = typeof lrNumber === 'string' ? lrNumber.trim() : (order.lrNumber || '');
+    order.biltyNumber = order.lrNumber;
+    order.factoryStage = 'completed';
+    order.orderStatus = 'completed';
+    order.completedAt = new Date().toISOString();
+    queueOrderForAccountingBilling(db, order, 'was dispatched and completed');
+
+    if (!order.factoryPhotos) order.factoryPhotos = [];
+    const existingPhotoUrls = new Set(order.factoryPhotos.map(p => p.photoUrl));
+
+    allParcelPhotos.forEach((pUrl, idx) => {
+      if (!existingPhotoUrls.has(pUrl)) {
+        order.factoryPhotos.push({
+          id: `photo-par-${Date.now()}-${idx}`,
+          stage: 'FINAL_PARCEL',
+          photoUrl: pUrl,
+          uploadedBy: updatedBy || 'Dispatch Executive',
+          uploadedAt: new Date().toISOString(),
+          notes: order.transporterName 
+            ? `Parcel Photo #${idx + 1}: Transporter ${order.transporterName}` 
+            : (localDelivery ? `Parcel Photo #${idx + 1}: Local Delivery` : `Parcel Photo #${idx + 1}`)
+        });
+        existingPhotoUrls.add(pUrl);
+      }
+    });
+
+    if (biltyPhotoUrl && typeof biltyPhotoUrl === 'string' && biltyPhotoUrl.trim().length > 0) {
+      const bUrl = biltyPhotoUrl.trim();
+      order.biltyPhotoUrl = bUrl;
+      order.biltyPhoto = bUrl;
+      if (!existingPhotoUrls.has(bUrl)) {
+        order.factoryPhotos.push({
+          id: `photo-lr-${Date.now()}`,
+          stage: 'BILTY_RECEIPT',
+          photoUrl: bUrl,
+          uploadedBy: updatedBy || 'Dispatch Executive',
+          uploadedAt: new Date().toISOString(),
+          notes: order.lrNumber ? `Bilty / LR Receipt Photo: #${order.lrNumber}` : 'Bilty / LR Receipt Photo'
+        });
+        existingPhotoUrls.add(bUrl);
+      }
+    } else {
+      order.biltyPhotoUrl = '';
+      order.biltyPhoto = '';
+    }
+
+    const dispatchAuditTitle = localDelivery
+      ? 'Order Dispatched & Completed (Local Delivery)'
+      : (order.transporterName ? `Order Dispatched & Completed (${order.transporterName})` : 'Order Dispatched & Completed');
+
+    const dispatchAuditDesc = localDelivery
+      ? `Order dispatched via Local Delivery (No Bilty Required). ${allParcelPhotos.length} Parcel photo(s) verified. Order completed!`
+      : `Order handed to transporter${order.transporterName ? ` ${order.transporterName}` : ''}${order.lrNumber ? `. LR #${order.lrNumber}` : ''}. ${allParcelPhotos.length} Parcel photo(s)${order.biltyPhotoUrl ? ' and Bilty photo' : ''} verified. Order completed!`;
+
+    appendOrderAudit(
+      order,
+      'DISPATCHED_COMPLETED',
+      dispatchAuditTitle,
+      dispatchAuditDesc,
+      updatedBy || 'Dispatch Executive',
+      'FACTORY_MANAGER',
+      { 
+        isLocalDelivery: localDelivery, 
+        transporterName: order.transporterName, 
+        lrNumber: order.lrNumber, 
+        parcelPhotoUrl: allParcelPhotos[0], 
+        parcelPhotoUrls: allParcelPhotos, 
+        biltyPhotoUrl: order.biltyPhotoUrl 
+      }
+    );
+
+    const logAuditDesc = localDelivery
+      ? `Order #${order.masterOrderId || order.id} dispatched via Local Delivery (No Bilty). Completed.`
+      : `Order #${order.masterOrderId || order.id} dispatched${order.transporterName ? ` via ${order.transporterName}` : ''}${order.lrNumber ? ` (LR #${order.lrNumber})` : ''}. Completed.`;
+
+    logAudit(db, updatedBy || 'Dispatch Executive', 'factory_manager', 'STAGE_UPDATE', 
+      logAuditDesc, 
+      getClientIp(req)
+    );
+    const completedNumber = order.masterOrderId || order.id;
+    const lrText = order.lrNumber 
+      ? ` (LR ${order.lrNumber})` 
+      : (localDelivery ? ' via Local Delivery' : (order.transporterName ? ` via ${order.transporterName}` : ''));
+    const photoText = order.biltyPhotoUrl ? 'Parcel and bilty photos' : 'Parcel photos';
+    const completionMessage = `Order #${completedNumber} for ${order.customerShopName || order.customerName} has completed packing and dispatch${lrText}. ${photoText} are available in the customer account.`;
+    const completedRecipients = new Map<string, string>([['member-admin-1', 'MAIN_ADMIN']]);
+    if (order.salesRepId) completedRecipients.set(String(order.salesRepId), 'SALES_REPRESENTATIVE');
+    if (order.customerId) completedRecipients.set(String(order.customerId), 'CUSTOMER');
+    for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && m.role === 'FACTORY_MANAGER')) completedRecipients.set(String(member.id), String(member.role));
+    for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && String(m.role || '').toUpperCase() === 'SALES_HEAD')) completedRecipients.set(String(member.id), String(member.role));
+    for (const [recipientId, recipientRole] of completedRecipients) {
+      addUserNotification(db, recipientId, recipientRole, 'Order completed and dispatched', completionMessage, {
+        masterOrderId: completedNumber,
+        customerShopName: order.customerShopName,
+        customerName: order.customerName,
+        eventKey: `order-dispatched:${completedNumber}:${recipientId}`
+      });
+    }
+    // F08 / Option B: advisory only — dispatch remains permitted with pending billing.
+    if (order.billingStatus !== 'BILLING_COMPLETED' && !order.invoiceNumber) {
+      const warning = `Order #${completedNumber} was dispatched while Billing is pending. Please prepare/check its commercial invoice.`;
+      for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && m.role === 'ACCOUNTING')) {
+        const seen = (db.notifications || []).some((n: any) => n.recipientId === member.id && n.title === 'Dispatched with billing pending' && n.masterOrderId === completedNumber);
+        if (!seen) addUserNotification(db, String(member.id), member.role, 'Dispatched with billing pending',
+          warning, { type: 'billing', masterOrderId: completedNumber });
+      }
+    }
+    if (String(notes || '').trim()) (order as any).dispatchInstructions = String(notes).trim();
+    appendWorkflowInstruction(order, notes, 'DISPATCH', 'Dispatch / delivery', updatedBy || 'System', 'PRODUCTION_TEAM');
+    if (isOrdersSqlCutoverRequested()) {
+      try {
+        if (!isOrdersSqlCutoverEnabled()) throw new Error('Orders SQL cutover is not ready.');
+        const orderIds = new Set<string>([String(order.id)]);
+        await withCrmTransaction(async connection => {
+          await persistOrdersWithinTransaction(db, connection, orderIds);
+        });
+        markRelationalSnapshotCommitted(db, orderIds);
+      } catch (error) {
+        const orderIndex = (db.orders || []).findIndex((entry: any) => entry.id === order.id);
+        if (orderIndex >= 0) db.orders[orderIndex] = originalOrder;
+        console.error('[Order Photo Workflow] Dispatch persistence failed:', error);
+        return res.status(503).json({ error: 'Dispatch could not be saved. Refresh the order and retry.' });
+      }
+    }
+    saveDatabase(db);
+
+    return res.json({
+      success: true,
+      order,
+      message: `Order #${order.masterOrderId || order.id} successfully dispatched and marked Completed!`
+    });
+  });
+
+  // Authorized staff may add or remove Packing, Parcel, and Bilty photos without changing order or billing data.
+  router.post('/orders/:id/replace-dispatch-photos', requireRoles('FACTORY_MANAGER', 'FACTORY_HEAD', 'STORE_KEEPER_WAREHOUSE', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { parcelPhotoUrl, parcelPhotoUrls, biltyPhotoUrl, packingPhotoUrls, materialPhotoUrls, replacementReason, updatedBy } = req.body;
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) return res.status(404).json({ error: 'Master Order not found.' });
+    if (!replacementReason || typeof replacementReason !== 'string' || !replacementReason.trim()) {
+      return res.status(400).json({ error: 'Photo update reason is required.' });
+    }
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+
+    const editorName = String(updatedBy || (req as any).user?.name || 'Factory Head').slice(0, 120);
+    const nowIso = new Date().toISOString();
+    const reasonText = replacementReason.trim().slice(0, 500);
+    if (!Array.isArray(order.factoryPhotos)) order.factoryPhotos = [];
+
+    const cleanPhotoList = (value: unknown): string[] => {
+      if (!Array.isArray(value)) return [];
+      return [...new Set(value
+        .filter((url): url is string => typeof url === 'string')
+        .map(url => url.trim())
+        .filter(url => url.length > 0 && url.length <= 4096 && !url.startsWith('data:image/')))]
+        .slice(0, 100);
+    };
+    const unique = (urls: unknown[]): string[] => [...new Set(urls.filter((url): url is string => typeof url === 'string').map(url => url.trim()).filter(Boolean))];
+    const markRemoved = (
+      category: 'MATERIAL' | 'PACKING' | 'PARCEL' | 'BILTY',
+      oldUrls: string[],
+      keepUrls: string[],
+      stageNames: string[]
+    ) => {
+      const keep = new Set(keepUrls);
+      const removed = oldUrls.filter(url => !keep.has(url));
+      for (const photo of order.factoryPhotos) {
+        const stage = String(photo?.stage || '').toUpperCase();
+        if (!stageNames.includes(stage) || !removed.includes(String(photo?.photoUrl || ''))) continue;
+        photo.stage = `${category}_SUPERSEDED`;
+        photo.uploadedBy = editorName;
+        photo.uploadedAt = nowIso;
+        photo.notes = [photo.notes, `Removed from current ${category.toLowerCase()} gallery. Reason: "${reasonText}"`].filter(Boolean).join(' | ');
+      }
+      removed.forEach((url, index) => {
+        const alreadyRecorded = order.factoryPhotos.some((photo: any) =>
+          String(photo?.photoUrl || '') === url && String(photo?.stage || '').toUpperCase() === `${category}_SUPERSEDED`);
+        if (alreadyRecorded) return;
+        order.factoryPhotos.push({
+          id: `photo-removed-${category.toLowerCase()}-${Date.now()}-${index}`,
+          stage: `${category}_SUPERSEDED`,
+          photoUrl: url,
+          uploadedBy: editorName,
+          uploadedAt: nowIso,
+          notes: `Removed from current ${category.toLowerCase()} gallery. Reason: "${reasonText}"`
+        });
+      });
+    };
+    const addCurrent = (category: 'MATERIAL' | 'PACKING' | 'PARCEL' | 'BILTY', urls: string[], stageName: string) => {
+      const active = new Set(order.factoryPhotos
+        .filter((photo: any) => String(photo?.stage || '').toUpperCase() === stageName)
+        .map((photo: any) => String(photo?.photoUrl || '')));
+      urls.forEach((url, index) => {
+        if (active.has(url)) return;
+        order.factoryPhotos.push({
+          id: `photo-${category.toLowerCase()}-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 7)}`,
+          stage: stageName,
+          photoUrl: url,
+          uploadedBy: editorName,
+          uploadedAt: nowIso,
+          notes: `Added to ${category.toLowerCase()} gallery. Reason: "${reasonText}"`
+        });
+        active.add(url);
+      });
+    };
+
+    const replaceMaterial = req.body.replaceMaterialIssuePhotos === true || Array.isArray(materialPhotoUrls);
+    const replacePacking = req.body.replacePackingPhotos === true || Array.isArray(packingPhotoUrls);
+    const replaceParcel = req.body.replaceParcelPhotos === true || Array.isArray(parcelPhotoUrls) ||
+      (typeof parcelPhotoUrl === 'string' && parcelPhotoUrl.trim().length > 0);
+    const replaceBilty = req.body.replaceBiltyPhotos === true ||
+      (typeof biltyPhotoUrl === 'string' && biltyPhotoUrl.trim().length > 0);
+
+    if (replaceMaterial) {
+      const oldMaterial = unique([
+        ...(Array.isArray(order.materialIssuedPhotos) ? order.materialIssuedPhotos : []),
+        ...(Array.isArray(order.materialPhotoUrls) ? order.materialPhotoUrls : []),
+        order.materialIssuedPhoto,
+        ...order.factoryPhotos.filter((photo: any) => String(photo?.stage || '').toUpperCase() === 'MATERIAL').map((photo: any) => photo.photoUrl)
+      ]);
+      const nextMaterial = cleanPhotoList(materialPhotoUrls);
+      markRemoved('MATERIAL', oldMaterial, nextMaterial, ['MATERIAL']);
+      order.materialIssuedPhotos = nextMaterial;
+      order.materialPhotoUrls = nextMaterial;
+      order.materialIssuedPhoto = nextMaterial[0] || '';
+      addCurrent('MATERIAL', nextMaterial, 'MATERIAL');
+    }
+
+    if (replacePacking) {
+      const oldPacking = unique([
+        ...(Array.isArray(order.packingPhotoUrls) ? order.packingPhotoUrls : []),
+        order.packingPhotoUrl,
+        ...order.factoryPhotos.filter((photo: any) => ['PACKING', 'SKD_HOUSING'].includes(String(photo?.stage || '').toUpperCase())).map((photo: any) => photo.photoUrl)
+      ]);
+      const nextPacking = cleanPhotoList(packingPhotoUrls);
+      markRemoved('PACKING', oldPacking, nextPacking, ['PACKING', 'SKD_HOUSING']);
+      order.packingPhotoUrls = nextPacking;
+      order.packingPhotoUrl = nextPacking[0] || '';
+      addCurrent('PACKING', nextPacking, 'PACKING');
+    }
+
+    if (replaceParcel) {
+      const oldParcels = unique([
+        ...(Array.isArray(order.parcelPhotoUrls) ? order.parcelPhotoUrls : []),
+        order.parcelPhotoUrl,
+        order.parcelLabelPhoto,
+        ...order.factoryPhotos.filter((photo: any) => ['PARCEL', 'FINAL_PARCEL'].includes(String(photo?.stage || '').toUpperCase())).map((photo: any) => photo.photoUrl)
+      ]);
+      const supplied = Array.isArray(parcelPhotoUrls) ? parcelPhotoUrls : (parcelPhotoUrl ? [parcelPhotoUrl] : []);
+      const nextParcels = cleanPhotoList(supplied);
+      markRemoved('PARCEL', oldParcels, nextParcels, ['PARCEL', 'FINAL_PARCEL']);
+      order.parcelPhotoUrls = nextParcels;
+      order.parcelPhotoUrl = nextParcels[0] || '';
+      order.parcelLabelPhoto = nextParcels[0] || '';
+      addCurrent('PARCEL', nextParcels, 'FINAL_PARCEL');
+    }
+
+    if (replaceBilty) {
+      const oldBilty = unique([
+        order.biltyPhotoUrl,
+        order.biltyPhoto,
+        ...order.factoryPhotos.filter((photo: any) => ['BILTY', 'BILTY_RECEIPT', 'LR'].includes(String(photo?.stage || '').toUpperCase())).map((photo: any) => photo.photoUrl)
+      ]);
+      const nextBilty = cleanPhotoList(biltyPhotoUrl ? [biltyPhotoUrl] : []);
+      markRemoved('BILTY', oldBilty, nextBilty, ['BILTY', 'BILTY_RECEIPT', 'LR']);
+      order.biltyPhotoUrl = nextBilty[0] || '';
+      order.biltyPhoto = nextBilty[0] || '';
+      addCurrent('BILTY', nextBilty, 'BILTY_RECEIPT');
+    }
+
+    appendOrderAudit(order, 'PHOTO_REPLACEMENT', 'Order Photos Updated',
+      `Material Issue, Packing, Parcel, or Bilty photos updated by ${editorName}. Reason: "${reasonText}". Order status, quantities, and billing preserved.`,
+      editorName, (req as any).user?.role || 'FACTORY_MANAGER'
+    );
+    saveDatabase(db);
+    return res.json({ success: true, message: 'Order photos updated successfully.', order });
+  });
+
+  // Factory Head Order Acceptance (Legacy compatibility wrapper)
+  router.post('/orders/:id/factory-accept', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { acceptanceType, acceptedQuantity, division, notes, updatedBy, isAdminApproved } = req.body;
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    const activeItems = (order.items || []).filter((it: any) => !it.isRejected && it.status !== 'rejected');
+    const totalQty = activeItems.length > 0 
+      ? activeItems.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 0), 0)
+      : (parseInt(String(order.totalQuantity).replace(/[^0-9]/g, '')) || 100);
+    const accQty = Number(acceptedQuantity) > 0 ? Math.min(Number(acceptedQuantity), totalQty) : totalQty;
+
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+    // Admin Approval Gate: Partial acceptance requires Main Admin approval
+    if (acceptanceType === 'PARTIAL' && !isAdminApproved) {
+      const approvalReq: OrderApprovalRequest = {
+        id: `appr-${Date.now()}`,
+        orderId: order.id,
+        masterOrderId: order.masterOrderId || order.id,
+        type: 'PARTIAL_ACCEPT',
+        requestedBy: updatedBy || 'Factory Head',
+        requestedByRole: 'FACTORY_MANAGER',
+        requestedAt: new Date().toISOString(),
+        requestedQuantity: accQty,
+        totalQuantity: totalQty,
+        division: division || (order.orderType === 'FINISHED' ? 'PRODUCTION_LINE' : 'RAW_MATERIAL'),
+        reason: notes || 'Partial material availability in factory warehouse',
+        status: 'PENDING'
+      };
+
+      order.approvalPendingStatus = 'PENDING_PARTIAL';
+      order.pendingApproval = approvalReq;
+      if (!order.approvalHistory) order.approvalHistory = [];
+      order.approvalHistory.push(approvalReq);
+      if (!db.approvalRequests) db.approvalRequests = [];
+      db.approvalRequests.unshift(approvalReq);
+
+      appendOrderAudit(
+        order,
+        'ADMIN_APPROVAL_REQUESTED',
+        'Admin Approval Requested: Partial Acceptance',
+        `Factory Head requested Partial Acceptance of ${accQty}/${totalQty} units. Awaiting Main Admin approval. Reason: "${approvalReq.reason}"`,
+        updatedBy || 'Factory Head',
+        'FACTORY_MANAGER',
+        { requestedQuantity: accQty, totalQuantity: totalQty, reason: approvalReq.reason, division: approvalReq.division }
+      );
+      logAudit(db, updatedBy || 'Factory Head', 'factory_manager', 'STAGE_UPDATE', 
+        `Requested Partial Acceptance for Order #${order.masterOrderId || order.id} (${accQty}/${totalQty}), awaiting Main Admin approval`, 
+        getClientIp(req)
+      );
+      saveDatabase(db);
+
+      return res.json({
+        success: true,
+        requiresAdminApproval: true,
+        order,
+        message: `Partial acceptance request for ${accQty}/${totalQty} units submitted for Main Admin approval.`
+      });
+    }
+
+    order.factoryAcceptanceStatus = acceptanceType === 'PARTIAL' ? 'PARTIAL_ACCEPTED' : 'FULL_ACCEPTED';
+    order.acceptedQuantity = accQty;
+    order.totalOrderedQty = totalQty;
+    order.totalDeliverableQty = accQty;
+    order.balanceQuantity = Math.max(0, totalQty - accQty);
+    order.factoryDivision = division || (order.orderType === 'FINISHED' ? 'PRODUCTION_LINE' : 'RAW_MATERIAL');
+    order.approvalPendingStatus = 'NONE';
+    order.pendingApproval = undefined;
+    
+    // Set appropriate next stage
+    order.factoryStage = order.factoryDivision === 'RAW_MATERIAL' ? 'material_skd' : 'material_requested';
+    if (!order.materialStatus) order.materialStatus = 'REQUESTED';
+
+    // Create a material request record for the Store Keeper
+    if (!db.materialRequests) db.materialRequests = [];
+    const matReqId = `mat-req-${Date.now()}`;
+    db.materialRequests.unshift({
+      id: matReqId,
+      masterOrderId: order.masterOrderId || order.id,
+      productModel: activeItems[0]?.modelNumber || order.items?.[0]?.modelNumber || 'Custom Model',
+      materialType: order.factoryDivision === 'RAW_MATERIAL' ? 'SKD' : 'RAW_MATERIAL',
+      requiredMaterial: (activeItems.length > 0 ? activeItems : (order.items || [])).map((i: any) => `${i.productName} (${i.modelNumber}): Qty ${i.quantity}`).join('; '),
+      requestedQuantity: accQty,
+      availableQuantity: accQty,
+      issuedQuantity: 0,
+      balanceQuantity: accQty,
+      status: 'PENDING',
+      requesterId: updatedBy || 'factory_mgr',
+      requesterName: updatedBy || 'Factory Head',
+      createdAt: new Date().toISOString()
+    });
+
+    appendOrderAudit(
+      order,
+      'FACTORY_ACCEPTED',
+      `Factory ${order.factoryAcceptanceStatus.replace('_', ' ')}`,
+      `Factory accepted order (${accQty}/${totalQty} units) and routed to ${order.factoryDivision === 'RAW_MATERIAL' ? 'Store Keeper (Raw Material)' : 'Store & Production Line'}. Notes: ${notes || 'Accepted'}`,
+      updatedBy || 'Factory Head',
+      'FACTORY_MANAGER',
+      { acceptanceType, acceptedQuantity: accQty, totalQuantity: totalQty, division: order.factoryDivision }
+    );
+    logAudit(db, updatedBy || 'Factory Head', 'factory_manager', 'STAGE_UPDATE', 
+      `Factory ${order.factoryAcceptanceStatus} Order #${order.masterOrderId || order.id} (Qty: ${accQty}/${totalQty}), routed to ${order.factoryDivision}`, 
+      getClientIp(req)
+    );
+    if (String(notes || '').trim()) (order as any).factoryAcceptanceInstructions = String(notes).trim();
+    appendWorkflowInstruction(order, notes, 'FACTORY_ACCEPTANCE', 'Factory acceptance', updatedBy || 'System', 'FACTORY_MANAGER');
+    saveDatabase(db);
+
+    return res.json({
+      success: true,
+      order,
+      message: `Order successfully ${acceptanceType === 'PARTIAL' ? 'Partially Accepted' : 'Full Accepted'} and routed to ${order.factoryDivision === 'RAW_MATERIAL' ? 'Store Keeper (Raw Material)' : 'Store & Production Line'}!`
+    });
+  });
+
+  // Store Keeper Material Verification & Direct Issue to Production Line (with Mandatory Photo)
+  router.post('/orders/:id/store-issue', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { issueType, issuedQuantity, photoUrl, photoUrls, notes, updatedBy } = req.body;
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    const allMaterialPhotos: string[] = Array.isArray(photoUrls) && photoUrls.length > 0
+      ? photoUrls.filter(Boolean)
+      : photoUrl ? [photoUrl] : [];
+
+    if (allMaterialPhotos.length === 0) {
+      return res.status(400).json({ error: 'Mandatory Photo Missing: Please attach a Camera / Gallery photo of the verified raw material.' });
+    }
+
+    const qty = Number(issuedQuantity) || order.acceptedQuantity || 0;
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+    order.materialStatus = issueType === 'SHORTAGE' ? 'SHORTAGE' : (issueType === 'PARTIAL' ? 'PARTIAL_ISSUED' : 'FULL_ISSUED');
+    order.materialIssuedPhoto = allMaterialPhotos[0];
+    order.materialIssuedPhotos = allMaterialPhotos;
+    order.materialPhotoUrls = allMaterialPhotos;
+    order.materialNotes = notes;
+
+    if (!order.factoryPhotos) order.factoryPhotos = [];
+    allMaterialPhotos.forEach((pUrl, idx) => {
+      order.factoryPhotos.push({
+        id: `photo-mat-${Date.now()}-${idx}`,
+        stage: 'MATERIAL',
+        photoUrl: pUrl,
+        uploadedBy: updatedBy || 'Store Keeper',
+        uploadedAt: new Date().toISOString(),
+        notes: `Store Keeper Raw Material Issue (${issueType}): ${notes || 'Materials verified'} #${idx + 1}`
+      });
+    });
+
+    // Update matching material request
+    if (db.materialRequests) {
+      const mReq = db.materialRequests.find(m => m.masterOrderId === (order.masterOrderId || order.id));
+      if (mReq) {
+        mReq.issuedQuantity = qty;
+        mReq.balanceQuantity = Math.max(0, mReq.requestedQuantity - qty);
+        mReq.status = issueType === 'SHORTAGE' ? 'SHORTAGE' : (issueType === 'PARTIAL' ? 'PARTIAL_ISSUED' : 'ISSUED');
+        mReq.issuedBy = updatedBy || 'Store Keeper';
+        mReq.issuedAt = new Date().toISOString();
+      }
+    }
+
+    // Dual routing:
+    // If finished goods / production line: Route directly to Production Line and alert Accounting for Stock JV!
+    if (order.factoryDivision === 'PRODUCTION_LINE' || order.orderType === 'FINISHED' || !order.factoryDivision) {
+      order.factoryStage = 'in_production';
+      order.productionStatus = 'PENDING';
+      order.stockJournalStatus = 'PENDING'; // Accounting JV pending alert!
+
+      // Add or update Stock General record
+      if (!db.stockGeneral) db.stockGeneral = [];
+      db.stockGeneral.unshift({
+        id: `sg-${Date.now()}`,
+        masterOrderId: order.masterOrderId || order.id,
+        materialName: order.items?.[0]?.productName || 'Raw Material BOM Items',
+        materialType: order.orderType || 'PRODUCTION_RAW_MATERIAL',
+        requiredQuantity: order.acceptedQuantity || qty,
+        issuedQuantity: qty,
+        consumedQuantity: 0,
+        balanceQuantity: Math.max(0, (order.acceptedQuantity || qty) - qty),
+        updatedAt: new Date().toISOString()
+      });
+    } else {
+      // Direct SKD / Raw Material order routes directly to Packing
+      order.factoryStage = 'packing';
+    }
+
+    appendOrderAudit(
+      order,
+      'STORE_MATERIAL_ISSUED',
+      `Store Raw Materials Issued (${issueType})`,
+      `Store Keeper verified raw material and issued ${qty} units. Forwarded to ${order.factoryStage === 'in_production' ? 'Production Line & Accounting Stock JV' : 'Packaging'}. Notes: ${notes || 'Verified'}`,
+      updatedBy || 'Store Keeper',
+      'STORE_KEEPER_WAREHOUSE',
+      { issuedQuantity: qty, issueType, photoUrl, nextStage: order.factoryStage }
+    );
+    const issuedOrderId = order.masterOrderId || order.id;
+    const issuedCustomer = order.customerShopName || order.customerName || 'Customer';
+    if (order.factoryStage === 'in_production') {
+      for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && String(m.role || '').toUpperCase() === 'PRODUCTION_TEAM')) {
+        addUserNotification(db, String(member.id), member.role, 'Material issued to production', `Materials for Order #${issuedOrderId} (${issuedCustomer}) were issued by the Store Keeper.`, { type: 'factory', masterOrderId: issuedOrderId, customerShopName: order.customerShopName, customerName: order.customerName });
+      }
+    }
+    if (order.stockJournalStatus === 'PENDING') {
+      for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && String(m.role || '').toUpperCase() === 'ACCOUNTING')) {
+        addUserNotification(db, String(member.id), member.role, 'Stock journal pending', `Order #${issuedOrderId} (${issuedCustomer}) has issued raw material. A stock journal is pending.`, { type: 'billing', masterOrderId: issuedOrderId, customerShopName: order.customerShopName, customerName: order.customerName });
+      }
+    }
+    logAudit(db, updatedBy || 'Store Keeper', 'store_keeper', 'STAGE_UPDATE', 
+      `Store Keeper issued raw materials for Order #${order.masterOrderId || order.id} (Status: ${order.materialStatus})`, 
+      getClientIp(req)
+    );
+    saveDatabase(db);
+
+    return res.json({
+      success: true,
+      order,
+      message: `Raw materials successfully issued and routed to ${order.factoryStage === 'in_production' ? 'Production Line & Accounting Stock JV' : 'Packing'}!`
+    });
+  });
+
+  // Production Line Action: Start Production (alerts Billing Pending) & Complete Production (routes to QC)
+  router.post('/orders/:id/production-action', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { action, producedQuantity, notes, updatedBy } = req.body;
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    if (!['START', 'COMPLETE'].includes(String(action))) return res.status(400).json({ error: 'Production action must be START or COMPLETE.' });
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+    if (action === 'START') {
+      order.productionStatus = 'STARTED';
+      order.factoryStage = 'in_production';
+      // Automatically queues order into Billing Pending for Accounting
+      if (order.billingStatus !== 'BILLING_COMPLETED') {
+        order.billingStatus = 'BILLING_PENDING';
+      }
+      appendOrderAudit(
+        order,
+        'PRODUCTION_STARTED',
+        'Production Line Started',
+        `Production started for Order #${order.masterOrderId || order.id}. Queued for Accounting Billing. Notes: ${notes || 'Assembly running'}`,
+        updatedBy || 'Production Team',
+        'PRODUCTION_TEAM'
+      );
+      logAudit(db, updatedBy || 'Production Team', 'production_team', 'STAGE_UPDATE', 
+        `Production started for Order #${order.masterOrderId || order.id}. Queued in Accounting Billing Pending.`, 
+        getClientIp(req)
+      );
+    } else if (action === 'COMPLETE') {
+      order.productionStatus = 'COMPLETED';
+      order.factoryStage = 'qc_inspection'; // Routes to QC!
+      order.qcStatus = 'PENDING';
+      order.assemblyNotes = String(notes || '').trim();
+      queueOrderForAccountingBilling(db, order, 'entered Quality Control after production');
+      appendOrderAudit(
+        order,
+        'PRODUCTION_COMPLETED',
+        'Production Assembly Completed',
+        `Production completed for Order #${order.masterOrderId || order.id}. Forwarded to Quality Control (QC) inspection.`,
+        updatedBy || 'Production Team',
+        'PRODUCTION_TEAM',
+        { producedQuantity, assemblyNotes: order.assemblyNotes, billingStatus: order.billingStatus }
+      );
+      logAudit(db, updatedBy || 'Production Team', 'production_team', 'STAGE_UPDATE', 
+        `Production completed for Order #${order.masterOrderId || order.id}. Forwarded to Quality Control (QC).`, 
+        getClientIp(req)
+      );
+    }
+
+    if (String(notes || '').trim()) (order as any).productionActionInstructions = String(notes).trim();
+    appendWorkflowInstruction(order, notes, 'PRODUCTION_ACTION', 'Production action', updatedBy || 'System', 'PRODUCTION_TEAM');
+    saveDatabase(db);
+    return res.json({
+      success: true,
+      order,
+      message: action === 'START' ? 'Production started! Order queued for Accounting billing.' : 'Production completed and sent to QC!'
+    });
+  });
+
+  // Quality Control (QC) Verification
+  router.post('/orders/:id/qc-verify', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { status, ledTypeMatch, driverTypeMatch, threeInOneMatch, quantityMatch, mismatchReason, notes, updatedBy } = req.body;
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    if (!enforceWorkflowTransition(req, res, db, order, ['qc_inspection', 'qc'], ['PRODUCTION_TEAM', 'FACTORY_MANAGER'])) return;
+    if (!['MATCH', 'MISMATCH'].includes(String(status))) return res.status(400).json({ error: 'QC status must be MATCH or MISMATCH.' });
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+    if (status === 'MATCH') {
+      queueOrderForAccountingBilling(db, order, 'passed Quality Control');
+      order.qcStatus = 'PASSED';
+      order.factoryStage = 'packing';
+      appendOrderAudit(
+        order,
+        'QC_PASSED',
+        'QC Verification Passed ✓',
+        `Technical verification matched specs (LED, CCT, Driver, Qty). Order forwarded to Packaging. Notes: ${notes || 'QC Passed'}`,
+        updatedBy || 'QC Inspector',
+        'FACTORY_MANAGER'
+      );
+    } else {
+      order.qcStatus = 'REJECTED';
+      order.isHold = true;
+      order.holdReason = `QC Mismatch: ${mismatchReason || notes || 'Specifications do not match'}`;
+      order.holdBy = updatedBy || 'QC Inspector';
+      order.holdAt = new Date().toISOString();
+      appendOrderAudit(
+        order,
+        'QC_HOLD',
+        'QC Exception: Order Placed on Hold',
+        `QC failed verification: "${order.holdReason}". Order placed on hold pending correction.`,
+        updatedBy || 'QC Inspector',
+        'FACTORY_MANAGER',
+        { mismatchReason }
+      );
+    }
+
+    logAudit(db, updatedBy || 'QC Inspector', 'production_team', 'STAGE_UPDATE', 
+      `QC Inspection completed for Order #${order.masterOrderId || order.id}: ${order.qcStatus}`, 
+      getClientIp(req)
+    );
+    if (String(notes || '').trim()) (order as any).qcInstructions = String(notes).trim();
+    appendWorkflowInstruction(order, notes, 'QC', 'Quality control', updatedBy || 'System', 'FACTORY_MANAGER');
+    if (String(mismatchReason || '').trim()) (order as any).qcMismatchInstructions = String(mismatchReason).trim();
+    appendWorkflowInstruction(order, mismatchReason, 'QC_MISMATCH', 'Quality control mismatch', updatedBy || 'System', 'FACTORY_MANAGER');
+    saveDatabase(db);
+    return res.json({
+      success: true,
+      order,
+      message: status === 'MATCH' ? 'QC Passed! Order moved to Packing.' : 'QC Exception logged and order put on hold.'
+    });
+  });
+
+  // Accounting Stock Journal (JV) Posting & History Generation
+  router.post('/accounting/stock-jv/:id/post', requireRoles('ACCOUNTING'), async (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { updatedBy, jvNumber, notes, items, totalQuantity } = req.body;
+
+    const orderResult = await loadOrderForWorkflowMutation(db, id, true);
+    if (orderResult.unavailable) return res.status(503).json({ error: 'Order SQL read failed; refusing to mutate a stale snapshot order.' });
+    const order = orderResult.order;
+    if (!order) {
+      return res.status(404).json({ error: 'Order not found.' });
+    }
+    if (isTerminalCancelledOrder(order)) {
+      return res.status(409).json({ error: 'Cancelled orders cannot post stock journals.' });
+    }
+    if (String(order.stockJournalStatus || '').toUpperCase() === 'NOT_APPLICABLE') {
+      return res.status(409).json({ error: 'This order has no material issue to journal.' });
+    }
+
+    const orderIdentityIds = new Set([order.id, order.masterOrderId].filter(Boolean).map((value: any) => String(value)));
+    const posted = (db.stockJvRecords || []).find((record: any) =>
+      (orderIdentityIds.has(String(record.orderId || '')) || orderIdentityIds.has(String(record.masterOrderId || ''))) &&
+      record.recordType !== 'FINISHED_STOCK_CHANGE' &&
+      record.postedBy !== 'Store Keeper Pending'
+    );
+    const isStockJournalRevision = Boolean((order as any).stockJournalReviewRequired);
+    if ((posted || String(order.stockJournalStatus || '').toUpperCase() === 'POSTED') && !isStockJournalRevision) {
+      // The ledger is authoritative after a post. Reconcile both the order and
+      // every matching pending queue row, even when the order already says
+      // POSTED; otherwise a stale queue row can reappear after refresh.
+      const journalNumber = String(posted?.jvNumber || order.lastJvNumber || '').trim();
+      const matchingQueueRows = ((db.stockGeneral || []) as any[]).filter((queueRow: any) =>
+        (orderIdentityIds.has(String(queueRow.masterOrderId || '')) || orderIdentityIds.has(String(queueRow.orderId || ''))) &&
+        queueRow.recordType !== 'FINISHED_STOCK_CHANGE'
+      );
+      const orderNeedsRepair =
+        String(order.stockJournalStatus || '').toUpperCase() !== 'POSTED' ||
+        Boolean(journalNumber && String(order.lastJvNumber || '').trim() !== journalNumber);
+      const queueNeedsRepair = matchingQueueRows.some((queueRow: any) =>
+        String(queueRow.status || '').toUpperCase() !== 'POSTED' ||
+        String(queueRow.stockJournalStatus || '').toUpperCase() !== 'POSTED' ||
+        Boolean(journalNumber && String(queueRow.jvNumber || '').trim() !== journalNumber)
+      );
+      if (orderNeedsRepair || queueNeedsRepair) {
+        if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+        order.stockJournalStatus = 'POSTED';
+        if (journalNumber) order.lastJvNumber = journalNumber;
+        const repairedAt = new Date().toISOString();
+        for (const queueRow of matchingQueueRows) {
+          queueRow.status = 'POSTED';
+          queueRow.stockJournalStatus = 'POSTED';
+          if (journalNumber) queueRow.jvNumber = journalNumber;
+          queueRow.postedAt = queueRow.postedAt || posted?.timestamp || repairedAt;
+        }
+        // Persist the order and queue together before acknowledging the retry.
+        const repaired = await saveDatabase(db);
+        if (repaired === false) {
+          return res.status(503).json({ error: 'Unable to persist the already-posted Stock Journal state. Refresh and retry.' });
+        }
+      }
+      return res.json({
+        success: true,
+        alreadyPosted: true,
+        order,
+        message: 'Stock Journal was already posted. Historical ledger rows are retained.'
+      });
+    }
+
+    const jvRef = jvNumber || `JV-${Date.now().toString().slice(-6)}`;
+    const now = new Date();
+    const { dateStr, timeStr } = getIndianDateTime(now);
+    
+    let resolvedItems: ReturnType<typeof verifiedStockJvItems>;
+    try {
+      resolvedItems = verifiedStockJvItems(order, items);
+    } catch (error: any) {
+      return res.status(400).json({ error: error.message });
+    }
+
+    const checkedItems = resolvedItems.filter(i => i.checked && !i.isRejected);
+    if (!checkedItems.length || resolvedItems.some(i => !Number.isFinite(i.issuedQuantity) || i.issuedQuantity < 0)) return res.status(400).json({ error: 'Valid checked items and non-negative issued quantities are required.' });
+    const verifiedQty = checkedItems.reduce((sum, item) => sum + item.issuedQuantity, 0);
+    if (totalQuantity !== undefined && (!Number.isFinite(Number(totalQuantity)) || Math.abs(Number(totalQuantity) - verifiedQty) > 0.000001)) return res.status(400).json({ error: 'JV total must equal the checked item quantities.' });
+    const checkedCount = checkedItems.length;
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+
+    const jvRecord: StockJvRecord = {
+      recordType: 'MATERIAL_ISSUE',
+      id: `jv-${Date.now()}`,
+      jvNumber: jvRef,
+      orderId: order.id,
+      masterOrderId: order.masterOrderId || order.id,
+      customerShopName: order.customerShopName || order.shopName || order.customerName,
+      customerCity: order.customerCity || order.city,
+      date: dateStr,
+      timestamp: now.toISOString(),
+      formattedDate: `${dateStr} ${timeStr}`,
+      approvedPiReference: approvedPiReference(order),
+      postedBy: (req as any).user?.name || 'Accounting Department',
+      issuedBy: order.materialIssuedByName || 'Store Keeper',
+      notes: notes || 'Raw material stock consumption verified & posted to ledger',
+      productionRequisitionNotes: String(order.productionRequisitionNotes || '').trim(),
+      productionRequisitionNoteBy: (order as any).productionRequisitionNoteBy,
+      items: resolvedItems,
+      totalQuantity: verifiedQty,
+      checkedCount
+    };
+
+    if (!db.stockJvRecords) db.stockJvRecords = [];
+    const orderRevisionVoucherRecords = (db.stockJvRecords as any[]).filter((record: any) =>
+      (record.orderId === order.id || record.masterOrderId === (order.masterOrderId || order.id)) &&
+      record.orderRevisionReviewRequired
+    );
+    for (const previousVoucher of orderRevisionVoucherRecords) {
+      previousVoucher.orderRevisionReviewRequired = false;
+      previousVoucher.orderRevisionReviewResolvedAt = now.toISOString();
+      previousVoucher.status = 'REVERSED';
+    }
+    // Posted ledger rows remain preserved for audit; revised vouchers are superseded, not deleted.
+    db.stockJvRecords.unshift(jvRecord);
+    if (!order.stockJvRecords) order.stockJvRecords = [];
+    order.stockJvRecords.unshift(jvRecord);
+
+    order.stockJournalStatus = 'POSTED';
+    // Clear the matching pending queue row in the same persistence snapshot as
+    // the order transition so stale queue data cannot make the JV reappear.
+    for (const queueRow of (db.stockGeneral || []) as any[]) {
+      if ((queueRow.masterOrderId === (order.masterOrderId || order.id) || queueRow.orderId === order.id) &&
+          queueRow.recordType !== 'FINISHED_STOCK_CHANGE') {
+        queueRow.status = 'POSTED';
+        queueRow.stockJournalStatus = 'POSTED';
+        queueRow.jvNumber = jvRef;
+        queueRow.postedAt = now.toISOString();
+      }
+    }
+    order.lastJvNumber = jvRef;
+    (order as any).stockJournalReviewVoucherNumber = undefined;
+    (order as any).stockJournalReviewVoucherDate = undefined;
+    (order as any).stockJournalReviewRequired = false;
+    (order as any).stockJournalReviewRequiredBy = undefined;
+    (order as any).stockJournalReviewReason = undefined;
+    (order as any).stockJournalReviewRequiredAt = undefined;
+    (order as any).stockJournalReviewReason = undefined;
+    if (!(order as any).billingReviewRequired && !['PI_REVISION_REQUIRED', 'PI_REJECTED'].includes(String(order.piStatus || '').toUpperCase())) {
+      (order as any).accountingReviewNotice = undefined;
+      (order as any).accountingReviewRequiredAt = undefined;
+      (order as any).accountingReviewRequiredBy = undefined;
+    }
+
+    appendOrderAudit(
+      order,
+      'STOCK_JV_POSTED',
+      `Stock Journal (JV) Posted: ${jvRef}`,
+      `Accounting posted verified Stock JV #${jvRef} for ${jvRecord.totalQuantity} units (${checkedCount} checked items). Notes: ${notes || 'Stock consumption posted'}`,
+      updatedBy || 'Mehul Mehta (Accounts Manager)',
+      'ACCOUNTING',
+      { jvNumber: jvRef, totalQuantity: jvRecord.totalQuantity, items: jvRecord.items, checkedCount }
+    );
+
+    logAudit(db, updatedBy || 'Mehul Mehta (Accounts Manager)', 'accounting', 'STAGE_UPDATE', 
+      `Stock Journal JV posted for Order #${order.masterOrderId || order.id} (JV #${jvRef})`, 
+      getClientIp(req)
+    );
+    if (String(notes || '').trim()) (order as any).stockJournalInstructions = String(notes).trim();
+    appendWorkflowInstruction(order, notes, 'STOCK_JOURNAL', 'Stock journal', updatedBy || 'System', 'ACCOUNTING');
+    (req as any).hocOrderMutationIds = [String(order.id)];
+    const persisted = await saveDatabase(db);
+    if (persisted === false) {
+      return res.status(503).json({ error: 'Stock Journal could not be confirmed in persistent storage. Refresh before retrying.' });
+    }
+    return res.json({
+      success: true,
+      order,
+      jvRecord,
+      message: `Stock Journal JV #${jvRef} posted successfully!`
+    });
+  });
+
+  // Post the opt-in finished stock conversion as a separate Accounting JV.
+  router.post('/accounting/stock-jv/:id/finished-stock-change/post', requireRoles('ACCOUNTING'), async (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { jvNumber, updatedBy } = req.body || {};
+    const cleanJvNumber = String(jvNumber || '').trim();
+    if (!cleanJvNumber) return res.status(400).json({ error: 'Stock JV number is required before posting.' });
+    const orderResult = await loadOrderForWorkflowMutation(db, id, true);
+    if (orderResult.unavailable) return res.status(503).json({ error: 'Order SQL read failed; refusing to mutate a stale snapshot order.' });
+    const order = orderResult.order;
+    if (!order) return res.status(404).json({ error: 'Order not found.' });
+    if (isTerminalCancelledOrder(order)) return res.status(409).json({ error: 'Cancelled orders cannot post stock journals.' });
+    const request = order.finishedStockChangeRequest;
+    if (!request || request.status !== 'PENDING') return res.status(409).json({ error: 'No pending finished stock change request exists for this order.' });
+    const changeNotes = String(request.notes || '').trim();
+    const items = Array.isArray(request.items) ? request.items : [];
+    const hasExplicitChangeQuantities = request.changeQuantity !== undefined || items.some((item: any) => item.changeQuantity !== undefined);
+    const changeQtyForItem = (item: any) => item.changeQuantity !== undefined
+      ? Math.max(0, Number(item.changeQuantity) || 0)
+      : hasExplicitChangeQuantities ? 0 : Math.max(0, Number(item.quantity) || 0);
+    const postingItems = items.filter((item: any) => changeQtyForItem(item) > 0);
+    const qty = request.changeQuantity !== undefined
+      ? Number(request.changeQuantity) || 0
+      : hasExplicitChangeQuantities
+        ? postingItems.reduce((sum: number, item: any) => sum + changeQtyForItem(item), 0)
+        : Number(request.readyStockQty) || 0;
+    const itemQty = postingItems.reduce((sum: number, item: any) => sum + changeQtyForItem(item), 0);
+    const invalidItemChange = postingItems.some((item: any) => changeQtyForItem(item) > (Number(item.quantity) || 0));
+    if (qty <= 0 || qty > (Number(request.readyStockQty) || 0) || changeNotes.length < 5 || invalidItemChange || Math.abs(itemQty - qty) > 0.000001) {
+      return res.status(409).json({ error: 'Finished stock request is incomplete or item quantities do not match.' });
+    }
+    if ((db.stockJvRecords || []).some((record: any) =>
+      (record.orderId === order.id || record.masterOrderId === (order.masterOrderId || order.id)) &&
+      record.recordType === 'FINISHED_STOCK_CHANGE' && record.postedBy !== 'Store Keeper Pending'
+    )) return res.status(409).json({ error: 'Finished stock change JV is already posted.' });
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+
+    const now = new Date();
+    const { dateStr, timeStr } = getIndianDateTime(now);
+    if ((db.stockJvRecords || []).some((record: any) => String(record.jvNumber || '').trim().toUpperCase() === cleanJvNumber.toUpperCase())) {
+      return res.status(409).json({ error: 'This Stock JV number is already in use.' });
+    }
+    const jvRef = cleanJvNumber;
+    const jvRecord: StockJvRecord = {
+      recordType: 'FINISHED_STOCK_CHANGE', id: `jv-finish-${Date.now()}`, jvNumber: jvRef,
+      orderId: order.id, masterOrderId: order.masterOrderId || order.id,
+      customerShopName: order.customerShopName || order.shopName || order.customerName,
+      customerCity: order.customerCity || order.city, date: dateStr, timestamp: now.toISOString(),
+      formattedDate: `${dateStr} ${timeStr}`, approvedPiReference: approvedPiReference(order),
+      postedBy: (req as any).user?.name || updatedBy || 'Accounting Department',
+      issuedBy: request.requestedBy, notes: 'Finished stock specification/color change verified and posted.',
+      finishedStockChangeNotes: changeNotes,
+      finishedStockChangeNoteBy: request.requestedBy,
+      items: postingItems.map((item: any) => {
+        const changedQty = changeQtyForItem(item);
+        return {
+          id: item.id, modelNumber: String(item.modelNumber || 'Unspecified model'),
+          productName: String(item.productName || item.modelNumber || 'Finished product'),
+          quantity: changedQty, orderedQuantity: Number(item.quantity) || 0,
+          issuedQuantity: changedQty, unit: 'pcs',
+          description: item.variant || 'Finished stock specification change', checked: true, isRejected: false
+        };
+      }),
+      totalQuantity: qty, checkedCount: items.length
+    };
+    if (!db.stockJvRecords) db.stockJvRecords = [];
+    db.stockJvRecords.unshift(jvRecord);
+    if (!order.stockJvRecords) order.stockJvRecords = [];
+    order.stockJvRecords.unshift(jvRecord);
+    request.status = 'POSTED'; request.jvNumber = jvRef;
+    request.postedAt = now.toISOString(); request.postedBy = jvRecord.postedBy;
+    const stockEntry = (db.stockGeneral || []).find((entry: any) =>
+      entry.masterOrderId === (order.masterOrderId || order.id) && entry.recordType === 'FINISHED_STOCK_CHANGE'
+    );
+    if (stockEntry) {
+      stockEntry.status = 'POSTED'; stockEntry.jvNumber = jvRef;
+      stockEntry.postedAt = now.toISOString(); stockEntry.postedBy = jvRecord.postedBy;
+    }
+    appendOrderAudit(order, 'FINISHED_STOCK_CHANGE_JV_POSTED', `Finished Stock Change JV Posted: ${jvRef}`,
+      `Accounting posted a finished stock change JV for ${qty} pieces requiring change from ${Number(request.readyStockQty) || 0} ready pieces. Instructions: ${changeNotes}`,
+      updatedBy || jvRecord.postedBy, 'ACCOUNTING', { jvNumber: jvRef, quantity: qty, items: jvRecord.items });
+    saveDatabase(db);
+    return res.json({ success: true, order, jvRecord, message: `Finished Stock Change JV #${jvRef} posted successfully.` });
+  });
+
+  // Close an erroneous pending Stock Journal when the full order was already fulfilled from ready stock.
+  router.post('/accounting/stock-jv/:id/not-required', requireRoles('ACCOUNTING'), async (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { reason, updatedBy } = req.body || {};
+    const cleanReason = String(reason || '').trim();
+    if (cleanReason.length < 5 || cleanReason.length > 500) {
+      return res.status(400).json({ error: 'Enter a reason between 5 and 500 characters.' });
+    }
+
+    const orderResult = await loadOrderForWorkflowMutation(db, id, true);
+    if (orderResult.unavailable) return res.status(503).json({ error: 'Order SQL read failed; refusing to mutate a stale snapshot order.' });
+    const order = orderResult.order;
+    if (!order) return res.status(404).json({ error: 'Order not found.' });
+
+    const orderKey = order.masterOrderId || order.id;
+    const hasPostedJournal = (db.stockJvRecords || []).some(r =>
+      (r.orderId === order.id || r.masterOrderId === orderKey) && r.recordType !== 'FINISHED_STOCK_CHANGE' && r.postedBy !== 'Store Keeper Pending'
+    ) || String(order.stockJournalStatus || '').toUpperCase() === 'POSTED';
+    if (hasPostedJournal) {
+      return res.status(409).json({ error: 'A posted Stock Journal is historical and cannot be terminated here.' });
+    }
+
+    const readyQty = Number(order.readyStockQty) || 0;
+    const manufactureQty = Number(order.toManufactureQty);
+    const actualItemIssue = (order.items || []).reduce((sum: number, item: any) =>
+      sum + Math.max(0, Number(item.actualIssuedQty) || 0, Number(item.issuedQuantity) || 0), 0
+    );
+    const issueAudit = (order.orderAuditTrail || (order as any).auditLog || (order as any).auditTrail || []).some((entry: any) => {
+      const data = entry.metadata || entry.data || {};
+      const kind = String(entry.stage || entry.eventType || entry.action || entry.type || '').toUpperCase();
+      const recordedQty = Math.max(0, Number(data.actualIssued) || 0, Number(data.issuedQuantity) || 0, Number(data.quantity) || 0);
+      return ['STORE_MATERIAL_ISSUED', 'MATERIAL_FORWARDED'].includes(kind) && recordedQty > 0;
+    });
+    const existingIssuePhotos = Boolean(order.materialIssuedPhoto || order.materialPhotoUrls?.length || order.materialIssuedPhotos?.length);
+
+    // Legacy 100%-ready records may falsely put ready units in materialIssuedQty.
+    // Only allow termination when the actual item and issue audit evidence is zero.
+    if (!(Number.isFinite(manufactureQty) && manufactureQty === 0 && readyQty > 0) ||
+        actualItemIssue > 0 || issueAudit || existingIssuePhotos) {
+      return res.status(409).json({ error: 'Termination is allowed only for a full-ready-stock order with no evidence of material issuance.' });
+    }
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+
+    const now = new Date().toISOString();
+    order.materialStatus = 'NOT_APPLICABLE';
+    order.materialIssuedQty = 0;
+    order.stockJournalStatus = 'NOT_APPLICABLE';
+    order.stockJournalQuantity = 0;
+    (order as any).stockJournalTermination = { reason: cleanReason, by: updatedBy || 'Accounting', at: now };
+
+    // Keep the record for audit/history, but take the erroneous pending row out of the work queue.
+    for (const entry of (db.stockGeneral || []).filter((row: any) => row.masterOrderId === orderKey && row.recordType !== 'FINISHED_STOCK_CHANGE' && String(row.status || '').toUpperCase() === 'PENDING')) {
+      entry.status = 'NOT_APPLICABLE';
+      entry.terminationReason = cleanReason;
+      entry.terminatedBy = updatedBy || 'Accounting';
+      entry.terminatedAt = now;
+    }
+
+    appendOrderAudit(
+      order,
+      'STOCK_JV_NOT_REQUIRED',
+      'Stock Journal marked not required',
+      `Pending Stock Journal closed because the order was fulfilled from ready stock. Reason: ${cleanReason}`,
+      updatedBy || 'Accounting',
+      'ACCOUNTING',
+      { reason: cleanReason, readyStockQty: readyQty, materialIssuedQty: 0, status: 'NOT_APPLICABLE' }
+    );
+    logAudit(db, updatedBy || 'Accounting', 'accounting', 'STAGE_UPDATE',
+      `Stock Journal pending entry marked not required for Order #${orderKey}: ${cleanReason}`,
+      getClientIp(req)
+    );
+    saveDatabase(db);
+    return res.json({ success: true, order, message: 'Pending Stock Journal marked not required.' });
+  });
+
+  const mountingPcbPartyPublic = (party: any) => ({
+    id: party.id,
+    name: party.name,
+    personName: party.personName || '',
+    phone: party.phone || '',
+    memberId: normalizeMobileDigits(party.memberId || party.phone),
+    address: party.address || '',
+    photoUrl: party.photoUrl || '',
+    active: party.active !== false,
+    createdAt: party.createdAt,
+    hasRecoverablePassword: Boolean(party.encryptedPassword && party.passwordHash)
+  });
+  const mountingPcbPartyAdminMember = (party: any) => ({
+    id: party.id, memberId: normalizeMobileDigits(party.memberId || party.phone),
+    name: party.name || '', role: 'PCB_JOB_WORK_PARTY',
+    mobile: normalizeMobileDigits(party.phone || party.memberId), email: '',
+    department: 'PCB Job-work', status: party.active === false ? 'inactive' : 'active',
+    photoUrl: party.photoUrl || '', personName: party.personName || '',
+    address: party.address || '', hasRecoverablePassword: Boolean(party.encryptedPassword && party.passwordHash),
+    createdAt: party.createdAt
+  });
+  const mountingPcbMobileTaken = (db: any, mobile: string, excludePartyId = '') =>
+    (db.members || []).some((member: any) => member.status !== 'inactive' && normalizeMobileDigits(member.mobile) === mobile) ||
+    (db.salesReps || []).some((rep: any) => rep.status !== 'inactive' && normalizeMobileDigits(rep.mobile) === mobile) ||
+    (db.customers || []).some((customer: any) => customer.status !== 'inactive' && normalizeMobileDigits(customer.mobile) === mobile) ||
+    (((db.mountingPcbParties || []) as any[]).some(party => party.id !== excludePartyId && party.active !== false && normalizeMobileDigits(party.phone || party.mobile) === mobile));
+
+  // The signed-in party can read only its own PCB job-work ledger.
+  const buildMountingPcbPartyDashboard = (db: any, party: any) => {
+    const transactions = (((db as any).mountingPcbJobWorkTransactions || []) as any[])
+      .filter(tx => tx.partyId === party.id && !tx.deletedAt)
+      .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    const involvedItemIds = new Set(transactions.map(tx => tx.bareItemId).filter(Boolean));
+    const items = (db.mountingPcbItems || []).filter((item: any) => involvedItemIds.has(item.id));
+    const partyInfo = mountingPcbPartyPublic(party);
+    const pendingByModel = summarizeMountingPcbJobWork(items, [partyInfo], transactions).filter(row => row.pending > 0);
+    const returnSubmissions = (((db as any).mountingPcbReturnSubmissions || []) as any[])
+      .filter(record => record.partyId === party.id)
+      .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    const notificationCutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+    const notifications = ((db.notifications || []) as any[])
+      .filter(record => {
+        const createdAt = Date.parse(String(record.createdAt || ''));
+        return String(record.recipientId || '') === String(party.id) &&
+          String(record.recipientRole || '').toUpperCase() === 'PCB_JOB_WORK_PARTY' &&
+          Number.isFinite(createdAt) && createdAt >= notificationCutoff;
+      })
+      .sort((a, b) => Date.parse(String(b.createdAt || '')) - Date.parse(String(a.createdAt || '')))
+      .map(record => ({ id: record.id, title: record.title, message: record.message, createdAt: record.createdAt, read: Array.isArray(record.readBy) ? record.readBy.includes(String(party.id)) : Boolean(record.read) }));
+    const smdItems = (((db as any).mountingPcbSmdItems || []) as any[]).filter(record => record.active !== false);
+    return { party: partyInfo, items, smdItems, transactions, pendingByModel, returnSubmissions, notifications };
+  };
+
+  router.get('/mounting-pcb/party-dashboard', requireRoles('PCB_JOB_WORK_PARTY'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const session = (req as any).user;
+    if (String(session?.role || '').toUpperCase() !== 'PCB_JOB_WORK_PARTY') {
+      return res.status(403).json({ error: 'This portal is available to PCB job-work parties only.' });
+    }
+    const partyId = String(session?.userId || '');
+    const party = ((db as any).mountingPcbParties || []).find((record: any) => record.id === partyId || normalizeMobileDigits(record.phone || record.memberId) === normalizeMobileDigits(session?.identifier));
+    if (!party || party.active === false) return res.status(404).json({ error: 'Job-work party account is unavailable.' });
+    return res.json(buildMountingPcbPartyDashboard(db, party));
+  });
+
+  router.get('/mounting-pcb/admin-preview/:partyId', (req: Request, res: Response) => {
+    const session = (req as any).user;
+    if (!['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(String(session?.role || '').toUpperCase())) {
+      return res.status(403).json({ error: 'Main Admin access is required to preview a PCB party dashboard.' });
+    }
+    const db = ensureCrmDataInitialized(getDatabase());
+    const partyId = String(req.params.partyId || '');
+    const party = ((db as any).mountingPcbParties || []).find((record: any) => String(record.id) === partyId || String(record.memberId) === partyId);
+    if (!party) return res.status(404).json({ error: 'PCB job-work party account was not found.' });
+    return res.json(buildMountingPcbPartyDashboard(db, party));
+  });
+
+  // A party's declared return stays outside the ledger until Accounting verifies it.
+  router.post('/mounting-pcb/party-return-submissions', requireRoles('PCB_JOB_WORK_PARTY'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const session = (req as any).user || {};
+    const party = (((db as any).mountingPcbParties || []) as any[]).find(record => record.active !== false && (record.id === String(session.userId || '') || normalizeMobileDigits(record.phone || record.memberId) === normalizeMobileDigits(session.identifier)));
+    if (!party) return res.status(404).json({ error: 'Job-work party account is unavailable.' });
+    if (!Array.isArray(db.mountingPcbItems)) db.mountingPcbItems = [];
+    if (!Array.isArray((db as any).mountingPcbJobWorkTransactions)) (db as any).mountingPcbJobWorkTransactions = [];
+    if (!Array.isArray((db as any).mountingPcbReturnSubmissions)) (db as any).mountingPcbReturnSubmissions = [];
+    const date = String(req.body?.date || new Date().toISOString().slice(0, 10));
+    const dateParts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+    const validDate = dateParts ? new Date(Date.UTC(Number(dateParts[1]), Number(dateParts[2]) - 1, Number(dateParts[3]))).toISOString().slice(0, 10) : '';
+    if (!dateParts || validDate !== date) return res.status(400).json({ error: 'Enter a valid return date.' });
+    const amount = Number(req.body?.amount);
+    const voucherPhotoUrl = String(req.body?.voucherPhotoUrl || '').trim();
+    const voucherPhotoName = String(req.body?.voucherPhotoName || '').trim().slice(0, 255);
+    if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ error: 'Enter the full manual voucher amount.' });
+    if (!voucherPhotoUrl) return res.status(400).json({ error: 'Upload a photo of the manual voucher.' });
+    const inputLines = Array.isArray(req.body?.lines) ? req.body.lines : [];
+    if (!inputLines.length || inputLines.length > 100) return res.status(400).json({ error: 'Add between 1 and 100 PCB return lines.' });
+    const variantParent = new Map<string, string>();
+    for (const item of db.mountingPcbItems) for (const finish of item.finishedItems || []) variantParent.set(finish.id, item.id);
+    const seen = new Set<string>();
+    const lines: any[] = [];
+    for (const line of inputLines) {
+      const returnType = String(line?.returnType || (line?.finishedItemId ? 'FINISHED_RETURN' : 'BARE_RETURN'));
+      const finishedItemId = returnType === 'FINISHED_RETURN' ? String(line?.finishedItemId || '') : '';
+      const smdItemId = returnType === 'SMD_RETURN' ? String(line?.smdItemId || '') : '';
+      const bareItemId = returnType === 'BARE_RETURN' ? String(line?.bareItemId || '') : returnType === 'FINISHED_RETURN' ? variantParent.get(finishedItemId) || '' : '';
+      const model = bareItemId ? db.mountingPcbItems.find(item => item.id === bareItemId) : undefined;
+      const smd = smdItemId ? (((db as any).mountingPcbSmdItems || []) as any[]).find(item => item.id === smdItemId && item.active !== false) : undefined;
+      const duplicateKey = returnType === 'BARE_RETURN' ? 'BARE:' + bareItemId : returnType === 'FINISHED_RETURN' ? 'FINISH:' + finishedItemId : 'SMD:' + smdItemId;
+      const quantity = Number(line?.quantity);
+      if (!['BARE_RETURN', 'FINISHED_RETURN', 'SMD_RETURN'].includes(returnType) ||
+          (returnType === 'SMD_RETURN' ? !smd : !model) ||
+          (returnType === 'FINISHED_RETURN' && !finishedItemId) || seen.has(duplicateKey)) {
+        return res.status(400).json({ error: 'Choose a valid, non-duplicated Bare PCB model, Finish PCB variant, or SMD model.' });
+      }
+      if (!Number.isSafeInteger(quantity) || quantity <= 0) return res.status(400).json({ error: 'Each submitted quantity must be a positive whole number.' });
+      seen.add(duplicateKey);
+      lines.push({ id: 'mpbrl-' + crypto.randomBytes(8).toString('hex'), returnType, bareItemId, ...(finishedItemId ? { finishedItemId } : {}), ...(smdItemId ? { smdItemId } : {}), submittedQuantity: quantity });
+    }
+    const balances = summarizeMountingPcbJobWork(db.mountingPcbItems, [party], (db as any).mountingPcbJobWorkTransactions);
+    const openSubmissions = ((db as any).mountingPcbReturnSubmissions as any[]).filter(record => record.partyId === party.id && ['SUBMITTED', 'NEEDS_CORRECTION'].includes(record.status));
+    const requested: Record<string, number> = {};
+    const reserved: Record<string, number> = {};
+    const requestedSmd: Record<string, number> = {};
+    const reservedSmd: Record<string, number> = {};
+    const smdItems = (((db as any).mountingPcbSmdItems || []) as any[]);
+    for (const line of lines) {
+      if (line.returnType === 'SMD_RETURN') requestedSmd[line.smdItemId] = (requestedSmd[line.smdItemId] || 0) + line.submittedQuantity;
+      else {
+        requested[line.bareItemId] = (requested[line.bareItemId] || 0) + line.submittedQuantity;
+        if (line.returnType === 'FINISHED_RETURN') {
+          const finish = db.mountingPcbItems.flatMap(item => item.finishedItems || []).find((row: any) => row.id === line.finishedItemId) as any;
+          for (const mapping of finish?.smdMappings || []) requestedSmd[mapping.smdItemId] = (requestedSmd[mapping.smdItemId] || 0) + Number(mapping.quantity) * line.submittedQuantity;
+        }
+      }
+    }
+    const reserveLine = (line: any, target: Record<string, number>) => {
+      if (line.returnType === 'SMD_RETURN') reservedSmd[line.smdItemId] = (reservedSmd[line.smdItemId] || 0) + Number(line.submittedQuantity || 0);
+      else {
+        target[line.bareItemId] = (target[line.bareItemId] || 0) + Number(line.submittedQuantity || 0);
+        if (line.returnType === 'FINISHED_RETURN') {
+          const finish = db.mountingPcbItems.flatMap(item => item.finishedItems || []).find((row: any) => row.id === line.finishedItemId);
+          for (const mapping of finish?.smdMappings || []) targetSmd(target, mapping.smdItemId, Number(mapping.quantity) * Number(line.submittedQuantity || 0));
+        }
+      }
+    };
+    const targetSmd = (target: Record<string, number>, id: string, qty: number) => { reservedSmd[id] = (reservedSmd[id] || 0) + qty; };
+    for (const record of openSubmissions) for (const line of record.lines || []) reserveLine(line, reserved);
+    for (const [bareItemId, quantity] of Object.entries(requested)) {
+      const pending = balances.find(row => row.bareItemId === bareItemId)?.pending || 0;
+      const available = Math.max(0, pending - (reserved[bareItemId] || 0));
+      if (quantity > available) {
+        const item = db.mountingPcbItems.find(candidate => candidate.id === bareItemId);
+        return res.status(409).json({ error: 'Quantity exceeds available pending PCB for ' + (item?.name || 'this model') + '. Available: ' + available + '.' });
+      }
+    }
+    const activeTx = (((db as any).mountingPcbJobWorkTransactions || []) as any[]).filter(tx => tx.partyId === party.id && !tx.deletedAt);
+    for (const [smdId, quantity] of Object.entries(requestedSmd)) {
+      const pending = activeTx.reduce((sum, tx) => sum + (tx.smdItemId === smdId ? (tx.type === 'SMD_ISSUE' ? Number(tx.quantity) : tx.type === 'SMD_RETURN' || tx.type === 'SMD_CONSUMED' ? -Number(tx.quantity) : 0) : 0), 0);
+      const available = Math.max(0, pending - (reservedSmd[smdId] || 0));
+      if (quantity > available) return res.status(409).json({ error: 'SMD return exceeds available pending quantity for ' + (smdItems.find(item => item.id === smdId)?.name || 'this model') + '. Available: ' + Math.max(0, available) + '.' });
+    }
+    const createdAt = new Date().toISOString();
+    const submission = {
+      id: 'mpbr-' + Date.now().toString(36) + '-' + crypto.randomBytes(4).toString('hex'),
+      voucherNo: 'PCB-RET-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + crypto.randomBytes(2).toString('hex').toUpperCase(),
+      partyId: party.id, date, notes: String(req.body?.notes || '').trim().slice(0, 500), amount, voucherPhotoUrl, voucherPhotoName, lines,
+      status: 'SUBMITTED', createdAt, updatedAt: createdAt
+    };
+    (db as any).mountingPcbReturnSubmissions.unshift(submission);
+    addUserNotification(db, '', 'ACCOUNTING', 'PCB job-work return submitted', party.name + ' submitted ' + submission.voucherNo + ' for quantity verification.', { type: 'factory', targetDepartment: 'ACCOUNTING' } as any);
+    saveDatabase(db);
+    return res.status(201).json({ success: true, submission });
+  });
+
+  router.put('/mounting-pcb/party-return-submissions/:submissionId', requireRoles('PCB_JOB_WORK_PARTY'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const session = (req as any).user || {};
+    const party = (((db as any).mountingPcbParties || []) as any[]).find(record => record.active !== false && (record.id === String(session.userId || '') || normalizeMobileDigits(record.phone || record.memberId) === normalizeMobileDigits(session.identifier)));
+    const submissions = ((db as any).mountingPcbReturnSubmissions || []) as any[];
+    const submission = submissions.find(record => record.id === String(req.params.submissionId) && record.partyId === party?.id);
+    if (!party || !submission) return res.status(404).json({ error: 'Return submission not found.' });
+    if (submission.status !== 'NEEDS_CORRECTION') return res.status(409).json({ error: 'Only a return sent back for correction can be resubmitted.' });
+    if (!Array.isArray(db.mountingPcbItems)) db.mountingPcbItems = [];
+    const amount = Number(req.body?.amount);
+    const voucherPhotoUrl = String(req.body?.voucherPhotoUrl || '').trim();
+    const voucherPhotoName = String(req.body?.voucherPhotoName || '').trim().slice(0, 255);
+    if (!Number.isFinite(amount) || amount <= 0 || !voucherPhotoUrl) return res.status(400).json({ error: 'A valid voucher amount and voucher photo are required.' });
+    const inputLines = Array.isArray(req.body?.lines) ? req.body.lines : [];
+    if (!inputLines.length || inputLines.length > 100) return res.status(400).json({ error: 'Add between 1 and 100 Finish PCB lines.' });
+    const variantParent = new Map<string, string>();
+    for (const item of db.mountingPcbItems) for (const finish of item.finishedItems || []) variantParent.set(finish.id, item.id);
+    const lines: any[] = [];
+    const seen = new Set<string>();
+    for (const line of inputLines) {
+      const returnType = String(line?.returnType || (line?.finishedItemId ? 'FINISHED_RETURN' : 'BARE_RETURN'));
+      const finishedItemId = returnType === 'FINISHED_RETURN' ? String(line?.finishedItemId || '') : '';
+      const smdItemId = returnType === 'SMD_RETURN' ? String(line?.smdItemId || '') : '';
+      const bareItemId = returnType === 'BARE_RETURN' ? String(line?.bareItemId || '') : returnType === 'FINISHED_RETURN' ? variantParent.get(finishedItemId) || '' : '';
+      const model = bareItemId ? db.mountingPcbItems.find(item => item.id === bareItemId) : undefined;
+      const smd = smdItemId ? (((db as any).mountingPcbSmdItems || []) as any[]).find(item => item.id === smdItemId && item.active !== false) : undefined;
+      const duplicateKey = returnType === 'BARE_RETURN' ? 'BARE:' + bareItemId : returnType === 'FINISHED_RETURN' ? 'FINISH:' + finishedItemId : 'SMD:' + smdItemId;
+      const quantity = Number(line?.quantity);
+      if (!['BARE_RETURN', 'FINISHED_RETURN', 'SMD_RETURN'].includes(returnType) || (returnType === 'SMD_RETURN' ? !smd : !model) ||
+          (returnType === 'FINISHED_RETURN' && !finishedItemId) || seen.has(duplicateKey) || !Number.isSafeInteger(quantity) || quantity <= 0) {
+        return res.status(400).json({ error: 'Choose unique Bare PCB models, Finish PCB variants, or SMD models and enter positive whole-number quantities.' });
+      }
+      seen.add(duplicateKey);
+      lines.push({ id: 'mpbrl-' + crypto.randomBytes(8).toString('hex'), returnType, bareItemId, ...(finishedItemId ? { finishedItemId } : {}), ...(smdItemId ? { smdItemId } : {}), submittedQuantity: quantity });
+    }
+    const balances = summarizeMountingPcbJobWork(db.mountingPcbItems, [party], (db as any).mountingPcbJobWorkTransactions || []);
+    const openSubmissions = submissions.filter(record => record.partyId === party.id && record.id !== submission.id && ['SUBMITTED', 'NEEDS_CORRECTION'].includes(record.status));
+    const totals: Record<string, number> = {};
+    const reserved: Record<string, number> = {};
+    const smdTotals: Record<string, number> = {};
+    const smdReserved: Record<string, number> = {};
+    for (const line of lines) {
+      if (line.returnType === 'SMD_RETURN') smdTotals[line.smdItemId] = (smdTotals[line.smdItemId] || 0) + line.submittedQuantity;
+      else {
+        totals[line.bareItemId] = (totals[line.bareItemId] || 0) + line.submittedQuantity;
+        if (line.returnType === 'FINISHED_RETURN') {
+          const finish = db.mountingPcbItems.flatMap(item => item.finishedItems || []).find((row: any) => row.id === line.finishedItemId) as any;
+          for (const mapping of finish?.smdMappings || []) smdTotals[mapping.smdItemId] = (smdTotals[mapping.smdItemId] || 0) + Number(mapping.quantity) * line.submittedQuantity;
+        }
+      }
+    }
+    const allActive = (((db as any).mountingPcbJobWorkTransactions || []) as any[]).filter(tx => tx.partyId === party.id && !tx.deletedAt);
+    for (const record of openSubmissions) for (const line of record.lines || []) {
+      if (line.returnType === 'SMD_RETURN') smdReserved[line.smdItemId] = (smdReserved[line.smdItemId] || 0) + Number(line.submittedQuantity || 0);
+      else {
+        reserved[line.bareItemId] = (reserved[line.bareItemId] || 0) + Number(line.submittedQuantity || 0);
+        if ((line.returnType || 'FINISHED_RETURN') === 'FINISHED_RETURN') {
+          const finish = db.mountingPcbItems.flatMap(item => item.finishedItems || []).find((row: any) => row.id === line.finishedItemId);
+          for (const mapping of finish?.smdMappings || []) smdReserved[mapping.smdItemId] = (smdReserved[mapping.smdItemId] || 0) + Number(mapping.quantity) * Number(line.submittedQuantity || 0);
+        }
+      }
+    }
+    for (const [bareItemId, quantity] of Object.entries(totals)) if (quantity > Math.max(0, (balances.find(row => row.bareItemId === bareItemId)?.pending || 0) - (reserved[bareItemId] || 0))) return res.status(409).json({ error: 'Resubmitted quantity exceeds the available pending quantity for this model.' });
+    for (const [smdId, quantity] of Object.entries(smdTotals)) {
+      const pending = allActive.reduce((sum, tx) => sum + (tx.smdItemId === smdId ? (tx.type === 'SMD_ISSUE' ? Number(tx.quantity) : tx.type === 'SMD_RETURN' || tx.type === 'SMD_CONSUMED' ? -Number(tx.quantity) : 0) : 0), 0);
+      if (quantity > Math.max(0, pending - (smdReserved[smdId] || 0))) return res.status(409).json({ error: 'Resubmitted SMD return exceeds the available pending quantity.' });
+    }
+    const date = String(req.body?.date || submission.date);
+    const dateParts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+    const validDate = dateParts ? new Date(Date.UTC(Number(dateParts[1]), Number(dateParts[2]) - 1, Number(dateParts[3]))).toISOString().slice(0, 10) : '';
+    if (!dateParts || validDate !== date) return res.status(400).json({ error: 'Enter a valid return date.' });
+    submission.date = date;
+    submission.notes = String(req.body?.notes || '').trim().slice(0, 500);
+    submission.amount = amount;
+    submission.voucherPhotoUrl = voucherPhotoUrl;
+    submission.voucherPhotoName = voucherPhotoName;
+    submission.lines = lines;
+    submission.status = 'SUBMITTED';
+    submission.updatedAt = new Date().toISOString();
+    submission.accountingNotes = '';
+    addUserNotification(db, '', 'ACCOUNTING', 'PCB job-work return resubmitted', party.name + ' resubmitted ' + submission.voucherNo + ' after correction.', { type: 'factory', targetDepartment: 'ACCOUNTING' } as any);
+    saveDatabase(db);
+    return res.json({ success: true, submission });
+  });
+
+  router.post('/mounting-pcb/party/change-password', requireRoles('PCB_JOB_WORK_PARTY'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const user = (req as any).user;
+    if (String(user?.role || '').toUpperCase() !== 'PCB_JOB_WORK_PARTY') return res.status(403).json({ error: 'Party access required.' });
+    const party = (((db as any).mountingPcbParties || []) as any[]).find(record => record.id === String(user.userId || '') && record.active !== false);
+    if (!party) return res.status(404).json({ error: 'Job-work party account is unavailable.' });
+    const newPassword = String(req.body?.newPassword || '').trim();
+    if (newPassword.length < 6 || newPassword.length > 100) return res.status(400).json({ error: 'Password must be between 6 and 100 characters.' });
+    party.passwordHash = hashPassword(newPassword);
+    party.encryptedPassword = encryptPasswordForReveal(newPassword);
+    saveDatabase(db);
+    return res.json({ success: true, message: 'Your password was updated.' });
+  });
+
+  // PCB job-work tracking only. These records never change inventory or Tally stock.
+  router.get('/accounting/mounting-pcb', requireRoles('ACCOUNTING', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const canViewPaymentTracking = String((req as any).user?.role || '').toUpperCase() === 'ACCOUNTING';
+    if (!Array.isArray(db.mountingPcbItems)) db.mountingPcbItems = [];
+    if (!Array.isArray((db as any).mountingPcbParties)) (db as any).mountingPcbParties = [];
+    if (!Array.isArray((db as any).mountingPcbJobWorkTransactions)) (db as any).mountingPcbJobWorkTransactions = [];
+    if (!Array.isArray((db as any).mountingPcbSmdItems)) (db as any).mountingPcbSmdItems = [];
+    const ledgerRows = (((db as any).mountingPcbJobWorkTransactions || []) as any[]);
+    const groupedLedger = new Map<string, any[]>();
+    for (const tx of ledgerRows) {
+      const id = String(tx.voucherId || '');
+      if (!id) continue;
+      groupedLedger.set(id, [...(groupedLedger.get(id) || []), tx]);
+    }
+    const fullyDeletedVoucherIds = new Set(Array.from(groupedLedger.entries())
+      .filter(([, rows]) => rows.some(tx => tx.deletedAt) && rows.every(tx => tx.deletedAt))
+      .map(([id]) => id));
+    const deletedSubmissionIds = new Set(ledgerRows
+      .filter(tx => fullyDeletedVoucherIds.has(String(tx.voucherId || '')) && tx.sourceSubmissionId)
+      .map(tx => String(tx.sourceSubmissionId)));
+    let reconciledDeletedVoucherLinks = false;
+    const reconcileAt = new Date().toISOString();
+    for (const payable of (((db as any).mountingPcbPayables || []) as any[])) {
+      const linked = fullyDeletedVoucherIds.has(String(payable.voucherId || '')) ||
+        fullyDeletedVoucherIds.has(String(payable.sourceVoucherId || '')) ||
+        (payable.sourceSubmissionId && deletedSubmissionIds.has(String(payable.sourceSubmissionId)));
+      if (!linked || payable.status === 'CANCELLED') continue;
+      payable.creditAmount = Math.max(0, Number(payable.paidAmount || 0));
+      payable.status = 'CANCELLED';
+      payable.pendingAmount = 0;
+      payable.cancelledAt = reconcileAt;
+      payable.cancelledByName = 'System reconciliation';
+      payable.cancelReason = 'Linked source voucher was already deleted.';
+      payable.updatedAt = reconcileAt;
+      reconciledDeletedVoucherLinks = true;
+    }
+    for (const submission of (((db as any).mountingPcbReturnSubmissions || []) as any[])) {
+      if ((!deletedSubmissionIds.has(String(submission.id)) && !fullyDeletedVoucherIds.has(String(submission.acceptedVoucherId || ''))) || submission.status === 'CANCELLED') continue;
+      submission.status = 'CANCELLED';
+      submission.cancelledAt = reconcileAt;
+      submission.cancelledByName = 'System reconciliation';
+      submission.cancellationNote = 'Linked accepted voucher was already deleted.';
+      submission.updatedAt = reconcileAt;
+      reconciledDeletedVoucherLinks = true;
+    }
+    for (const journal of (((db as any).mountingPcbStockJournals || []) as any[])) {
+      const linked = fullyDeletedVoucherIds.has(String(journal.sourceVoucherId || '')) ||
+        (journal.sourceSubmissionId && deletedSubmissionIds.has(String(journal.sourceSubmissionId)));
+      if (!linked || ['CANCELLED', 'REVERSED', 'REVERSAL_PENDING'].includes(String(journal.status || ''))) continue;
+      journal.sourceDeletedAt = reconcileAt;
+      journal.sourceDeletedBy = 'System reconciliation';
+      if (journal.status === 'PENDING') {
+        journal.status = 'CANCELLED';
+        journal.cancelledAt = reconcileAt;
+        journal.cancelledBy = 'System reconciliation';
+      } else if (journal.status === 'POSTED') {
+        journal.status = 'REVERSAL_PENDING';
+        journal.reversalRequiredAt = reconcileAt;
+        journal.reversalNotice = 'Source voucher was already deleted. Verify the posted stock entry and confirm its removal or reversal.';
+      }
+      reconciledDeletedVoucherLinks = true;
+    }
+    if (reconciledDeletedVoucherLinks) saveDatabase(db);
+    const requestedLimit = Number(req.query.limit);
+    const allItems = (db.mountingPcbItems || []) as any[];
+    const allSmdItems = ((db as any).mountingPcbSmdItems || []) as any[];
+    const allParties = ((db as any).mountingPcbParties || []) as any[];
+    const allPayables = ((db as any).mountingPcbPayables || []) as any[];
+    const pendingReturnSubmissionCount = (((db as any).mountingPcbReturnSubmissions || []) as any[]).filter((row: any) => row.status === 'SUBMITTED').length;
+    const totalPendingJobWorkAmount = allPayables.filter((row: any) => row.status !== 'CANCELLED').reduce((sum: number, row: any) => sum + Math.max(0, Number(row.amount || 0) - Number(row.paidAmount || 0)), 0);
+    const cancelledVoucherCredit = allPayables.filter((row: any) => row.status === 'CANCELLED').reduce((sum: number, row: any) => sum + Math.max(0, Number(row.creditAmount || row.paidAmount || 0)), 0);
+    const summaryTransactions = ledgerRows;
+    const summaryBareBalances = summarizeMountingPcbJobWork(allItems, allParties, summaryTransactions as any);
+    const summarySmdBalances = summarizeMountingPcbSmdStock(allSmdItems, allParties, summaryTransactions as any);
+    const summaryAutomaticUsage = summarizeMountingPcbAutomaticUsage(summaryTransactions as any);
+    const pagination: Record<string, any> = {};
+    const pageCollection = (rows: any[], cursorKey: string, predicate?: (row: any) => boolean) => {
+      const query = String(req.query.q || '').trim().toLowerCase();
+      const matching = rows.filter((row: any) => {
+        let searchText = JSON.stringify(row || {});
+        if (cursorKey === 'transactionCursor') {
+          const party = (((db as any).mountingPcbParties || []) as any[]).find((entry: any) => String(entry.id) === String(row.partyId));
+          const bare = (((db as any).mountingPcbItems || []) as any[]).find((entry: any) => String(entry.id) === String(row.bareItemId));
+          const finish = (bare?.finishedItems || []).find((entry: any) => String(entry.id) === String(row.finishedItemId));
+          const smd = (((db as any).mountingPcbSmdItems || []) as any[]).find((entry: any) => String(entry.id) === String(row.smdItemId));
+          searchText += ' ' + [party?.name, bare?.name, finish?.name, smd?.name].join(' ');
+        }
+        return (!query || searchText.toLowerCase().includes(query)) && (!predicate || predicate(row));
+      });
+      const oldestFirst = String(req.query.sort || '').toLowerCase() === 'oldest';
+      const sorted = matching.slice().sort((a: any, b: any) => {
+        const order = String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || '')) ||
+          String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+        return oldestFirst ? -order : order;
+      });
+      if (!Number.isFinite(requestedLimit) || requestedLimit <= 0) return sorted;
+      const limit = Math.max(1, Math.min(50, requestedLimit));
+      const offset = Math.max(0, Number(req.query[cursorKey]) || 0);
+      const records = sorted.slice(offset, offset + limit);
+      pagination[cursorKey.replace(/Cursor$/, '')] = { totalMatches: sorted.length, hasMore: offset + records.length < sorted.length, nextCursor: offset + records.length < sorted.length ? String(offset + records.length) : null };
+      return records;
+    };
+    const journalHistoryMonth = String(req.query.stockJournalHistoryMonth || '');
+    const isJournalHistory = (row: any) => ['POSTED', 'REVERSED', 'CANCELLED'].includes(String(row.status || '').toUpperCase());
+    const mountingPcbStockJournalRows = (((db as any).mountingPcbStockJournals || []) as any[]).filter(row =>
+      !journalHistoryMonth || !isJournalHistory(row) ||
+      accountingHistoryMonth(row.postedAt, row.reversedAt, row.cancelledAt, row.date, row.createdAt) === journalHistoryMonth);
+    const mountingPcbHistoryTotal = mountingPcbStockJournalRows.filter(isJournalHistory).length;
+    const historyOnly = String(req.query.stockJournalHistoryOnly || '') === '1';
+    const visibleStockJournals = journalHistoryMonth
+      ? [
+          ...(!historyOnly && Number(req.query.stockJournalCursor || 0) === 0
+            ? mountingPcbStockJournalRows.filter(row => !isJournalHistory(row))
+            : []),
+          ...pageCollection(mountingPcbStockJournalRows.filter(isJournalHistory), 'stockJournalCursor')
+        ]
+      : pageCollection(
+          historyOnly ? mountingPcbStockJournalRows.filter(isJournalHistory) : mountingPcbStockJournalRows,
+          'stockJournalCursor'
+        );
+    const transactionPredicate = (row: any) => {
+      const date = String(req.query.date || '');
+      const partyId = String(req.query.partyId || '');
+      const movement = String(req.query.movement || '');
+      const bareItemId = String(req.query.bareItemId || '');
+      const finishedItemId = String(req.query.finishedItemId || '');
+      const smdItemId = String(req.query.smdItemId || '');
+      const voucherId = String(req.query.voucherId || '');
+      if (date && String(row.date || '') !== date) return false;
+      if (partyId && String(row.partyId || '') !== partyId) return false;
+      if (movement && String(row.type || '') !== movement) return false;
+      if (bareItemId && String(row.bareItemId || '') !== bareItemId) return false;
+      if (finishedItemId && String(row.finishedItemId || '') !== finishedItemId) return false;
+      if (smdItemId && String(row.smdItemId || '') !== smdItemId) return false;
+      if (voucherId && String(row.voucherId || '') !== voucherId) return false;
+      return true;
+    };
+    return res.json({
+      items: db.mountingPcbItems,
+      smdItems: (db as any).mountingPcbSmdItems.filter((item: any) => item.active !== false).sort((a: any, b: any) => a.name.localeCompare(b.name)),
+      parties: (db as any).mountingPcbParties.filter((party: any) => party.active !== false).sort((a: any, b: any) => a.name.localeCompare(b.name)).map((party: any) => ({ id: party.id, name: party.name, phone: party.phone || party.mobile || '', memberId: normalizeMobileDigits(party.memberId || party.phone), active: true })),
+      transactions: pageCollection((db as any).mountingPcbJobWorkTransactions || [], 'transactionCursor', transactionPredicate),
+      mountingPcbPayables: canViewPaymentTracking ? pageCollection((db as any).mountingPcbPayables || [], 'payableCursor') : [],
+      mountingPcbPayments: canViewPaymentTracking ? pageCollection((db as any).mountingPcbPayments || [], 'paymentCursor') : [],
+      mountingPcbStockJournals: visibleStockJournals,
+      mountingPcbStockJournalHistoryTotal: mountingPcbHistoryTotal,
+      returnSubmissions: pageCollection((db as any).mountingPcbReturnSubmissions || [], 'returnSubmissionCursor'),
+      pendingReturnSubmissionCount,
+      mountingPcbSummary: { bareBalances: summaryBareBalances, smdBalances: summarySmdBalances, automaticUsage: summaryAutomaticUsage, totalPendingJobWorkAmount, cancelledVoucherCredit },
+      pagination
+    });
+  });
+
+  router.post('/accounting/mounting-pcb/party-return-submissions/:submissionId/review', requireRoles('ACCOUNTING', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    if (!Array.isArray(db.mountingPcbItems)) db.mountingPcbItems = [];
+    if (!Array.isArray((db as any).mountingPcbJobWorkTransactions)) (db as any).mountingPcbJobWorkTransactions = [];
+    const submissions = ((db as any).mountingPcbReturnSubmissions || []) as any[];
+    const submission = submissions.find(record => record.id === String(req.params.submissionId));
+    if (!submission) return res.status(404).json({ error: 'Party return submission not found.' });
+    if (submission.status !== 'SUBMITTED') return res.status(409).json({ error: 'This return submission has already been reviewed.' });
+    const action = String(req.body?.action || 'ACCEPT');
+    const note = String(req.body?.accountingNotes || '').trim().slice(0, 1000);
+    const actor = (req as any).user || {};
+    if (action === 'NEEDS_CORRECTION') {
+      if (!note) return res.status(400).json({ error: 'Add a correction note before returning this voucher.' });
+      const reviewedAt = new Date().toISOString();
+      submission.status = 'NEEDS_CORRECTION';
+      submission.accountingNotes = note;
+      submission.reviewedAt = reviewedAt;
+      submission.reviewedByName = String(actor.name || actor.identifier || 'Accounting');
+      submission.updatedAt = reviewedAt;
+      addUserNotification(db, String(submission.partyId), 'PCB_JOB_WORK_PARTY', 'PCB return needs correction', submission.voucherNo + ': ' + note, { type: 'factory', targetDepartment: 'ACCOUNTING' } as any);
+      saveDatabase(db);
+      return res.json({ success: true, submission });
+    }
+    if (action !== 'ACCEPT') return res.status(400).json({ error: 'Choose accept or send for correction.' });
+    const verifiedAmount = Number(req.body?.amount ?? submission.amount);
+    if (action === 'ACCEPT' && (!Number.isFinite(verifiedAmount) || verifiedAmount <= 0)) return res.status(400).json({ error: 'Enter a valid total job-work voucher amount.' });
+    const actualLines = Array.isArray(req.body?.lines) ? req.body.lines : [];
+    const actualByLine = new Map<string, number>();
+    for (const line of actualLines) {
+      const id = String(line?.id || '');
+      if (line?.acceptedQuantity === '' || line?.acceptedQuantity === null || line?.acceptedQuantity === undefined) return res.status(400).json({ error: 'Enter an actual received quantity for every submitted PCB line. Use zero if none was received.' });
+      const quantity = Number(line?.acceptedQuantity);
+      if (!submission.lines.some((entry: any) => entry.id === id) || actualByLine.has(id) || !Number.isSafeInteger(quantity) || quantity < 0) return res.status(400).json({ error: 'Enter a valid non-negative actual quantity for every submitted line.' });
+      actualByLine.set(id, quantity);
+    }
+    if (actualByLine.size !== submission.lines.length) return res.status(400).json({ error: 'Review every submitted PCB line.' });
+    const variantParent = new Map<string, string>();
+    for (const item of db.mountingPcbItems) for (const finish of item.finishedItems || []) variantParent.set(finish.id, item.id);
+    const totals: Record<string, number> = {};
+    const smdUsage: Record<string, number> = {};
+    const smdReturns: Record<string, number> = {};
+    const finishes = db.mountingPcbItems.flatMap(item => item.finishedItems || []);
+    const smdItems = (((db as any).mountingPcbSmdItems || []) as any[]);
+    for (const line of submission.lines) {
+      const returnType = line.returnType || 'FINISHED_RETURN';
+      const acceptedQuantity = actualByLine.get(line.id) || 0;
+      if (returnType === 'SMD_RETURN') {
+        if (!smdItems.some(item => item.id === line.smdItemId && item.active !== false)) return res.status(409).json({ error: 'An SMD model changed. Refresh and review this voucher again.' });
+        smdReturns[line.smdItemId] = (smdReturns[line.smdItemId] || 0) + acceptedQuantity;
+        continue;
+      }
+      const modelExists = db.mountingPcbItems.some(item => item.id === line.bareItemId);
+      if (!modelExists || !['BARE_RETURN', 'FINISHED_RETURN'].includes(returnType) ||
+          (returnType === 'FINISHED_RETURN' && variantParent.get(line.finishedItemId) !== line.bareItemId)) {
+        return res.status(409).json({ error: 'A PCB model or Finish PCB mapping changed. Refresh and review this voucher again.' });
+      }
+      totals[line.bareItemId] = (totals[line.bareItemId] || 0) + acceptedQuantity;
+      if (returnType === 'FINISHED_RETURN' && acceptedQuantity > 0) {
+        const finish = finishes.find((entry: any) => entry.id === line.finishedItemId) as any;
+        for (const mapping of finish?.smdMappings || []) {
+          if (!smdItems.some(item => item.id === mapping.smdItemId && item.active !== false) || !Number.isSafeInteger(Number(mapping.quantity)) || Number(mapping.quantity) <= 0) return res.status(409).json({ error: 'The SMD mapping for this Finish PCB is invalid. Refresh and correct the mapping before accepting.' });
+          smdUsage[mapping.smdItemId] = (smdUsage[mapping.smdItemId] || 0) + acceptedQuantity * Number(mapping.quantity);
+        }
+      }
+    }
+    const liveTransactions = (((db as any).mountingPcbJobWorkTransactions || []) as any[]).filter(tx => !tx.deletedAt);
+    const balances = summarizeMountingPcbJobWork(db.mountingPcbItems, (db as any).mountingPcbParties || [], liveTransactions);
+    for (const [bareItemId, quantity] of Object.entries(totals)) {
+      const pending = balances.find(row => row.partyId === submission.partyId && row.bareItemId === bareItemId)?.pending || 0;
+      if (quantity > pending) return res.status(409).json({ error: 'Accepted quantity exceeds this party’s current pending quantity.' });
+    }
+    for (const smdId of new Set([...Object.keys(smdUsage), ...Object.keys(smdReturns)])) {
+      const pending = liveTransactions.reduce((sum, tx) => sum + (tx.partyId === submission.partyId && tx.smdItemId === smdId ? (tx.type === 'SMD_ISSUE' ? Number(tx.quantity) : tx.type === 'SMD_RETURN' || tx.type === 'SMD_CONSUMED' ? -Number(tx.quantity) : 0) : 0), 0);
+      if ((smdUsage[smdId] || 0) + (smdReturns[smdId] || 0) > pending) return res.status(409).json({ error: 'Accepted Finish PCB consumption and SMD returns exceed this party’s available SMD balance for ' + (smdItems.find(item => item.id === smdId)?.name || 'an SMD model') + '.' });
+    }
+    const hasMismatch = submission.lines.some((line: any) => Number(actualByLine.get(line.id) || 0) !== Number(line.submittedQuantity));
+    if (hasMismatch && !note) return res.status(400).json({ error: 'Add an Accounting note when the received quantity differs from the submitted quantity.' });
+    for (const line of submission.lines) line.acceptedQuantity = actualByLine.get(line.id) || 0;
+    const acceptedTotal = submission.lines.reduce((sum: number, line: any) => sum + Number(actualByLine.get(line.id) || 0), 0);
+    const voucherId = 'mpbv-' + Date.now().toString(36) + '-' + crypto.randomBytes(4).toString('hex');
+    const voucherNo = 'PCB-IN-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + crypto.randomBytes(2).toString('hex').toUpperCase();
+    const createdAt = new Date().toISOString();
+    const acceptedTransactions: any[] = [];
+    for (const line of submission.lines) {
+      const quantity = Number(actualByLine.get(line.id) || 0);
+      if (quantity <= 0) continue;
+      const returnType = line.returnType || 'FINISHED_RETURN';
+      acceptedTransactions.push({
+        id: 'mpbt-' + crypto.randomBytes(8).toString('hex'), voucherId, voucherNo, partyId: submission.partyId,
+        type: returnType, bareItemId: line.bareItemId || '', ...(line.finishedItemId ? { finishedItemId: line.finishedItemId } : {}), ...(line.smdItemId ? { smdItemId: line.smdItemId } : {}),
+        quantity, date: submission.date, notes: [submission.voucherNo, note].filter(Boolean).join(' · '), createdAt,
+        createdById: String(actor.userId || actor.identifier || ''), createdByName: String(actor.name || actor.identifier || 'Accounting'), createdByRole: String(actor.role || 'ACCOUNTING'),
+        sourceSubmissionId: submission.id
+      });
+      if (returnType === 'FINISHED_RETURN') {
+        const finish = db.mountingPcbItems.flatMap(item => item.finishedItems || []).find((entry: any) => entry.id === line.finishedItemId) as any;
+        for (const mapping of finish?.smdMappings || []) acceptedTransactions.push({
+          id: 'mpbt-' + crypto.randomBytes(8).toString('hex'), voucherId, voucherNo, partyId: submission.partyId,
+          type: 'SMD_CONSUMED', bareItemId: line.bareItemId, finishedItemId: line.finishedItemId, smdItemId: mapping.smdItemId,
+          quantity: quantity * Number(mapping.quantity), date: submission.date,
+          notes: 'Consumed for accepted Finish PCB return ' + submission.voucherNo, createdAt,
+          createdById: String(actor.userId || actor.identifier || ''), createdByName: String(actor.name || actor.identifier || 'Accounting'), createdByRole: String(actor.role || 'ACCOUNTING'),
+          sourceSubmissionId: submission.id, sourceReturnLineId: line.id
+        });
+      }
+    }
+    (db as any).mountingPcbJobWorkTransactions.unshift(...acceptedTransactions);
+    if (!Array.isArray((db as any).mountingPcbStockJournals)) (db as any).mountingPcbStockJournals = [];
+    if (!((db as any).mountingPcbStockJournals as any[]).some(record => record.sourceSubmissionId === submission.id)) (db as any).mountingPcbStockJournals.unshift({ id: 'mpbj-' + crypto.randomBytes(8).toString('hex'), recordType: 'PCB_MOUNTING_USAGE', status: 'PENDING', sourceSubmissionId: submission.id, sourceVoucherId: voucherId, sourceVoucherNo: submission.voucherNo, acceptedVoucherNo: voucherNo, partyId: submission.partyId, partyName: ((db as any).mountingPcbParties || []).find((party: any) => party.id === submission.partyId)?.name || '', date: submission.date, lines: acceptedTransactions.flatMap((tx: any) => tx.type === 'FINISHED_RETURN' ? [{ type: tx.type, bareItemId: tx.bareItemId, finishedItemId: tx.finishedItemId, quantity: tx.quantity }, { type: 'BARE_USED', bareItemId: tx.bareItemId, finishedItemId: tx.finishedItemId, quantity: tx.quantity }] : [{ type: tx.type, bareItemId: tx.bareItemId, finishedItemId: tx.finishedItemId, smdItemId: tx.smdItemId, quantity: tx.quantity }]), createdAt, createdBy: String(actor.name || actor.identifier || 'Accounting') });
+    submission.status = hasMismatch ? 'PARTIALLY_ACCEPTED' : 'ACCEPTED';
+    submission.accountingNotes = note;
+    submission.reviewedAt = createdAt;
+    submission.reviewedByName = String(actor.name || actor.identifier || 'Accounting');
+    submission.updatedAt = createdAt;
+    submission.acceptedVoucherId = voucherId;
+    submission.acceptedVoucherNo = voucherNo;
+    submission.acceptedTotal = acceptedTotal;
+    submission.verifiedAmount = verifiedAmount;
+    if (!Array.isArray((db as any).mountingPcbPayables)) (db as any).mountingPcbPayables = [];
+    const existingPayable = ((db as any).mountingPcbPayables as any[]).find(record => record.sourceSubmissionId === submission.id);
+    if (!existingPayable) (db as any).mountingPcbPayables.unshift({ id: 'mpbp-' + crypto.randomBytes(8).toString('hex'), partyId: submission.partyId, partyName: ((db as any).mountingPcbParties || []).find((party: any) => party.id === submission.partyId)?.name || '', sourceSubmissionId: submission.id, voucherId, voucherNo: submission.voucherNo, acceptedVoucherNo: voucherNo, amount: verifiedAmount, paidAmount: 0, pendingAmount: verifiedAmount, status: 'PENDING', createdAt, createdBy: String(actor.name || actor.identifier || 'Accounting') });
+    const detail = submission.lines.map((line: any) => {
+      const returnType = line.returnType || 'FINISHED_RETURN';
+      const item = returnType === 'SMD_RETURN'
+        ? (((db as any).mountingPcbSmdItems || []) as any[]).find(model => model.id === line.smdItemId)
+        : returnType === 'BARE_RETURN'
+          ? db.mountingPcbItems.find(model => model.id === line.bareItemId)
+          : db.mountingPcbItems.flatMap(model => model.finishedItems || []).find((finish: any) => finish.id === line.finishedItemId);
+      const label = returnType === 'BARE_RETURN' ? 'Bare PCB' : returnType === 'SMD_RETURN' ? 'SMD' : 'Finish PCB';
+      return (item?.name || label) + ' (' + label + '): ' + line.submittedQuantity + ' submitted, ' + line.acceptedQuantity + ' accepted';
+    }).join('; ');
+    addUserNotification(db, String(submission.partyId), 'PCB_JOB_WORK_PARTY', hasMismatch ? 'PCB return quantity updated' : 'PCB return accepted', submission.voucherNo + ': ' + detail + (note ? '. ' + note : ''), { type: 'factory', targetDepartment: 'ACCOUNTING' } as any);
+    saveDatabase(db);
+    return res.json({ success: true, submission, transactions: acceptedTransactions });
+  });
+
+  router.post('/accounting/mounting-pcb/payments', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    if (!Array.isArray((db as any).mountingPcbPayables)) (db as any).mountingPcbPayables = [];
+    if (!Array.isArray((db as any).mountingPcbPayments)) (db as any).mountingPcbPayments = [];
+    const payable = ((db as any).mountingPcbPayables as any[]).find(row => row.id === String(req.body?.payableId || '') && row.status !== 'CANCELLED');
+    if (!payable) return res.status(404).json({ error: 'Job-work payable voucher not found.' });
+    const amount = Number(req.body?.amount);
+    const paymentVoucherNo = String(req.body?.paymentVoucherNo || '').trim().slice(0, 100);
+    const date = String(req.body?.date || '').trim();
+    if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ error: 'Enter a positive payment amount.' });
+    if (!paymentVoucherNo) return res.status(400).json({ error: 'Enter the Accounting payment voucher number.' });
+    const remaining = Math.max(0, Number(payable.amount || 0) - Number(payable.paidAmount || 0));
+    if (amount > remaining + 0.000001) return res.status(409).json({ error: 'Payment cannot exceed this voucher’s pending amount.' });
+    const dateParts = /^(\d{4})-(\\d{2})-(\\d{2})$/.exec(date);
+    const validDate = dateParts ? new Date(Date.UTC(Number(dateParts[1]), Number(dateParts[2]) - 1, Number(dateParts[3]))).toISOString().slice(0, 10) : '';
+    if (!dateParts || validDate !== date) return res.status(400).json({ error: 'Enter a valid payment date.' });
+    const actor = (req as any).user || {};
+    const payment = { id: 'mpbm-' + crypto.randomBytes(8).toString('hex'), payableId: payable.id, partyId: payable.partyId, sourceVoucherNo: payable.voucherNo, paymentVoucherNo, date, amount, reference: String(req.body?.reference || '').trim().slice(0, 300), createdAt: new Date().toISOString(), createdBy: String(actor.name || actor.identifier || 'Accounting') };
+    (db as any).mountingPcbPayments.unshift(payment);
+    payable.paidAmount = Number(payable.paidAmount || 0) + amount;
+    payable.pendingAmount = Math.max(0, Number(payable.amount || 0) - payable.paidAmount);
+    payable.status = payable.pendingAmount <= 0.000001 ? 'PAID' : 'PARTIALLY_PAID';
+    payable.updatedAt = payment.createdAt;
+    saveDatabase(db);
+    return res.status(201).json({ success: true, payment, payable });
+  });
+
+  router.post('/accounting/mounting-pcb/payments/consolidated', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    if (!Array.isArray((db as any).mountingPcbPayables)) (db as any).mountingPcbPayables = [];
+    if (!Array.isArray((db as any).mountingPcbPayments)) (db as any).mountingPcbPayments = [];
+
+    const amount = Number(req.body?.amount);
+    const paymentVoucherNo = String(req.body?.paymentVoucherNo || '').trim().slice(0, 100);
+    const date = String(req.body?.date || '').trim();
+    const reference = String(req.body?.reference || '').trim().slice(0, 300);
+    if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ error: 'Enter a positive payment amount.' });
+    if (!paymentVoucherNo) return res.status(400).json({ error: 'Enter the Accounting payment voucher number.' });
+    const amountPaise = Math.round(amount * 100);
+    if (Math.abs(amount - amountPaise / 100) > 0.000001) return res.status(400).json({ error: 'Payment amount cannot have more than two decimal places.' });
+
+    const dateParts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+    const validDate = dateParts ? new Date(Date.UTC(Number(dateParts[1]), Number(dateParts[2]) - 1, Number(dateParts[3]))).toISOString().slice(0, 10) : '';
+    if (!dateParts || validDate !== date) return res.status(400).json({ error: 'Enter a valid payment date.' });
+
+    const payables = (db as any).mountingPcbPayables as any[];
+    const pendingPayables = payables
+      .map(payable => ({ payable, pendingPaise: Math.max(0, Math.round(Number(payable.amount || 0) * 100) - Math.round(Number(payable.paidAmount || 0) * 100)) }))
+      .filter(row => row.pendingPaise > 0 && row.payable.status !== 'CANCELLED')
+      .sort((a, b) => String(a.payable.createdAt || '').localeCompare(String(b.payable.createdAt || '')) || String(a.payable.id || '').localeCompare(String(b.payable.id || '')));
+    const totalPendingPaise = pendingPayables.reduce((sum, row) => sum + row.pendingPaise, 0);
+    if (amountPaise > totalPendingPaise) return res.status(409).json({ error: 'Payment cannot exceed the total pending job-work amount.' });
+
+    let remainingPaise = amountPaise;
+    const allocations: { payableId: string; partyId: string; sourceVoucherNo: string; amount: number }[] = [];
+    const createdAt = new Date().toISOString();
+    for (const row of pendingPayables) {
+      if (remainingPaise <= 0) break;
+      const allocatedPaise = Math.min(remainingPaise, row.pendingPaise);
+      const paidPaise = Math.round(Number(row.payable.paidAmount || 0) * 100) + allocatedPaise;
+      row.payable.paidAmount = paidPaise / 100;
+      row.payable.pendingAmount = Math.max(0, Math.round(Number(row.payable.amount || 0) * 100) - paidPaise) / 100;
+      row.payable.status = row.payable.pendingAmount <= 0 ? 'PAID' : 'PARTIALLY_PAID';
+      row.payable.updatedAt = createdAt;
+      allocations.push({
+        payableId: String(row.payable.id),
+        partyId: String(row.payable.partyId || ''),
+        sourceVoucherNo: String(row.payable.voucherNo || ''),
+        amount: allocatedPaise / 100
+      });
+      remainingPaise -= allocatedPaise;
+    }
+
+    const actor = (req as any).user || {};
+    const payment = {
+      id: 'mpbm-' + crypto.randomBytes(8).toString('hex'),
+      paymentVoucherNo,
+      date,
+      amount: amountPaise / 100,
+      reference,
+      allocations,
+      createdAt,
+      createdBy: String(actor.name || actor.identifier || 'Accounting')
+    };
+    (db as any).mountingPcbPayments.unshift(payment);
+    saveDatabase(db);
+    return res.status(201).json({
+      success: true,
+      payment,
+      totalPendingAmount: pendingPayables.reduce((sum, row) => sum + Math.max(0, Math.round(Number(row.payable.amount || 0) * 100) - Math.round(Number(row.payable.paidAmount || 0) * 100)), 0) / 100
+    });
+  });
+
+  router.post('/accounting/mounting-pcb/stock-journals/:journalId/post', requireRoles('ACCOUNTING', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const journals = ((db as any).mountingPcbStockJournals || []) as any[];
+    const journal = journals.find(row => row.id === String(req.params.journalId));
+    if (!journal) return res.status(404).json({ error: 'PCB mounting journal not found.' });
+    if (journal.status !== 'PENDING') return res.status(409).json({ error: 'This PCB mounting journal has already been posted.' });
+    const actor = (req as any).user || {};
+    journal.status = 'POSTED';
+    journal.postedAt = new Date().toISOString();
+    journal.postedBy = String(actor.name || actor.identifier || 'Accounting');
+    journal.notes = String(req.body?.notes || '').trim().slice(0, 500);
+    saveDatabase(db);
+    return res.json({ success: true, journal });
+  });
+
+  router.post('/accounting/mounting-pcb/stock-journals/:journalId/acknowledge-reversal', requireRoles('ACCOUNTING', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const journals = ((db as any).mountingPcbStockJournals || []) as any[];
+    const journal = journals.find(row => row.id === String(req.params.journalId));
+    if (!journal) return res.status(404).json({ error: 'PCB mounting journal not found.' });
+    if (journal.status !== 'REVERSAL_PENDING') return res.status(409).json({ error: 'This journal is not waiting for a deleted-voucher reversal acknowledgement.' });
+    if (req.body?.verified !== true) return res.status(400).json({ error: 'Confirm that the posted stock entry was checked and reversed or removed.' });
+    const actor = (req as any).user || {};
+    journal.status = 'REVERSED';
+    journal.reversedAt = new Date().toISOString();
+    journal.reversedBy = String(actor.name || actor.identifier || 'Accounting');
+    journal.reversalReference = String(req.body?.reference || '').trim().slice(0, 300);
+    journal.reversalNote = String(req.body?.note || '').trim().slice(0, 500);
+    saveDatabase(db);
+    return res.json({ success: true, journal });
+  });
+
+  router.post('/accounting/mounting-pcb/parties', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    if (!Array.isArray((db as any).mountingPcbParties)) (db as any).mountingPcbParties = [];
+    const name = String(req.body?.name || '').trim();
+    const rawPhone = String(req.body?.phone || '').trim();
+    const personName = String(req.body?.personName || name).trim();
+    const mobile = normalizeMobileDigits(rawPhone);
+    const address = String(req.body?.address || '').trim();
+    const photoUrl = String(req.body?.photoUrl || '').trim();
+    const requestedPassword = String(req.body?.password || '').trim();
+    const credentialPassword = requestedPassword || mobile;
+    if (!name) return res.status(400).json({ error: 'Enter a job-work party name.' });
+    if (rawPhone.replace(/\D/g, '').length !== 10 || mobile.length !== 10) return res.status(400).json({ error: 'Enter a valid 10-digit mobile number for the party login ID.' });
+    if (credentialPassword.length < 6 || credentialPassword.length > 100) return res.status(400).json({ error: 'Password must be between 6 and 100 characters.' });
+    if (((db as any).mountingPcbParties || []).some((party: any) => String(party.name).toLocaleLowerCase() === name.toLocaleLowerCase())) {
+      return res.status(409).json({ error: 'A job-work party with this name already exists.' });
+    }
+    if (mountingPcbMobileTaken(db, mobile)) return res.status(409).json({ error: 'This mobile number is already used by another login account.' });
+    const party = {
+      id: 'mparty-' + Date.now().toString(36) + '-' + crypto.randomBytes(3).toString('hex'),
+      name, personName, phone: mobile, memberId: mobile, address, photoUrl,
+      passwordHash: hashPassword(credentialPassword),
+      encryptedPassword: encryptPasswordForReveal(credentialPassword),
+      active: true, createdAt: new Date().toISOString()
+    };
+    (db as any).mountingPcbParties.push(party);
+    saveDatabase(db);
+    return res.json({ success: true, party: mountingPcbPartyPublic(party), credentialPassword });
+  });
+
+  router.get('/accounting/mounting-pcb/parties/:id/password', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const party = (((db as any).mountingPcbParties || []) as any[]).find(record => record.id === req.params.id && record.active !== false);
+    if (!party) return res.status(404).json({ error: 'Active job-work party not found.' });
+    const password = decryptPasswordForReveal(party.encryptedPassword);
+    if (!password || !verifyPassword(password, party.passwordHash)) {
+      return res.json({ available: false, message: 'This older login password cannot be displayed. Reset the password to save a recoverable one.' });
+    }
+    return res.json({ available: true, password, party: mountingPcbPartyPublic(party) });
+  });
+
+  router.post('/accounting/mounting-pcb/parties/:id/reset-login', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const party = (((db as any).mountingPcbParties || []) as any[]).find(record => record.id === req.params.id && record.active !== false);
+    if (!party) return res.status(404).json({ error: 'Active job-work party not found.' });
+    const mobile = normalizeMobileDigits(party.memberId || party.phone);
+    if (mobile.length !== 10) return res.status(409).json({ error: 'Add a valid 10-digit mobile number before creating a party login.' });
+    if (mountingPcbMobileTaken(db, mobile, party.id)) return res.status(409).json({ error: 'This mobile number is already used by another login account.' });
+    const requestedPassword = String(req.body?.password || '').trim();
+    const credentialPassword = requestedPassword || mobile;
+    if (credentialPassword.length < 6 || credentialPassword.length > 100) return res.status(400).json({ error: 'Password must be between 6 and 100 characters.' });
+    party.phone = mobile; party.memberId = mobile;
+    party.passwordHash = hashPassword(credentialPassword);
+    party.encryptedPassword = encryptPasswordForReveal(credentialPassword);
+    delete party.plainPassword;
+    saveDatabase(db);
+    return res.json({ success: true, party: mountingPcbPartyPublic(party), credentialPassword });
+  });
+
+  router.post('/accounting/mounting-pcb/smd-items', requireRoles('ACCOUNTING', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    if (!Array.isArray((db as any).mountingPcbSmdItems)) (db as any).mountingPcbSmdItems = [];
+    const name = String(req.body?.name || '').trim();
+    if (!name) return res.status(400).json({ error: 'Enter an SMD model name.' });
+    if ((db as any).mountingPcbSmdItems.some((item: any) => item.active !== false && item.name.toLocaleLowerCase() === name.toLocaleLowerCase())) return res.status(409).json({ error: 'An SMD model with this name already exists.' });
+    const item = { id: 'mps-' + Date.now().toString(36) + '-' + crypto.randomBytes(4).toString('hex'), name, active: true, createdAt: new Date().toISOString() };
+    (db as any).mountingPcbSmdItems.push(item);
+    saveDatabase(db);
+    return res.json({ success: true, item });
+  });
+
+  router.put('/accounting/mounting-pcb/smd-items/:smdItemId', requireRoles('ACCOUNTING', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const items = ((db as any).mountingPcbSmdItems || []) as any[];
+    const item = items.find(record => record.id === String(req.params.smdItemId) && record.active !== false);
+    if (!item) return res.status(404).json({ error: 'SMD model not found.' });
+    const name = String(req.body?.name || '').trim();
+    if (!name) return res.status(400).json({ error: 'Enter an SMD model name.' });
+    if (items.some(record => record.id !== item.id && record.active !== false && record.name.toLocaleLowerCase() === name.toLocaleLowerCase())) return res.status(409).json({ error: 'An SMD model with this name already exists.' });
+    item.name = name;
+    item.updatedAt = new Date().toISOString();
+    saveDatabase(db);
+    return res.json({ success: true, item });
+  });
+
+  router.delete('/accounting/mounting-pcb/smd-items/:smdItemId', requireRoles('ACCOUNTING', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const id = String(req.params.smdItemId);
+    const items = ((db as any).mountingPcbSmdItems || []) as any[];
+    const item = items.find(record => record.id === id && record.active !== false);
+    if (!item) return res.status(404).json({ error: 'SMD model not found.' });
+    const referenced = (((db as any).mountingPcbJobWorkTransactions || []) as any[]).some(tx => tx.smdItemId === id && !tx.deletedAt) ||
+      ((db.mountingPcbItems || []) as any[]).some(bare => (bare.finishedItems || []).some((finish: any) => (finish.smdMappings || []).some((row: any) => row.smdItemId === id)));
+    if (referenced) return res.status(409).json({ error: 'This SMD model is used in PCB mappings or job-work history. Rename it or remove its references first.' });
+    item.active = false;
+    item.deletedAt = new Date().toISOString();
+    saveDatabase(db);
+    return res.json({ success: true });
+  });
+
+  router.put('/accounting/mounting-pcb/items/:id/finished-items/:finishId/smd-mappings', requireRoles('ACCOUNTING', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    if (!Array.isArray((db as any).mountingPcbSmdItems)) (db as any).mountingPcbSmdItems = [];
+    const item = ((db.mountingPcbItems || []) as any[]).find(record => record.id === String(req.params.id));
+    const finish = item?.finishedItems?.find((record: any) => record.id === String(req.params.finishId));
+    if (!item || !finish) return res.status(404).json({ error: 'Finish PCB variant not found.' });
+    const input = Array.isArray(req.body?.mappings) ? req.body.mappings : [];
+    if (input.length > 50) return res.status(400).json({ error: 'Add no more than 50 SMD model mappings per Finish PCB variant.' });
+    const smdItems = ((db as any).mountingPcbSmdItems || []).filter((record: any) => record.active !== false);
+    const seen = new Set<string>();
+    const mappings: { smdItemId: string; quantity: number }[] = [];
+    for (const row of input) {
+      const smdItemId = String(row?.smdItemId || '');
+      const quantity = Number(row?.quantity);
+      if (!smdItems.some((record: any) => record.id === smdItemId) || seen.has(smdItemId) || !Number.isSafeInteger(quantity) || quantity <= 0) {
+        return res.status(400).json({ error: 'Choose a unique active SMD model and enter a positive whole-number quantity for each mapping.' });
+      }
+      seen.add(smdItemId);
+      mappings.push({ smdItemId, quantity });
+    }
+    finish.smdMappings = mappings;
+    finish.smdMappingsUpdatedAt = new Date().toISOString();
+    saveDatabase(db);
+    return res.json({ success: true, item, finish });
+  });
+
+  router.post('/accounting/mounting-pcb/items/:id/duplicate', requireRoles('ACCOUNTING', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    if (!Array.isArray(db.mountingPcbItems)) db.mountingPcbItems = [];
+    const source = db.mountingPcbItems.find(item => item.id === String(req.params.id));
+    if (!source) return res.status(404).json({ error: 'Source Bare PCB model not found.' });
+    const name = String(req.body?.name || '').trim();
+    if (!name) return res.status(400).json({ error: 'Enter a name for the copied Bare PCB model.' });
+    if (db.mountingPcbItems.some(item => item.name.toLocaleLowerCase() === name.toLocaleLowerCase())) return res.status(409).json({ error: 'A Bare PCB with this name already exists.' });
+    const requestedVariants = Array.isArray(req.body?.variants) ? req.body.variants : [];
+    const sourceVariants = source.finishedItems || [];
+    if (requestedVariants.length !== sourceVariants.length) return res.status(400).json({ error: 'Provide a new name for every Finish PCB variant in the source model.' });
+    const sourceById = new Map(sourceVariants.map(finish => [finish.id, finish]));
+    const seenSource = new Set<string>();
+    const seenNames = new Set<string>();
+    const variants: any[] = [];
+    for (const requested of requestedVariants) {
+      const sourceFinishId = String(requested?.sourceFinishId || '');
+      const newName = String(requested?.name || '').trim();
+      const original = sourceById.get(sourceFinishId);
+      const nameKey = newName.toLocaleLowerCase();
+      if (!original || seenSource.has(sourceFinishId) || !newName || seenNames.has(nameKey)) return res.status(400).json({ error: 'Each source variant needs a unique, non-empty new Finish PCB name.' });
+      const mappings = (original as any).smdMappings || [];
+      variants.push({
+        id: 'mpf-' + Date.now().toString(36) + '-' + crypto.randomBytes(4).toString('hex'),
+        name: newName,
+        smdMappings: mappings.map((mapping: any) => ({ smdItemId: String(mapping.smdItemId), quantity: Number(mapping.quantity) }))
+      });
+      seenSource.add(sourceFinishId);
+      seenNames.add(nameKey);
+    }
+    const duplicate = {
+      id: 'mpb-' + Date.now().toString(36) + '-' + crypto.randomBytes(4).toString('hex'),
+      name,
+      finishedItems: variants,
+      copiedFromBareItemId: source.id,
+      createdAt: new Date().toISOString()
+    };
+    db.mountingPcbItems.push(duplicate);
+    saveDatabase(db);
+    return res.status(201).json({ success: true, item: duplicate, copiedFrom: source.id });
+  });
+
+  router.post('/accounting/mounting-pcb/items', requireRoles('ACCOUNTING', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    if (!Array.isArray(db.mountingPcbItems)) db.mountingPcbItems = [];
+    const name = String(req.body?.name || '').trim();
+    const names = Array.from(new Set((Array.isArray(req.body?.finishedItems) ? req.body.finishedItems : [])
+      .map((value: unknown) => String(value || '').trim()).filter(Boolean)));
+    if (!name) return res.status(400).json({ error: 'Enter a Bare PCB name.' });
+    if (db.mountingPcbItems.some(item => item.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
+      return res.status(409).json({ error: 'A Bare PCB with this name already exists.' });
+    }
+    const item = {
+      id: 'mpb-' + Date.now().toString(36) + '-' + crypto.randomBytes(4).toString('hex'),
+      name,
+      finishedItems: names.map((finishName: string) => ({
+        id: 'mpf-' + Date.now().toString(36) + '-' + crypto.randomBytes(4).toString('hex'),
+        name: finishName,
+        smdMappings: []
+      }))
+    };
+    db.mountingPcbItems.push(item);
+    saveDatabase(db);
+    return res.json({ success: true, item });
+  });
+
+  router.post('/accounting/mounting-pcb/items/:id/finished-items', requireRoles('ACCOUNTING', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    if (!Array.isArray(db.mountingPcbItems)) db.mountingPcbItems = [];
+    const item = db.mountingPcbItems.find(candidate => candidate.id === req.params.id);
+    const name = String(req.body?.name || '').trim();
+    if (!item) return res.status(404).json({ error: 'Bare PCB item not found.' });
+    if (!name) return res.status(400).json({ error: 'Enter a Finish PCB variant name.' });
+    if (item.finishedItems.some(finish => finish.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
+      return res.status(409).json({ error: 'This Finish PCB variant is already mapped to the Bare PCB.' });
+    }
+    const finish = { id: 'mpf-' + Date.now().toString(36) + '-' + crypto.randomBytes(4).toString('hex'), name, smdMappings: [] };
+    item.finishedItems.push(finish);
+    saveDatabase(db);
+    return res.json({ success: true, item, finish });
+  });
+
+  router.put('/accounting/mounting-pcb/parties/:id', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const parties = ((db as any).mountingPcbParties || []) as any[];
+    const party = parties.find(record => record.id === req.params.id && record.active !== false);
+    if (!party) return res.status(404).json({ error: 'Job-work party not found.' });
+    const name = String(req.body?.name || '').trim();
+    const rawPhone = String(req.body?.phone || '').trim();
+    const mobile = normalizeMobileDigits(rawPhone);
+    const personName = String(req.body?.personName || party.personName || name).trim();
+    const address = req.body?.address === undefined ? String(party.address || '') : String(req.body?.address || '').trim();
+    const photoUrl = req.body?.photoUrl === undefined ? String(party.photoUrl || '') : String(req.body?.photoUrl || '').trim();
+    const requestedPassword = String(req.body?.password || '').trim();
+    if (!name) return res.status(400).json({ error: 'Enter a job-work party name.' });
+    if (rawPhone.replace(/\D/g, '').length !== 10 || mobile.length !== 10) return res.status(400).json({ error: 'Enter a valid 10-digit mobile number for the party login ID.' });
+    if (requestedPassword && (requestedPassword.length < 6 || requestedPassword.length > 100)) return res.status(400).json({ error: 'Password must be between 6 and 100 characters.' });
+    if (parties.some(record => record.id !== party.id && record.active !== false && String(record.name).toLocaleLowerCase() === name.toLocaleLowerCase())) {
+      return res.status(409).json({ error: 'A job-work party with this name already exists.' });
+    }
+    if (mountingPcbMobileTaken(db, mobile, party.id)) return res.status(409).json({ error: 'This mobile number is already used by another login account.' });
+    party.name = name; party.personName = personName; party.phone = mobile; party.memberId = mobile;
+    party.address = address; party.photoUrl = photoUrl;
+    if (requestedPassword) {
+      party.passwordHash = hashPassword(requestedPassword);
+      party.encryptedPassword = encryptPasswordForReveal(requestedPassword);
+    } else if (!party.passwordHash) {
+      party.passwordHash = hashPassword(mobile);
+      party.encryptedPassword = encryptPasswordForReveal(mobile);
+    }
+    saveDatabase(db);
+    return res.json({ success: true, party: mountingPcbPartyPublic(party), ...(requestedPassword ? { credentialPassword: requestedPassword } : {}) });
+  });
+
+  router.delete('/accounting/mounting-pcb/parties/:id', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const parties = ((db as any).mountingPcbParties || []) as any[];
+    const party = parties.find(record => record.id === req.params.id && record.active !== false);
+    if (!party) return res.status(404).json({ error: 'Job-work party not found.' });
+    const used = ((db as any).mountingPcbJobWorkTransactions || []).some((tx: any) => tx.partyId === party.id);
+    if (used) return res.status(409).json({ error: 'This party is referenced by PCB vouchers and cannot be deleted.' });
+    (db as any).mountingPcbParties = parties.filter(record => record.id !== party.id);
+    saveDatabase(db);
+    return res.json({ success: true });
+  });
+
+  router.put('/accounting/mounting-pcb/items/:id', requireRoles('ACCOUNTING', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    if (!Array.isArray(db.mountingPcbItems)) db.mountingPcbItems = [];
+    const item = db.mountingPcbItems.find(record => record.id === req.params.id);
+    const name = String(req.body?.name || '').trim();
+    if (!item) return res.status(404).json({ error: 'Bare PCB item not found.' });
+    if (!name) return res.status(400).json({ error: 'Enter a Bare PCB name.' });
+    if (db.mountingPcbItems.some(record => record.id !== item.id && record.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
+      return res.status(409).json({ error: 'A Bare PCB with this name already exists.' });
+    }
+    item.name = name;
+    saveDatabase(db);
+    return res.json({ success: true, item });
+  });
+
+  router.delete('/accounting/mounting-pcb/items/:id', requireRoles('ACCOUNTING', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    if (!Array.isArray(db.mountingPcbItems)) db.mountingPcbItems = [];
+    const item = db.mountingPcbItems.find(record => record.id === req.params.id);
+    if (!item) return res.status(404).json({ error: 'Bare PCB item not found.' });
+    const finishIds = new Set((item.finishedItems || []).map((finish: any) => finish.id));
+    const used = ((db as any).mountingPcbJobWorkTransactions || []).some((tx: any) =>
+      tx.bareItemId === item.id || (tx.finishedItemId && finishIds.has(tx.finishedItemId))
+    );
+    if (used) return res.status(409).json({ error: 'This Bare PCB or one of its variants is referenced by PCB vouchers and cannot be deleted.' });
+    db.mountingPcbItems = db.mountingPcbItems.filter(record => record.id !== item.id);
+    saveDatabase(db);
+    return res.json({ success: true });
+  });
+
+  router.put('/accounting/mounting-pcb/items/:id/finished-items/:finishId', requireRoles('ACCOUNTING', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const item = (db.mountingPcbItems || []).find(record => record.id === req.params.id);
+    const finish = item?.finishedItems?.find(record => record.id === req.params.finishId);
+    const name = String(req.body?.name || '').trim();
+    if (!item || !finish) return res.status(404).json({ error: 'Finish PCB variant not found.' });
+    if (!name) return res.status(400).json({ error: 'Enter a Finish PCB variant name.' });
+    if (item.finishedItems.some(record => record.id !== finish.id && record.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
+      return res.status(409).json({ error: 'This Finish PCB variant name already exists on the Bare PCB.' });
+    }
+    finish.name = name;
+    saveDatabase(db);
+    return res.json({ success: true, item, finish });
+  });
+
+  router.delete('/accounting/mounting-pcb/items/:id/finished-items/:finishId', requireRoles('ACCOUNTING', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const item = (db.mountingPcbItems || []).find(record => record.id === req.params.id);
+    const finish = item?.finishedItems?.find(record => record.id === req.params.finishId);
+    if (!item || !finish) return res.status(404).json({ error: 'Finish PCB variant not found.' });
+    const used = ((db as any).mountingPcbJobWorkTransactions || []).some((tx: any) => tx.finishedItemId === finish.id);
+    if (used) return res.status(409).json({ error: 'This Finish PCB variant is referenced by PCB vouchers and cannot be deleted.' });
+    item.finishedItems = item.finishedItems.filter(record => record.id !== finish.id);
+    saveDatabase(db);
+    return res.json({ success: true, item });
+  });
+
+  router.post('/accounting/mounting-pcb/transactions', requireRoles('ACCOUNTING', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    if (!Array.isArray(db.mountingPcbItems)) db.mountingPcbItems = [];
+    if (!Array.isArray((db as any).mountingPcbParties)) (db as any).mountingPcbParties = [];
+    if (!Array.isArray((db as any).mountingPcbJobWorkTransactions)) (db as any).mountingPcbJobWorkTransactions = [];
+
+    const direction = String(req.body?.direction || '');
+    const voucherAmount = req.body?.amount === undefined || req.body?.amount === null || req.body?.amount === '' ? NaN : Number(req.body.amount);
+    const voucherPhotoUrl = String(req.body?.voucherPhotoUrl || '').trim();
+    const voucherPhotoName = String(req.body?.voucherPhotoName || '').trim().slice(0, 255);
+    if (direction === 'INWARD' && (!Number.isFinite(voucherAmount) || voucherAmount <= 0)) return res.status(400).json({ error: 'Enter the total Inward voucher amount.' });
+    const partyId = String(req.body?.partyId || '');
+    const date = String(req.body?.date || '');
+    const notes = String(req.body?.notes || '').trim();
+    const inputLines = Array.isArray(req.body?.lines) ? req.body.lines : [];
+    if (!['OUTWARD', 'INWARD'].includes(direction)) return res.status(400).json({ error: 'Select Outward or Inward.' });
+    const dateParts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+    const normalizedDate = dateParts
+      ? new Date(Date.UTC(Number(dateParts[1]), Number(dateParts[2]) - 1, Number(dateParts[3]))).toISOString().slice(0, 10)
+      : '';
+    if (!dateParts || normalizedDate !== date) {
+      return res.status(400).json({ error: 'Enter a valid voucher date.' });
+    }
+    const party = (db as any).mountingPcbParties.find((record: any) => record.id === partyId && record.active !== false);
+    if (!party) return res.status(404).json({ error: 'Select an active job-work party.' });
+    if (!inputLines.length || inputLines.length > 100) return res.status(400).json({ error: 'Add between 1 and 100 PCB lines to the voucher.' });
+
+    const variantParent = new Map<string, string>();
+    for (const item of db.mountingPcbItems) {
+      for (const finish of item.finishedItems || []) variantParent.set(finish.id, item.id);
+    }
+    const normalizedLines: any[] = [];
+    const returnTotals: Record<string, number> = {};
+    const smdReturnTotals: Record<string, number> = {};
+    const smdUsageTotals: Record<string, number> = {};
+    for (const line of inputLines) {
+      const type = String(line?.type || '');
+      const quantity = Number(line?.quantity);
+      if (!Number.isSafeInteger(quantity) || quantity <= 0) return res.status(400).json({ error: 'Each PCB quantity must be a positive whole number.' });
+
+      if (direction === 'OUTWARD') {
+        if (type === 'SMD_ISSUE') {
+          const smdItemId = String(line?.smdItemId || '');
+          const smd = (((db as any).mountingPcbSmdItems || []) as any[]).find(record => record.id === smdItemId && record.active !== false);
+          if (!smd) return res.status(400).json({ error: 'Select a valid SMD model for the outward issue.' });
+          normalizedLines.push({ type, bareItemId: '', smdItemId, quantity });
+          continue;
+        }
+        const bareItemId = String(line?.bareItemId || '');
+        const item = db.mountingPcbItems.find(candidate => candidate.id === bareItemId);
+        if (type !== 'BARE_ISSUE' || !item) return res.status(400).json({ error: 'Outward lines must select a valid Bare PCB or SMD model.' });
+        normalizedLines.push({ type, bareItemId: item.id, quantity });
+        continue;
+      }
+
+      if (type === 'FINISHED_RETURN') {
+        const finishedItemId = String(line?.finishedItemId || '');
+        const bareItemId = variantParent.get(finishedItemId);
+        if (!bareItemId) return res.status(400).json({ error: 'Select a Finish PCB variant linked to a Bare PCB.' });
+        if (line?.bareItemId && String(line.bareItemId) !== bareItemId) return res.status(400).json({ error: 'Finish PCB variant does not match the selected Bare PCB.' });
+        normalizedLines.push({ type, bareItemId, finishedItemId, quantity });
+        returnTotals[bareItemId] = (returnTotals[bareItemId] || 0) + quantity;
+        const finish = db.mountingPcbItems.flatMap(item => item.finishedItems || []).find((entry: any) => entry.id === finishedItemId) as any;
+        for (const mapping of finish?.smdMappings || []) smdUsageTotals[mapping.smdItemId] = (smdUsageTotals[mapping.smdItemId] || 0) + quantity * Number(mapping.quantity);
+        continue;
+      }
+
+      if (type === 'BARE_RETURN') {
+        const bareItemId = String(line?.bareItemId || '');
+        if (!db.mountingPcbItems.some(candidate => candidate.id === bareItemId)) return res.status(400).json({ error: 'Select a valid Bare PCB model for the return.' });
+        normalizedLines.push({ type, bareItemId, quantity });
+        returnTotals[bareItemId] = (returnTotals[bareItemId] || 0) + quantity;
+        continue;
+      }
+      if (type === 'SMD_RETURN') {
+        const smdItemId = String(line?.smdItemId || '');
+        const smd = (((db as any).mountingPcbSmdItems || []) as any[]).find(record => record.id === smdItemId && record.active !== false);
+        if (!smd) return res.status(400).json({ error: 'Select a valid SMD model for the return.' });
+        normalizedLines.push({ type, bareItemId: '', smdItemId, quantity });
+        smdReturnTotals[smdItemId] = (smdReturnTotals[smdItemId] || 0) + quantity;
+        continue;
+      }
+      return res.status(400).json({ error: 'Inward lines must be Finish PCB, Bare PCB, or SMD returns.' });
+    }
+
+    if (direction === 'INWARD') {
+      const balances = summarizeMountingPcbJobWork(db.mountingPcbItems, (db as any).mountingPcbParties, (db as any).mountingPcbJobWorkTransactions);
+      for (const [bareItemId, quantity] of Object.entries(returnTotals)) {
+        const pending = balances.find(row => row.partyId === partyId && row.bareItemId === bareItemId)?.pending || 0;
+        if (quantity > pending) {
+          const item = db.mountingPcbItems.find(candidate => candidate.id === bareItemId);
+          return res.status(409).json({ error: 'Return exceeds this party’s pending quantity for ' + (item?.name || 'the Bare PCB') + '. Pending: ' + pending + '.' });
+        }
+      }
+      const liveTransactions = (((db as any).mountingPcbJobWorkTransactions || []) as any[]).filter(tx => tx.partyId === partyId && !tx.deletedAt);
+      for (const smdItemId of new Set([...Object.keys(smdReturnTotals), ...Object.keys(smdUsageTotals)])) {
+        const pending = liveTransactions.reduce((total, tx) => total + (tx.partyId === partyId && tx.smdItemId === smdItemId ? (tx.type === 'SMD_ISSUE' ? Number(tx.quantity) : tx.type === 'SMD_RETURN' || tx.type === 'SMD_CONSUMED' ? -Number(tx.quantity) : 0) : 0), 0);
+        const required = (smdReturnTotals[smdItemId] || 0) + (smdUsageTotals[smdItemId] || 0);
+        if (required > pending) {
+          const smd = (((db as any).mountingPcbSmdItems || []) as any[]).find(record => record.id === smdItemId);
+          return res.status(409).json({ error: 'Finish PCB consumption and SMD returns exceed this party’s pending quantity for ' + (smd?.name || 'the SMD model') + '. Pending: ' + Math.max(0, pending) + '.' });
+        }
+      }
+    }
+
+    const voucherId = 'mpbv-' + Date.now().toString(36) + '-' + crypto.randomBytes(4).toString('hex');
+    const voucherNo = 'PCB-' + (direction === 'OUTWARD' ? 'OUT' : 'IN') + '-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + crypto.randomBytes(2).toString('hex').toUpperCase();
+    const createdAt = new Date().toISOString();
+    const actor = (req as any).user || {};
+    const transactions: any[] = normalizedLines.flatMap(line => {
+      const base = {
+        voucherId, voucherNo, partyId, bareItemId: line.bareItemId, finishedItemId: line.finishedItemId, smdItemId: line.smdItemId,
+        quantity: line.quantity, date, notes, ...(direction === 'INWARD' ? { voucherAmount, voucherPhotoUrl: voucherPhotoUrl || undefined, voucherPhotoName: voucherPhotoName || undefined } : {}), createdAt,
+        createdById: String(actor.userId || actor.id || ''),
+        createdByName: String(actor.name || actor.identifier || 'Accounting'),
+        createdByRole: String(actor.role || 'ACCOUNTING')
+      };
+      const rows: any[] = [{ ...base, id: 'mpbt-' + crypto.randomBytes(8).toString('hex'), type: line.type }];
+      if (line.type === 'FINISHED_RETURN') {
+        const finish = db.mountingPcbItems.flatMap(item => item.finishedItems || []).find((entry: any) => entry.id === line.finishedItemId) as any;
+        for (const mapping of finish?.smdMappings || []) rows.push({
+          ...base, id: 'mpbt-' + crypto.randomBytes(8).toString('hex'), type: 'SMD_CONSUMED',
+          smdItemId: mapping.smdItemId, quantity: line.quantity * Number(mapping.quantity),
+          notes: ['Consumed for Finish PCB', notes].filter(Boolean).join(' · '), sourceReturnLineId: rows[0].id
+        });
+      }
+      return rows;
+    });
+    (db as any).mountingPcbJobWorkTransactions.unshift(...transactions);
+    if (direction === 'INWARD') {
+      if (!Array.isArray((db as any).mountingPcbPayables)) (db as any).mountingPcbPayables = [];
+      (db as any).mountingPcbPayables.unshift({ id: 'mpbp-' + crypto.randomBytes(8).toString('hex'), partyId, partyName: party.name, sourceVoucherId: voucherId, voucherId, voucherNo, amount: voucherAmount, paidAmount: 0, pendingAmount: voucherAmount, status: 'PENDING', createdAt, createdBy: String(actor.name || actor.identifier || 'Accounting'), voucherPhotoUrl: voucherPhotoUrl || undefined, voucherPhotoName: voucherPhotoName || undefined });
+      if (!Array.isArray((db as any).mountingPcbStockJournals)) (db as any).mountingPcbStockJournals = [];
+      (db as any).mountingPcbStockJournals.unshift({ id: 'mpbj-' + crypto.randomBytes(8).toString('hex'), recordType: 'PCB_MOUNTING_USAGE', status: 'PENDING', sourceVoucherId: voucherId, sourceVoucherNo: voucherNo, partyId, partyName: party.name, date, lines: transactions.flatMap((tx: any) => tx.type === 'FINISHED_RETURN' ? [{ type: tx.type, bareItemId: tx.bareItemId, finishedItemId: tx.finishedItemId, quantity: tx.quantity }, { type: 'BARE_USED', bareItemId: tx.bareItemId, finishedItemId: tx.finishedItemId, quantity: tx.quantity }] : [{ type: tx.type, bareItemId: tx.bareItemId, finishedItemId: tx.finishedItemId, smdItemId: tx.smdItemId, quantity: tx.quantity }]), createdAt, createdBy: String(actor.name || actor.identifier || 'Accounting') });
+    }
+    saveDatabase(db);
+    return res.json({ success: true, voucherId, voucherNo, transactions });
+  });
+
+  // Edit an entire voucher atomically. Removed lines are retained as deleted
+  // history, but are excluded from pending job-work balances.
+  router.put('/accounting/mounting-pcb/vouchers/:voucherId', requireRoles('ACCOUNTING', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const records = ((db as any).mountingPcbJobWorkTransactions || []) as any[];
+    const voucherId = String(req.params.voucherId || '');
+    const existing = records.filter(tx => tx.voucherId === voucherId && !tx.deletedAt);
+    if (!existing.length) return res.status(404).json({ error: 'Active PCB voucher not found.' });
+    if (!Array.isArray(db.mountingPcbItems)) db.mountingPcbItems = [];
+    if (!Array.isArray((db as any).mountingPcbParties)) (db as any).mountingPcbParties = [];
+
+    const partyId = String(req.body?.partyId || '');
+    const date = String(req.body?.date || '');
+    const notes = String(req.body?.notes || '').trim();
+    const inputLines = Array.isArray(req.body?.lines) ? req.body.lines : [];
+    const party = (db as any).mountingPcbParties.find((record: any) => record.id === partyId && record.active !== false);
+    if (!party) return res.status(404).json({ error: 'Select an active job-work party.' });
+    const dateParts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+    const normalizedDate = dateParts ? new Date(Date.UTC(Number(dateParts[1]), Number(dateParts[2]) - 1, Number(dateParts[3]))).toISOString().slice(0, 10) : '';
+    if (!dateParts || normalizedDate !== date) return res.status(400).json({ error: 'Enter a valid voucher date.' });
+    if (!inputLines.length || inputLines.length > 100) return res.status(400).json({ error: 'Keep between 1 and 100 PCB lines in the voucher.' });
+
+    if (existing.some(tx => tx.sourceSubmissionId || tx.type === 'SMD_CONSUMED')) return res.status(409).json({ error: 'Verified party return vouchers are retained as immutable audit records.' });
+    const isOutward = existing.every(tx => tx.type === 'BARE_ISSUE' || tx.type === 'SMD_ISSUE');
+    const isInward = existing.every(tx => tx.type !== 'BARE_ISSUE' && tx.type !== 'SMD_ISSUE');
+    if (!isOutward && !isInward) return res.status(409).json({ error: 'This voucher contains mixed movement types and cannot be edited as one challan.' });
+    const expectedDirection = isOutward ? 'OUTWARD' : 'INWARD';
+    const variantParent = new Map<string, string>();
+    for (const item of db.mountingPcbItems) for (const finish of item.finishedItems || []) variantParent.set(finish.id, item.id);
+    const normalizedLines: any[] = [];
+    const seenIds = new Set<string>();
+    const existingById = new Map(existing.map(tx => [String(tx.id), tx]));
+    for (const line of inputLines) {
+      const type = String(line?.type || '');
+      const quantity = Number(line?.quantity);
+      if (!Number.isSafeInteger(quantity) || quantity <= 0) return res.status(400).json({ error: 'Each PCB quantity must be a positive whole number.' });
+      const requestedId = String(line?.id || '');
+      if (requestedId && (!existingById.has(requestedId) || seenIds.has(requestedId))) return res.status(400).json({ error: 'A voucher line is invalid or duplicated.' });
+      if (requestedId) seenIds.add(requestedId);
+
+      if (expectedDirection === 'OUTWARD' && type === 'SMD_ISSUE') {
+        const smdItemId = String(line?.smdItemId || '');
+        const smd = (((db as any).mountingPcbSmdItems || []) as any[]).find(record => record.id === smdItemId && record.active !== false);
+        if (!smd) return res.status(400).json({ error: 'Select a valid SMD model for the outward issue.' });
+        normalizedLines.push({ id: requestedId, type, bareItemId: '', smdItemId, quantity });
+      } else if (expectedDirection === 'OUTWARD') {
+        const item = db.mountingPcbItems.find(candidate => candidate.id === String(line?.bareItemId || ''));
+        if (type !== 'BARE_ISSUE' || !item) return res.status(400).json({ error: 'Outward lines must select a valid Bare PCB or SMD model.' });
+        normalizedLines.push({ id: requestedId, type, bareItemId: item.id, quantity });
+      } else if (type === 'SMD_RETURN') {
+        const smdItemId = String(line?.smdItemId || '');
+        const smd = (((db as any).mountingPcbSmdItems || []) as any[]).find(record => record.id === smdItemId && record.active !== false);
+        if (!smd) return res.status(400).json({ error: 'Select a valid SMD model for the return.' });
+        normalizedLines.push({ id: requestedId, type, bareItemId: '', smdItemId, quantity });
+      } else if (type === 'FINISHED_RETURN') {
+        const finishedItemId = String(line?.finishedItemId || '');
+        const bareItemId = variantParent.get(finishedItemId);
+        if (!bareItemId || (line?.bareItemId && String(line.bareItemId) !== bareItemId)) return res.status(400).json({ error: 'Select a Finish variant linked to its correct Bare PCB model.' });
+        normalizedLines.push({ id: requestedId, type, bareItemId, finishedItemId, quantity });
+      } else if (type === 'BARE_RETURN') {
+        const bareItemId = String(line?.bareItemId || '');
+        if (!db.mountingPcbItems.some(candidate => candidate.id === bareItemId)) return res.status(400).json({ error: 'Select a valid Bare PCB model for the return.' });
+        normalizedLines.push({ id: requestedId, type, bareItemId, quantity });
+      } else {
+        return res.status(400).json({ error: 'Inward lines must be Finish PCB, Bare PCB, or SMD returns.' });
+      }
+    }
+
+    const otherTransactions = records.filter(tx => tx.voucherId !== voucherId && !tx.deletedAt);
+    const signedBalances = new Map<string, { partyId: string; bareItemId: string; pending: number }>();
+    const signedSmdBalances = new Map<string, { partyId: string; smdItemId: string; pending: number }>();
+    for (const tx of [...otherTransactions, ...normalizedLines.map(line => ({ ...line, partyId }))]) {
+      const quantity = Number(tx.quantity);
+      if (tx.type === 'SMD_ISSUE' || tx.type === 'SMD_RETURN' || tx.type === 'SMD_CONSUMED') {
+        const key = String(tx.partyId) + '\u0000' + String(tx.smdItemId);
+        const balance = signedSmdBalances.get(key) || { partyId: String(tx.partyId), smdItemId: String(tx.smdItemId), pending: 0 };
+        balance.pending += tx.type === 'SMD_ISSUE' ? quantity : -quantity;
+        signedSmdBalances.set(key, balance);
+      } else {
+        const key = String(tx.partyId) + '\u0000' + String(tx.bareItemId);
+        const balance = signedBalances.get(key) || { partyId: String(tx.partyId), bareItemId: String(tx.bareItemId), pending: 0 };
+        balance.pending += tx.type === 'BARE_ISSUE' ? quantity : -quantity;
+        signedBalances.set(key, balance);
+      }
+    }
+    for (const balance of signedBalances.values()) {
+      if (balance.pending < 0) {
+        const item = db.mountingPcbItems.find(candidate => candidate.id === balance.bareItemId);
+        return res.status(409).json({ error: 'This edit would make returns exceed the issued quantity for ' + (item?.name || 'the Bare PCB') + '.' });
+      }
+    }
+    for (const balance of signedSmdBalances.values()) if (balance.pending < 0) {
+      const smd = (((db as any).mountingPcbSmdItems || []) as any[]).find(record => record.id === balance.smdItemId);
+      return res.status(409).json({ error: 'This edit would make SMD returns exceed the issued quantity for ' + (smd?.name || 'the SMD model') + '.' });
+    }
+
+    const actor = (req as any).user || {};
+    const now = new Date().toISOString();
+    const updatedById = String(actor.userId || actor.id || '');
+    const updatedByName = String(actor.name || actor.identifier || 'Accounting');
+    const updatedByRole = String(actor.role || 'ACCOUNTING');
+    const nextLines = normalizedLines.map(line => {
+      const old = line.id ? existingById.get(line.id) : undefined;
+      return {
+        ...(old || {}),
+        id: old?.id || 'mpbt-' + crypto.randomBytes(8).toString('hex'),
+        voucherId, voucherNo: existing[0].voucherNo, partyId, type: line.type,
+        bareItemId: line.bareItemId, finishedItemId: line.finishedItemId, smdItemId: line.smdItemId,
+        quantity: line.quantity, date, notes,
+        createdAt: old?.createdAt || now,
+        createdById: old?.createdById || updatedById,
+        createdByName: old?.createdByName || updatedByName,
+        createdByRole: old?.createdByRole || updatedByRole,
+        updatedAt: old ? now : undefined,
+        updatedById: old ? updatedById : undefined,
+        updatedByName: old ? updatedByName : undefined,
+        updatedByRole: old ? updatedByRole : undefined,
+        deletedAt: undefined, deletedById: undefined, deletedByName: undefined, deletedByRole: undefined
+      };
+    });
+    const removedIds = new Set(existing.filter(tx => !seenIds.has(String(tx.id))).map(tx => String(tx.id)));
+    const deletedLines = records.filter(tx => removedIds.has(String(tx.id))).map(tx => ({
+      ...tx, deletedAt: now, deletedById: updatedById, deletedByName: updatedByName, deletedByRole: updatedByRole
+    }));
+    (db as any).mountingPcbJobWorkTransactions = [
+      ...nextLines,
+      ...deletedLines,
+      ...records.filter(tx => tx.voucherId !== voucherId || tx.deletedAt)
+    ];
+    saveDatabase(db);
+    return res.json({ success: true, voucherId, voucherNo: existing[0].voucherNo, transactions: nextLines, deletedLineCount: deletedLines.length });
+  });
+
+  router.delete('/accounting/mounting-pcb/vouchers/:voucherId', requireRoles('ACCOUNTING', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const records = ((db as any).mountingPcbJobWorkTransactions || []) as any[];
+    const voucherId = String(req.params.voucherId || '');
+    const active = records.filter(tx => tx.voucherId === voucherId && !tx.deletedAt);
+    if (!active.length) return res.status(404).json({ error: 'Active PCB voucher not found.' });
+    const actor = (req as any).user || {};
+    const deletedAt = new Date().toISOString();
+    const actorId = String(actor.userId || actor.id || '');
+    const actorName = String(actor.name || actor.identifier || 'Accounting');
+    const actorRole = String(actor.role || 'ACCOUNTING');
+    const sourceSubmissionIds = new Set(active.map(tx => String(tx.sourceSubmissionId || '')).filter(Boolean));
+    const voucherNo = String(active[0].voucherNo || voucherId);
+
+    (db as any).mountingPcbJobWorkTransactions = records.map(tx => tx.voucherId === voucherId && !tx.deletedAt ? {
+      ...tx, deletedAt, deletedById: actorId, deletedByName: actorName, deletedByRole: actorRole
+    } : tx);
+
+    const payables = (((db as any).mountingPcbPayables || []) as any[]);
+    for (const payable of payables) {
+      const isLinked = String(payable.voucherId || '') === voucherId ||
+        String(payable.sourceVoucherId || '') === voucherId ||
+        (payable.sourceSubmissionId && sourceSubmissionIds.has(String(payable.sourceSubmissionId)));
+      if (!isLinked || payable.status === 'CANCELLED') continue;
+      payable.creditAmount = Math.max(0, Number(payable.paidAmount || 0));
+      payable.status = 'CANCELLED';
+      payable.pendingAmount = 0;
+      payable.cancelledAt = deletedAt;
+      payable.cancelledById = actorId;
+      payable.cancelledByName = actorName;
+      payable.cancelReason = String(req.body?.reason || 'Source voucher deleted.').trim().slice(0, 500);
+      payable.updatedAt = deletedAt;
+    }
+
+    const submissions = (((db as any).mountingPcbReturnSubmissions || []) as any[]);
+    for (const submission of submissions) {
+      if (!sourceSubmissionIds.has(String(submission.id)) && String(submission.acceptedVoucherId || '') !== voucherId) continue;
+      submission.status = 'CANCELLED';
+      submission.cancelledAt = deletedAt;
+      submission.cancelledById = actorId;
+      submission.cancelledByName = actorName;
+      submission.cancellationNote = String(req.body?.reason || 'Accepted return voucher deleted.').trim().slice(0, 500);
+      submission.updatedAt = deletedAt;
+    }
+
+    const journals = (((db as any).mountingPcbStockJournals || []) as any[]);
+    for (const journal of journals) {
+      const isLinked = String(journal.sourceVoucherId || '') === voucherId ||
+        String(journal.sourceSubmissionId || '') !== '' && sourceSubmissionIds.has(String(journal.sourceSubmissionId));
+      if (!isLinked || ['CANCELLED', 'REVERSED'].includes(String(journal.status || ''))) continue;
+      journal.sourceDeletedAt = deletedAt;
+      journal.sourceDeletedBy = actorName;
+      journal.sourceDeletedVoucherNo = voucherNo;
+      if (journal.status === 'PENDING') {
+        journal.status = 'CANCELLED';
+        journal.cancelledAt = deletedAt;
+        journal.cancelledBy = actorName;
+      } else if (journal.status === 'POSTED') {
+        journal.status = 'REVERSAL_PENDING';
+        journal.reversalRequiredAt = deletedAt;
+        journal.reversalNotice = 'Source voucher deleted. Verify the posted stock entry and confirm its removal or reversal.';
+      }
+    }
+
+    saveDatabase(db);
+    return res.json({
+      success: true,
+      voucherId,
+      deletedLineCount: active.length,
+      cancelledPayableCount: payables.filter(row => row.status === 'CANCELLED' && row.cancelledAt === deletedAt).length,
+      reversalPendingCount: journals.filter(row => row.status === 'REVERSAL_PENDING' && row.reversalRequiredAt === deletedAt).length
+    });
+  });
+
+  // Accounting Stock Journal (JV) History
+  router.get('/accounting/stock-jv-history', requireRoles('ACCOUNTING'), async (req: Request, res: Response) => {
+    // F14: a signed-in customer must not view staff financial/audit queues.
+    // Staff response shape and customer-owned /orders projections stay unchanged.
+    if (String((req as any).user?.role || '').toUpperCase() === 'CUSTOMER') {
+      return res.status(403).json({ error: 'Staff operational data is not available to customer accounts.' });
+    }
+    const db = ensureCrmDataInitialized(getDatabase());
+    let stockJvRecords = db.stockJvRecords || [];
+    if (isOrdersSqlCutoverRequested()) {
+      if (!isOrdersSqlCutoverEnabled()) return res.status(503).json({ error: 'Orders SQL is requested but its schema and snapshot readiness checks are not complete.' });
+      const sqlRecords = await loadOrderSideEffectRecordsFromMySQL('stockJvRecords');
+      if (!sqlRecords) return res.status(503).json({ error: 'Stock JV SQL read failed; refusing to serve a stale snapshot fallback.' });
+      stockJvRecords = mergeSqlRowsOverSnapshot(sqlRecords, stockJvRecords);
+    }
+    // Only return posted records (ignore any store keeper pending drafts).
+    const validRecords = stockJvRecords.filter((r: any) => r.postedBy !== 'Store Keeper Pending' && !r.orderRevisionReviewRequired && !['REVERSAL_PENDING', 'REVERSED', 'CANCELLED'].includes(String(r.status || '').toUpperCase()));
+    const recordType = String(req.query.recordType || '').trim().toUpperCase();
+    const typedRecords = recordType === 'MATERIAL_ISSUE'
+      ? validRecords.filter((record: any) => !['FINISHED_STOCK_CHANGE', 'PCB_MOUNTING_USAGE'].includes(String(record.recordType || '').toUpperCase()))
+      : recordType === 'FINISHED_STOCK_CHANGE'
+        ? validRecords.filter((record: any) => String(record.recordType || '').toUpperCase() === 'FINISHED_STOCK_CHANGE')
+        : validRecords;
+    const month = String(req.query.historyMonth || '');
+    const monthRecords = month ? typedRecords.filter((record: any) => accountingHistoryMonth(record.postedAt, record.timestamp, record.createdAt, record.date) === month) : typedRecords;
+    const query = String(req.query.q || '').trim().toLowerCase();
+    const filtered = query ? monthRecords.filter((record: any) => [record.orderId, record.masterOrderId, record.productName, record.itemName, record.model, record.createdBy, record.postedBy, record.notes].some(value => String(value || '').toLowerCase().includes(query))) : monthRecords;
+    if (!req.query.limit) return res.json(filtered);
+    const limit = Math.max(1, Math.min(50, Number(req.query.limit) || 50));
+    const offset = Math.max(0, Number(req.query.cursor) || 0);
+    const records = filtered.slice().sort((a: any, b: any) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))).slice(offset, offset + limit);
+    return res.json({ records, totalMatches: filtered.length, hasMore: offset + records.length < filtered.length, nextCursor: offset + records.length < filtered.length ? String(offset + records.length) : null });
+  });
+
+  // ==========================================
+  // BILLING WORKFLOW & SPLIT DELIVERY
+  // ==========================================
+  router.post('/orders/:id/billing', requireRoles('ACCOUNTING'), async (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { invoiceNumber, invoiceAmount, invoicePdfUrl, isSplitDelivery, deliveryPart, updatedBy, forceToSave } = req.body;
+
+    const orderResult = await loadOrderForWorkflowMutation(db, id);
+    if (orderResult.unavailable) return res.status(503).json({ error: 'Order SQL read failed; refusing to mutate a stale snapshot order.' });
+    const order = orderResult.order;
+    if (!order) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    // Strict validation: Invoice Number and Invoice Amount are mandatory
+    if (!invoiceNumber || typeof invoiceNumber !== 'string' || !invoiceNumber.trim()) {
+      return res.status(400).json({ error: 'Invoice Number and Invoice Amount are required before completing billing.' });
+    }
+
+    const cleanAmount = Number(invoiceAmount);
+    if (!Number.isFinite(cleanAmount) || cleanAmount <= 0) {
+      return res.status(400).json({ error: 'Invoice Number and Invoice Amount are required before completing billing.' });
+    }
+
+    const splitDelivery = Boolean(isSplitDelivery || deliveryPart);
+    const existingDeliveryParts = Array.isArray(order.deliveryParts) ? order.deliveryParts : [];
+    let candidateDeliveryParts = existingDeliveryParts;
+    let preparedDeliveryPart: DeliveryPart | undefined;
+    let splitDeliveryComplete = true;
+    let splitInvoiceAmount = cleanAmount;
+    let splitBilledQuantity = 0;
+    const piBreakdown = getApprovedPiPaymentBreakdown(order);
+    const expectedPayments = getPiBillingPaymentExpectation(piBreakdown);
+    const recordedPayments = getBillingPaymentAmounts(req.body.billingPaymentAmounts);
+    if ((expectedPayments || req.body.billingPaymentAmounts != null) &&
+        (!recordedPayments || !compareFinalInvoiceToPi(cleanAmount, recordedPayments.cashAmount + recordedPayments.bankAmount).matched)) {
+      return res.status(400).json({ error: 'Enter cash and bank amounts that add up to this invoice amount.' });
+    }
+    let splitTargetQuantity = 0;
+    let splitProgress: ReturnType<typeof calculateSplitBillingProgress> | undefined;
+
+    if (splitDelivery) {
+      const partQty = Number(deliveryPart?.quantity ?? deliveryPart?.dispatchedQuantity ?? deliveryPart?.qty ?? 1);
+      if (!Number.isFinite(partQty) || partQty <= 0) {
+        return res.status(400).json({ error: 'Enter a valid positive quantity for this split-delivery invoice.' });
+      }
+      preparedDeliveryPart = {
+        id: `part-${Date.now()}-${existingDeliveryParts.length + 1}`,
+        partNumber: existingDeliveryParts.length + 1,
+        quantity: partQty,
+        invoiceNumber: invoiceNumber.trim(),
+        invoiceAmount: cleanAmount,
+        billingPaymentAmounts: recordedPayments || undefined,
+        invoicePdfUrl: invoicePdfUrl || undefined,
+        status: 'billed',
+        createdAt: new Date().toISOString()
+      };
+      candidateDeliveryParts = [...existingDeliveryParts, preparedDeliveryPart];
+      splitTargetQuantity = Math.max(0, Number(order.totalDeliverableQty) || (order.items || [])
+        .filter((item: any) => !item.isRejected && item.status !== 'rejected')
+        .reduce((sum: number, item: any) => sum + Math.max(0, Number(item.acceptedQuantity ?? item.quantity) || 0), 0));
+      splitProgress = calculateSplitBillingProgress(candidateDeliveryParts, splitTargetQuantity);
+      splitBilledQuantity = splitProgress.billedQuantity;
+      splitInvoiceAmount = splitProgress.totalInvoiceAmount;
+      splitDeliveryComplete = splitProgress.complete;
+    }
+
+    // Preflight the final bill before mutating delivery parts, history, or order status.
+    const billedParts = candidateDeliveryParts.filter(part => ['billed', 'dispatched'].includes(part.status));
+    const finalPayments = splitDelivery ? (billedParts.every(part => part.billingPaymentAmounts)
+      ? billedParts.reduce((total, part) => ({
+          cashAmount: total.cashAmount + part.billingPaymentAmounts!.cashAmount,
+          bankAmount: total.bankAmount + part.billingPaymentAmounts!.bankAmount
+        }), { cashAmount: 0, bankAmount: 0 })
+      : null) : recordedPayments;
+    const paymentComparison = compareBillingPaymentAmounts(expectedPayments, finalPayments);
+    let preflightReconciliation: ReturnType<typeof compareFinalInvoiceToPi> | undefined;
+    if ((!splitDelivery || splitDeliveryComplete) && piBreakdown && Number.isFinite(Number(piBreakdown.billingComparableTotal))) {
+      preflightReconciliation = compareFinalInvoiceToPi(Number(piBreakdown.billingComparableTotal), splitDelivery ? splitInvoiceAmount : cleanAmount);
+      preflightReconciliation.matched = preflightReconciliation.matched && (paymentComparison?.matched ?? true);
+      if (!preflightReconciliation.matched && forceToSave !== true) {
+        return res.status(409).json({
+          success: false,
+          error: paymentComparison?.matched === false ? 'The cash/bank split does not match the approved PI.' : 'PI Amount and Billing Amount do not match.',
+          requiresForceSave: true,
+          billingReconciliation: {
+            expectedPiAmount: preflightReconciliation.expected,
+            finalInvoiceAmount: preflightReconciliation.actual,
+            difference: preflightReconciliation.difference,
+            matched: false,
+            paymentComparison,
+            splitDelivery
+          }
+        });
+      }
+    }
+
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+    if (splitDelivery) {
+      order.deliveryParts = candidateDeliveryParts;
+      (order as any).billingReconciliationProgress = {
+        pending: !splitDeliveryComplete, billedQuantity: splitBilledQuantity,
+        totalQuantity: splitTargetQuantity, cumulativeInvoiceAmount: splitInvoiceAmount,
+        partCount: candidateDeliveryParts.length, updatedAt: new Date().toISOString()
+      };
+    }
+
+    if (!Array.isArray(order.billingHistory)) {
+      order.billingHistory = [];
+      if (order.invoiceNumber) order.billingHistory.push({ invoiceNumber: order.invoiceNumber, invoiceAmount: order.invoiceAmount, invoicePdfUrl: order.invoicePdfUrl, approvedPiReference: null, recordedAt: order.invoiceDate || '', actorId: undefined });
+    }
+    order.billingHistory.push({ invoiceNumber: invoiceNumber.trim(), invoiceAmount: cleanAmount, billingPaymentAmounts: recordedPayments || undefined, invoicePdfUrl, approvedPiReference: approvedPiReference(order), recordedAt: new Date().toISOString(), actorId: (req as any).user?.userId });
+    order.invoiceNumber = splitDelivery
+      ? (order.deliveryParts || []).filter(part => part.status === 'billed' || part.status === 'dispatched').map(part => part.invoiceNumber).join(', ')
+      : invoiceNumber.trim();
+    order.billingPaymentAmounts = getBillingPaymentAmounts(finalPayments) || undefined;
+    order.invoiceAmount = splitDelivery ? splitInvoiceAmount : cleanAmount;
+    order.finalInvoiceAmount = !splitDelivery || splitDeliveryComplete ? order.invoiceAmount : undefined;
+    order.billedAmount = order.invoiceAmount;
+    order.totalAmount = order.invoiceAmount;
+    order.invoicePdfUrl = invoicePdfUrl || undefined;
+    order.billingStatus = !splitDelivery || splitDeliveryComplete ? 'BILLING_COMPLETED' : 'BILLING_IN_PROGRESS';
+    let billingReconciliation: any;
+    if (preflightReconciliation) {
+      const reconciliation = preflightReconciliation;
+      billingReconciliation = { expectedPiAmount: reconciliation.expected, finalInvoiceAmount: reconciliation.actual, difference: reconciliation.difference, matched: reconciliation.matched, paymentComparison, forced: !reconciliation.matched && forceToSave === true, checkedAt: new Date().toISOString(), invoiceNumber: splitDelivery ? (order.deliveryParts || []).filter(part => part.status === 'billed' || part.status === 'dispatched').map(part => part.invoiceNumber).join(', ') : invoiceNumber.trim(), splitDelivery, billedQuantity: splitDelivery ? splitBilledQuantity : undefined, totalQuantity: splitDelivery ? splitTargetQuantity : undefined };
+      (order as any).billingReconciliation = billingReconciliation;
+      if (!Array.isArray((order as any).billingReconciliationHistory)) (order as any).billingReconciliationHistory = [];
+      (order as any).billingReconciliationHistory.push(billingReconciliation);
+      if (!billingReconciliation.matched) {
+        if (!Array.isArray(db.notifications)) db.notifications = [];
+        for (const recipientRole of ['ACCOUNTING', 'MAIN_ADMIN', 'ADMIN']) {
+          db.notifications.unshift({
+            id: `billing-mismatch-${Date.now()}-${recipientRole}`, recipientRole,
+            title: 'PI and Final Billing Amount Mismatch',
+            message: `Order #${order.masterOrderId || order.id}: PI/order value ₹${billingReconciliation.expectedPiAmount.toFixed(2)} (old outstanding excluded; transportation included) differs from final bill ₹${billingReconciliation.finalInvoiceAmount.toFixed(2)} by ₹${billingReconciliation.difference.toFixed(2)}.`,
+            type: 'billing', masterOrderId: order.masterOrderId || order.id, read: false, createdAt: new Date().toISOString()
+          } as any);
+        }
+      }
+    }
+    (order as any).billingReviewRequired = false;
+    (order as any).billingReviewRequiredAt = undefined;
+    (order as any).billingReviewReason = undefined;
+    if (!(order as any).stockJournalReviewRequired && !['PI_REVISION_REQUIRED', 'PI_REJECTED'].includes(String(order.piStatus || '').toUpperCase())) {
+      (order as any).accountingReviewNotice = undefined;
+      (order as any).accountingReviewRequiredAt = undefined;
+      (order as any).accountingReviewRequiredBy = undefined;
+    }
+
+    appendOrderAudit(
+      order,
+      'BILLING_COMPLETED',
+      splitDelivery && !splitDeliveryComplete ? 'Split Delivery Invoice Recorded' : `Commercial Tax Billing Completed (Bill #${order.invoiceNumber})`,
+      splitDelivery && !splitDeliveryComplete
+        ? `Split invoice ${invoiceNumber.trim()} recorded for ₹${cleanAmount.toFixed(2)}; ${splitBilledQuantity}/${splitTargetQuantity} units billed. Final PI reconciliation is pending.`
+        : `Tax Invoice No. ${order.invoiceNumber} recorded for ₹${Number(order.invoiceAmount || cleanAmount).toFixed(2)}. Billing status marked BILLING_COMPLETED.`,
+      updatedBy || 'Accounting Department',
+      'ACCOUNTING_TEAM',
+      { invoiceNumber: order.invoiceNumber, invoiceAmount: cleanAmount, invoicePdfUrl: order.invoicePdfUrl }
+    );
+
+    logAudit(db, updatedBy || 'Accounting', 'accounting', 'BILLING_COMPLETED', `Completed billing for Order #${order.id}. Invoice: ${order.invoiceNumber}, Final Billed Amount: ₹${cleanAmount.toLocaleString()}${invoicePdfUrl ? ' (PDF Attached)' : ''}`, getClientIp(req));
+    saveDatabase(db);
+
+    return res.json({
+      success: true,
+      billingStatus: order.billingStatus,
+      invoiceNumber: order.invoiceNumber,
+      invoiceAmount: order.invoiceAmount,
+      invoicePdfUrl: order.invoicePdfUrl,
+      billingReconciliation,
+      billingReconciliationProgress: (order as any).billingReconciliationProgress,
+      deliveryParts: order.deliveryParts,
+      order
+    });
+  });
+
+  router.put('/orders/:id/billing', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { invoiceNumber, invoiceAmount, invoicePdfUrl, invoiceDate, billingNotes, updatedBy, forceToSave } = req.body;
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Order not found.' });
+    }
+
+    if (!invoiceNumber || typeof invoiceNumber !== 'string' || !invoiceNumber.trim()) {
+      return res.status(400).json({ error: 'Invoice Number is required.' });
+    }
+
+    const cleanAmount = Number(invoiceAmount);
+    if (!Number.isFinite(cleanAmount) || cleanAmount <= 0) {
+      return res.status(400).json({ error: 'A valid invoice amount is required.' });
+    }
+
+    const approvedBreakdown = getApprovedPiPaymentBreakdown(order);
+    const expectedPayments = getPiBillingPaymentExpectation(approvedBreakdown);
+    const recordedPayments = getBillingPaymentAmounts(req.body.billingPaymentAmounts);
+    if ((expectedPayments || req.body.billingPaymentAmounts != null) &&
+        (!recordedPayments || !compareFinalInvoiceToPi(cleanAmount, recordedPayments.cashAmount + recordedPayments.bankAmount).matched)) {
+      return res.status(400).json({ error: 'Enter cash and bank amounts that add up to this invoice amount.' });
+    }
+    const paymentComparison = compareBillingPaymentAmounts(expectedPayments, recordedPayments);
+    let billingReconciliation: any;
+    if (approvedBreakdown && Number.isFinite(Number(approvedBreakdown.billingComparableTotal))) {
+      const comparison = compareFinalInvoiceToPi(Number(approvedBreakdown.billingComparableTotal), cleanAmount);
+      comparison.matched = comparison.matched && (paymentComparison?.matched ?? true);
+      billingReconciliation = {
+        paymentComparison,
+        expectedPiAmount: comparison.expected,
+        finalInvoiceAmount: comparison.actual,
+        difference: comparison.difference,
+        matched: comparison.matched,
+        forced: !comparison.matched && forceToSave === true,
+        checkedAt: new Date().toISOString(),
+        invoiceNumber: invoiceNumber.trim()
+      };
+      if (!comparison.matched && forceToSave !== true) {
+        return res.status(409).json({
+          success: false,
+          error: paymentComparison?.matched === false ? 'The cash/bank split does not match the approved PI.' : 'PI Amount and Billing Amount do not match.',
+          requiresForceSave: true,
+          billingReconciliation
+        });
+      }
+    }
+
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+    const oldInvoiceNumber = order.invoiceNumber;
+    const oldAmount = order.invoiceAmount || order.billedAmount || order.totalAmount;
+
+    if (!Array.isArray(order.billingHistory)) {
+      order.billingHistory = [];
+      if (order.invoiceNumber) order.billingHistory.push({ invoiceNumber: order.invoiceNumber, invoiceAmount: order.invoiceAmount, invoicePdfUrl: order.invoicePdfUrl, approvedPiReference: null, recordedAt: order.invoiceDate || '', actorId: undefined });
+    }
+    order.billingHistory.push({ invoiceNumber: invoiceNumber.trim(), invoiceAmount: cleanAmount, billingPaymentAmounts: recordedPayments || undefined, invoicePdfUrl, approvedPiReference: approvedPiReference(order), recordedAt: new Date().toISOString(), actorId: (req as any).user?.userId });
+    order.invoiceNumber = invoiceNumber.trim();
+    order.billingPaymentAmounts = recordedPayments || undefined;
+    order.invoiceAmount = cleanAmount;
+    order.finalInvoiceAmount = cleanAmount;
+    order.billedAmount = cleanAmount;
+    order.totalAmount = cleanAmount;
+    if (invoicePdfUrl !== undefined) {
+      order.invoicePdfUrl = invoicePdfUrl || undefined;
+    }
+    if (invoiceDate) {
+      order.invoiceDate = invoiceDate;
+    }
+    if (billingNotes !== undefined) {
+      order.billingNotes = billingNotes;
+    }
+    order.billingStatus = 'BILLING_COMPLETED';
+    (order as any).billingReviewRequired = false;
+    (order as any).billingReviewRequiredAt = undefined;
+    (order as any).billingReviewRequiredBy = undefined;
+    (order as any).billingReviewReason = undefined;
+    if (billingReconciliation) {
+      (order as any).billingReconciliation = billingReconciliation;
+      if (!Array.isArray((order as any).billingReconciliationHistory)) (order as any).billingReconciliationHistory = [];
+      (order as any).billingReconciliationHistory.push(billingReconciliation);
+      if (!billingReconciliation.matched) {
+        if (!Array.isArray(db.notifications)) db.notifications = [];
+        for (const recipientRole of ['ACCOUNTING', 'MAIN_ADMIN']) {
+          db.notifications.unshift({
+            id: `billing-mismatch-${Date.now()}-${recipientRole}`, recipientRole,
+            title: 'PI and Final Billing Amount Mismatch',
+            message: `Order #${order.masterOrderId || order.id}: approved PI value ₹${billingReconciliation.expectedPiAmount.toFixed(2)} differs from edited final bill ₹${billingReconciliation.finalInvoiceAmount.toFixed(2)} by ₹${billingReconciliation.difference.toFixed(2)}.`,
+            type: 'billing', masterOrderId: order.masterOrderId || order.id, read: false, createdAt: new Date().toISOString()
+          } as any);
+        }
+      }
+    }
+    (order as any).billingReviewRequired = false;
+    (order as any).billingReviewRequiredAt = undefined;
+    (order as any).billingReviewReason = undefined;
+    if (!(order as any).stockJournalReviewRequired && !['PI_REVISION_REQUIRED', 'PI_REJECTED'].includes(String(order.piStatus || '').toUpperCase())) {
+      (order as any).accountingReviewNotice = undefined;
+      (order as any).accountingReviewRequiredAt = undefined;
+      (order as any).accountingReviewRequiredBy = undefined;
+    }
+
+    appendOrderAudit(
+      order,
+      'BILLING_EDITED',
+      `Billing Details Updated (Bill #${order.invoiceNumber})`,
+      `Tax Invoice edited from #${oldInvoiceNumber || 'N/A'} (₹${Number(oldAmount || 0).toLocaleString('en-IN')}) to #${order.invoiceNumber} (₹${cleanAmount.toLocaleString('en-IN')}).`,
+      updatedBy || 'Accounting Department',
+      'ACCOUNTING_TEAM',
+      { invoiceNumber: order.invoiceNumber, invoiceAmount: cleanAmount, invoicePdfUrl: order.invoicePdfUrl, billingNotes }
+    );
+
+    logAudit(db, updatedBy || 'Accounting', 'accounting', 'BILLING_EDITED', `Updated billing for Order #${order.id}. Invoice: ${order.invoiceNumber}, Amount: ₹${cleanAmount.toLocaleString()}`, getClientIp(req));
+    appendWorkflowInstruction(order, billingNotes, 'BILLING', 'Billing', updatedBy || 'System', 'ACCOUNTING');
+    saveDatabase(db);
+
+    return res.json({
+      success: true,
+      billingStatus: order.billingStatus,
+      billingReconciliation,
+      order,
+      message: 'Billing details updated successfully.'
+    });
+  });
+
+  // ==========================================
+  // MODIFICATION & CANCELLATION REQUESTS CENTER
+  // ==========================================
+  const requestCreatedAt = (request: any, field: 'createdAt' | 'requestedAt') => {
+    const timestamp = Date.parse(String(request?.[field] || ''));
+    return Number.isFinite(timestamp) ? timestamp : Number.MAX_SAFE_INTEGER;
+  };
+
+  const uniqueRequestsById = (requests: any[]) => {
+    const unique: any[] = [];
+    for (const request of requests) {
+      if (request && !unique.some(existing => existing.id === request.id)) unique.push(request);
+    }
+    return unique;
+  };
+
+  // Keep one pending request per order and request type in the two serialized stores.
+  // The oldest request remains canonical so its original reason and audit identity survive.
+  const deduplicatePendingOrderRequests = (db: any, order: any, requestType?: string) => {
+    let changed = false;
+    const orderKey = order.masterOrderId || order.id;
+    if (!Array.isArray(order.modificationRequests)) order.modificationRequests = [];
+    if (!Array.isArray(db.orderRequests)) db.orderRequests = [];
+    const types = new Set(
+      [...db.orderRequests, ...order.modificationRequests]
+        .filter((request: any) =>
+          request?.status === 'PENDING' &&
+          String(request.masterOrderId || request.orderId || '') === String(orderKey) &&
+          (!requestType || String(request.requestType || '').toUpperCase() === requestType.toUpperCase())
+        )
+        .map((request: any) => String(request.requestType || '').toUpperCase())
+    );
+
+    for (const type of types) {
+      const matches = [...db.orderRequests, ...order.modificationRequests].filter((request: any) =>
+        request?.status === 'PENDING' &&
+        String(request.masterOrderId || request.orderId || '') === String(orderKey) &&
+        String(request.requestType || '').toUpperCase() === type
+      );
+      const unique = uniqueRequestsById(matches);
+      unique.sort((a: any, b: any) =>
+        requestCreatedAt(a, 'createdAt') - requestCreatedAt(b, 'createdAt') ||
+        String(a.id).localeCompare(String(b.id))
+      );
+      const canonical = unique[0];
+      if (!canonical) continue;
+      const duplicateIds = new Set(unique.slice(1).map((request: any) => request.id));
+      if (!duplicateIds.size) continue;
+
+      const beforeGlobal = db.orderRequests.length;
+      const beforeOrder = order.modificationRequests.length;
+      db.orderRequests = db.orderRequests.filter((request: any) =>
+        !(request?.status === 'PENDING' &&
+          String(request.masterOrderId || request.orderId || '') === String(orderKey) &&
+          String(request.requestType || '').toUpperCase() === type &&
+          request.id !== canonical.id)
+      );
+      order.modificationRequests = order.modificationRequests.filter((request: any) =>
+        !(request?.status === 'PENDING' &&
+          String(request.masterOrderId || request.orderId || '') === String(orderKey) &&
+          String(request.requestType || '').toUpperCase() === type &&
+          request.id !== canonical.id)
+      );
+      changed ||= beforeGlobal !== db.orderRequests.length || beforeOrder !== order.modificationRequests.length;
+    }
+    return changed;
+  };
+
+  // Admin gate requests are copied to pendingApproval, order.approvalHistory and
+  // db.approvalRequests. Reconcile those copies around the oldest pending request.
+  const deduplicatePendingApprovalRequests = (db: any, order: any, requestType?: string) => {
+    let changed = false;
+    const orderKey = order.masterOrderId || order.id;
+    if (!Array.isArray(order.approvalHistory)) order.approvalHistory = [];
+    if (!Array.isArray(db.approvalRequests)) db.approvalRequests = [];
+    const belongsToOrder = (request: any) =>
+      String(request?.orderId || '') === String(order.id) ||
+      String(request?.masterOrderId || '') === String(orderKey);
+    const matchesType = (request: any) =>
+      request?.status === 'PENDING' && belongsToOrder(request) &&
+      (!requestType || String(request.type || '').toUpperCase() === requestType.toUpperCase());
+    const types = new Set(
+      [...db.approvalRequests, ...order.approvalHistory, order.pendingApproval]
+        .filter(matchesType)
+        .map((request: any) => String(request.type || '').toUpperCase())
+    );
+
+    for (const type of types) {
+      const matches = [...db.approvalRequests, ...order.approvalHistory, order.pendingApproval]
+        .filter((request: any) => matchesType(request) && String(request.type || '').toUpperCase() === type);
+      const unique = uniqueRequestsById(matches);
+      unique.sort((a: any, b: any) =>
+        requestCreatedAt(a, 'requestedAt') - requestCreatedAt(b, 'requestedAt') ||
+        String(a.id).localeCompare(String(b.id))
+      );
+      const canonical = unique[0];
+      if (!canonical) continue;
+      const duplicateIds = new Set(unique.slice(1).map((request: any) => request.id));
+      if (duplicateIds.size) {
+        const beforeGlobal = db.approvalRequests.length;
+        const beforeHistory = order.approvalHistory.length;
+        db.approvalRequests = db.approvalRequests.filter((request: any) =>
+          !(matchesType(request) && String(request.type || '').toUpperCase() === type && request.id !== canonical.id)
+        );
+        order.approvalHistory = order.approvalHistory.filter((request: any) =>
+          !(matchesType(request) && String(request.type || '').toUpperCase() === type && request.id !== canonical.id)
+        );
+        if (order.pendingApproval && matchesType(order.pendingApproval) &&
+            String(order.pendingApproval.type || '').toUpperCase() === type &&
+            order.pendingApproval.id !== canonical.id) {
+          order.pendingApproval = { ...canonical };
+        }
+        changed ||= beforeGlobal !== db.approvalRequests.length || beforeHistory !== order.approvalHistory.length;
+        if (order.pendingApproval?.id !== canonical.id && order.pendingApproval?.type?.toUpperCase() === type) {
+          order.pendingApproval = { ...canonical };
+          changed = true;
+        }
+      }
+    }
+    return changed;
+  };
+
+  const isCancellationType = (value: unknown) =>
+    ['CANCEL', 'CANCELLATION', 'CANCEL_ORDER'].includes(String(value || '').trim().toUpperCase());
+
+  const createCancellationReviewAlert = (db: any, order: any, request: any) => {
+    if (!db.settings) db.settings = {};
+    if (!Array.isArray(db.settings.dashboardAlerts)) db.settings.dashboardAlerts = [];
+    const operational = getOrderEditReviewRecipients(db.members || [], order, order);
+    const salesHeads = (db.members || [])
+      .filter((member: any) => member && member.status !== 'inactive' && String(member.role || '').toUpperCase() === 'SALES_HEAD')
+      .map((member: any) => ({ id: String(member.id), role: String(member.role), name: String(member.name || member.memberId || member.id) }));
+    const recipients = Array.from(new Map([...operational, ...salesHeads].filter(member => member.id).map(member => [member.id, member])).values());
+    const eventId = crypto.randomUUID();
+    const orderNumber = order.masterOrderId || order.id;
+    const requestedAt = request.requestedAt || request.createdAt || new Date().toISOString();
+    const requestor = request.requestedBy || request.requesterName || 'Order requester';
+    const requestorRole = request.requestedByRole || request.requesterRole || 'Staff';
+    const details = [
+      `Customer: ${order.customerShopName || order.customerName || 'Customer'}`,
+      `Requested by: ${requestor} (${requestorRole})`,
+      `Requested at: ${new Date(requestedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} (Asia/Kolkata)`,
+      `Reason: ${request.reason || 'No reason recorded'}`,
+      `Current stage: ${order.factoryStage || 'unknown'} · ${order.factoryDivision || 'operations'}`,
+      'Order processing is paused until Admin decides this request.'
+    ];
+    const alert = {
+      id: eventId, eventId, eventType: 'ORDER_CANCELLATION_REQUESTED',
+      title: `Order #${orderNumber} cancellation requested · Review required`,
+      orderId: orderNumber, masterOrderId: orderNumber,
+      customerShopName: order.customerShopName || order.customerName || 'Customer',
+      customerName: order.customerName || '', updatedBy: requestor, updatedByRole: requestorRole,
+      message: `Cancellation requested for Order #${orderNumber}. The order is paused pending Admin approval.`,
+      details, division: order.factoryDivision || 'PRODUCTION_LINE',
+      targetDivision: order.factoryDivision || 'PRODUCTION_LINE',
+      targetDepartment: 'Sales Head and assigned operational teams',
+      targetStage: order.factoryStage || 'running', createdAt: requestedAt,
+      colorVariant: 'cancel-request', recipientIds: recipients.map(member => member.id),
+      recipientDetails: recipients, acknowledgedBy: [], requiresAcknowledgement: true,
+      requestId: request.id
+    };
+    db.settings.dashboardAlerts.unshift(alert);
+    addBlockingAlertNotifications(db as ExtendedDatabase, alert, recipients);
+    db.settings.dashboardAlerts = db.settings.dashboardAlerts.slice(0, 5000);
+    return eventId;
+  };
+
+  const createFinalCancellationAlert = (db: any, order: any, actorName: string, actorRole: string, request: any, previousStage: string, previousDivision: string, notes = '') => {
+    if (!db.settings) db.settings = {};
+    if (!Array.isArray(db.settings.dashboardAlerts)) db.settings.dashboardAlerts = [];
+    const orderNumber = order.masterOrderId || order.id;
+    const operational = getOrderEditReviewRecipients(db.members || [], order, order);
+    const salesHeads = (db.members || [])
+      .filter((member: any) => member && member.status !== 'inactive' && String(member.role || '').toUpperCase() === 'SALES_HEAD')
+      .map((member: any) => ({ id: String(member.id), role: String(member.role), name: String(member.name || member.memberId || member.id) }));
+    const related = new Map<string, { id: string; role: string; name: string }>();
+    for (const member of [...operational, ...salesHeads]) related.set(member.id, member);
+    if (order.salesRepId) {
+      const owner = (db.members || []).find((member: any) => member.status !== 'inactive' && String(member.id) === String(order.salesRepId));
+      const salesRep = (db.salesReps || []).find((rep: any) => rep.status !== 'inactive' && String(rep.id) === String(order.salesRepId));
+      if (owner) related.set(String(owner.id), { id: String(owner.id), role: String(owner.role), name: String(owner.name || owner.memberId || owner.id) });
+      else if (salesRep) related.set(String(order.salesRepId), { id: String(order.salesRepId), role: 'SALES_REPRESENTATIVE', name: String(salesRep.name || order.salesRepId) });
+    }
+    const eventId = crypto.randomUUID();
+    const details = [
+      `Customer: ${order.customerShopName || order.customerName || 'Customer'}`,
+      `Order items: ${(order.items || []).map((item: any) => `${item.productName || item.modelNumber || item.itemName || 'Item'} · ${item.quantity || 0} ${item.unit || 'pcs'}`).join('; ') || 'No item details recorded'}`,
+      `Cancellation requested by: ${request?.requestedBy || request?.requesterName || request?.requesterRole || 'Staff'}`,
+      `Cancellation reason: ${request?.reason || order.cancellationReason || 'No reason recorded'}`,
+      `Admin approved by: ${actorName} (${actorRole})`,
+      `Admin note: ${notes || '—'}`,
+      `Active stage before cancellation: ${previousStage || 'unknown'} · ${previousDivision || 'operations'}`,
+      'This order is cancelled. Do not produce, issue material, bill, dispatch, edit, or forward it.'
+    ];
+    const alert = {
+      id: eventId, eventId, eventType: 'ORDER_CANCELLED',
+      title: `Order #${orderNumber} cancelled · Review required`,
+      orderId: orderNumber, masterOrderId: orderNumber,
+      customerShopName: order.customerShopName || order.customerName || 'Customer',
+      customerName: order.customerName || '', updatedBy: actorName, updatedByRole: actorRole,
+      message: `Order #${orderNumber} was cancelled by ${actorName} after Admin approval.`,
+      details, division: previousDivision || order.factoryDivision || 'PRODUCTION_LINE',
+      targetDivision: previousDivision || order.factoryDivision || 'PRODUCTION_LINE',
+      targetDepartment: 'Sales Head and assigned operational teams',
+      targetStage: previousStage || 'running', createdAt: new Date().toISOString(),
+      colorVariant: 'cancellation', recipientIds: Array.from(related.keys()),
+      recipientDetails: Array.from(related.values()), acknowledgedBy: [], requiresAcknowledgement: true
+    };
+    db.settings.dashboardAlerts.unshift(alert);
+    addBlockingAlertNotifications(db as ExtendedDatabase, alert, Array.from(related.values()));
+    db.settings.dashboardAlerts = db.settings.dashboardAlerts.slice(0, 5000);
+    return eventId;
+  };
+
+  // A cancellation has one pending request per order across both legacy request stores.
+  // This prevents different dashboards/endpoints from creating parallel cancellation cards.
+  const deduplicatePendingCancellationRequests = (db: any, order: any) => {
+    const orderKey = order.masterOrderId || order.id;
+    if (!Array.isArray(order.modificationRequests)) order.modificationRequests = [];
+    if (!Array.isArray(db.orderRequests)) db.orderRequests = [];
+    if (!Array.isArray(order.approvalHistory)) order.approvalHistory = [];
+    if (!Array.isArray(db.approvalRequests)) db.approvalRequests = [];
+
+    const orderRequests = [...db.orderRequests, ...order.modificationRequests].filter((request: any) =>
+      request?.status === 'PENDING' &&
+      String(request.masterOrderId || request.orderId || '') === String(orderKey) &&
+      isCancellationType(request.requestType)
+    );
+    const gateRequests = [...db.approvalRequests, ...order.approvalHistory, order.pendingApproval].filter((request: any) =>
+      request?.status === 'PENDING' &&
+      isCancellationType(request.type) &&
+      (String(request.orderId || '') === String(order.id) || String(request.masterOrderId || '') === String(orderKey))
+    );
+    const candidates = uniqueRequestsById([...orderRequests, ...gateRequests]);
+    candidates.sort((a: any, b: any) =>
+      Math.min(requestCreatedAt(a, 'createdAt'), requestCreatedAt(a, 'requestedAt')) -
+      Math.min(requestCreatedAt(b, 'createdAt'), requestCreatedAt(b, 'requestedAt')) ||
+      String(a.id).localeCompare(String(b.id))
+    );
+    const canonical = candidates[0];
+    if (!canonical || candidates.length < 2) return false;
+
+    const removedIds = new Set(candidates.slice(1).map((request: any) => request.id));
+    order.modificationRequests = order.modificationRequests.filter((request: any) => !removedIds.has(request.id));
+    db.orderRequests = db.orderRequests.filter((request: any) => !removedIds.has(request.id));
+    order.approvalHistory = order.approvalHistory.filter((request: any) => !removedIds.has(request.id));
+    db.approvalRequests = db.approvalRequests.filter((request: any) => !removedIds.has(request.id));
+
+    const canonicalIsGate = Boolean(canonical.type && isCancellationType(canonical.type));
+    if (canonicalIsGate) {
+      if (!order.approvalHistory.some((request: any) => request.id === canonical.id)) {
+        order.approvalHistory.unshift({ ...canonical });
+      }
+      if (!db.approvalRequests.some((request: any) => request.id === canonical.id)) {
+        db.approvalRequests.unshift({ ...canonical });
+      }
+      if (!order.pendingApproval || isCancellationType(order.pendingApproval.type)) {
+        order.pendingApproval = { ...canonical };
+        order.approvalPendingStatus = canonical.type === 'CANCEL' ? 'PENDING_CANCELLATION' : order.approvalPendingStatus;
+      }
+    } else {
+      if (!order.modificationRequests.some((request: any) => request.id === canonical.id)) {
+        order.modificationRequests.unshift({ ...canonical });
+      }
+      if (!db.orderRequests.some((request: any) => request.id === canonical.id)) {
+        db.orderRequests.unshift({ ...canonical });
+      }
+      if (isCancellationType(order.pendingApproval?.type) && order.pendingApproval?.status === 'PENDING') {
+        order.pendingApproval = undefined;
+        order.approvalPendingStatus = 'NONE';
+      }
+    }
+    return true;
+  };
+
+  // Submit Request (Customer or Factory Manager)
+  router.post('/orders/:id/requests', async (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { requestType, requestedData, reason, priority, requesterId, requesterName, requesterRole } = req.body;
+
+    if (!requestType || !reason) {
+      return res.status(400).json({ error: 'Request Type and Reason are mandatory.' });
+    }
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    const authUser = (req as any).user;
+    if (String(authUser?.role || '').toUpperCase() === 'CUSTOMER') {
+      if (order.customerId !== authUser.userId) {
+        return res.status(404).json({ error: 'Master Order not found.' });
+      }
+    }
+
+    const requestCommitSnapshot = {
+      order: structuredClone(order),
+      orderRequests: structuredClone(db.orderRequests || []),
+      notifications: structuredClone(db.notifications || []),
+      dashboardAlerts: structuredClone(db.settings?.dashboardAlerts || []),
+      auditLogs: structuredClone(db.auditLogs || [])
+    };
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+    if (!order.modificationRequests) order.modificationRequests = [];
+    if (!db.orderRequests) db.orderRequests = [];
+
+    const isCancellationRequest = isCancellationType(requestType);
+    const cancellationCleanup = isCancellationRequest ? deduplicatePendingCancellationRequests(db, order) : false;
+    const pendingRequestCleanup = deduplicatePendingOrderRequests(db, order, String(requestType));
+    const orderKey = order.masterOrderId || order.id;
+    const existingPendingRequest = [
+      ...db.orderRequests,
+      ...order.modificationRequests,
+      ...(isCancellationRequest ? (order.approvalHistory || []).filter((request: any) => isCancellationType(request.type)) : []),
+      ...(isCancellationRequest ? (db.approvalRequests || []).filter((request: any) => isCancellationType(request.type)) : []),
+      ...(isCancellationRequest && order.pendingApproval ? [order.pendingApproval] : [])
+    ].find((request: any) =>
+      request?.status === 'PENDING' &&
+      (isCancellationRequest
+        ? (isCancellationType(request.requestType || request.type) &&
+          (String(request.masterOrderId || request.orderId || '') === String(orderKey) || String(request.orderId || '') === String(order.id)))
+        : String(request.masterOrderId || request.orderId || '') === String(orderKey) &&
+          String(request.requestType || '').toUpperCase() === String(requestType).toUpperCase())
+    );
+    if (existingPendingRequest) {
+      if (pendingRequestCleanup || cancellationCleanup) await saveDatabase(db);
+      return res.status(409).json({
+        success: false,
+        error: 'Request already submitted. Please wait for Admin approval.',
+        request: existingPendingRequest
+      });
+    }
+
+    const newRequest: OrderRequestRecord = {
+      id: `req-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      masterOrderId: order.masterOrderId || order.id,
+      requestType,
+      requesterId: requesterId || 'anonymous',
+      requesterName: requesterName || 'User',
+      requesterRole: requesterRole || 'CUSTOMER',
+      currentData: {
+        totalQuantity: order.totalQuantity,
+        items: order.items,
+        orderStatus: order.orderStatus,
+        factoryStage: order.factoryStage
+      },
+      requestedData: requestedData || {},
+      reason: String(reason).trim(),
+      priority: priority === 'URGENT' ? 'URGENT' : 'NORMAL',
+      status: 'PENDING',
+      createdAt: new Date().toISOString()
+    };
+
+    order.modificationRequests.unshift(newRequest);
+    db.orderRequests.unshift(newRequest);
+
+    if (isCancellationRequest) {
+      order.cancellationStatus = 'PENDING';
+      order.cancellationReason = newRequest.reason;
+      const actor = (req as any).user || {};
+      newRequest.requesterId = String(actor.userId || newRequest.requesterId || '');
+      newRequest.requesterName = String(actor.name || actor.identifier || newRequest.requesterName || 'Order requester');
+      newRequest.requesterRole = String(actor.role || newRequest.requesterRole || 'CUSTOMER') as OrderRequestRecord['requesterRole'];
+      createCancellationReviewAlert(db, order, newRequest);
+    }
+
+    // Notify Main Admin
+    if (!db.notifications) db.notifications = [];
+    db.notifications.unshift({
+      id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      recipientRole: 'MAIN_ADMIN',
+      title: `New Order ${isCancellationRequest ? 'Cancellation' : 'Modification'} Request`,
+      message: `${newRequest.requesterName} requested ${requestType.toLowerCase()} for Order #${order.masterOrderId || order.id}. Reason: ${newRequest.reason}`,
+      type: isCancellationRequest ? 'cancellation' : 'modification',
+      masterOrderId: order.masterOrderId || order.id,
+      requestId: newRequest.id,
+      read: false,
+      createdAt: new Date().toISOString()
+    });
+
+    logAudit(db, newRequest.requesterName, 'customer', 'REQUEST_CREATED', `Submitted ${requestType} request for Order #${order.id}`, getClientIp(req));
+    let requestPersisted: boolean | void;
+    try { requestPersisted = await saveDatabase(db); } catch { requestPersisted = false; }
+    if (requestPersisted === false) {
+      Object.assign(order, requestCommitSnapshot.order);
+      db.orderRequests = requestCommitSnapshot.orderRequests;
+      db.notifications = requestCommitSnapshot.notifications;
+      if (!db.settings) db.settings = {};
+      db.settings.dashboardAlerts = requestCommitSnapshot.dashboardAlerts;
+      db.auditLogs = requestCommitSnapshot.auditLogs;
+      return res.status(503).json({ error: 'PERSISTENCE_FAILED', message: 'The request was not confirmed in storage. Refresh before retrying.' });
+    }
+
+    return res.status(201).json({
+      success: true,
+      request: newRequest,
+      message: `Your ${requestType.toLowerCase()} request has been submitted to Main Admin for approval.`
+    });
+  });
+
+  // Main Admin Decision: Approve or Reject Request
+  router.post('/orders/requests/:reqId/decision', requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { reqId } = req.params;
+    const { decision, adminNotes } = req.body;
+    const adminActor = (req as any).user || {};
+    const decisionBy = String(adminActor.name || adminActor.identifier || 'Main Admin');
+
+    if (!decision || (decision !== 'APPROVE' && decision !== 'REJECT')) {
+      return res.status(400).json({ error: 'Valid decision (APPROVE or REJECT) is required.' });
+    }
+
+    const request = (db.orderRequests || []).find(r => r.id === reqId);
+    if (!request) {
+      return res.status(404).json({ error: 'Order request not found.' });
+    }
+
+    const order = (db.orders || []).find(o => o.id === request.masterOrderId || o.masterOrderId === request.masterOrderId);
+    if (!order) {
+      return res.status(404).json({ error: 'Associated Master Order not found.' });
+    }
+    const requestDecisionSnapshot = {
+      order: structuredClone(order), request: structuredClone(request),
+      orderRequests: structuredClone(db.orderRequests || []), approvalRequests: structuredClone(db.approvalRequests || []),
+      notifications: structuredClone(db.notifications || []), dashboardAlerts: structuredClone(db.settings?.dashboardAlerts || []),
+      materialRequests: structuredClone(db.materialRequests || []), auditLogs: structuredClone(db.auditLogs || [])
+    };
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+    // Capture the department position before cancellation makes it terminal.
+    const previousStage = String(order.factoryStage || '');
+    const previousDivision = String(order.factoryDivision || '');
+
+    request.status = decision === 'APPROVE' ? 'APPROVED' : 'REJECTED';
+    request.adminDecisionBy = decisionBy;
+    request.adminDecisionAt = new Date().toISOString();
+    request.adminNotes = adminNotes;
+
+    // Sync in order.modificationRequests
+    if (order.modificationRequests) {
+      const match = order.modificationRequests.find(r => r.id === reqId);
+      if (match) {
+        match.status = request.status;
+        match.adminDecisionBy = request.adminDecisionBy;
+        match.adminDecisionAt = request.adminDecisionAt;
+        match.adminNotes = adminNotes;
+      }
+    }
+
+    if (decision === 'APPROVE') {
+      if (isCancellationType(request.requestType)) {
+        order.orderStatus = 'cancelled';
+        order.factoryStage = 'cancelled';
+        order.cancellationStatus = 'APPROVED';
+        (db.materialRequests || []).filter((r: any) => r.masterOrderId === (order.masterOrderId || order.id) && r.status !== 'ISSUED' && r.status !== 'COMPLETED').forEach((r: any) => { r.status = 'CANCELLED'; });
+        notifyCustomerRequestCancellation(db, order, previousStage, previousDivision, request.reason, adminNotes || '');
+        createFinalCancellationAlert(db, order, decisionBy, String(adminActor.role || 'MAIN_ADMIN'), request, previousStage, previousDivision, adminNotes || '');
+      } else if (request.requestType === 'MODIFICATION') {
+        // Apply changes
+        if (request.requestedData?.totalQuantity) {
+          order.totalQuantity = request.requestedData.totalQuantity;
+        }
+        if (request.requestedData?.items && Array.isArray(request.requestedData.items)) {
+          order.items = request.requestedData.items;
+        }
+        if (request.requestedData?.notes) {
+          order.notes = request.requestedData.notes;
+        }
+
+        // Automatic PI Impact Check: If order already has PI, flag PI Revision Required!
+        if (order.piStatus === 'PI_APPROVED' || order.piStatus === 'PI_CREATED' || order.piStatus === 'PI_VERIFICATION_PENDING') {
+          order.piStatus = 'PI_REVISION_REQUIRED';
+          if (!db.notifications) db.notifications = [];
+          db.notifications.unshift({
+            id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+            recipientRole: 'ACCOUNTING',
+            title: 'PI Revision Required (Order Modified)',
+            message: `Admin approved modification on Order #${order.masterOrderId || order.id}. Please upload updated PI Revision.`,
+            type: 'pi',
+            masterOrderId: order.masterOrderId || order.id,
+            read: false,
+            createdAt: new Date().toISOString()
+          });
+        }
+      }
+
+      logAudit(db, request.adminDecisionBy || 'Super Admin', 'super_admin', 'REQUEST_APPROVED', `Admin approved ${request.requestType} request #${reqId} for Order #${order.id}`, getClientIp(req));
+    } else {
+      if (isCancellationType(request.requestType)) {
+        order.cancellationStatus = 'REJECTED';
+      }
+      logAudit(db, request.adminDecisionBy || 'Super Admin', 'super_admin', 'REQUEST_REJECTED', `Admin rejected ${request.requestType} request #${reqId} for Order #${order.id}`, getClientIp(req));
+    }
+
+    let decisionPersisted: boolean | void;
+    try { decisionPersisted = await saveDatabase(db); } catch { decisionPersisted = false; }
+    if (decisionPersisted === false) {
+      Object.assign(order, requestDecisionSnapshot.order);
+      Object.assign(request, requestDecisionSnapshot.request);
+      db.orderRequests = requestDecisionSnapshot.orderRequests;
+      db.approvalRequests = requestDecisionSnapshot.approvalRequests;
+      db.notifications = requestDecisionSnapshot.notifications;
+      db.materialRequests = requestDecisionSnapshot.materialRequests;
+      if (!db.settings) db.settings = {};
+      db.settings.dashboardAlerts = requestDecisionSnapshot.dashboardAlerts;
+      db.auditLogs = requestDecisionSnapshot.auditLogs;
+      return res.status(503).json({ error: 'PERSISTENCE_FAILED', message: 'The Admin decision was not confirmed in storage. Refresh before retrying.' });
+    }
+
+    return res.json({
+      success: true,
+      request,
+      order,
+      message: `Request has been successfully ${decision.toLowerCase()}d.`
+    });
+  });
+
+  router.get('/orders/requests', (req: Request, res: Response) => {
+    // F14: a signed-in customer must not view staff financial/audit queues.
+    // Staff response shape and customer-owned /orders projections stay unchanged.
+    if (String((req as any).user?.role || '').toUpperCase() === 'CUSTOMER') {
+      return res.status(403).json({ error: 'Staff operational data is not available to customer accounts.' });
+    }
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { status, type } = req.query;
+    let repairedRequests = false;
+    for (const order of db.orders || []) {
+      if (deduplicatePendingCancellationRequests(db, order)) repairedRequests = true;
+      if (deduplicatePendingOrderRequests(db, order)) repairedRequests = true;
+    }
+    if (repairedRequests) saveDatabase(db);
+
+    let requests = [...(db.orderRequests || [])];
+    if (status && typeof status === 'string') {
+      requests = requests.filter(r => r.status.toUpperCase() === status.toUpperCase());
+    }
+    if (type && typeof type === 'string') {
+      requests = requests.filter(r => r.requestType.toUpperCase() === type.toUpperCase());
+    }
+
+    return res.json(requests);
+  });
+  // Get all modification and cancellation requests
+
+
+  // ==========================================
+  // MEMBERS & ROLES MANAGEMENT
+  // ==========================================
+  router.get('/members/me', (req: Request, res: Response) => {
+    const authHeader = req.headers.authorization;
+    const token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.substring(7).trim() : '';
+    if (!token) {
+      return res.status(401).json({ success: false, error: 'UNAUTHORIZED', message: 'Token required' });
+    }
+    const session = (req as any).user as any;
+    if (!session) {
+      return res.status(401).json({ success: false, error: 'UNAUTHORIZED', message: 'Invalid or expired session' });
+    }
+    const db = ensureCrmDataInitialized(getDatabase());
+    const canCustom = hasCustomFactoryOrderPermission(db, session);
+    const canDirect = hasDirectFactoryOrderPermission(db, session);
+
+    return res.json({
+      success: true,
+      canPlaceCustomOrder: canCustom,
+      canPlaceDirectFactoryOrder: canDirect,
+      canViewAccountingData: hasOrderAccountingDataPermission(db, session),
+      role: session.role,
+      id: session.id,
+      name: session.name
+    });
+  });
+
+  router.get('/members', requireRoles('MAIN_ADMIN', 'ADMIN', 'SALES_HEAD'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const safeMembers = (db.members || []).map(({ passwordHash: _, plainPassword: __, encryptedPassword: ___, resetOtp: ____, ...m }: any) => ({ ...m }));
+    const viewerRole = String((req as any).user?.role || '').toUpperCase();
+    const safeParties = ['MAIN_ADMIN', 'ADMIN'].includes(viewerRole)
+      ? (((db as any).mountingPcbParties || []) as any[]).map(mountingPcbPartyAdminMember)
+      : [];
+    return res.json([...safeMembers, ...safeParties]);
+  });
+
+  // Dedicated Server-Authorized Password Reveal for Staff Member (MAIN_ADMIN / ADMIN Only)
+  router.get('/members/:id/reveal-password', requireRoles('MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const authUser = (req as any).user;
+
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+
+    const party = (((db as any).mountingPcbParties || []) as any[]).find(record => record.id === id || normalizeMobileDigits(record.memberId || record.phone) === normalizeMobileDigits(id));
+    if (party) {
+      const password = decryptPasswordForReveal(party.encryptedPassword);
+      const available = Boolean(password && verifyPassword(password, party.passwordHash));
+      logAudit(db, authUser?.name || 'Administrator', 'super_admin', 'SECURITY_AUDIT', `Admin revealed PCB job-work party password for ${party.name} (Available: ${available})`, getClientIp(req));
+      saveDatabase(db);
+      return res.json({ success: true, isAvailable: available, password: available ? password : undefined, message: available ? 'Password available.' : 'Password cannot be recovered; reset it to set a new one.', version: party.passwordVersion || 1, updatedAt: party.passwordUpdatedAt || party.createdAt });
+    }
+
+    const result = getRevealedPassword(db, { id });
+
+    logAudit(
+      db,
+      authUser?.name || 'Administrator',
+      'super_admin',
+      'SECURITY_AUDIT',
+      `Admin revealed password for member ${id} (Available: ${result.isAvailable})`,
+      getClientIp(req)
+    );
+    saveDatabase(db);
+
+    return res.json({
+      success: true,
+      isAvailable: result.isAvailable,
+      password: result.password,
+      message: result.message,
+      version: result.version,
+      updatedAt: result.updatedAt
+    });
+  });
+
+  // Dedicated Canonical Password Reveal for Any Account (MAIN_ADMIN / ADMIN Only)
+  router.get('/admin/reveal-credential', requireRoles('MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id, role, memberId, email, mobile } = req.query;
+    const authUser = (req as any).user;
+
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+
+    const result = getRevealedPassword(db, {
+      id: id ? String(id).trim() : undefined,
+      role: role ? String(role).trim() : undefined,
+      memberId: memberId ? String(memberId).trim() : undefined,
+      email: email ? String(email).trim() : undefined,
+      mobile: mobile ? String(mobile).trim() : undefined
+    });
+
+    logAudit(
+      db,
+      authUser?.name || 'Administrator',
+      'super_admin',
+      'SECURITY_AUDIT',
+      `Admin revealed credential for account ${id || memberId || email || 'unknown'} (Available: ${result.isAvailable})`,
+      getClientIp(req)
+    );
+    saveDatabase(db);
+
+    return res.json({
+      success: true,
+      isAvailable: result.isAvailable,
+      password: result.password,
+      message: result.message,
+      version: result.version,
+      updatedAt: result.updatedAt
+    });
+  });
+
+  router.post('/members', requireRoles('MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { 
+      memberId, name, role, mobile, email, department, password, photoUrl, avatarUrl, 
+      monthlyTarget, monthlyVisitTarget, monthlyInquiryTarget, monthlyOrderTarget, monthlyAmountTarget,
+      canPlaceDirectFactoryOrder, canPlaceCustomOrder, canViewOrderHistoryTimeline, canViewAccountingData, canEditOrders
+    } = req.body;
+
+    if (String(role || '').toUpperCase() === 'PCB_JOB_WORK_PARTY') {
+      const partyName = String(req.body?.partyName || name || '').trim();
+      const rawPhone = String(mobile || '').trim();
+      const cleanPartyMobile = normalizeMobileDigits(rawPhone);
+      const personName = String(req.body?.personName || '').trim();
+      const address = String(req.body?.address || '').trim();
+      const photo = String(photoUrl || avatarUrl || '').trim();
+      const credentialPassword = String(password || '').trim() || cleanPartyMobile;
+      if (!partyName) return res.status(400).json({ error: 'Party name is required.' });
+      if (rawPhone.replace(/\D/g, '').length !== 10 || cleanPartyMobile.length !== 10) return res.status(400).json({ error: 'Enter a valid 10-digit mobile number. It is also the login ID.' });
+      if (credentialPassword.length < 6 || credentialPassword.length > 100) return res.status(400).json({ error: 'Password must be between 6 and 100 characters.' });
+      if (!Array.isArray((db as any).mountingPcbParties)) (db as any).mountingPcbParties = [];
+      if ((db as any).mountingPcbParties.some((p: any) => String(p.name || '').trim().toLowerCase() === partyName.toLowerCase())) return res.status(409).json({ error: 'A PCB job-work party with this name already exists.' });
+      const mobileUsed = (db.members || []).some((m: any) => String(m.role).toUpperCase() !== 'PCB_JOB_WORK_PARTY' && normalizeMobileDigits(m.mobile || m.memberId) === cleanPartyMobile) ||
+        (db.salesReps || []).some((r: any) => normalizeMobileDigits(r.mobile) === cleanPartyMobile) ||
+        (db.customers || []).some((c: any) => normalizeMobileDigits(c.mobile) === cleanPartyMobile) ||
+        (db as any).mountingPcbParties.some((p: any) => normalizeMobileDigits(p.phone || p.mobile || p.memberId) === cleanPartyMobile);
+      if (mobileUsed) return res.status(409).json({ error: 'This mobile number is already used by another login account.' });
+      const now = new Date().toISOString();
+      const party = { id: 'mparty-' + Date.now().toString(36) + '-' + crypto.randomBytes(3).toString('hex'), name: partyName, personName, phone: cleanPartyMobile, memberId: cleanPartyMobile, address, photoUrl: photo, passwordHash: hashPassword(credentialPassword), encryptedPassword: encryptPasswordForReveal(credentialPassword), passwordVersion: 1, passwordUpdatedAt: now, active: true, createdAt: now };
+      (db as any).mountingPcbParties.push(party);
+      logAudit(db, 'Administrator', 'super_admin', 'ADMIN_ACTION', `Created PCB job-work party: ${partyName} (${cleanPartyMobile})`, getClientIp(req));
+      saveDatabase(db);
+      return res.status(201).json({ success: true, member: mountingPcbPartyAdminMember(party), credentialPassword });
+    }
+
+    if (!memberId || !name || !role || !password) {
+      return res.status(400).json({ error: 'Member ID, Name, Role, and Password are required.' });
+    }
+
+    const cleanMobile = normalizeMobileDigits(mobile);
+    if (role !== 'MAIN_ADMIN' && cleanMobile.length !== 10) {
+      return res.status(400).json({ error: 'A valid 10-digit registered mobile number is required for staff account creation.' });
+    }
+
+    const cleanMemberId = String(memberId || '').trim();
+    const effectiveMemberId = role === 'MAIN_ADMIN' ? (cleanMemberId || 'admin') : cleanMobile;
+
+    const existingPcbPartyMobile = role !== 'MAIN_ADMIN' && (((db as any).mountingPcbParties || []) as any[]).some(party => normalizeMobileDigits(party.phone || party.mobile || party.memberId) === cleanMobile);
+    if (existingPcbPartyMobile || db.members.some(m => m.memberId.toLowerCase() === effectiveMemberId.toLowerCase() || (m.role !== 'MAIN_ADMIN' && normalizeMobileDigits(m.mobile) === cleanMobile))) {
+      return res.status(400).json({ error: 'A member with this registered Mobile / Login ID already exists.' });
+    }
+
+    const isSalesRole = role === 'SALES_REPRESENTATIVE' || role === 'SALES_HEAD';
+    const targetVal = isSalesRole ? (Number(monthlyTarget) || 30) : 0;
+    const visitVal = isSalesRole ? (Number(monthlyVisitTarget) || 0) : 0;
+    const inquiryVal = isSalesRole ? (Number(monthlyInquiryTarget) || 50) : 0;
+    const orderVal = isSalesRole ? (Number(monthlyOrderTarget) || 20) : 0;
+    const amountVal = isSalesRole ? (Number(monthlyAmountTarget) || 500000) : 0;
+
+    const defaultHistoryAccess = role === 'MAIN_ADMIN' || role === 'ADMIN';
+    const rawPassword = String(password).trim();
+    const newHash = hashPassword(rawPassword);
+    const encryptedPass = encryptPasswordForReveal(rawPassword);
+    const nowIso = new Date().toISOString();
+
+    const newMember: any = {
+      id: `member-${Date.now()}`,
+      memberId: effectiveMemberId,
+      name: String(name).trim(),
+      role: role as MemberRole,
+      mobile: role === 'MAIN_ADMIN' ? String(mobile || '').replace(/[^0-9]/g, '') : cleanMobile,
+      email: email ? String(email).trim() : undefined,
+      department: department ? String(department).trim() : undefined,
+      status: 'active',
+      passwordHash: newHash,
+      encryptedPassword: encryptedPass,
+      passwordVersion: 1,
+      passwordUpdatedAt: nowIso,
+      photoUrl: photoUrl ? String(photoUrl).trim() : undefined,
+      avatarUrl: avatarUrl ? String(avatarUrl).trim() : undefined,
+      canPlaceDirectFactoryOrder: Boolean(canPlaceDirectFactoryOrder),
+      canPlaceCustomOrder: Boolean(canPlaceCustomOrder),
+      canViewOrderHistoryTimeline: canViewOrderHistoryTimeline !== undefined ? Boolean(canViewOrderHistoryTimeline) : defaultHistoryAccess,
+      canViewAccountingData: Boolean(canViewAccountingData),
+      canEditOrders: Boolean(canEditOrders),
+      createdAt: nowIso,
+      monthlyTarget: targetVal,
+      monthlyVisitTarget: visitVal,
+      monthlyInquiryTarget: inquiryVal,
+      monthlyOrderTarget: orderVal,
+      monthlyAmountTarget: amountVal
+    };
+
+    db.members.push(newMember);
+
+    // Sales Representatives and Sales Heads share the sales identity/profile record.
+    if (isSalesRole) {
+      if (!db.salesReps) db.salesReps = [];
+      const existingRep = db.salesReps.find(r => normalizeMobile(r.mobile) === cleanMobile || r.id === newMember.id.replace('member-', ''));
+      if (!existingRep) {
+        const cleanWhatsApp = cleanMobile.startsWith('91') ? cleanMobile : `91${cleanMobile}`;
+        const newRep = {
+          id: newMember.id.replace('member-', ''),
+          role,
+          name: newMember.name,
+          employeeId: cleanMobile,
+          mobile: cleanMobile,
+          whatsappNumber: cleanWhatsApp,
+          email: newMember.email || `${cleanMobile}@lactoenterprise.com`,
+          city: 'Surat',
+          status: 'active',
+          passwordHash: newHash,
+          encryptedPassword: encryptedPass,
+          passwordVersion: 1,
+          passwordUpdatedAt: nowIso,
+          monthlyTarget: targetVal,
+          monthlyVisitTarget: visitVal,
+          monthlyInquiryTarget: inquiryVal,
+          monthlyOrderTarget: orderVal,
+          monthlyAmountTarget: amountVal,
+          photoUrl: newMember.photoUrl,
+          avatarUrl: newMember.avatarUrl,
+          canPlaceDirectFactoryOrder: newMember.canPlaceDirectFactoryOrder,
+          canPlaceCustomOrder: newMember.canPlaceCustomOrder,
+          canViewOrderHistoryTimeline: newMember.canViewOrderHistoryTimeline,
+          canViewAccountingData: newMember.canViewAccountingData,
+          createdAt: nowIso
+        };
+        db.salesReps.push(newRep as any);
+      }
+    }
+
+    logAudit(db, 'Super Admin', 'super_admin', 'ADMIN_ACTION', `Created Member: ${newMember.name} (${newMember.role})`, getClientIp(req));
+    saveDatabase(db);
+
+    const { passwordHash: _, plainPassword: __, encryptedPassword: ___, ...safeMember } = newMember;
+    return res.status(201).json({ success: true, member: safeMember });
+  });
+
+  router.put('/members/:id/status', requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { status } = req.body;
+
+    const party = (((db as any).mountingPcbParties || []) as any[]).find(record => record.id === id || normalizeMobileDigits(record.memberId || record.phone) === normalizeMobileDigits(id));
+    if (party) {
+      party.active = status !== 'inactive';
+      if (!party.active) await revokeMatchingSessions(session => String(session.role || '').toUpperCase() === 'PCB_JOB_WORK_PARTY' && (session.userId === party.id || normalizeMobileDigits(session.identifier) === normalizeMobileDigits(party.phone)));
+      saveDatabase(db);
+      return res.json({ success: true, member: mountingPcbPartyAdminMember(party) });
+    }
+    const member = (db.members || []).find(m => m.id === id || m.memberId === id);
+    if (!member) {
+      return res.status(404).json({ error: 'Member not found.' });
+    }
+
+    if (member.role === 'MAIN_ADMIN' || member.memberId === 'admin') {
+      member.status = 'active';
+      saveDatabase(db);
+      return res.json({ success: true, member });
+    }
+
+    const newStatus = status === 'inactive' ? 'inactive' : 'active';
+    member.status = newStatus;
+
+    // Synchronize to db.salesReps if this member is or is linked to a sales representative
+    const matchingRep = (db.salesReps || []).find(r =>
+      r.id === member.id || 
+      r.id === member.id.replace('member-', '') || 
+      (r.mobile && normalizeMobile(r.mobile) === normalizeMobile(member.mobile)) ||
+      (r.email && member.email && r.email.toLowerCase() === member.email.toLowerCase())
+    );
+    if (matchingRep) {
+      matchingRep.status = newStatus;
+    }
+
+    // If deactivated, invalidate all active sessions immediately for this user across all devices
+    if (newStatus === 'inactive') {
+      await revokeMatchingSessions(session => Boolean(
+          session.userId === member.id || 
+          session.userId === member.memberId ||
+          (matchingRep && (session.userId === matchingRep.id || session.userId === `member-${matchingRep.id}`))
+        ));
+    }
+
+    logAudit(db, 'Super Admin', 'super_admin', 'ADMIN_ACTION', `Member ${member.name} status updated to ${member.status}`, getClientIp(req));
+    saveDatabase(db);
+
+    return res.json({ success: true, member });
+  });
+
+  router.put('/members/bulk-status', async (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { status } = req.body;
+    const targetStatus = status === 'inactive' ? 'inactive' : 'active';
+
+    if (!db.members) db.members = [];
+    db.members.forEach((m: any) => {
+      const role = String(m.role || '').toUpperCase();
+      if (!['MAIN_ADMIN', 'ADMIN', 'CUSTOMER'].includes(role) && m.memberId !== 'admin') {
+        m.status = targetStatus;
+      } else {
+        m.status = 'active';
+      }
+    });
+    (db.salesReps || []).forEach((rep: any) => { rep.status = targetStatus; });
+    (db as any).mountingPcbParties = (db as any).mountingPcbParties || [];
+    (db as any).mountingPcbParties.forEach((party: any) => { party.active = targetStatus === 'active'; });
+
+    if (targetStatus === 'inactive') {
+      // Clear all active sessions except admin
+      await revokeMatchingSessions(session => Boolean(session.role !== 'MAIN_ADMIN' && session.role !== 'admin' && session.userId !== 'admin' && session.userId !== 'member-admin-1'));
+    }
+
+    logAudit(db, 'Super Admin', 'super_admin', 'ADMIN_ACTION', `All staff members bulk status updated to ${targetStatus}`, getClientIp(req));
+    saveDatabase(db);
+    const safeMembers = db.members.map(({ passwordHash: _, plainPassword: __, ...m }: any) => m);
+    return res.json({ success: true, members: safeMembers });
+  });
+
+  // ==========================================
+  // NOTIFICATIONS SYSTEM & 72-HOUR CLEANUP
+  // ==========================================
+  router.get('/notifications', async (req: Request, res: Response) => {
+    const retentionCutoff = Date.now() - (72 * 60 * 60 * 1000);
+    const isWithinRetention = (value: any) => {
+      const raw = value?.createdAt ?? value?.created_at ?? value?.timestamp ?? value?.date;
+      if (raw == null || raw === '') return false;
+      const time = typeof raw === 'number' ? raw : Date.parse(String(raw));
+      return Number.isFinite(time) && time >= retentionCutoff;
+    };
+    const db = ensureCrmDataInitialized(getDatabase());
+    const user = (req as any).user;
+    if (!user?.userId) return res.status(401).json({ error: 'Authentication required.' });
+    const role = String(user.role || '').toUpperCase();
+    const userId = String(user.userId);
+    const limit = Math.max(1, Math.min(100, Number(req.query.limit) || 100));
+    const offset = Math.max(0, Math.floor(Number(req.query.offset) || 0));
+    const encodeCursor = (value: { createdAt: string | null; id: string } | null) =>
+      value ? Buffer.from(JSON.stringify(value), 'utf8').toString('base64url') : '';
+    let cursor: { createdAt: string | null; id: string } | null = null;
+    if (req.query.cursor) {
+      try {
+        const parsed = JSON.parse(Buffer.from(String(req.query.cursor), 'base64url').toString('utf8'));
+        if (!parsed || typeof parsed.id !== 'string' || !(parsed.createdAt === null || typeof parsed.createdAt === 'string')) {
+          return res.status(400).json({ error: 'Invalid notification cursor.' });
+        }
+        cursor = { createdAt: parsed.createdAt, id: parsed.id };
+      } catch {
+        return res.status(400).json({ error: 'Invalid notification cursor.' });
+      }
+    }
+
+    const cancellationCandidatesSql = await loadCancellationNotificationCandidates(userId, role);
+    const cancellationCandidates = cancellationCandidatesSql || (db.notifications || []).filter((n: any) =>
+      n?.type === 'cancellation' && !n?.requestId && isWithinRetention(n) &&
+      (!n.recipientId || String(n.recipientId) === userId) &&
+      (!n.recipientRole || String(n.recipientRole).toUpperCase() === 'ALL' || String(n.recipientRole).toUpperCase() === role)
+    );
+    const excludedCancellationIds: string[] = [];
+    for (const n of cancellationCandidates) {
+      let visible = !['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'CUSTOMER'].includes(role);
+      if (visible) {
+        const cancelledOrder = (db.orders || []).find(order =>
+          String(order.masterOrderId || order.id) === String(n.masterOrderId || '') &&
+          (String(order.orderStatus || '').toLowerCase() === 'cancelled' || String(order.cancellationStatus || '').toUpperCase() === 'APPROVED')
+        );
+        if (cancelledOrder) {
+          const alert = (db.settings?.dashboardAlerts || []).find((item: any) =>
+            item?.eventType === 'ORDER_CANCELLED' && String(item.orderId || item.masterOrderId) === String(n.masterOrderId)
+          );
+          visible = Boolean(alert && Array.isArray(alert.recipientIds) && alert.recipientIds.includes(userId));
+        }
+      }
+      if (!visible && n.id) excludedCancellationIds.push(String(n.id));
+    }
+    const sqlPage = await loadNotificationPageForUser(userId, role, limit, cursor, offset, excludedCancellationIds);
+    let notifs = [...(sqlPage?.records || db.notifications || [])].filter((n: any) => {
+      const roleAllowed = !n.recipientRole || String(n.recipientRole).toUpperCase() === 'ALL' || String(n.recipientRole).toUpperCase() === role;
+      const userAllowed = !n.recipientId || String(n.recipientId) === userId;
+      if (!roleAllowed || !userAllowed || !isWithinRetention(n)) return false;
+      // Completed-order cancellation alerts are scoped to their assigned departments.
+      if (n.type === 'cancellation' && !n.requestId) {
+        if (['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'CUSTOMER'].includes(role)) return false;
+        const cancelledOrder = (db.orders || []).find(order =>
+          String(order.masterOrderId || order.id) === String(n.masterOrderId || '') &&
+          (String(order.orderStatus || '').toLowerCase() === 'cancelled' || String(order.cancellationStatus || '').toUpperCase() === 'APPROVED')
+        );
+        if (cancelledOrder) {
+          const alert = (db.settings?.dashboardAlerts || []).find((item: any) => item?.eventType === 'ORDER_CANCELLED' && String(item.orderId || item.masterOrderId) === String(n.masterOrderId));
+          if (!alert || !Array.isArray(alert.recipientIds) || !alert.recipientIds.includes(userId)) return false;
+        }
+      }
+      return true;
+    });
+    notifs.sort((a: any, b: any) =>
+      (new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()) ||
+      String(b.id || '').localeCompare(String(a.id || ''))
+    );
+    const unreadCount = sqlPage
+      ? sqlPage.unreadCount
+      : notifs.filter((n: any) => Array.isArray(n.readBy) ? !n.readBy.map(String).includes(userId) : !Boolean(n.read)).length;
+
+    let hasMore = Boolean(sqlPage?.hasMore);
+    let pageRows: any[];
+    let nextCursor = sqlPage?.nextCursor || null;
+    if (sqlPage) {
+      pageRows = notifs.slice(0, limit);
+    } else {
+      if (cursor) {
+        const cursorTime = cursor.createdAt ? Date.parse(cursor.createdAt) : Number.NEGATIVE_INFINITY;
+        notifs = notifs.filter((n: any) => {
+          const time = Date.parse(String(n.createdAt || ''));
+          const normalizedTime = Number.isFinite(time) ? time : Number.NEGATIVE_INFINITY;
+          return normalizedTime < cursorTime ||
+            (normalizedTime === cursorTime && String(n.id || '').localeCompare(cursor.id) < 0);
+        });
+      }
+      hasMore = notifs.length > limit + (cursor ? 0 : offset);
+      pageRows = notifs.slice(cursor ? 0 : offset, (cursor ? 0 : offset) + limit);
+      const last = pageRows[pageRows.length - 1];
+      nextCursor = hasMore && last
+        ? { createdAt: last.createdAt ? new Date(last.createdAt).toISOString() : null, id: String(last.id || '') }
+        : null;
+    }
+    res.setHeader('X-Notification-Unread-Count', String(unreadCount));
+    res.setHeader('X-Notification-Has-More', String(hasMore));
+    res.setHeader('X-Notification-Next-Cursor', encodeCursor(nextCursor));
+    return res.json(pageRows.map((n: any) => {
+      const eventId = getNotificationAlertEventId(n);
+      const acknowledgedByLedger = eventId && hasDashboardAlertAcknowledgement(db.settings, eventId, userId);
+      return {
+        ...n,
+        read: Array.isArray(n.readBy) ? n.readBy.map(String).includes(userId) : Boolean(n.read),
+        acknowledged: Boolean(acknowledgedByLedger ||
+          (String(n.recipientId || '') === userId && n.acknowledged === true) ||
+          (Array.isArray(n.acknowledgedBy) && n.acknowledgedBy.map(String).includes(userId)))
+      };
+    }));
+  });
+
+  // VAPID Public Key & Push Subscriptions
+  router.get('/push/vapid-public-key', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    if (!db.settings) db.settings = {} as any;
+    if (!db.settings.vapidKeys || !db.settings.vapidKeys.publicKey || !db.settings.vapidKeys.privateKey) {
+      if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
+        db.settings.vapidKeys = {
+          publicKey: process.env.VAPID_PUBLIC_KEY,
+          privateKey: process.env.VAPID_PRIVATE_KEY
+        };
+      } else {
+        db.settings.vapidKeys = webpush.generateVAPIDKeys();
+      }
+      saveDatabase(db);
+    }
+    return res.json({ publicKey: db.settings.vapidKeys.publicKey });
+  });
+
+  router.post('/push/subscribe', (req: Request, res: Response) => {
+    const user = (req as any).user;
+    if (!user?.userId) return res.status(401).json({ error: 'Authentication required.' });
+    const { subscription } = req.body;
+    if (!subscription || !subscription.endpoint) return res.status(400).json({ error: 'Invalid subscription.' });
+    const db = ensureCrmDataInitialized(getDatabase());
+    if (!db.pushSubscriptions) db.pushSubscriptions = [];
+    db.pushSubscriptions = db.pushSubscriptions.filter((sub: any) => sub.subscription?.endpoint !== subscription.endpoint);
+    db.pushSubscriptions.push({
+      id: `sub_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+      userId: String(user.userId),
+      role: String(user.role || '').toUpperCase(),
+      subscription,
+      createdAt: new Date().toISOString()
+    });
+    saveDatabase(db);
+    return res.json({ success: true, message: 'Push subscription registered.' });
+  });
+
+  router.post('/push/unsubscribe', (req: Request, res: Response) => {
+    const user = (req as any).user;
+    if (!user?.userId) return res.status(401).json({ error: 'Authentication required.' });
+    const { endpoint } = req.body;
+    const db = ensureCrmDataInitialized(getDatabase());
+    if (db.pushSubscriptions && endpoint) {
+      db.pushSubscriptions = db.pushSubscriptions.filter((sub: any) => sub.subscription?.endpoint !== endpoint);
+      saveDatabase(db);
+    }
+    return res.json({ success: true });
+  });
+
+  router.post('/push/test-notification', (req: Request, res: Response) => {
+    const user = (req as any).user;
+    if (!user?.userId) return res.status(401).json({ error: 'Authentication required.' });
+    const db = ensureCrmDataInitialized(getDatabase());
+    addUserNotification(db, String(user.userId), user.role || 'ALL', 'Test Push Notification', 'Android & Web Push notification test passed successfully!', {
+      type: 'system',
+      targetDepartment: 'ALL'
+    });
+    return res.json({ success: true, message: 'Test push notification sent successfully.' });
+  });
+
+  // Batch Mark Notifications as Read by Context / Section
+  router.post('/notifications/mark-read-by-context', async (req: Request, res: Response) => {
+    const user = (req as any).user;
+    const userId = String(user?.userId || user?.id || '');
+    const role = String(user?.role || '').toUpperCase();
+    if (!userId) return res.status(401).json({ error: 'Authentication required.' });
+    const { orderId, enquiryId, targetDepartment, targetStage } = req.body || {};
+    const hasCriteria = Boolean(orderId || enquiryId || targetDepartment || targetStage);
+    if (!hasCriteria) return res.status(400).json({ error: 'At least one notification context is required.' });
+    const notificationDb = ensureCrmDataInitialized(getDatabase());
+    const useNotificationSql = isSnapshotDomainCutoverEnabled();
+    const records = useNotificationSql
+      ? await loadNotificationsForUser(userId, role)
+      : (notificationDb.notifications || []).filter((notif: any) =>
+          (!notif.recipientId || String(notif.recipientId) === userId) &&
+          (!notif.recipientRole || String(notif.recipientRole).toUpperCase() === 'ALL' || String(notif.recipientRole).toUpperCase() === role)
+        );
+    if (!records) return res.status(503).json({ error: 'Notification storage is not ready for targeted updates.' });
+    const ids = records.filter((notif: any) =>
+      (orderId && (String(notif.masterOrderId || '') === String(orderId) || String(notif.orderId || '') === String(orderId))) ||
+      (enquiryId && String(notif.enquiryId || '') === String(enquiryId)) ||
+      (targetDepartment && String(notif.targetDepartment || '') === String(targetDepartment)) ||
+      (targetStage && String(notif.targetStage || '') === String(targetStage))
+    ).filter((notif: any) => !Array.isArray(notif.readBy) || !notif.readBy.map(String).includes(userId))
+      .map((notif: any) => String(notif.id || '')).filter(Boolean);
+    let markedCount: number;
+    if (useNotificationSql) {
+      const updated = await updateNotificationsReadStateInSql(ids, userId, role);
+      if (updated === null) return res.status(503).json({ error: 'Notification storage is not ready for targeted updates.' });
+      markedCount = updated;
+    } else {
+      const selected = new Set(ids);
+      markedCount = 0;
+      for (const notification of notificationDb.notifications || []) {
+        if (!selected.has(String(notification.id || ''))) continue;
+        const readBy = Array.isArray(notification.readBy) ? notification.readBy : (notification.readBy = []);
+        if (!readBy.map(String).includes(userId)) {
+          readBy.push(userId);
+          markedCount++;
+        }
+      }
+      if (markedCount) saveDatabase(notificationDb);
+    }
+    return res.json({ success: true, markedCount });
+  });
+
+  router.post('/notifications/mark-read-by-category', async (req: Request, res: Response) => {
+    const user = (req as any).user;
+    const userId = String(user?.userId || user?.id || '');
+    const role = String(user?.role || '').toUpperCase();
+    const category = String(req.body?.category || '');
+    const allowedCategories = new Set([
+      'orders', 'inquiries', 'inquiry_pi', 'order_pi', 'stock_jv', 'billing', 'factory_orders',
+      'production_orders', 'production_material', 'production_qc', 'store_orders', 'store_issued',
+      'factory_running', 'dispatch'
+    ]);
+    if (!userId) return res.status(401).json({ error: 'Authentication required.' });
+    if (!allowedCategories.has(category)) return res.status(400).json({ error: 'Invalid notification category.' });
+    const notificationDb = ensureCrmDataInitialized(getDatabase());
+    const useNotificationSql = isSnapshotDomainCutoverEnabled();
+    const records = useNotificationSql
+      ? await loadNotificationsForUser(userId, role)
+      : (notificationDb.notifications || []).filter((notif: any) =>
+          (!notif.recipientId || String(notif.recipientId) === userId) &&
+          (!notif.recipientRole || String(notif.recipientRole).toUpperCase() === 'ALL' || String(notif.recipientRole).toUpperCase() === role)
+        );
+    if (!records) return res.status(503).json({ error: 'Notification storage is not ready for targeted updates.' });
+    const matchesCategory = (notif: any): boolean => {
+      const type = String(notif.type || '').toLowerCase();
+      const title = String(notif.title || '').toLowerCase();
+      const hasOrder = Boolean(notif.masterOrderId || notif.orderId);
+      const hasEnquiry = Boolean(notif.enquiryId);
+      switch (category) {
+        case 'inquiry_pi': return role === 'ACCOUNTING' && type === 'pi' && hasEnquiry;
+        case 'order_pi': return role === 'ACCOUNTING' && type === 'pi' && hasOrder;
+        case 'stock_jv': return role === 'ACCOUNTING' && type === 'billing' && /stock\s*(journal|jv)|journal pending/.test(title);
+        case 'billing': return role === 'ACCOUNTING' && type === 'billing' && !/stock\s*(journal|jv)|journal pending/.test(title);
+        case 'inquiries': return hasEnquiry && (type === 'order' || type === 'pi');
+        case 'orders': return hasOrder && (type === 'order' || type === 'modification' || type === 'cancellation');
+        case 'production_qc': return role === 'PRODUCTION_TEAM' && (/qc|quality/.test(String(notif.targetStage || '').toLowerCase()) || /qc|quality/.test(title));
+        case 'production_material': return role === 'PRODUCTION_TEAM' && (/material\s*(request|issue|issued)|stock check|ready stock/.test(title) || ['material_requested', 'material_issued'].includes(String(notif.targetStage || '').toLowerCase()));
+        case 'production_orders': return (role === 'PRODUCTION_TEAM' && !/qc|quality/.test(title) && !/material\s*(request|issue|issued)|stock check|ready stock/.test(title) && (type === 'order' || type === 'factory')) || (role === 'FACTORY_MANAGER' && String(notif.targetDivision || '').toLowerCase().includes('production'));
+        case 'store_issued': return role === 'STORE_KEEPER_WAREHOUSE' && (/issued|issue/.test(title) || String(notif.targetStage || '').toLowerCase() === 'material_issued');
+        case 'store_orders': return role === 'STORE_KEEPER_WAREHOUSE' && (type === 'order' || type === 'factory') && !/issued|issue/.test(title);
+        case 'factory_orders': return role === 'FACTORY_MANAGER' && type === 'order' && !/dispatch|delivery/.test(title);
+        case 'factory_running': return role === 'FACTORY_MANAGER' && type === 'factory';
+        case 'dispatch': return role === 'FACTORY_MANAGER' && /dispatch|delivery/.test(title);
+        default: return false;
+      }
+    };
+    const ids = records.filter(matchesCategory)
+      .filter((notif: any) => !Array.isArray(notif.readBy) || !notif.readBy.map(String).includes(userId))
+      .map((notif: any) => String(notif.id || '')).filter(Boolean);
+    let markedCount: number;
+    if (useNotificationSql) {
+      const updated = await updateNotificationsReadStateInSql(ids, userId, role);
+      if (updated === null) return res.status(503).json({ error: 'Notification storage is not ready for targeted updates.' });
+      markedCount = updated;
+    } else {
+      const selected = new Set(ids);
+      markedCount = 0;
+      for (const notification of notificationDb.notifications || []) {
+        if (!selected.has(String(notification.id || ''))) continue;
+        const readBy = Array.isArray(notification.readBy) ? notification.readBy : (notification.readBy = []);
+        if (!readBy.map(String).includes(userId)) {
+          readBy.push(userId);
+          markedCount++;
+        }
+      }
+      if (markedCount) saveDatabase(notificationDb);
+    }
+    return res.json({ success: true, markedCount, category });
+  });
+
+  // Admin Read-Only Active Sessions Monitor
+  router.get('/admin/active-sessions', async (req: Request, res: Response) => {
+    const authUser = (req as any).user;
+    if (!authUser || String(authUser.role || '').trim().toUpperCase() !== 'MAIN_ADMIN') {
+      return res.status(403).json({ error: 'Access denied. Main Administrator privilege required.' });
+    }
+    const db = ensureCrmDataInitialized(getDatabase());
+    const sessionsList: any[] = [];
+    const allSessions = await listSessions();
+    const explicitDevicesBySignature = new Map<string, Set<string>>();
+    const deviceSignature = (session: any) => `${String(session.userAgent || '').trim().toLowerCase().replace(/\s+/g, ' ')}|${String(session.ipAddress || '').trim()}`;
+
+    for (const session of allSessions) {
+      const deviceId = String((session as any).deviceId || '').trim();
+      if (!deviceId) continue;
+      const signature = deviceSignature(session);
+      const deviceIds = explicitDevicesBySignature.get(signature) || new Set<string>();
+      deviceIds.add(deviceId);
+      explicitDevicesBySignature.set(signature, deviceIds);
+    }
+
+    const accountMap = new Map<string, {
+      userId: string;
+      role: string;
+      name: string;
+      identifier: string;
+      deviceIds: Set<string>;
+      earliestCreated: number;
+      latestCreated: number;
+      ipAddresses: Set<string>;
+      userAgents: Set<string>;
+    }>();
+
+    for (const session of allSessions) {
+      const key = `${session.role}:${session.userId}`;
+      const signature = deviceSignature(session);
+      const explicitId = String((session as any).deviceId || '').trim();
+      const knownDeviceIds = explicitDevicesBySignature.get(signature);
+      const deviceKey = explicitId
+        ? `device:${explicitId}`
+        : knownDeviceIds?.size === 1
+          ? `device:${Array.from(knownDeviceIds)[0]}`
+          : `legacy:${signature || 'unknown'}`;
+      const existing = accountMap.get(key);
+      if (existing) {
+        existing.deviceIds.add(deviceKey);
+        existing.earliestCreated = Math.min(existing.earliestCreated, session.createdAt);
+        existing.latestCreated = Math.max(existing.latestCreated, session.createdAt);
+        if (session.ipAddress) existing.ipAddresses.add(session.ipAddress);
+        if (session.userAgent) existing.userAgents.add(session.userAgent);
+      } else {
+        accountMap.set(key, {
+          userId: session.userId,
+          role: session.role,
+          name: sessionDisplayName(db, session),
+          identifier: session.identifier,
+          deviceIds: new Set([deviceKey]),
+          earliestCreated: session.createdAt,
+          latestCreated: session.createdAt,
+          ipAddresses: new Set(session.ipAddress ? [session.ipAddress] : []),
+          userAgents: new Set(session.userAgent ? [session.userAgent] : [])
+        });
+      }
+
+      sessionsList.push({
+        userId: session.userId,
+        role: session.role,
+        name: sessionDisplayName(db, session),
+        identifier: session.identifier,
+        createdAt: session.createdAt,
+        ipAddress: session.ipAddress || '127.0.0.1',
+        userAgent: session.userAgent || 'Web Browser'
+      });
+    }
+
+    const accounts = Array.from(accountMap.values()).map(acc => ({
+      userId: acc.userId,
+      role: acc.role,
+      name: acc.name,
+      identifier: acc.identifier,
+      sessionCount: acc.deviceIds.size,
+      createdAt: new Date(acc.earliestCreated).toISOString(),
+      ipAddresses: Array.from(acc.ipAddresses),
+      userAgents: Array.from(acc
+.userAgents)
+    }));
+
+    return res.json({
+      success: true,
+      totalActiveSessions: Array.from(accountMap.values()).reduce((total, account) => total + account.deviceIds.size, 0),
+      totalAccounts: accounts.length,
+      accounts,
+      sessions: sessionsList
+    });
+  });
+
+  router.post('/notifications/:id/read', async (req: Request, res: Response) => {
+    const user = (req as any).user;
+    if (!user?.userId) return res.status(401).json({ error: 'Authentication required.' });
+    const userId = String(user.userId);
+    const role = String(user.role || '').toUpperCase();
+    const found = await loadNotificationForUserInSql(req.params.id, userId, role);
+    if (!found) return res.status(503).json({ error: 'Notification storage is not ready for targeted updates.' });
+    if (!found.record) return res.status(404).json({ error: 'Notification not found.' });
+    const markedCount = await updateNotificationsReadStateInSql([String(found.record.id)], userId, role);
+    if (markedCount === null) return res.status(503).json({ error: 'Notification storage is not ready for targeted updates.' });
+    return res.json({ success: true, markedCount });
+  });
+
+  router.post('/notifications/:id/acknowledge', async (req: Request, res: Response) => {
+    const user = (req as any).user;
+    if (!user?.userId) return res.status(401).json({ error: 'Authentication required.' });
+    const userId = String(user.userId);
+    const role = String(user.role || '').toUpperCase();
+    const found = await loadNotificationForUserInSql(req.params.id, userId, role);
+    if (!found) return res.status(503).json({ error: 'Notification storage is not ready for targeted updates.' });
+    if (!found.record) return res.status(404).json({ error: 'Notification not found.' });
+    const markedCount = await updateNotificationsReadStateInSql([String(found.record.id)], userId, role, true);
+    if (markedCount === null) return res.status(503).json({ error: 'Notification storage is not ready for targeted updates.' });
+    return res.json({ success: true, markedCount });
+  });
+
+  // Document & Photo Upload endpoints
+  router.post('/upload/factory-photo', (req: Request, res: Response) => {
+    const { photoData, stage } = req.body;
+    if (!photoData) {
+      return res.status(400).json({ error: 'No photo data provided.' });
+    }
+    if (!isValidStagePhotoUpload(photoData)) return res.status(422).json({ error: STAGE_PHOTO_ERROR });
+    // Return the validated original JPEG.
+    return res.json({
+      success: true,
+      photoUrl: photoData,
+      stage: stage || 'SKD_HOUSING'
+    });
+  });
+
+  router.post('/upload/document', (req: Request, res: Response) => {
+    const { documentData, documentName } = req.body;
+    if (!documentData) {
+      return res.status(400).json({ error: 'No document data provided.' });
+    }
+    return res.json({
+      success: true,
+      documentUrl: documentData,
+      documentName: documentName || 'Document.pdf'
+    });
+  });
+
+  // ==========================================
+  // ACCOUNTING CUSTOMER DIRECTORY & MANAGEMENT
+  // ==========================================
+
+  const accountingCustomerManager = requireRoles('ACCOUNTING', 'MAIN_ADMIN', 'ADMIN');
+
+  router.get('/accounting/customer-directory', accountingCustomerManager, (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const reps = (db.salesReps || [])
+      .map((rep: any) => ({ rep, member: findMemberForSalesRep(db, rep) }))
+      .filter(({ rep, member }: any) => rep.status === 'active' && member?.status !== 'inactive')
+      .map(({ rep, member }: any) => ({
+        id: String(rep.id),
+        name: String(member?.name || rep.name || ''),
+        mobile: String(member?.mobile || rep.mobile || ''),
+        role: member?.role === 'SALES_HEAD' || rep.role === 'SALES_HEAD' ? 'SALES_HEAD' : 'SALES_REPRESENTATIVE'
+      }));
+    const customers = (db.customers || []).map((customer: any) => {
+      const rep = (db.salesReps || []).find((candidate: any) => candidate.id === customer.assignedSalesRepId);
+      const member = rep ? findMemberForSalesRep(db, rep) : null;
+      const { passwordHash: _passwordHash, plainPassword: _plainPassword, resetOtp: _resetOtp, ...safeCustomer } = customer;
+      return {
+        ...safeCustomer,
+        assignedSalesRepRole: member?.role === 'SALES_HEAD' || rep?.role === 'SALES_HEAD' ? 'SALES_HEAD' : 'SALES_REPRESENTATIVE'
+      };
+    });
+    const accountTotals = {
+      total: customers.length,
+      active: customers.filter((customer: any) => customer.status !== 'inactive').length,
+      reps: new Set(customers.map((customer: any) => customer.assignedSalesRepId).filter(Boolean)).size
+    };
+    const query = String(req.query.q || '').trim().toLowerCase();
+    const filteredCustomers = query
+      ? customers.filter((customer: any) => [
+          customer.id, customer.fullName, customer.shopName, customer.mobile, customer.email,
+          customer.address, customer.city, customer.businessType, customer.assignedSalesRepId
+        ].join(' ').toLowerCase().includes(query))
+      : customers;
+    if (req.query.limit !== undefined || req.query.cursor !== undefined) {
+      const pageSize = Math.max(1, Math.min(50, Number(req.query.limit) || 50));
+      const rawCursor = Number(req.query.cursor || 0);
+      const offset = Number.isFinite(rawCursor) && rawCursor > 0 ? Math.floor(rawCursor) : 0;
+      const page = filteredCustomers.slice(offset, offset + pageSize);
+      const hasMore = offset + pageSize < filteredCustomers.length;
+      return res.json({ customers: page, salesReps: reps, totalMatches: filteredCustomers.length, accountTotals, hasMore, nextCursor: hasMore ? String(offset + pageSize) : null });
+    }
+    return res.json({ customers, salesReps: reps, accountTotals });
+  });
+
+  const saveAccountingCustomer = async (req: Request, res: Response, isNew: boolean) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const body = req.body || {};
+    const id = String(req.params.id || '');
+    const customer = isNew ? null : (db.customers || []).find((entry: any) => entry.id === id);
+    if (!isNew && !customer) return res.status(404).json({ error: 'Customer not found.' });
+
+    const fullName = String(body.fullName ?? customer?.fullName ?? '').trim();
+    const shopName = String(body.shopName ?? customer?.shopName ?? '').trim();
+    const address = String(body.address ?? customer?.address ?? '').trim();
+    const city = String(body.city ?? customer?.city ?? '').trim();
+    const businessType = String(body.businessType ?? customer?.businessType ?? '').trim();
+    const cleanMobile = normalizeMobile(body.mobile ?? customer?.mobile ?? '');
+    const email = String(body.email ?? customer?.email ?? '').trim().toLowerCase();
+    const salesRepId = String(body.salesRepId ?? customer?.assignedSalesRepId ?? '').trim();
+    const salesRep = (db.salesReps || []).find((rep: any) => {
+      if (rep.id !== salesRepId || rep.status !== 'active') return false;
+      return findMemberForSalesRep(db, rep)?.status !== 'inactive';
+    });
+    const salesRepMember = salesRep ? findMemberForSalesRep(db, salesRep) : null;
+    const salesRepRole = salesRepMember?.role === 'SALES_HEAD' || salesRep?.role === 'SALES_HEAD' ? 'SALES_HEAD' : 'SALES_REPRESENTATIVE';
+
+    if (!shopName || !cleanMobile || !address || !city || !businessType) {
+      return res.status(400).json({ error: 'Shop name, 10-digit mobile, address, city, business type, and Sales Representative are required.' });
+    }
+    if (cleanMobile.length !== 10) return res.status(400).json({ error: 'Please enter a valid 10-digit mobile number.' });
+    if (!salesRep) return res.status(400).json({ error: 'Select an active Sales Representative or Sales Head.' });
+    let validatedDeliveryAddresses: any[] | undefined;
+    if (body.deliveryAddresses !== undefined) {
+      if (!Array.isArray(body.deliveryAddresses)) {
+        return res.status(400).json({ error: 'Additional delivery addresses must be a list.' });
+      }
+      validatedDeliveryAddresses = [];
+      for (let index = 0; index < body.deliveryAddresses.length; index++) {
+        const entry = body.deliveryAddresses[index] || {};
+        const deliveryMobile = normalizeMobile(entry.mobile || '');
+        const deliveryAddress = {
+          id: String(entry.id || `delivery-${Date.now()}-${index}`).trim(),
+          shopName: entry.useMainShopName === true ? shopName : String(entry.shopName || '').trim(),
+          useMainShopName: entry.useMainShopName === true,
+          contactPerson: String(entry.contactPerson || '').trim(),
+          mobile: deliveryMobile,
+          address: String(entry.address || '').trim(),
+          area: String(entry.area || '').trim(),
+          pincode: String(entry.pincode || '').replace(/[^0-9]/g, '').slice(0, 6),
+          city: String(entry.city || '').trim(),
+          state: String(entry.state || '').trim()
+        };
+        if (!deliveryAddress.shopName || !deliveryAddress.contactPerson || deliveryMobile.length !== 10 || !deliveryAddress.address || !deliveryAddress.city || !deliveryAddress.state) {
+          return res.status(400).json({ error: `Complete all required fields for delivery address ${index + 1} and enter a valid 10-digit contact mobile.` });
+        }
+        validatedDeliveryAddresses.push(deliveryAddress);
+      }
+    }
+    const currentDeliveryAddresses = validatedDeliveryAddresses ?? (customer?.deliveryAddresses || []);
+    const requestedDefaultDeliveryAddressKey = String(body.defaultDeliveryAddressKey ?? customer?.defaultDeliveryAddressKey ?? 'main').trim();
+    const validDefaultDeliveryAddressKey =
+      requestedDefaultDeliveryAddressKey === 'main' ||
+      currentDeliveryAddresses.some((entry: any) => `delivery:${String(entry.id || '').trim()}` === requestedDefaultDeliveryAddressKey);
+    if (body.defaultDeliveryAddressKey !== undefined && !validDefaultDeliveryAddressKey) {
+      return res.status(400).json({ error: 'Choose Main Address or one of the saved delivery addresses as the default.' });
+    }
+    const duplicate = (db.customers || []).find((entry: any) => entry.id !== customer?.id && normalizeMobile(entry.mobile) === cleanMobile);
+    if (duplicate) return res.status(409).json({ error: `Mobile/login ID ${cleanMobile} is already used by ${duplicate.shopName}.` });
+
+    const reportingHeadId = salesRepRole === 'SALES_HEAD' ? '' : String(salesRep.salesHeadId || '');
+    const assignedSalesHead = reportingHeadId
+      ? (db.members || []).find((member: any) => member.role === 'SALES_HEAD' && (member.id === reportingHeadId || member.id.replace(/^member-/, '') === reportingHeadId.replace(/^member-/, '')))
+        || (db.salesReps || []).find((rep: any) => rep.id === reportingHeadId && (rep.role === 'SALES_HEAD' || findMemberForSalesRep(db, rep)?.role === 'SALES_HEAD'))
+      : null;
+    const password = String(body.password || '').trim();
+    if (isNew && password.length < 8) return res.status(400).json({ error: 'Set a customer password with at least 8 characters.' });
+    const saved: any = customer || {
+      id: String(body.customId || '').trim().toUpperCase() || `CUST-${cleanMobile.slice(-4)}-${Math.floor(10 + Math.random() * 90)}`,
+      username: cleanMobile,
+      passwordHash: password ? hashPassword(password) : '',
+      isVerified: true,
+      status: 'active',
+      createdAt: new Date().toISOString()
+    };
+    saved.fullName = fullName;
+    saved.shopName = shopName;
+    if (Array.isArray(saved.deliveryAddresses)) {
+      saved.deliveryAddresses = saved.deliveryAddresses.map((entry: any) => entry?.useMainShopName
+        ? { ...entry, shopName }
+        : entry);
+    }
+    saved.mobile = cleanMobile;
+    saved.username = cleanMobile;
+    saved.email = email;
+    saved.address = address;
+    saved.area = String(body.area ?? customer?.area ?? '').trim();
+    saved.city = city;
+    saved.state = String(body.state ?? customer?.state ?? '').trim();
+    saved.pincode = String(body.pincode ?? customer?.pincode ?? '').trim();
+    saved.gstNumber = String(body.gstNumber ?? customer?.gstNumber ?? '').trim().toUpperCase();
+    saved.businessType = businessType;
+    if (validatedDeliveryAddresses !== undefined) saved.deliveryAddresses = validatedDeliveryAddresses;
+    else if (isNew) saved.deliveryAddresses = [];
+    saved.defaultDeliveryAddressKey = validDefaultDeliveryAddressKey ? requestedDefaultDeliveryAddressKey : 'main';
+    saved.referenceId = salesRep.mobile;
+    saved.assignedSalesRepId = salesRep.id;
+    saved.assignedSalesRepName = salesRepMember?.name || salesRep.name;
+    saved.assignedSalesRepRole = salesRepRole;
+    saved.assignedSalesRepMobile = salesRepMember?.mobile || salesRep.mobile;
+    saved.assignedSalesRepWhatsApp = String(salesRep.whatsappNumber || salesRepMember?.mobile || salesRep.mobile || '');
+    saved.assignedSalesHeadId = assignedSalesHead ? String(assignedSalesHead.id) : '';
+    saved.assignedSalesHeadName = assignedSalesHead ? String(assignedSalesHead.name || 'Sales Head') : '';
+    if (body.photoUrl !== undefined) {
+      saved.photoUrl = body.photoUrl ? String(body.photoUrl).trim() : undefined;
+    }
+    if (body.shopLogoUrl !== undefined) {
+      saved.shopLogoUrl = body.shopLogoUrl ? String(body.shopLogoUrl).trim() : undefined;
+    } else if (body.photoUrl !== undefined) {
+      saved.shopLogoUrl = body.photoUrl ? String(body.photoUrl).trim() : undefined;
+    }
+    if (body.avatarUrl !== undefined) {
+      saved.avatarUrl = body.avatarUrl ? String(body.avatarUrl).trim() : undefined;
+    }
+    if (password) {
+      saved.passwordHash = hashPassword(password);
+      saved.plainPassword = password;
+    }
+    if (isNew) {
+      if ((db.customers || []).some((entry: any) => entry.id === saved.id)) return res.status(409).json({ error: 'Customer ID already exists. Please try again.' });
+      db.customers.unshift(saved);
+    }
+
+    // Keep active inquiry responsibility aligned with the customer account owner.
+    // Preserve each inquiry's current stage and all historic/closed order ownership.
+    let reroutedInquiryCount = 0;
+    if (!isNew && customer?.assignedSalesRepId !== salesRep.id) {
+      const activeInquiryStages = new Set(['pending', 'contacted', 'pricing_shared', 'followup_1', 'followup_2', 'followup_3']);
+      for (const inquiry of db.enquiries || []) {
+        if (inquiry.customerId !== saved.id || !activeInquiryStages.has(String(inquiry.status || '').toLowerCase())) continue;
+        inquiry.salesRepId = salesRep.id;
+        inquiry.salesRepName = salesRep.name;
+        inquiry.referenceId = salesRep.mobile;
+        reroutedInquiryCount++;
+      }
+    }
+    const actor = (req as any).user;
+    logAudit(db, actor?.name || 'Accounting Department', 'accounting', 'ADMIN_ACTION',
+      `Accounting ${isNew ? 'created' : 'updated'} customer ${saved.shopName} (ID: ${saved.id}) assigned to ${saved.assignedSalesRepName}${saved.assignedSalesHeadName ? ` under ${saved.assignedSalesHeadName}` : ''}. Active follow-ups moved: ${reroutedInquiryCount}.`,
+      getClientIp(req));
+    await saveDatabase(db);
+    const { passwordHash: _passwordHash, plainPassword: _plainPassword, ...safeCustomer } = saved;
+    return res.status(isNew ? 201 : 200).json({ success: true, customer: safeCustomer, message: `Customer ${isNew ? 'created' : 'updated'} successfully.` });
+  };
+
+  router.post('/accounting/customers', accountingCustomerManager, async (req: Request, res: Response) => saveAccountingCustomer(req, res, true));
+  router.put('/accounting/customers/:id', accountingCustomerManager, async (req: Request, res: Response) => saveAccountingCustomer(req, res, false));
+
+  // ==========================================
+  // 9. ADMIN & SALES REP CUSTOMER CREATION & MANAGEMENT
+  // ==========================================
+
+  // Sales Representative or Admin: Create a verified customer directly
+  router.post('/customers', async (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { 
+      fullName, 
+      shopName, 
+      mobile, 
+      salesRepId, 
+      customId, 
+      password, 
+      email, 
+      address, 
+      area, 
+      city, 
+      state, 
+      pincode, 
+      gstNumber, 
+      businessType 
+    } = req.body;
+
+    // Customer full name is intentionally optional; many retailer records are
+    // created before the contact person's name is available. The internal
+    // Customer/Shop record ID is generated below when one is not supplied.
+    if (!shopName || !mobile) {
+      return res.status(400).json({ error: 'Shop / Firm Name and 10-digit WhatsApp Mobile / Login ID are required.' });
+    }
+
+    if (!String(address || '').trim() || !String(city || '').trim() || !String(businessType || '').trim()) {
+      return res.status(400).json({ error: 'Shop Address, City, and Business Type are required.' });
+    }
+
+    const allowedBusinessTypes = [
+      'Retailer / Dealer',
+      'Electrical Contractor',
+      'Architect / Interior Designer',
+      'Wholesaler / Distributor',
+      'Corporate / Project Client'
+    ];
+    if (!allowedBusinessTypes.includes(String(businessType).trim())) {
+      return res.status(400).json({ error: 'Please select a valid Business Type.' });
+    }
+
+    const cleanMobile = normalizeMobile(mobile);
+    if (!cleanMobile || cleanMobile.length !== 10) {
+      return res.status(400).json({ error: 'Please enter a valid 10-digit mobile number.' });
+    }
+
+    // Check if customer with this mobile exists
+    const existingCust = db.customers.find(c => normalizeMobile(c.mobile) === cleanMobile);
+    if (existingCust) {
+      return res.status(400).json({ 
+        error: `A customer with mobile ${cleanMobile} is already registered (${existingCust.shopName} - ${existingCust.fullName}). Customer ID: ${existingCust.id}` 
+      });
+    }
+
+    // Find assigned sales rep
+    const assignedRep = db.salesReps.find(r => r.id === salesRepId && r.status === 'active');
+    if (!assignedRep) return res.status(400).json({ error: 'Select an active Sales Representative before creating a customer account.' });
+
+    const assignedId = customId && String(customId).trim() 
+      ? String(customId).trim().toUpperCase() 
+      : `CUST-${cleanMobile.slice(-4)}-${Math.floor(10 + Math.random() * 90)}`;
+    const finalPassword = String(password || '').trim();
+    if (finalPassword.length < 8) return res.status(400).json({ error: 'Set a customer password with at least 8 characters.' });
+    const cleanUsername = cleanMobile; // Customer can log in with their 10-digit mobile or assigned ID!
+
+    const newCustomer: Customer = {
+      id: assignedId,
+      fullName: String(fullName || '').trim(),
+      shopName: String(shopName).trim(),
+      mobile: cleanMobile,
+      // Email is optional. Preserve it only when the user explicitly provides one;
+      // customer login already uses the mobile number, so do not synthesize an address.
+      email: email ? String(email).trim().toLowerCase() : '',
+      address: address ? String(address).trim() : '',
+      area: area ? String(area).trim() : '',
+      city: city ? String(city).trim() : (assignedRep.city || ''),
+      state: state ? String(state).trim() : '',
+      pincode: pincode ? String(pincode).trim() : '',
+      gstNumber: gstNumber ? String(gstNumber).trim().toUpperCase() : '',
+      businessType: String(businessType || '').trim(),
+      username: cleanUsername,
+      passwordHash: hashPassword(finalPassword),
+      referenceId: assignedRep.mobile,
+      assignedSalesRepId: assignedRep.id,
+      assignedSalesRepName: assignedRep.name,
+      assignedSalesRepMobile: assignedRep.mobile,
+      assignedSalesRepWhatsApp: String(assignedRep.whatsappNumber || assignedRep.mobile),
+      isVerified: true,
+      status: 'active',
+      photoUrl: req.body.photoUrl ? String(req.body.photoUrl).trim() : undefined,
+      shopLogoUrl: req.body.shopLogoUrl ? String(req.body.shopLogoUrl).trim() : (req.body.photoUrl ? String(req.body.photoUrl).trim() : undefined),
+      avatarUrl: req.body.avatarUrl ? String(req.body.avatarUrl).trim() : undefined,
+      createdAt: new Date().toISOString(),
+      plainPassword: finalPassword
+    };
+
+    (newCustomer as any).initialPassword = finalPassword;
+
+    db.customers.unshift(newCustomer);
+
+    logAudit(
+      db, 
+      assignedRep ? assignedRep.name : 'Sales Rep', 
+      'sales_rep', 
+      'CUSTOMER_REGISTRATION', 
+      `Customer created by Sales Rep: ${newCustomer.fullName} (${newCustomer.shopName}) [ID: ${newCustomer.id}, Mobile: ${newCustomer.mobile}] linked to Rep ${newCustomer.assignedSalesRepName}`, 
+      getClientIp(req)
+    );
+    await saveDatabase(db);
+
+    // Build pre-filled WhatsApp message for rep to send to customer
+    const portalUrl = req.headers.origin || 'https://hoclight.in';
+    const waText = encodeURIComponent(
+      `*Lacto Enterprise & HOC Lighting - Official B2B Trade Portal*\n` +
+      `----------------------------------------\n` +
+      `Hello *${newCustomer.shopName}* (${newCustomer.fullName}),\n` +
+      `Your official B2B trade account has been activated.\n\n` +
+      `👤 *Login ID / Mobile:* ${newCustomer.mobile}\n` +
+      `🔑 *Login Password:* ${finalPassword}\n` +
+      `🆔 *Customer ID:* ${newCustomer.id}\n` +
+      `👨‍💼 *Assigned Sales Rep:* ${newCustomer.assignedSalesRepName} (${newCustomer.assignedSalesRepMobile})\n` +
+      `----------------------------------------\n` +
+      `🌐 *Login Link:* ${portalUrl}#auth\n\n` +
+      `Log in to view our live product catalogues, specifications, and instant B2B quotations.`
+    );
+    const whatsappUrl = `https://wa.me/91${cleanMobile}?text=${waText}`;
+
+    const { passwordHash: _, ...safeCustomer } = newCustomer;
+    return res.status(201).json({
+      success: true,
+      customer: {
+        ...safeCustomer,
+      },
+      credentials: {
+        loginId: newCustomer.mobile,
+        customerId: newCustomer.id,
+        password: finalPassword,
+        shopName: newCustomer.shopName,
+        customerName: newCustomer.fullName
+      },
+      whatsappUrl,
+      whatsappShareUrl: whatsappUrl,
+      message: `Customer ${newCustomer.shopName} created successfully!`
+    });
+  });
+
+  // Admin & Staff: List Customers with Search & Rep Filter
+  router.get('/customers', (req: Request, res: Response) => {
+    const authUser = (req as any).user;
+    if (!authUser) {
+      return res.status(401).json({ error: 'Authentication required. Please log in.' });
+    }
+    const authRole = String(authUser.role || '').toUpperCase();
+    if (authRole === 'CUSTOMER') {
+      return res.status(403).json({ error: 'Access denied: Customers cannot view customer directory.' });
+    }
+
+    const db = ensureCrmDataInitialized(getDatabase());
+    const search = req.query.search || req.query.q;
+    const { salesRepId, status } = req.query;
+
+    let list = [...db.customers];
+
+    if (authRole === 'SALES_REPRESENTATIVE') {
+      const rep = db.salesReps.find((r: any) => r.id === authUser.userId || (authUser.identifier && (r.id === authUser.identifier || r.employeeId === authUser.identifier || r.mobile === authUser.identifier)));
+      const repMobile = rep ? normalizeMobile(rep.mobile) : '';
+      const repId = rep?.id || authUser.userId;
       list = list.filter(c => c.assignedSalesRepId === repId || (repMobile && normalizeMobile(c.referenceId) === repMobile));
     } else if (salesRepId) {
       list = list.filter(c => c.assignedSalesRepId === salesRepId);
