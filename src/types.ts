@@ -1438,9 +1438,9 @@ export interface CctDriverRule {
   updatedAt?: string;
 }
 
-export interface VoltageDriverRule {
+export interface WattageDriverRule {
   id: string;
-  voltage: string; // e.g. "12V" or "24V"
+  wattage: string; // values from UNIVERSAL_WATTAGES
   allowedDrivers: string[];
   notes?: string;
   isActive?: boolean;
@@ -1453,7 +1453,9 @@ export interface ComprehensiveCompatibilityLogic {
   modelDriverRules: ModelDriverRule[];
   wattageCctRules: WattageCctRule[];
   cctDriverRules: CctDriverRule[];
-  voltageDriverRules: VoltageDriverRule[];
+  wattageDriverRules: WattageDriverRule[];
+  /** Preserved for older saved configurations; new rules use wattageDriverRules. */
+  voltageDriverRules?: { id: string; voltage: string; allowedDrivers: string[]; notes?: string; isActive?: boolean; createdAt?: string; updatedAt?: string }[];
 }
 
 

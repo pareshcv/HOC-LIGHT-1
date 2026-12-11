@@ -52,7 +52,7 @@
 @media (max-width:900px) { .cs-studio { padding:10px; }.cs-head { align-items:flex-start; flex-direction:column; gap:8px; }.cs-workspace { display:flex; flex-direction:column; gap:10px; }.cs-preview { order:-1; height:72dvh; min-height:450px; padding:8px; }.cs-editor { order:1; height:auto; max-height:55dvh; }.cs-controls { width:100%; }.cs-btn { min-height:40px; }.cs-preview-stage { min-height:0; } }
 .cs-cover-products{display:grid;grid-template-columns:repeat(5,1fr);gap:3mm;margin:12mm auto 8mm;width:100%;}.cs-cover-products>div{height:25mm;border:1px solid #1475b8;clip-path:polygon(12% 0,88% 0,100% 12%,100% 88%,88% 100%,12% 100%,0 88%,0 12%);background:#ffffff99;display:grid;place-items:center;overflow:hidden}.cs-cover-products img{width:94%;height:94%;object-fit:contain}.cs-cover-content{width:180mm;margin-top:37mm}.cs-cover-content p{letter-spacing:0;line-height:1.35}.cs-intro-content{position:relative;z-index:1;margin:6mm auto 0;max-width:190mm;color:#123d70}.cs-intro-content h1{font-size:22pt;margin:0 0 3mm}.cs-intro-summary{font-size:12pt;line-height:1.45;margin:0 0 5mm}.cs-intro-content section{border:1px solid #68a8d5;border-radius:5mm;background:#ffffffcc;padding:4mm 5mm;margin:4mm 0}.cs-intro-content section h2{font-size:15pt;margin:0 0 2mm;background:linear-gradient(100deg,#07589a,#1596d8);color:#fff;padding:2mm 4mm;border-radius:2mm}.cs-intro-content section p{font-size:10pt;line-height:1.4;white-space:pre-line;margin:2mm 0}.cs-intro-images{display:grid;grid-template-columns:repeat(4,1fr);gap:3mm}.cs-intro-images>div{height:26mm;background:#ffffffbb;border:1px solid #d0e4f2;border-radius:2mm;display:grid;place-items:center;overflow:hidden}.cs-intro-images img{width:96%;height:96%;object-fit:contain}.cs-approach{display:flex;align-items:center;gap:4mm}.cs-approach h2{min-width:40mm}.cs-back-thanks{text-align:center;font-weight:700;font-size:20pt;color:#124d83;margin:0 0 4mm}.cs-qr{width:28mm;height:28mm;object-fit:contain}
 
-.cs-cover-hero{display:block;width:100%;height:104mm;object-fit:cover;object-position:center;margin:7mm 0 3mm;border-radius:2mm;mask-image:linear-gradient(to bottom,transparent 0%,#000 10%,#000 86%,transparent 100%)}.cs-cover-products{margin-top:2mm!important}.cs-cover-content>p.cs-cover-intro{font-size:10pt;line-height:1.35;text-align:left;margin:4mm auto;max-width:175mm}
+.cs-cover-hero{display:block;overflow:hidden;width:100%;height:104mm;object-fit:cover;object-position:center;margin:7mm 0 3mm;border-radius:2mm;mask-image:none;-webkit-mask-image:none}.cs-cover-products{margin-top:2mm!important}.cs-cover-content>p.cs-cover-intro{font-size:10pt;line-height:1.35;text-align:left;margin:4mm auto;max-width:175mm}
 
 .cs-cover-content .cs-cover-intro{font-size:10pt;line-height:1.35;letter-spacing:0;margin:3mm auto;max-width:180mm}
 
@@ -68,7 +68,7 @@
 .cs-cover-content h1{font:800 30pt Arial,sans-serif!important;text-align:left!important;margin:4mm 0 0!important;letter-spacing:1px}
 .cs-cover-content h2{font:500 14pt Arial,sans-serif!important;text-align:left!important;letter-spacing:3px;margin:1mm 0 2mm}
 .cs-cover-rule{margin:0 0 3mm!important;width:28mm!important;height:1.2mm!important}
-.cs-cover-hero{height:102mm!important;object-fit:cover!important;object-position:center!important;margin:1mm 0 2mm!important;border-radius:0!important;mask-image:linear-gradient(to bottom,transparent 0%,#000 7%,#000 92%,transparent 100%)!important}
+.cs-cover-hero{height:102mm!important;object-fit:cover!important;object-position:center!important;margin:1mm 0 2mm!important;border-radius:0!important;mask-image:none!important;-webkit-mask-image:none!important}
 .cs-cover-products{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:2mm!important;margin:1mm auto 2mm!important}
 .cs-cover-products>div{height:28mm!important;clip-path:polygon(12% 0,88% 0,100% 12%,100% 88%,88% 100%,12% 100%,0 88%,0 12%)!important;background:#ffffffaa!important}
 .cs-cover-content .cs-cover-intro{font-size:10pt!important;line-height:1.35!important;letter-spacing:0!important;margin:2mm auto!important;text-align:left!important;max-width:none!important}
@@ -128,9 +128,24 @@
 .cs-page .cs-cct-card { background:#fff; }
 .cs-page .cs-glow { height:9mm; padding-top:1mm; }
 .cs-page .cs-glow span { width:10mm; height:3mm; }
+
+/* Keep the catalogue actions compact and the editor canvas dominant on phones. */
+.cs-controls { flex-wrap:nowrap; gap:6px; }
+.cs-controls .cs-btn { white-space:nowrap; padding:8px 10px; }
+@media (max-width:900px) {
+  .cs-studio { min-height:100dvh; padding:8px; }
+  .cs-head { gap:6px; margin-bottom:8px; }
+  .cs-head p { display:none; }
+  .cs-controls { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; width:100%; }
+  .cs-controls .cs-btn { min-width:0; min-height:34px; justify-content:center; gap:5px; padding:5px 8px; font-size:13px; }
+  .cs-workspace { gap:8px; }
+  .cs-preview { height:calc(100dvh - 110px); min-height:max(480px,calc(100dvh - 110px)); padding:6px; }
+  .cs-preview-stage.cs-preview-stage-design { align-items:flex-start; justify-content:center; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; }
+  .cs-preview-stage.cs-preview-stage-design .cs-preview-frame { margin:4px auto; }
+}
 .cs-page .cs-cct-card b { font-size:8.5pt; padding:.5mm; }
 .cs-page .cs-cct-card small { font-size:6.5pt; padding:.3mm; }
-.cs-cover-hero { height:104mm!important; object-fit:cover!important; object-position:center 48%!important; margin:0 0 2mm!important; border-radius:0!important; transform:scale(1.12); mask-image:linear-gradient(to right,transparent 0%,#000 8%,#000 92%,transparent 100%),linear-gradient(to bottom,transparent 0%,#000 9%,#000 88%,transparent 100%)!important; mask-composite:intersect; -webkit-mask-image:linear-gradient(to right,transparent 0%,#000 8%,#000 92%,transparent 100%),linear-gradient(to bottom,transparent 0%,#000 9%,#000 88%,transparent 100%)!important; -webkit-mask-composite:source-in; }
+.cs-cover-hero { height:104mm!important; object-fit:cover!important; object-position:center 48%!important; margin:0 0 2mm!important; border-radius:0!important; transform:scale(1.12); mask-image:none!important;-webkit-mask-image:none!important; }
 /* Keep catalogue content clear of the master-canvas footer waves. */
 .cs-page[data-catalogue-page="product"] .cs-grid { grid-template-rows:60mm 32mm 22mm 18mm 28mm; gap:1.5mm; margin-top:13mm; }
 .cs-page[data-catalogue-page="product"] .cs-cct { transform:translateY(-1mm); }
@@ -305,3 +320,16 @@
   pointer-events:none!important;
   z-index:2!important;
 }
+
+/* Preview and export share the same SVG hero fade and inset octagon photo bounds. */
+.cs-page .cs-cover-products .cs-cover-product-slot img {
+  pointer-events:auto!important;
+  clip-path:polygon(34.7% 12%,65.3% 12%,88% 34.7%,88% 65.3%,65.3% 88%,34.7% 88%,12% 65.3%,12% 34.7%)!important;
+  transform-origin:center center;
+}
+.cs-cover-image-nudge { display:grid; grid-template-columns:repeat(3,38px); grid-template-rows:repeat(3,38px); gap:6px; justify-content:center; margin:8px 0; }
+.cs-cover-image-nudge button { min-height:36px; border:1px solid #94a3b8; border-radius:8px; background:#f8fafc; font-weight:800; }
+.cs-cover-image-nudge button:first-child { grid-column:2; grid-row:1; }
+.cs-cover-image-nudge button:nth-child(2) { grid-column:1; grid-row:2; }
+.cs-cover-image-nudge button:nth-child(3) { grid-column:3; grid-row:2; }
+.cs-cover-image-nudge button:nth-child(4) { grid-column:2; grid-row:3; }

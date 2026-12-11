@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { createPortal } from 'react-dom';
 import type { CatalogueDesignSettings, CatalogueProductData } from '../../utils/catalogueStudio';
 
@@ -93,7 +93,9 @@ function coverOctagonBandPath(innerProgress: number, outerProgress: number): str
   return `${coverOctagonPath(outerProgress)} ${coverOctagonPath(innerProgress)}`;
 }
 
-export const CatalogueCover: React.FC<{ productCount: number; pageNumber?: number; design: CatalogueDesignSettings; featuredImages?: string[] }> = ({ productCount, pageNumber = 1, design, featuredImages = [] }) => (
+export const CatalogueCover: React.FC<{ productCount: number; pageNumber?: number; design: CatalogueDesignSettings; featuredImages?: string[] }> = ({ productCount, pageNumber = 1, design, featuredImages = [] }) => {
+  const maskId = `cover-hero-mask-${useId().replace(/:/g, '')}`;
+  return (
   <article className="cs-page cs-cover" data-catalogue-page="cover" style={{"--cs-blue":design.themeColor, "--cs-background":`url(${design.canvasBackgroundUrl})`} as React.CSSProperties}>
     <CatalogueLayoutStyles pageType="cover" design={design}/>
     <div className="cs-top-wave" style={{opacity:design.backgroundWaveOpacity}}/>
@@ -102,9 +104,17 @@ export const CatalogueCover: React.FC<{ productCount: number; pageNumber?: numbe
       <h1 data-catalogue-edit="title" data-catalogue-text="true">{design.coverTitle || 'PRODUCT CATALOGUE'}</h1>
       {design.coverSubtitle && <h2 data-catalogue-edit="subtitle" data-catalogue-text="true">{design.coverSubtitle}</h2>}
       <div className="cs-cover-rule"/>
-      <img data-catalogue-edit="scene" className="cs-cover-hero" src={design.coverHeroImageUrl || '/catalogue/office-scene.jpg'} alt="HOC Light showroom lighting scene"/>
-      <div className="cs-cover-products">{design.coverProductImages.map((src,index)=>{const image=src||featuredImages[index]||'';return <div data-catalogue-edit={`coverProduct-${index}`} className="cs-cover-product-slot" key={index}>
-          {image&&<img draggable={false} src={image} alt={`Featured product ${index+1}`}/>}
+      <svg data-catalogue-edit="scene" className="cs-cover-hero" role="img" aria-label="HOC Light showroom lighting scene" viewBox="0 0 100 100" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id={`${maskId}-x`} x1="0" y1="0" x2="100" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0%" stopColor="black"/><stop offset="9.6%" stopColor="white"/><stop offset="90.4%" stopColor="white"/><stop offset="100%" stopColor="black"/></linearGradient>
+          <linearGradient id={`${maskId}-y`} x1="0" y1="0" x2="0" y2="100" gradientUnits="userSpaceOnUse"><stop offset="0%" stopColor="black"/><stop offset="10.8%" stopColor="white"/><stop offset="85.6%" stopColor="white"/><stop offset="100%" stopColor="black"/></linearGradient>
+          <mask id={`${maskId}-mx`} maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><rect width="100" height="100" fill={`url(#${maskId}-x)`}/></mask>
+          <mask id={`${maskId}-my`} maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><rect width="100" height="100" fill={`url(#${maskId}-y)`}/></mask>
+        </defs>
+        <g mask={`url(#${maskId}-mx)`}><image href={design.coverHeroImageUrl || '/catalogue/office-scene.jpg'} x="0" y="0" width="100" height="100" preserveAspectRatio="xMidYMid slice" mask={`url(#${maskId}-my)`}/></g>
+      </svg>
+      <div className="cs-cover-products">{design.coverProductImages.map((src,index)=>{const image=src||featuredImages[index]||'';const crop=design.coverProductImageCrops[index]||{x:0,y:0,zoom:1};return <div data-catalogue-edit={`coverProduct-${index}`} className="cs-cover-product-slot" key={index}>
+          {image&&<img data-catalogue-edit={`coverProductImage-${index}`} draggable={false} src={image} alt={`Featured product ${index+1}`} style={{transform:`translate(${crop.x}%, ${crop.y}%) scale(${crop.zoom})`}}/>}
           <svg aria-hidden="true" focusable="false" className="cs-cover-product-outline" viewBox="0 0 100 100" preserveAspectRatio="none">
             {Array.from({length:10},(_,fadeStep)=><path
               key={fadeStep}
@@ -120,7 +130,8 @@ export const CatalogueCover: React.FC<{ productCount: number; pageNumber?: numbe
     </div>
     <PageFooter pageNumber={null} website={design.companyWebsite || 'https://hoclight.in'} links={design.companySocialLinks}/>
   </article>
-);
+  );
+};
 
 export const CatalogueIntroduction: React.FC<{ pageNumber: number | null; design: CatalogueDesignSettings; hocImages?: string[]; lactoImages?: string[] }> = ({ pageNumber, design, hocImages = [], lactoImages = [] }) => (
   <article className="cs-page cs-introduction" data-catalogue-page="introduction" style={{"--cs-blue":design.themeColor, "--cs-background":`url(${design.canvasBackgroundUrl})`} as React.CSSProperties}>

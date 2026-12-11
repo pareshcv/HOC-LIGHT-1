@@ -26,6 +26,7 @@ import { isProductionLineOrder, normalizeOrderStage } from '../src/utils/orderQu
 import { verifiedStockJvItems } from '../src/utils/stockJvUtils';
 import { summarizeMountingPcbAutomaticUsage, summarizeMountingPcbJobWork, summarizeMountingPcbSmdStock } from '../src/utils/mountingPcbUtils';
 import { appendInstructionHistory } from '../src/utils/instructionHistoryUtils';
+import { UNIVERSAL_WATTAGES } from '../src/constants/universalSpecs';
 import { buildOrderEditReviewRows, describeOrderEditDiff, getOrderEditReviewRecipients, type OrderEditReviewRow } from '../src/utils/orderEditReview';
 import { getInquiryPiHistory } from '../src/utils/inquiryPiHistory';
 import { formatUniversalItemLine, editedOrderItemLine } from '../src/utils/universalOrderItemUtils';
@@ -71,7 +72,7 @@ import {
   ModelDriverRule,
   WattageCctRule,
   CctDriverRule,
-  VoltageDriverRule,
+  WattageDriverRule,
   ComprehensiveCompatibilityLogic
 } from '../src/types';
 import { syncDocToFirestore, deleteDocFromFirestore } from './firestoreSync';
@@ -1141,12 +1142,16 @@ export function ensureCrmDataInitialized(db: any): ExtendedDatabase {
       modelDriverRules: [],
       wattageCctRules: [],
       cctDriverRules: [],
-      voltageDriverRules: []
+      voltageDriverRules: [],
+      wattageDriverRules: []
     };
   }
   // Existing saved four-rule settings have no fifth collection yet.
   if (!Array.isArray(db.comprehensiveLogic.voltageDriverRules)) {
     db.comprehensiveLogic.voltageDriverRules = [];
+  }
+  if (!Array.isArray(db.comprehensiveLogic.wattageDriverRules)) {
+    db.comprehensiveLogic.wattageDriverRules = [];
   }
 
   // Security Hardening: Canonicalize credentials on startup without restoring stale defaults
@@ -6310,6 +6315,16 @@ identifier, password } = req.body;
         db.comprehensiveLogic.voltageDriverRules = [];
         databaseHealed = true;
       }
+      if (!Array.isArray(db.comprehensiveLogic.wattageDriverRules)) {
+        db.comprehensiveLogic.wattageDriverRules = [];
+        databaseHealed = true;
+      }
+      db.comprehensiveLogic.wattageDriverRules.forEach((rule, idx) => {
+        if (!rule.id) {
+          rule.id = `rule-wd-${Date.now()}-${idx}`;
+          databaseHealed = true;
+        }
+      });
       db.comprehensiveLogic.voltageDriverRules.forEach((rule, idx) => {
         if (!rule.id) {
           rule.id = 'rule-vd-' + Date.now() + '-' + idx;
@@ -6359,7 +6374,8 @@ identifier, password } = req.body;
       modelDriverRules: [],
       wattageCctRules: [],
       cctDriverRules: [],
-      voltageDriverRules: []
+      voltageDriverRules: [],
+      wattageDriverRules: []
     });
   });
 
@@ -6371,20 +6387,22 @@ identifier, password } = req.body;
         modelDriverRules: [],
         wattageCctRules: [],
         cctDriverRules: [],
-        voltageDriverRules: []
+        voltageDriverRules: [],
+        wattageDriverRules: []
       };
     }
 
     const { ruleType, rule } = req.body;
     if (!ruleType || !rule) {
       // Allow saving whole state directly if provided
-      if (req.body.modelCctRules || req.body.modelDriverRules || req.body.wattageCctRules || req.body.cctDriverRules || req.body.voltageDriverRules) {
+      if (req.body.modelCctRules || req.body.modelDriverRules || req.body.wattageCctRules || req.body.cctDriverRules || req.body.voltageDriverRules || req.body.wattageDriverRules) {
         db.comprehensiveLogic = {
           modelCctRules: Array.isArray(req.body.modelCctRules) ? req.body.modelCctRules : [],
           modelDriverRules: Array.isArray(req.body.modelDriverRules) ? req.body.modelDriverRules : [],
           wattageCctRules: Array.isArray(req.body.wattageCctRules) ? req.body.wattageCctRules : [],
           cctDriverRules: Array.isArray(req.body.cctDriverRules) ? req.body.cctDriverRules : [],
-          voltageDriverRules: Array.isArray(req.body.voltageDriverRules) ? req.body.voltageDriverRules : db.comprehensiveLogic.voltageDriverRules || []
+          voltageDriverRules: db.comprehensiveLogic.voltageDriverRules || [],
+          wattageDriverRules: Array.isArray(req.body.wattageDriverRules) ? req.body.wattageDriverRules : db.comprehensiveLogic.wattageDriverRules || []
         };
         saveDatabase(db);
         syncDocToFirestore('settings', 'compatibility_logic', db.comprehensiveLogic).catch(() => {});
@@ -6448,25 +6466,23 @@ identifier, password } = req.body;
       };
       if (idx >= 0) db.comprehensiveLogic.cctDriverRules[idx] = item;
       else db.comprehensiveLogic.cctDriverRules.unshift(item);
-    } else if (ruleType === 'voltage_driver') {
-      const voltage = String(rule.voltage || '').trim();
-      if (!voltage) return res.status(400).json({ error: 'Voltage is required for a Voltage → Driver rule.' });
-      const normalizeVoltage = (value: string) => value.toLowerCase().replace(/volts?/g, 'v').replace(/\s+/g, '');
-      const cleanVoltage = normalizeVoltage(voltage);
-      const idx = db.comprehensiveLogic.voltageDriverRules.findIndex(existing =>
-        existing.id === id || normalizeVoltage(existing.voltage || '') === cleanVoltage
+    } else if (ruleType === 'wattage_driver') {
+      const wattage = String(rule.wattage || '').trim().toUpperCase().replace(/\s+/g, '');
+      if (!UNIVERSAL_WATTAGES.includes(wattage as typeof UNIVERSAL_WATTAGES[number])) return res.status(400).json({ error: 'Choose a wattage from the universal wattage list.' });
+      const idx = db.comprehensiveLogic.wattageDriverRules.findIndex(existing =>
+        existing.id === id || String(existing.wattage || '').toUpperCase().replace(/\s+/g, '') === wattage
       );
-      const item: VoltageDriverRule = {
+      const item: WattageDriverRule = {
         id,
-        voltage,
+        wattage,
         allowedDrivers: Array.isArray(rule.allowedDrivers) ? rule.allowedDrivers.map((driver: string) => String(driver).trim()).filter(Boolean) : [],
         notes: rule.notes ? String(rule.notes).trim() : undefined,
         isActive: rule.isActive !== false,
-        createdAt: idx >= 0 ? (db.comprehensiveLogic.voltageDriverRules[idx].createdAt || now) : now,
+        createdAt: idx >= 0 ? (db.comprehensiveLogic.wattageDriverRules[idx].createdAt || now) : now,
         updatedAt: now
       };
-      if (idx >= 0) db.comprehensiveLogic.voltageDriverRules[idx] = item;
-      else db.comprehensiveLogic.voltageDriverRules.unshift(item);
+      if (idx >= 0) db.comprehensiveLogic.wattageDriverRules[idx] = item;
+      else db.comprehensiveLogic.wattageDriverRules.unshift(item);
     } else {
       return res.status(400).json({ error: 'Invalid ruleType specified.' });
     }
@@ -6480,7 +6496,7 @@ identifier, password } = req.body;
     const db = ensureCrmDataInitialized(getDatabase());
     const { ruleType, id } = req.params;
     if (!db.comprehensiveLogic) {
-      db.comprehensiveLogic = { modelCctRules: [], modelDriverRules: [], wattageCctRules: [], cctDriverRules: [], voltageDriverRules: [] };
+      db.comprehensiveLogic = { modelCctRules: [], modelDriverRules: [], wattageCctRules: [], cctDriverRules: [], voltageDriverRules: [], wattageDriverRules: [] };
     }
 
     const cleanId = String(id || '').trim().toLowerCase();
@@ -6511,6 +6527,11 @@ identifier, password } = req.body;
         String(r.id || '').trim().toLowerCase() !== cleanId &&
         String(r.voltage || '').trim().toLowerCase() !== cleanId
       );
+    } else if (ruleType === 'wattage_driver') {
+      db.comprehensiveLogic.wattageDriverRules = db.comprehensiveLogic.wattageDriverRules.filter(r =>
+        String(r.id || '').trim().toLowerCase() !== cleanId &&
+        String(r.wattage || '').trim().toLowerCase() !== cleanId
+      );
     }
 
     saveDatabase(db);
@@ -6522,7 +6543,7 @@ identifier, password } = req.body;
     const db = ensureCrmDataInitialized(getDatabase());
     const { ruleType, id, key } = req.body || {};
     if (!db.comprehensiveLogic) {
-      db.comprehensiveLogic = { modelCctRules: [], modelDriverRules: [], wattageCctRules: [], cctDriverRules: [], voltageDriverRules: [] };
+      db.comprehensiveLogic = { modelCctRules: [], modelDriverRules: [], wattageCctRules: [], cctDriverRules: [], voltageDriverRules: [], wattageDriverRules: [] };
     }
 
     const cleanId = String(id || '').trim().toLowerCase();
@@ -6549,6 +6570,8 @@ identifier, password } = req.body;
     }
     else if (ruleType === 'voltage_driver') {
       db.comprehensiveLogic.voltageDriverRules = db.comprehensiveLogic.voltageDriverRules.filter(r => !matchesTarget(r, 'voltage'));
+    } else if (ruleType === 'wattage_driver') {
+      db.comprehensiveLogic.wattageDriverRules = db.comprehensiveLogic.wattageDriverRules.filter(r => !matchesTarget(r, 'wattage'));
     }
 
     saveDatabase(db);

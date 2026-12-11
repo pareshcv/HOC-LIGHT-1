@@ -1,54 +1,42 @@
 import assert from 'node:assert/strict';
 import { getCompatibleDrivers } from '../src/utils/compatibilityEngineUtils';
+import { UNIVERSAL_WATTAGES } from '../src/constants/universalSpecs';
 import type { ComprehensiveCompatibilityLogic } from '../src/types';
 
 const baseDrivers = ['HPF', 'LPF', 'Philips'];
-const makeLogic = (voltageDriverRules: ComprehensiveCompatibilityLogic['voltageDriverRules']): ComprehensiveCompatibilityLogic => ({
+const makeLogic = (wattageDriverRules: ComprehensiveCompatibilityLogic['wattageDriverRules']): ComprehensiveCompatibilityLogic => ({
   modelCctRules: [],
   modelDriverRules: [{ id: 'model-101', modelNumber: '101', allowedDrivers: ['HPF', 'LPF'] }],
   wattageCctRules: [],
   cctDriverRules: [{ id: 'cct-3k', cct: '3K', allowedDrivers: ['HPF', 'Philips'] }],
-  voltageDriverRules
+  wattageDriverRules
 });
 
+assert.deepEqual(UNIVERSAL_WATTAGES, ['1W','2W','3W','4W','6W','7W','8W','10W','12W','15W','18W','20W','22W','24W','30W','36W','40W','50W']);
 assert.deepEqual(
-  getCompatibleDrivers(baseDrivers, '101', '3K', makeLogic([
-    { id: '12v', voltage: '12V', allowedDrivers: ['HPF'] }
-  ]), '12 V'),
+  getCompatibleDrivers(baseDrivers, '101', '3K', makeLogic([{ id: '12w', wattage: '12W', allowedDrivers: ['HPF'] }]), undefined, '12 W'),
   ['HPF'],
-  'Model, CCT, and normalized voltage rules should intersect'
+  'Model, CCT, and normalized wattage rules should intersect'
 );
-
 assert.deepEqual(
-  getCompatibleDrivers(baseDrivers, '101', '3K', makeLogic([
-    { id: '120v', voltage: '120V', allowedDrivers: ['LPF'] }
-  ]), '12V'),
-  ['HPF'],
-  'Voltage matching must be exact and must not match a different numeric voltage'
-);
-
-assert.deepEqual(
-  getCompatibleDrivers(baseDrivers, undefined, undefined, makeLogic([
-    { id: 'inactive', voltage: '12V', allowedDrivers: ['LPF'], isActive: false }
-  ]), '12V'),
+  getCompatibleDrivers(baseDrivers, undefined, undefined, makeLogic([{ id: '18w', wattage: '18W', allowedDrivers: ['LPF'] }]), undefined, '12W'),
   baseDrivers,
-  'Inactive voltage rules should be ignored'
+  'A different wattage should not match'
 );
-
 assert.deepEqual(
-  getCompatibleDrivers(baseDrivers, undefined, undefined, makeLogic([
-    { id: 'empty', voltage: '12V', allowedDrivers: [] }
-  ]), '12V'),
+  getCompatibleDrivers(baseDrivers, undefined, undefined, makeLogic([{ id: 'inactive', wattage: '12W', allowedDrivers: ['LPF'], isActive: false }]), undefined, '12W'),
+  baseDrivers,
+  'Inactive wattage rules should be ignored'
+);
+assert.deepEqual(
+  getCompatibleDrivers(baseDrivers, undefined, undefined, makeLogic([{ id: 'empty', wattage: '12W', allowedDrivers: [] }]), undefined, '12W'),
   [],
-  'An active voltage rule with no allowed drivers should block all drivers'
+  'An active rule with no allowed drivers should block all drivers'
 );
-
 assert.deepEqual(
-  getCompatibleDrivers(baseDrivers, undefined, undefined, makeLogic([
-    { id: '24v', voltage: '24V', allowedDrivers: ['LPF'] }
-  ]), '12V'),
-  baseDrivers,
-  'A rule for another voltage should not change the available drivers'
+  getCompatibleDrivers(baseDrivers, undefined, undefined, makeLogic([{ id: '12w', wattage: '12W', allowedDrivers: ['LPF'] }]), '12V', '12W'),
+  ['LPF'],
+  'The fifth rule is driven by wattage even if product voltage is set'
 );
 
 console.log('Compatibility engine tests passed.');
