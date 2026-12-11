@@ -128,6 +128,21 @@
 .cs-page .cs-cct-card { background:#fff; }
 .cs-page .cs-glow { height:9mm; padding-top:1mm; }
 .cs-page .cs-glow span { width:10mm; height:3mm; }
+
+/* Keep the catalogue actions compact and the editor canvas dominant on phones. */
+.cs-controls { flex-wrap:nowrap; gap:6px; }
+.cs-controls .cs-btn { white-space:nowrap; padding:8px 10px; }
+@media (max-width:900px) {
+  .cs-studio { min-height:100dvh; padding:8px; }
+  .cs-head { gap:6px; margin-bottom:8px; }
+  .cs-head p { display:none; }
+  .cs-controls { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; width:100%; }
+  .cs-controls .cs-btn { min-width:0; min-height:34px; justify-content:center; gap:5px; padding:5px 8px; font-size:13px; }
+  .cs-workspace { gap:8px; }
+  .cs-preview { height:calc(100dvh - 110px); min-height:max(480px,calc(100dvh - 110px)); padding:6px; }
+  .cs-preview-stage.cs-preview-stage-design { align-items:flex-start; justify-content:center; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; }
+  .cs-preview-stage.cs-preview-stage-design .cs-preview-frame { margin:4px auto; }
+}
 .cs-page .cs-cct-card b { font-size:8.5pt; padding:.5mm; }
 .cs-page .cs-cct-card small { font-size:6.5pt; padding:.3mm; }
 .cs-cover-hero { height:104mm!important; object-fit:cover!important; object-position:center 48%!important; margin:0 0 2mm!important; border-radius:0!important; transform:scale(1.12); mask-image:none!important;-webkit-mask-image:none!important; }
