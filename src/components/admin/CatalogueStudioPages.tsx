@@ -1,6 +1,6 @@
 import React, { useId } from 'react';
 import { createPortal } from 'react-dom';
-import { getCatalogueCoverPhotoTransform, normalizeCatalogueCoverPhotoFit, type CatalogueDesignSettings, type CatalogueProductData } from '../../utils/catalogueStudio';
+import { getCatalogueCoverPhotoTransform, normalizeCatalogueCoverPhotoFit, normalizeCatalogueWebsite, type CatalogueDesignSettings, type CatalogueProductData } from '../../utils/catalogueStudio';
 
 export function CatalogueLayoutStyles({ pageType, design }: { pageType: 'cover'|'introduction'|'product'|'back'|'custom'|'contents'; design: CatalogueDesignSettings }) {
   const rules = Object.entries(design.componentLayouts).filter(([key]) => key.startsWith(pageType + ':') || key.startsWith('global:')).map(([key, layout]) => {
@@ -56,7 +56,7 @@ export function CatalogueWatermark({ selection, opacity, position, design }: {
 }
 
 function displayWebsite(value: string): string {
-  return value.replace(/^https?:\/\//i, '').replace(/\/$/, '') || 'www.hoclight.in';
+  return normalizeCatalogueWebsite(value);
 }
 
 function SocialLinks({ links }: { links: CatalogueDesignSettings['companySocialLinks'] }) {
@@ -65,7 +65,7 @@ function SocialLinks({ links }: { links: CatalogueDesignSettings['companySocialL
 }
 
 function PageFooter({ pageNumber, website, links = [] }: { pageNumber: number | null; website: string; links?: CatalogueDesignSettings['companySocialLinks'] }) {
-  return <footer className="cs-footer"><span data-catalogue-edit="footerWebsite" data-catalogue-text="true">◎　{displayWebsite(website)}</span><SocialLinks links={links}/>{pageNumber !== null && <span data-catalogue-edit="footerPageNumber">Page {String(pageNumber).padStart(2, '0')}</span>}</footer>;
+  return <footer className="cs-footer"><span className="cs-footer-website" data-catalogue-edit="footerWebsite" data-catalogue-text="true">{displayWebsite(website)}</span><SocialLinks links={links}/>{pageNumber !== null && <span data-catalogue-edit="footerPageNumber">Page {String(pageNumber).padStart(2, '0')}</span>}</footer>;
 }
 
 type OctagonPoint = readonly [number, number];
@@ -131,7 +131,7 @@ export const CatalogueCover: React.FC<{ productCount: number; pageNumber?: numbe
       <p data-catalogue-edit="introduction" data-catalogue-text="true" className="cs-cover-intro">{design.coverIntroduction || `${productCount} product models`}</p>
       <SocialLinks links={design.companySocialLinks}/>
     </div>
-    <PageFooter pageNumber={null} website={design.companyWebsite || 'https://hoclight.in'} links={design.companySocialLinks}/>
+    <PageFooter pageNumber={null} website={design.companyWebsite} links={design.companySocialLinks}/>
   </article>
   );
 };
@@ -143,7 +143,7 @@ export const CatalogueIntroduction: React.FC<{ pageNumber: number | null; design
       <section data-catalogue-edit="hocPanel"><h2 data-catalogue-edit="hocTitle">HOC LIGHT</h2><p data-catalogue-edit="hocText" data-catalogue-text="true">{design.hocIntroduction}</p><div className="cs-intro-images">{design.introProductImages.slice(0,4).map((src,i)=>{const image=src||hocImages[i]||'';return <div data-catalogue-edit={`hocPhoto-${i}`} key={i}>{image&&<img src={image} alt={`HOC Light product ${i+1}`}/>}</div>;})}</div></section>
       <section data-catalogue-edit="lactoPanel"><h2 data-catalogue-edit="lactoTitle">LACTO ENTERPRISE</h2><p data-catalogue-edit="lactoText" data-catalogue-text="true">{design.lactoIntroduction}</p><div className="cs-intro-images">{design.introProductImages.slice(4,8).map((src,i)=>{const image=src||lactoImages[i]||'';return <div data-catalogue-edit={`lactoPhoto-${i}`} key={i}>{image&&<img src={image} alt={`Lacto Enterprise product ${i+1}`}/>}</div>;})}</div></section>
       <section data-catalogue-edit="approachPanel" className="cs-approach"><h2 data-catalogue-edit="approachTitle">OUR APPROACH</h2><p data-catalogue-edit="approachText" data-catalogue-text="true">{design.approachText}</p></section>
-    </main><PageFooter pageNumber={pageNumber} website={design.companyWebsite || 'https://hoclight.in'}/>
+    </main><PageFooter pageNumber={pageNumber} website={design.companyWebsite}/>
   </article>
 );
 
@@ -165,7 +165,7 @@ export const CatalogueContents: React.FC<{
         <b>{String(productStartPage + startIndex + index).padStart(2, '0')}</b>
       </div>
     ))}</div>
-    <PageFooter pageNumber={pageNumber} website={design.companyWebsite || 'https://hoclight.in'}/>
+    <PageFooter pageNumber={pageNumber} website={design.companyWebsite}/>
   </article>
 );
 
@@ -185,7 +185,7 @@ export const CatalogueBackCover: React.FC<{ pageNumber: number | null; design: C
       </div><div className="cs-contact-qr" data-catalogue-edit="qrPanel"><img data-catalogue-edit="qr" className="cs-qr" src={design.backQrUrl || '/catalogue/hoclight-qr.png'} alt="Company QR code"/><b>Scan to visit</b></div></div>
       <div data-catalogue-edit="social" className="cs-connect"><b>Connect with Us</b>{design.companySocialLinks.length > 0 ? <SocialLinks links={design.companySocialLinks}/> : <div className="cs-social-placeholders" aria-label="Social media link slots"><span>in</span><span>▶</span><span>◎</span><span>f</span></div>}</div>
     </main>
-    <PageFooter pageNumber={pageNumber} website={design.companyWebsite || 'https://hoclight.in'}/>
+    <PageFooter pageNumber={pageNumber} website={design.companyWebsite}/>
   </article>
 );
 
@@ -193,6 +193,6 @@ export const CatalogueCustomPage: React.FC<{ pageNumber: number | null; design: 
   <article className="cs-page cs-custom-page" data-catalogue-page="custom" style={{"--cs-blue":design.themeColor, "--cs-background":`url(${design.canvasBackgroundUrl})`} as React.CSSProperties}>
     <CatalogueLayoutStyles pageType="custom" design={design}/><div className="cs-top-wave"/><CatalogueBrandHeader label="" selection="both" opacity={1} position="left" design={design}/>
     <main className="cs-custom-content"><h1 data-catalogue-edit="title" data-catalogue-text="true">{title || 'Catalogue Page'}</h1>{body && <p data-catalogue-edit="body" data-catalogue-text="true">{body}</p>}<div data-catalogue-edit="images" className="cs-custom-images">{images.slice(0,4).map((url,index)=><div key={index}>{url && <img src={url} alt={`Catalogue image ${index+1}`}/>}</div>)}</div></main>
-    <PageFooter pageNumber={pageNumber} website={design.companyWebsite || 'https://hoclight.in'}/>
+    <PageFooter pageNumber={pageNumber} website={design.companyWebsite}/>
   </article>
 );
