@@ -441,14 +441,13 @@ function prepareCataloguePageForExport(source: HTMLElement): HTMLElement {
       await new Promise<void>(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve())));
       try { await document.fonts.ready; } catch { /* Continue when the browser does not expose font readiness. */ }
       await Promise.all(Array.from(root.querySelectorAll('img')).map(image => image.decode().catch(() => undefined)));
-      // Capture the unscaled page nodes from the preview-backed portal. The
-      // visible editor preview is CSS-scaled to fit the workspace; rasterizing
-      // that node directly also captures the ancestor scale and shrinks the
-      // artwork into a corner of the 3000 × 4000 output. The portal renders
-      // the same page components at their native 3:4 canvas dimensions.
-      const cataloguePageNodes = Array.from(root.querySelectorAll<HTMLElement>('.cs-page'));
-      const visiblePreviewPage = document.querySelector<HTMLElement>('.cs-preview .cs-page');
-      const pageNodes = includeAllProducts || !visiblePreviewPage ? cataloguePageNodes : [visiblePreviewPage];
+      // Rasterize the actual page frame used by the preview. Capturing only
+      // the nested .cs-page drops its scaled-frame coordinate system and causes
+      // the export renderer to lay out saved CSS transforms differently.
+      // Full-catalogue frames are the same 3:4 wrappers at native canvas size.
+      const cataloguePageFrames = Array.from(root.querySelectorAll<HTMLElement>('.cs-preview-export-frame'));
+      const visiblePreviewFrame = document.querySelector<HTMLElement>('.cs-preview-frame');
+      const pageNodes = includeAllProducts || !visiblePreviewFrame ? cataloguePageFrames : [visiblePreviewFrame];
       if (!pageNodes.length) throw new Error('No catalogue pages are available to export.');
       const format = getCatalogueExportFormat(pageNodes.length, includeAllProducts);
       const activeFilename = activeProductData?.modelNumber || activeProductData?.title || activePageKey.replace(/[^a-z0-9-]+/gi,'-');
