@@ -89,6 +89,7 @@ await assert.rejects(
 
 const printCss = await readFile(new URL('../src/components/admin/CatalogueStudio.css', import.meta.url), 'utf8');
 const studioSource = await readFile(new URL('../src/components/admin/CatalogueStudio.tsx', import.meta.url), 'utf8');
+const previewSource = await readFile(new URL('../src/components/admin/CataloguePreview.tsx', import.meta.url), 'utf8');
 const pageSource = await readFile(new URL('../src/components/admin/CatalogueStudioPages.tsx', import.meta.url), 'utf8');
 const routeSource = await readFile(new URL('../server/catalogueStudioRoutes.ts', import.meta.url), 'utf8');
 assert.match(printCss, /@page\s*\{\s*size:\s*210mm 280mm/);
@@ -98,6 +99,12 @@ assert.match(printCss, /\.cs-cutout/);
 assert.match(studioSource, /import ['"]\.\/CatalogueStudio\.css['"]/);
 assert.match(studioSource, /cs-export-preview-root/);
 assert.match(studioSource, /cs-preview-scaled-page/);
+assert.match(studioSource, /aria-label="Save current page"/);
+assert.match(studioSource, /aria-label="Download current page as JPG"/);
+assert.match(previewSource, /pages\.length > 1 &&/);
+assert.match(previewSource, /isMobileDesignPreview \? widthScale/);
+assert.match(printCss, /grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+assert.match(printCss, /cs-preview-stage-design[\s\S]*overflow-y:auto/);
 assert.match(pageSource, /cover-hero-mask-/);
 assert.match(pageSource, /<mask id=\{`\$\{maskId\}-mx`/);
 assert.match(pageSource, /<mask id=\{`\$\{maskId\}-my`/);
