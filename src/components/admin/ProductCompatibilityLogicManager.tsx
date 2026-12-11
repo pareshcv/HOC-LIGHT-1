@@ -4,7 +4,7 @@ import {
   ModelCctRule, 
   ModelDriverRule, 
   WattageCctRule, 
-  CctDriverRule 
+  CctDriverRule,
 } from '../../types';
 import { 
   UNIVERSAL_WATTAGES, 
@@ -35,7 +35,7 @@ import {
   Check
 } from 'lucide-react';
 
-type LogicTab = 'model_cct' | 'model_driver' | 'wattage_cct' | 'cct_driver';
+type LogicTab = 'model_cct' | 'model_driver' | 'wattage_cct' | 'cct_driver' | 'voltage_driver';
 
 export const ProductCompatibilityLogicManager: React.FC = () => {
   const { products } = useCatalogue();
@@ -46,12 +46,13 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
   const [errorMessage, setErrorMessage] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
 
-  // 4-Tier Logic State
+  // 5-Tier Logic State
   const [logicData, setLogicData] = useState<ComprehensiveCompatibilityLogic>({
     modelCctRules: [],
     modelDriverRules: [],
     wattageCctRules: [],
-    cctDriverRules: []
+    cctDriverRules: [],
+    voltageDriverRules: []
   });
 
   // Form State
@@ -72,11 +73,22 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
   const [customModelInput, setCustomModelInput] = useState('');
   const [selectedWattage, setSelectedWattage] = useState<UniversalWattage>('18W');
   const [selectedCct, setSelectedCct] = useState<UniversalCct>('3in1');
+  const [selectedVoltage, setSelectedVoltage] = useState('');
   const [selectedAllowedCcts, setSelectedAllowedCcts] = useState<string[]>([]);
   const [selectedAllowedDrivers, setSelectedAllowedDrivers] = useState<string[]>([]);
   const [ruleNotes, setRuleNotes] = useState('');
 
   // Unique model numbers from existing catalogue
+  const catalogueVoltages = useMemo(() => {
+    const values = new Set<string>();
+    products.forEach(product => {
+      product.variants?.forEach(variant => variant.voltage?.split(/[\\/,;]+/).map(value => value.trim()).filter(Boolean).forEach(value => values.add(value)));
+      product.specifications?.filter(spec => /voltage/i.test(spec.name.trim()))
+        .forEach(spec => spec.value.split(/[\\/,;]+/).map(value => value.trim()).filter(Boolean).forEach(value => values.add(value)));
+    });
+    return Array.from(values).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  }, [products]);
+
   const catalogueModelNumbers = useMemo(() => {
     const set = new Set<string>();
     products.forEach(p => {
@@ -97,7 +109,8 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
             modelCctRules: Array.isArray(data.modelCctRules) ? data.modelCctRules : [],
             modelDriverRules: Array.isArray(data.modelDriverRules) ? data.modelDriverRules : [],
             wattageCctRules: Array.isArray(data.wattageCctRules) ? data.wattageCctRules : [],
-            cctDriverRules: Array.isArray(data.cctDriverRules) ? data.cctDriverRules : []
+            cctDriverRules: Array.isArray(data.cctDriverRules) ? data.cctDriverRules : [],
+            voltageDriverRules: Array.isArray(data.voltageDriverRules) ? data.voltageDriverRules : []
           });
         }
       }
@@ -119,6 +132,7 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
     setCustomModelInput('');
     setSelectedWattage('18W');
     setSelectedCct('3in1');
+    setSelectedVoltage(catalogueVoltages[0] || '');
     setSelectedAllowedCcts([]);
     setSelectedAllowedDrivers([]);
     setRuleNotes('');
@@ -134,7 +148,7 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
       setSelectedAllowedDrivers(['HPF', 'LPF']);
     } else if (activeTab === 'wattage_cct') {
       setSelectedAllowedCcts(['3K', '4K', '6K']);
-    } else if (activeTab === 'cct_driver') {
+    } else if (activeTab === 'cct_driver' || activeTab === 'voltage_driver') {
       setSelectedAllowedDrivers(['HPF']);
     }
   };
@@ -169,6 +183,9 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
     } else if (activeTab === 'cct_driver') {
       setSelectedCct(rule.cct || '3in1');
       setSelectedAllowedDrivers(rule.allowedDrivers || []);
+    } else if (activeTab === 'voltage_driver') {
+      setSelectedVoltage(rule.voltage || '');
+      setSelectedAllowedDrivers(rule.allowedDrivers || []);
     }
   };
 
@@ -191,6 +208,11 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
     let effectiveModel = selectedModel === '__CUSTOM__' ? customModelInput.trim() : selectedModel.trim();
     if (!effectiveModel && (activeTab === 'model_cct' || activeTab === 'model_driver')) {
       effectiveModel = customModelInput.trim();
+    }
+
+    if (activeTab === 'voltage_driver' && !selectedVoltage.trim()) {
+      setErrorMessage('Please enter a voltage value.');
+      return;
     }
 
     if ((activeTab === 'model_cct' || activeTab === 'model_driver') && !effectiveModel) {
@@ -217,6 +239,9 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
         payloadRule.allowedCcts = selectedAllowedCcts;
       } else if (activeTab === 'cct_driver') {
         payloadRule.cct = selectedCct;
+        payloadRule.allowedDrivers = selectedAllowedDrivers;
+      } else if (activeTab === 'voltage_driver') {
+        payloadRule.voltage = selectedVoltage.trim();
         payloadRule.allowedDrivers = selectedAllowedDrivers;
       }
 
@@ -276,6 +301,11 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
         ...prev,
         cctDriverRules: prev.cctDriverRules.filter(r => r.id !== ruleId && r.cct !== fallbackKey)
       }));
+    } else if (tab === 'voltage_driver') {
+      setLogicData(prev => ({
+        ...prev,
+        voltageDriverRules: prev.voltageDriverRules.filter(r => r.id !== ruleId && r.voltage !== fallbackKey)
+      }));
     }
 
     try {
@@ -308,7 +338,8 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
           modelCctRules: Array.isArray(data.comprehensiveLogic.modelCctRules) ? data.comprehensiveLogic.modelCctRules : [],
           modelDriverRules: Array.isArray(data.comprehensiveLogic.modelDriverRules) ? data.comprehensiveLogic.modelDriverRules : [],
           wattageCctRules: Array.isArray(data.comprehensiveLogic.wattageCctRules) ? data.comprehensiveLogic.wattageCctRules : [],
-          cctDriverRules: Array.isArray(data.comprehensiveLogic.cctDriverRules) ? data.comprehensiveLogic.cctDriverRules : []
+          cctDriverRules: Array.isArray(data.comprehensiveLogic.cctDriverRules) ? data.comprehensiveLogic.cctDriverRules : [],
+          voltageDriverRules: Array.isArray(data.comprehensiveLogic.voltageDriverRules) ? data.comprehensiveLogic.voltageDriverRules : []
         });
       }
 
@@ -356,6 +387,14 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
     );
   }, [logicData.wattageCctRules, searchTerm]);
 
+  const filteredVoltageDriver = useMemo(() => {
+    return logicData.voltageDriverRules.filter(rule =>
+      !searchTerm || rule.voltage.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      rule.notes?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      rule.allowedDrivers.some(driver => driver.toLowerCase().includes(searchTerm.toLowerCase()))
+    );
+  }, [logicData.voltageDriverRules, searchTerm]);
+
   const filteredCctDriver = useMemo(() => {
     return logicData.cctDriverRules.filter(r => 
       !searchTerm || 
@@ -383,10 +422,10 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
           </div>
           <div>
             <h2 className="text-lg font-extrabold text-slate-900">
-              4-Tier Product Compatibility & Logic Engine
+              5-Tier Product Compatibility & Logic Engine
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Control fixture compatibility across Model Number, Wattage, CCT colors, and Driver types.
+              Control fixture compatibility across Model Number, Wattage, Voltage, CCT colors, and Driver types.
             </p>
           </div>
         </div>
@@ -401,13 +440,14 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
             {activeTab === 'model_cct' && 'Add Model → CCT Rule'}
             {activeTab === 'model_driver' && 'Add Model → Driver Rule'}
             {activeTab === 'wattage_cct' && 'Add Wattage → CCT Rule'}
-            {activeTab === 'cct_driver' && 'Add CCT → Driver Rule'}
+          {activeTab === 'cct_driver' && 'Add CCT → Driver Rule'}
+            {activeTab === 'voltage_driver' && 'Add Voltage → Driver Rule'}
           </span>
         </button>
       </div>
 
-      {/* 4 Tabs Bar */}
-      <div data-theme-logic-tabs className="grid grid-cols-2 md:grid-cols-4 gap-2 p-1.5 bg-slate-100 rounded-2xl border border-slate-200">
+      {/* 5 Tabs Bar */}
+      <div data-theme-logic-tabs className="grid grid-cols-2 md:grid-cols-5 gap-2 p-1.5 bg-slate-100 rounded-2xl border border-slate-200">
         <button
           type="button"
           onClick={() => { setActiveTab('model_cct'); resetForm(); }}
@@ -499,6 +539,10 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
             Channel & Driver Pairing
           </p>
         </button>
+        <button type="button" onClick={() => { setActiveTab('voltage_driver'); resetForm(); }} aria-pressed={activeTab === 'voltage_driver'} data-theme-logic-tab data-theme-selected={activeTab === 'voltage_driver' ? 'true' : 'false'} className={activeTab === "voltage_driver" ? "px-3 py-2.5 rounded-xl text-left bg-slate-950 text-white font-extrabold shadow-sm cursor-pointer" : "px-3 py-2.5 rounded-xl text-left bg-white hover:bg-slate-50 text-slate-700 font-bold border border-slate-200/60 cursor-pointer"}>
+          <div className="flex items-center justify-between"><span className="text-xs">5. Voltage → Driver</span><span className={activeTab === "voltage_driver" ? "px-1.5 py-0.2 rounded-full text-[10px] font-black bg-amber-400 text-slate-950" : "px-1.5 py-0.2 rounded-full text-[10px] font-black bg-slate-100 text-slate-600"}>{logicData.voltageDriverRules.length}</span></div>
+          <p className={activeTab === "voltage_driver" ? "text-[10px] mt-0.5 truncate text-slate-300" : "text-[10px] mt-0.5 truncate text-slate-500"}>Driver limits by input voltage</p>
+        </button>
       </div>
 
       {/* Description Info Banner for Current Tab */}
@@ -525,6 +569,7 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
               <strong>CCT → Driver:</strong> Enforce required driver pairing for specialized CCT types (e.g. 3 in 1 requires 3 In 1 DRIVER; SMART TUNEABLE requires SMART DRIVER).
             </span>
           )}
+          {activeTab === 'voltage_driver' && <span><strong>Voltage → Driver:</strong> Restrict compatible drivers for each product input voltage.</span>}
         </div>
       </div>
 
@@ -624,6 +669,15 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
               </div>
             )}
 
+            {activeTab === 'voltage_driver' && (
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold text-slate-700">Target Voltage</label>
+                <input type="text" list="catalogue-compatibility-voltages" value={selectedVoltage} onChange={event => setSelectedVoltage(event.target.value)} placeholder="e.g. 12V, 24V, 220V" className="w-full sm:w-1/2 px-3 py-2 text-xs font-bold bg-slate-50 border border-slate-300 rounded-xl focus:border-amber-500 focus:outline-hidden" required />
+                <datalist id="catalogue-compatibility-voltages">{catalogueVoltages.map(voltage => <option key={voltage} value={voltage} />)}</datalist>
+                <p className="text-[10px] text-slate-500">Values from product variants and voltage specifications are suggested.</p>
+              </div>
+            )}
+
             {/* ALLOWED CCTS CHECKBOXES (FOR TAB 1 & TAB 3) */}
             {(activeTab === 'model_cct' || activeTab === 'wattage_cct') && (
               <div className="space-y-2 pt-2 border-t border-slate-100">
@@ -678,7 +732,7 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
             )}
 
             {/* ALLOWED DRIVERS CHECKBOXES (FOR TAB 2 & TAB 4) */}
-            {(activeTab === 'model_driver' || activeTab === 'cct_driver') && (
+            {(activeTab === 'model_driver' || activeTab === 'cct_driver' || activeTab === 'voltage_driver') && (
               <div className="space-y-2 pt-2 border-t border-slate-100">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-bold text-slate-700">
@@ -784,6 +838,7 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
           {activeTab === 'model_cct' && `${filteredModelCct.length} Model CCT Rules`}
           {activeTab === 'model_driver' && `${filteredModelDriver.length} Model Driver Rules`}
           {activeTab === 'wattage_cct' && `${filteredWattageCct.length} Wattage CCT Rules`}
+          {activeTab === 'voltage_driver' && filteredVoltageDriver.length + ' Voltage Driver Rules'}
           {activeTab === 'cct_driver' && `${filteredCctDriver.length} CCT Driver Rules`}
         </span>
       </div>
@@ -1020,6 +1075,27 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
                 </div>
               )
             )}
+                    {activeTab === 'voltage_driver' && (
+              filteredVoltageDriver.length === 0 ? (
+                <div className="p-12 text-center text-slate-400 text-xs">No Voltage → Driver rules defined yet. Click "Add Voltage → Driver Rule" to create one.</div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {filteredVoltageDriver.map(rule => (
+                    <div key={rule.id} className="p-4 hover:bg-slate-50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                      <div className="space-y-1.5 flex-1">
+                        <div className="flex items-center gap-2"><span className="px-2.5 py-1 bg-cyan-100 text-cyan-900 border border-cyan-300 rounded-lg text-xs font-black">{rule.voltage}</span><ArrowRight className="w-3.5 h-3.5 text-slate-400" /><span className="text-xs font-bold text-slate-600">Allowed Drivers:</span></div>
+                        <div className="flex flex-wrap gap-1.5 pt-0.5">{rule.allowedDrivers.map(driver => <span key={driver} className="px-2 py-0.5 bg-purple-50 text-purple-700 border border-purple-200 rounded-md text-[11px] font-bold">{driver}</span>)}</div>
+                        {rule.notes && <p className="text-[11px] text-slate-500 italic">Note: {rule.notes}</p>}
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button type="button" onClick={() => handleStartEdit(rule)} className="p-2 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer" title="Edit Rule"><Edit3 className="w-4 h-4" /></button>
+                        <button type="button" onClick={() => requestDelete(rule.id, rule.voltage, 'Voltage ' + rule.voltage, 'voltage_driver')} className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer" title="Delete Rule"><Trash2 className="w-4 h-4" /></button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )
+            )}
           </>
         )}
       </div>
@@ -1061,7 +1137,7 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
                   <>
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>Delete Rule</span>
-                  </>
+          </>
                 )}
               </button>
             </div>

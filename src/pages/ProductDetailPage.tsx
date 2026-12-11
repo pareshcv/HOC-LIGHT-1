@@ -159,13 +159,22 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
       ...parseOptStr(product.driverOption)
     ]));
 
+    const voltageSpecs = (product.specifications || [])
+      .filter(spec => /voltage/i.test(spec.name.trim()))
+      .flatMap(spec => parseOptStr(spec.value));
+    const voltages = Array.from(new Set([
+      ...(product.variants || []).map(variant => variant.voltage || '').filter(Boolean),
+      ...voltageSpecs
+    ]));
+
     return {
       shapes,
       bodyColors,
       reflectorColors,
       wattages,
       ccts,
-      drivers
+      drivers,
+      voltages
     };
   }, [product]);
 
@@ -176,21 +185,23 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
   const [selectedReflector, setSelectedReflector] = useState<string>('');
   const [selectedCct, setSelectedCct] = useState<string>('');
   const [selectedDriver, setSelectedDriver] = useState<string>('');
+  const [selectedVoltage, setSelectedVoltage] = useState<string>('');
   const [quantity, setQuantity] = useState<number | ''>('');
   const [sendWhatsapp, setSendWhatsapp] = useState(true);
 
-  // Dynamic Product Compatibility Rules (4-Tier Engine + Backward Compatible Legacy Rules)
+  // Dynamic Product Compatibility Rules (5-Tier Engine + Backward Compatible Legacy Rules)
   const [compatibilityRules, setCompatibilityRules] = useState<ProductCompatibilityRule[]>([]);
   const [comprehensiveLogic, setComprehensiveLogic] = useState<ComprehensiveCompatibilityLogic>({
     modelCctRules: [],
     modelDriverRules: [],
     wattageCctRules: [],
-    cctDriverRules: []
+    cctDriverRules: [],
+    voltageDriverRules: []
   });
 
 
   useEffect(() => {
-    // 1. Fetch Comprehensive 4-Tier Logic
+    // 1. Fetch Comprehensive 5-Tier Logic
     fetch('/api/products/compatibility-logic')
       .then(res => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -199,12 +210,13 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
         return res.json();
       })
       .then(data => {
-        if (data && (data.modelCctRules || data.modelDriverRules || data.wattageCctRules || data.cctDriverRules)) {
+        if (data && (data.modelCctRules || data.modelDriverRules || data.wattageCctRules || data.cctDriverRules || data.voltageDriverRules)) {
           setComprehensiveLogic({
             modelCctRules: Array.isArray(data.modelCctRules) ? data.modelCctRules : [],
             modelDriverRules: Array.isArray(data.modelDriverRules) ? data.modelDriverRules : [],
             wattageCctRules: Array.isArray(data.wattageCctRules) ? data.wattageCctRules : [],
-            cctDriverRules: Array.isArray(data.cctDriverRules) ? data.cctDriverRules : []
+            cctDriverRules: Array.isArray(data.cctDriverRules) ? data.cctDriverRules : [],
+            voltageDriverRules: Array.isArray(data.voltageDriverRules) ? data.voltageDriverRules : []
           });
         }
       })
@@ -301,9 +313,10 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
       options.drivers,
       product?.modelNumber,
       selectedCct,
-      comprehensiveLogic
+      comprehensiveLogic,
+      selectedVoltage && options.voltages.includes(selectedVoltage) ? selectedVoltage : undefined
     );
-  }, [options.drivers, product?.modelNumber, selectedCct, comprehensiveLogic]);
+  }, [options.drivers, options.voltages, product?.modelNumber, selectedCct, selectedVoltage, comprehensiveLogic]);
 
   const handleWattageSelect = (newWatt: string) => {
     setSelectedWattage(newWatt);
@@ -327,7 +340,8 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
       options.drivers,
       product?.modelNumber,
       validCct,
-      comprehensiveLogic
+      comprehensiveLogic,
+      selectedVoltage && options.voltages.includes(selectedVoltage) ? selectedVoltage : undefined
     );
 
     const validDriver = getValidSelectionOrFirst(selectedDriver, validDrivers);
@@ -344,7 +358,8 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
       options.drivers,
       product?.modelNumber,
       newCct,
-      comprehensiveLogic
+      comprehensiveLogic,
+      selectedVoltage && options.voltages.includes(selectedVoltage) ? selectedVoltage : undefined
     );
 
     const validDriver = getValidSelectionOrFirst(selectedDriver, validDrivers);
@@ -363,6 +378,9 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
     }
     if (options.bodyColors.length > 0 && (!selectedBodyColor || !options.bodyColors.includes(selectedBodyColor))) {
       setSelectedBodyColor(options.bodyColors[0] || '');
+    }
+    if (options.voltages.length > 0 && (!selectedVoltage || !options.voltages.includes(selectedVoltage))) {
+      setSelectedVoltage(options.voltages[0] || '');
     }
     if (options.reflectorColors.length > 0 && (!selectedReflector || !options.reflectorColors.includes(selectedReflector))) {
       setSelectedReflector(options.reflectorColors[0] || '');
@@ -403,6 +421,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
   const showWattage = product.showWattageOption !== false && options.wattages.length > 0;
   const showCct = product.showCctOption !== false && options.ccts.length > 0;
   const showDriver = product.showDriverOption !== false && options.drivers.length > 0;
+  const showVoltage = options.voltages.length > 0;
 
   const isHousingMode = manufacturingMode === 'housing';
   const isSkdMode = manufacturingMode === 'skd';
@@ -414,6 +433,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
   const activeReflector = selectedReflector || options.reflectorColors[0] || '';
   const activeCct = selectedCct || compatibleCcts[0] || '';
   const activeDriver = selectedDriver || compatibleDrivers[0] || '';
+  const activeVoltage = selectedVoltage || options.voltages[0] || '';
 
   const is3In1Selected = /3in1|multi/i.test(activeCct);
 
@@ -435,6 +455,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
   // Build structured order line
   const configParts: string[] = [];
   if (showWattage && activeWatt) configParts.push(cleanOption(activeWatt));
+  if (showVoltage && activeVoltage) configParts.push(cleanOption(activeVoltage));
   if (showShape && activeShape) configParts.push(cleanOption(activeShape));
   if (showBodyColor && activeBody) configParts.push(cleanOption(activeBody));
   if (showReflector && activeReflector) configParts.push(cleanOption(activeReflector));
@@ -523,6 +544,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
 
     const orderItems: string[] = [];
     if (showWattage && activeWatt) orderItems.push(activeWatt);
+    if (showVoltage && activeVoltage) orderItems.push(activeVoltage);
     if (showShape && activeShape) orderItems.push(activeShape);
     if (showBodyColor && activeBody) orderItems.push(activeBody);
     if (showReflector && activeReflector) orderItems.push(activeReflector);
@@ -544,7 +566,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
     const cleanQty = Math.max(1, numQty);
 
     // Clean single product line: Format A (Standard Catalog)
-    // [#]. [Supply Type] [Model No] [Watts] [Shape] [Body Color] [Reflector] [CCT Color] [Driver] [Quantity][Unit]
+    // [#]. [Supply Type] [Model No] [Watts] [Voltage] [Shape] [Body Color] [Reflector] [CCT Color] [Driver] [Quantity][Unit]
     const singleProductLine = formatUniversalItemLine(
       {
         modelNumber: cleanModel,
@@ -1261,6 +1283,25 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                     </div>
                   )}
 
+                  {/* Voltage */}
+                  {showVoltage && (
+                    <div className="space-y-1">
+                      <label className="font-bold text-slate-700 flex items-center gap-1"><Zap className="w-3 h-3 text-blue-600" /><span>Voltage</span></label>
+                      <select
+                        value={selectedVoltage}
+                        onChange={event => {
+                          const voltage = event.target.value;
+                          setSelectedVoltage(voltage);
+                          const validDrivers = getCompatibleDrivers(options.drivers, product?.modelNumber, selectedCct, comprehensiveLogic, voltage);
+                          setSelectedDriver(getValidSelectionOrFirst(selectedDriver, validDrivers));
+                        }}
+                        className="w-full p-2 bg-slate-50 border border-slate-200 hover:border-amber-400 rounded-xl font-semibold text-slate-900 focus:outline-hidden cursor-pointer text-xs"
+                      >
+                        {options.voltages.map((voltage, index) => <option key={index} value={voltage}>{voltage}</option>)}
+                      </select>
+                    </div>
+                  )}
+
                   {/* CCT */}
                   {showCct && (
                     <div className="space-y-1">
@@ -1847,6 +1888,24 @@ er-slate-200 rounded-xl font-semibold text-slate-900 text-xs"
                     className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-900 text-xs"
                   >
                     {options.wattages.map((s, i) => <option key={i} value={s}>{s}</option>)}
+                  </select>
+                </div>
+              )}
+
+              {showVoltage && (
+                <div>
+                  <label className="text-[11px] font-bold text-slate-600 block mb-1">Voltage</label>
+                  <select
+                    value={selectedVoltage}
+                    onChange={(e) => {
+                      const voltage = e.target.value;
+                      setSelectedVoltage(voltage);
+                      const validDrivers = getCompatibleDrivers(options.drivers, product?.modelNumber, selectedCct, comprehensiveLogic, voltage);
+                      setSelectedDriver(getValidSelectionOrFirst(selectedDriver, validDrivers));
+                    }}
+                    className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-900 text-xs"
+                  >
+                    {options.voltages.map((voltage, index) => <option key={index} value={voltage}>{voltage}</option>)}
                   </select>
                 </div>
               )}
