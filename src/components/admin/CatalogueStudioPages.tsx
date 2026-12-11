@@ -104,14 +104,14 @@ export const CatalogueCover: React.FC<{ productCount: number; pageNumber?: numbe
       <h1 data-catalogue-edit="title" data-catalogue-text="true">{design.coverTitle || 'PRODUCT CATALOGUE'}</h1>
       {design.coverSubtitle && <h2 data-catalogue-edit="subtitle" data-catalogue-text="true">{design.coverSubtitle}</h2>}
       <div className="cs-cover-rule"/>
-      <svg data-catalogue-edit="scene" className="cs-cover-hero" role="img" aria-label="HOC Light showroom lighting scene" viewBox="0 0 100 100" preserveAspectRatio="none">
+      <svg data-catalogue-edit="scene" className="cs-cover-hero" role="img" aria-label="HOC Light showroom lighting scene" viewBox="0 0 180 104" preserveAspectRatio="xMidYMid meet">
         <defs>
-          <linearGradient id={`${maskId}-x`} x1="0" y1="0" x2="100" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0%" stopColor="black"/><stop offset="9.6%" stopColor="white"/><stop offset="90.4%" stopColor="white"/><stop offset="100%" stopColor="black"/></linearGradient>
-          <linearGradient id={`${maskId}-y`} x1="0" y1="0" x2="0" y2="100" gradientUnits="userSpaceOnUse"><stop offset="0%" stopColor="black"/><stop offset="10.8%" stopColor="white"/><stop offset="85.6%" stopColor="white"/><stop offset="100%" stopColor="black"/></linearGradient>
-          <mask id={`${maskId}-mx`} maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><rect width="100" height="100" fill={`url(#${maskId}-x)`}/></mask>
-          <mask id={`${maskId}-my`} maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><rect width="100" height="100" fill={`url(#${maskId}-y)`}/></mask>
+          <linearGradient id={`${maskId}-x`} x1="0" y1="0" x2="180" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0%" stopColor="black"/><stop offset="9.6%" stopColor="white"/><stop offset="90.4%" stopColor="white"/><stop offset="100%" stopColor="black"/></linearGradient>
+          <linearGradient id={`${maskId}-y`} x1="0" y1="0" x2="0" y2="104" gradientUnits="userSpaceOnUse"><stop offset="0%" stopColor="black"/><stop offset="10.8%" stopColor="white"/><stop offset="85.6%" stopColor="white"/><stop offset="100%" stopColor="black"/></linearGradient>
+          <mask id={`${maskId}-mx`} maskUnits="userSpaceOnUse" x="0" y="0" width="180" height="104"><rect width="180" height="104" fill={`url(#${maskId}-x)`}/></mask>
+          <mask id={`${maskId}-my`} maskUnits="userSpaceOnUse" x="0" y="0" width="180" height="104"><rect width="180" height="104" fill={`url(#${maskId}-y)`}/></mask>
         </defs>
-        <g mask={`url(#${maskId}-mx)`}><image href={design.coverHeroImageUrl || '/catalogue/office-scene.jpg'} x="0" y="0" width="100" height="100" preserveAspectRatio="xMidYMid slice" mask={`url(#${maskId}-my)`}/></g>
+        <g mask={`url(#${maskId}-mx)`}><image href={design.coverHeroImageUrl || '/catalogue/office-scene.jpg'} x="0" y="0" width="180" height="104" preserveAspectRatio="xMidYMid meet" mask={`url(#${maskId}-my)`}/></g>
       </svg>
       <div className="cs-cover-products">{design.coverProductImages.map((src,index)=>{const image=src||featuredImages[index]||'';const crop=normalizeCatalogueCoverPhotoFit(design.coverProductImageCrops[index]);return <div data-catalogue-edit={`coverProduct-${index}`} className="cs-cover-product-slot" key={index}>
           <svg aria-hidden="true" focusable="false" className="cs-cover-product-background" viewBox="0 0 100 100" preserveAspectRatio="none">

@@ -109,6 +109,9 @@ assert.match(previewSource, /isMobileDesignPreview \? widthScale/);
 assert.match(printCss, /grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
 assert.match(printCss, /cs-preview-stage-design[\s\S]*overflow-y:auto/);
 assert.match(pageSource, /cover-hero-mask-/);
+assert.match(pageSource, /className="cs-cover-hero"[^>]*viewBox="0 0 180 104" preserveAspectRatio="xMidYMid meet"/);
+assert.match(pageSource, /<image href=\{design\.coverHeroImageUrl[^>]*preserveAspectRatio="xMidYMid meet"/);
+assert.doesNotMatch(pageSource, /cs-cover-hero[^>]*preserveAspectRatio="none"|preserveAspectRatio="xMidYMid slice"/);
 assert.match(pageSource, /<mask id=\{`\$\{maskId\}-mx`/);
 assert.match(pageSource, /<mask id=\{`\$\{maskId\}-my`/);
 assert.match(pageSource, /coverProductImage-\$\{index\}/);
@@ -119,6 +122,7 @@ assert.match(pageSource, /className="cs-cover-product-background"[\s\S]*fill="#0
 assert.ok(pageSource.indexOf('className="cs-cover-product-background"') < pageSource.indexOf('data-catalogue-edit={`coverProductImage-'));
 assert.match(printCss, /\.cs-cover-product-background\s*\{[\s\S]*position:absolute!important;[\s\S]*z-index:0!important;/);
 assert.match(printCss, /\.cs-page \.cs-cover-products \.cs-cover-product-slot img \{ position:relative!important; z-index:1!important; \}/);
+assert.match(printCss, /\.cs-cover-hero \{ height:104mm!important; object-fit:contain!important; object-position:center!important; margin:0 0 2mm!important; border-radius:0!important; transform:none!important;/);
 assert.match(printCss, /\.cs-page \.cs-cover-products \.cs-cover-product-slot img\s*\{[\s\S]*object-fit:contain!important;[\s\S]*clip-path:none!important;/);
 assert.match(routeSource, /coverProductImageCrops: Array\.from\(\{ length: 5 \}, \(_, index\) => normalizeCatalogueCoverPhotoFit/);
 assert.doesNotMatch(studioSource, /querySelector\(['"]\.cs-print-root['"]\)/);
