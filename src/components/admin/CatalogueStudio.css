@@ -132,7 +132,7 @@
 .cs-page .cs-cct-card small { font-size:6.5pt; padding:.3mm; }
 .cs-cover-hero { height:104mm!important; object-fit:cover!important; object-position:center 48%!important; margin:0 0 2mm!important; border-radius:0!important; transform:scale(1.12); mask-image:linear-gradient(to right,transparent 0%,#000 8%,#000 92%,transparent 100%),linear-gradient(to bottom,transparent 0%,#000 9%,#000 88%,transparent 100%)!important; mask-composite:intersect; -webkit-mask-image:linear-gradient(to right,transparent 0%,#000 8%,#000 92%,transparent 100%),linear-gradient(to bottom,transparent 0%,#000 9%,#000 88%,transparent 100%)!important; -webkit-mask-composite:source-in; }
 /* Keep catalogue content clear of the master-canvas footer waves. */
-.cs-page[data-catalogue-page="product"] .cs-grid { grid-template-rows:60mm 32mm 22mm 18mm 28mm; gap:1.5mm; margin-top:4mm; }
+.cs-page[data-catalogue-page="product"] .cs-grid { grid-template-rows:60mm 32mm 22mm 18mm 28mm; gap:1.5mm; margin-top:13mm; }
 .cs-page[data-catalogue-page="product"] .cs-cct { transform:translateY(-1mm); }
 .cs-page[data-catalogue-page="product"] .cs-title { font-size:28pt; margin-top:6mm; }
 .cs-page[data-catalogue-page="cover"] img[data-catalogue-edit^="logo-"],
