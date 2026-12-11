@@ -1,11 +1,12 @@
 import { ComprehensiveCompatibilityLogic, ProductCompatibilityRule } from '../types';
 
 /**
- * Utility functions for 4-Tier Product Compatibility & Logic Engine
+ * Utility functions for 5-Tier Product Compatibility & Logic Engine
  * Tier 1: Model Number -> CCT
  * Tier 2: Model Number -> Driver
  * Tier 3: Wattage -> CCT
  * Tier 4: CCT -> Driver
+ * Tier 5: Voltage -> Driver
  */
 
 /**
@@ -99,13 +100,14 @@ export function getCompatibleCcts(
 }
 
 /**
- * Calculates allowed Drivers based on Model Number and selected CCT.
+ * Calculates allowed Drivers by intersecting every applicable Model, CCT, and Voltage rule.
  */
 export function getCompatibleDrivers(
   baseDrivers: string[],
   modelNumber?: string,
   selectedCct?: string,
-  comprehensiveLogic?: ComprehensiveCompatibilityLogic
+  comprehensiveLogic?: ComprehensiveCompatibilityLogic,
+  selectedVoltage?: string
 ): string[] {
   if (!baseDrivers || baseDrivers.length === 0) return [];
   let filtered = [...baseDrivers];
@@ -114,6 +116,7 @@ export function getCompatibleDrivers(
 
   let isModelDriverRuleApplied = false;
   let isCctDriverRuleApplied = false;
+  let isVoltageDriverRuleApplied = false;
 
   // 1. Tier 2: Model -> Driver Rule
   if (modelNumber && comprehensiveLogic.modelDriverRules && comprehensiveLogic.modelDriverRules.length > 0) {
@@ -162,7 +165,31 @@ export function getCompatibleDrivers(
     }
   }
 
-  if ((isModelDriverRuleApplied || isCctDriverRuleApplied) && filtered.length === 0) {
+  // 3. Tier 5: Voltage -> Driver Rule. Voltage matching is normalized but
+  // exact, so (for example) 12V never accidentally matches 120V or a range.
+  if (selectedVoltage && comprehensiveLogic.voltageDriverRules?.length) {
+    const normalizeVoltage = (value: string) =>
+      value.trim().toLowerCase().replace(/volts?/g, 'v').replace(/\s+/g, '');
+    const cleanVoltage = normalizeVoltage(selectedVoltage);
+    const voltageRule = comprehensiveLogic.voltageDriverRules.find(rule =>
+      rule.isActive !== false && normalizeVoltage(rule.voltage || '') === cleanVoltage
+    );
+
+    if (voltageRule) {
+      isVoltageDriverRuleApplied = true;
+      const allowed = voltageRule.allowedDrivers || [];
+      if (allowed.length === 0) return [];
+      filtered = filtered.filter(driver =>
+        allowed.some(value =>
+          driver.toLowerCase().trim() === value.toLowerCase().trim() ||
+          driver.toLowerCase().includes(value.toLowerCase().split(' ')[0]) ||
+          value.toLowerCase().includes(driver.toLowerCase().split(' ')[0])
+        )
+      );
+    }
+  }
+
+  if ((isModelDriverRuleApplied || isCctDriverRuleApplied || isVoltageDriverRuleApplied) && filtered.length === 0) {
     return [];
   }
 

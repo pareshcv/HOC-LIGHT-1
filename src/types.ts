@@ -1438,11 +1438,22 @@ export interface CctDriverRule {
   updatedAt?: string;
 }
 
+export interface VoltageDriverRule {
+  id: string;
+  voltage: string; // e.g. "12V" or "24V"
+  allowedDrivers: string[];
+  notes?: string;
+  isActive?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface ComprehensiveCompatibilityLogic {
   modelCctRules: ModelCctRule[];
   modelDriverRules: ModelDriverRule[];
   wattageCctRules: WattageCctRule[];
   cctDriverRules: CctDriverRule[];
+  voltageDriverRules: VoltageDriverRule[];
 }
 
 
