@@ -7,7 +7,7 @@ import { useCatalogue } from '../../context/CatalogueContext';
 import { createPortal } from 'react-dom';
 import { compressImageForUpload } from '../../utils/imageCompression';
 import { CataloguePreview } from './CataloguePreview';
-import { CATALOGUE_PAGE_PIXEL_HEIGHT, CATALOGUE_PAGE_PIXEL_WIDTH, CATALOGUE_PDF_PAGE_HEIGHT_PT, CATALOGUE_PDF_PAGE_WIDTH_PT, DEFAULT_CATALOGUE_DESIGN, getCatalogueExportFormat, getCataloguePrintedPageNumber, getVisibleCataloguePageKeys, mapProductToCatalogue, normalizeCatalogueCoverPhotoFit, patchCatalogueDraft, resolveCatalogueDraft, type CatalogueDesignSettings, type CatalogueOverride, type CatalogueProductData } from '../../utils/catalogueStudio';
+import { CATALOGUE_PAGE_PIXEL_HEIGHT, CATALOGUE_PAGE_PIXEL_WIDTH, CATALOGUE_PDF_PAGE_HEIGHT_PT, CATALOGUE_PDF_PAGE_WIDTH_PT, DEFAULT_CATALOGUE_DESIGN, getCatalogueExportFormat, getCataloguePrintedPageNumber, getVisibleCataloguePageKeys, mapProductToCatalogue, normalizeCatalogueCoverPhotoFit, normalizeCatalogueWebsite, patchCatalogueDraft, resolveCatalogueDraft, type CatalogueDesignSettings, type CatalogueOverride, type CatalogueProductData } from '../../utils/catalogueStudio';
 import { createUndoRedoHistory } from '../../utils/undoRedoHistory';
 import { CatalogueBackCover, CatalogueBrandHeader, CatalogueCover, CatalogueCustomPage, CatalogueIntroduction, CatalogueLayoutStyles, CatalogueWatermark } from './CatalogueStudioPages';
 import './CatalogueStudio.css';
@@ -74,8 +74,7 @@ function catalogueLayoutScope(pageType: string, component: string): string {
 const SectionRibbon: React.FC<{ children: React.ReactNode; editKey: string }> = ({ children, editKey }) => <div className="cs-ribbon" data-catalogue-edit={editKey} data-catalogue-text="true">{children}</div>;
 
 function displayCatalogueWebsite(value: string): string {
-  const normalized = value.trim().replace('https://', '').replace('http://', '');
-  return normalized.endsWith('/') ? normalized.slice(0, -1) : normalized;
+  return normalizeCatalogueWebsite(value);
 }
 function SpecificationIcon({ label }: { label: string }) {
   const key = label.toLowerCase();
@@ -137,7 +136,7 @@ function CataloguePage({ data, pageNumber, design }: { data: CatalogueProductDat
         </>}
       </section>
     </main>
-    <footer className="cs-footer"><span data-catalogue-edit="footerWebsite" data-catalogue-text="true">◎　{displayCatalogueWebsite(design.companyWebsite || 'https://hoclight.in')}</span>{pageNumber !== null && <span data-catalogue-edit="footerPageNumber">Page {String(pageNumber).padStart(2, '0')}</span>}</footer>
+    <footer className="cs-footer"><span className="cs-footer-website" data-catalogue-edit="footerWebsite" data-catalogue-text="true">{displayCatalogueWebsite(design.companyWebsite)}</span>{pageNumber !== null && <span data-catalogue-edit="footerPageNumber">Page {String(pageNumber).padStart(2, '0')}</span>}</footer>
   </article>;
 }
 
@@ -456,7 +455,7 @@ export const CatalogueStudio: React.FC = () => {
       : type==='introduction' ? {title:'introTitle',summary:'introSummary',hocText:'hocIntroduction',lactoText:'lactoIntroduction',approachText:'approachText'}
         : type==='back' ? {title:'backThankYou',message:'backMessage',contactTitle:'backTitle',address:'companyAddress',phone:'companyPhone',email:'companyEmail',website:'companyWebsite'} : {};
     const designField=designFields[key];
-    if(key==='footerWebsite') setDesignDraft(current=>({...current,companyWebsite:value.replace(/^◎\s*/, '').replace(/^https?:\/\//i, 'https://')}));
+    if(key==='footerWebsite') setDesignDraft(current=>({...current,companyWebsite:normalizeCatalogueWebsite(value)}));
     else if(designField) setDesignDraft(current=>({...current,[designField]:value}));
     else if(type==='product'&&key==='title') update({title:value});
     else if(type==='product'&&key==='category') update({categoryName:value});
