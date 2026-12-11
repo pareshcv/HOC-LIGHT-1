@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { toCanvas } from 'html-to-image';
 import html2canvas from 'html2canvas';
 import { PDFDocument } from 'pdf-lib';
 import { Activity, CircleHelp, CircleOff, Download, Eye, EyeOff, Grid2X2, Layers, Palette, Save, Search, ShieldCheck, Star, Thermometer, Triangle, Waves, Wrench, Zap } from 'lucide-react';
@@ -30,6 +31,39 @@ async function hasTransparentPixels(file: File): Promise<boolean> {
 }
 
 type SavedOverrides = Record<string, CatalogueOverride>;
+
+function hasCatalogueArtwork(canvas: HTMLCanvasElement): boolean {
+  const sample = document.createElement('canvas');
+  sample.width = 80;
+  sample.height = 107;
+  const context = sample.getContext('2d', { willReadFrequently: true });
+  if (!context || !canvas.width || !canvas.height) return false;
+  context.drawImage(canvas, 0, 0, sample.width, sample.height);
+  const pixels = context.getImageData(0, 0, sample.width, sample.height).data;
+  let contentPixels = 0;
+  for (let offset = 0; offset < pixels.length; offset += 4) {
+    const [red, green, blue, alpha] = pixels.slice(offset, offset + 4);
+    if (alpha > 8 && (Math.min(red, green, blue) < 244 || Math.max(red, green, blue) - Math.min(red, green, blue) > 12)) contentPixels++;
+  }
+  return contentPixels >= 8;
+}
+
+function normalizeCatalogueCanvas(source: HTMLCanvasElement): HTMLCanvasElement {
+  const ratio = source.width / source.height;
+  if (!source.width || !source.height || Math.abs(ratio - 0.75) > 0.002) {
+    throw new Error(`The renderer returned ${source.width} × ${source.height}, which is not a 3:4 page.`);
+  }
+  if (source.width === CATALOGUE_PAGE_PIXEL_WIDTH && source.height === CATALOGUE_PAGE_PIXEL_HEIGHT) return source;
+  const output = document.createElement('canvas');
+  output.width = CATALOGUE_PAGE_PIXEL_WIDTH;
+  output.height = CATALOGUE_PAGE_PIXEL_HEIGHT;
+  const context = output.getContext('2d');
+  if (!context) throw new Error('Could not prepare the 3000 × 4000 export canvas.');
+  context.drawImage(source, 0, 0, output.width, output.height);
+  source.width = 1;
+  source.height = 1;
+  return output;
+}
 
 function catalogueLayoutScope(pageType: string, component: string): string {
   return component === 'footerWebsite' || component === 'footerPageNumber' ? 'global' : pageType;
@@ -408,45 +442,44 @@ export const CatalogueStudio: React.FC = () => {
       let singleJpeg: Blob | null = null;
       for (let index = 0; index < pageNodes.length; index++) {
         setStatus(`Rendering page ${index + 1} of ${pageNodes.length} at 3000 × 4000…`);
-        // offsetWidth/offsetHeight are rounded to integers on mobile. Use the
-        // fractional CSS box so 210 × 280 mm keeps its exact 3:4 ratio.
-        const pageStyle = window.getComputedStyle(pageNodes[index]);
-        const width = Number.parseFloat(pageStyle.width);
-        const height = Number.parseFloat(pageStyle.height);
-        if (!width || !height) throw new Error('The selected catalogue page has no renderable size.');
-        const renderedCanvas = await html2canvas(pageNodes[index], {
-          backgroundColor: '#ffffff',
-          width,
-          height,
-          scale: CATALOGUE_PAGE_PIXEL_WIDTH / width,
-          windowWidth: Math.max(window.innerWidth, width),
-          windowHeight: Math.max(window.innerHeight, height),
-          scrollX: 0,
-          scrollY: 0,
-          useCORS: true,
-          allowTaint: false,
-          foreignObjectRendering: true,
-          removeContainer: true
-        });
-        const renderedRatio = renderedCanvas.width / renderedCanvas.height;
-        if (!renderedCanvas.width || !renderedCanvas.height || Math.abs(renderedRatio - 0.75) > 0.002) {
-          throw new Error(`The renderer returned ${renderedCanvas.width} × ${renderedCanvas.height}, which is not a 3:4 page.`);
+        let renderedCanvas: HTMLCanvasElement;
+        let rendererFailure: unknown;
+        try {
+          // Rasterize the actual page node at print resolution. This renderer
+          // preserves the preview's CSS masks, clipped photos, transforms, and
+          // embedded artwork on mobile browsers.
+          renderedCanvas = await toCanvas(pageNodes[index], {
+            canvasWidth: CATALOGUE_PAGE_PIXEL_WIDTH,
+            canvasHeight: CATALOGUE_PAGE_PIXEL_HEIGHT,
+            pixelRatio: 1,
+            cacheBust: true,
+            backgroundColor: '#ffffff'
+          });
+          if (!hasCatalogueArtwork(renderedCanvas)) throw new Error('The preview renderer returned a blank page.');
+        } catch (error) {
+          rendererFailure = error;
+          const pageStyle = window.getComputedStyle(pageNodes[index]);
+          const width = Number.parseFloat(pageStyle.width);
+          const height = Number.parseFloat(pageStyle.height);
+          if (!width || !height) throw new Error('The selected catalogue page has no renderable size.');
+          renderedCanvas = await html2canvas(pageNodes[index], {
+            backgroundColor: '#ffffff',
+            width,
+            height,
+            scale: CATALOGUE_PAGE_PIXEL_WIDTH / width,
+            windowWidth: Math.max(window.innerWidth, width),
+            windowHeight: Math.max(window.innerHeight, height),
+            scrollX: 0,
+            scrollY: 0,
+            useCORS: true,
+            allowTaint: false,
+            removeContainer: true
+          });
+          if (!hasCatalogueArtwork(renderedCanvas)) {
+            throw new Error(`Both page renderers returned a blank page (${rendererFailure instanceof Error ? rendererFailure.message : 'preview capture failed'}).`);
+          }
         }
-        // Browser canvas rounding can produce a one-pixel difference after
-        // scaling fractional CSS millimetres. Normalize that raster to the
-        // fixed output canvas; the strict ratio check above prevents cropping
-        // or stretching an incorrectly sized page.
-        let canvas = renderedCanvas;
-        if (renderedCanvas.width !== CATALOGUE_PAGE_PIXEL_WIDTH || renderedCanvas.height !== CATALOGUE_PAGE_PIXEL_HEIGHT) {
-          canvas = document.createElement('canvas');
-          canvas.width = CATALOGUE_PAGE_PIXEL_WIDTH;
-          canvas.height = CATALOGUE_PAGE_PIXEL_HEIGHT;
-          const context = canvas.getContext('2d');
-          if (!context) throw new Error('Could not prepare the 3000 × 4000 export canvas.');
-          context.drawImage(renderedCanvas, 0, 0, CATALOGUE_PAGE_PIXEL_WIDTH, CATALOGUE_PAGE_PIXEL_HEIGHT);
-          renderedCanvas.width = 1;
-          renderedCanvas.height = 1;
-        }
+        const canvas = normalizeCatalogueCanvas(renderedCanvas);
         const jpegBlob = await new Promise<Blob>((resolve, reject) => {
           canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not encode the rendered page.')), 'image/jpeg', 0.94);
         });
