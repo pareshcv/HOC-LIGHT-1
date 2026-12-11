@@ -421,6 +421,13 @@ export const CatalogueStudio: React.FC = () => {
 function prepareCataloguePageForExport(source: HTMLElement): HTMLElement {
   const page = source.cloneNode(true) as HTMLElement;
   page.setAttribute('data-catalogue-export', 'true');
+  // Layout overrides are emitted by CatalogueLayoutStyles on the live page.
+  // Exclude the cloned page itself so they are not applied a second time after
+  // their computed transforms have been copied inline from the exact preview.
+  const cataloguePages = page.matches('.cs-page')
+    ? [page]
+    : Array.from(page.querySelectorAll<HTMLElement>('.cs-page'));
+  cataloguePages.forEach(cataloguePage => cataloguePage.setAttribute('data-catalogue-export', 'true'));
   const sourceElements: Element[] = [source, ...Array.from(source.querySelectorAll('*'))];
   const exportElements: Element[] = [page, ...Array.from(page.querySelectorAll('*'))];
   sourceElements.forEach((element, index) => {
@@ -437,17 +444,17 @@ function prepareCataloguePageForExport(source: HTMLElement): HTMLElement {
   const exportRenderedPages = async (includeAllProducts: boolean) => {
     const root = document.querySelector('.cs-export-preview-root') as HTMLElement | null;
     if (!root) { setStatus('The catalogue pages are not ready. Please try again.'); return; }
+    const temporaryExportNodes: HTMLElement[] = [];
     try {
       await new Promise<void>(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve())));
       try { await document.fonts.ready; } catch { /* Continue when the browser does not expose font readiness. */ }
       await Promise.all(Array.from(root.querySelectorAll('img')).map(image => image.decode().catch(() => undefined)));
-      // Rasterize the actual page frame used by the preview. Capturing only
-      // the nested .cs-page drops its scaled-frame coordinate system and causes
-      // the export renderer to lay out saved CSS transforms differently.
-      // Full-catalogue frames are the same 3:4 wrappers at native canvas size.
+      // The export tree uses the same React page component and saved database
+      // state as the visible preview, at the page's native 3:4 CSS dimensions.
+      // Capture it for both single-page JPG and full-catalogue PDF so mobile
+      // preview scaling can never change the exported layout.
       const cataloguePageFrames = Array.from(root.querySelectorAll<HTMLElement>('.cs-preview-export-frame'));
-      const visiblePreviewFrame = document.querySelector<HTMLElement>('.cs-preview-frame');
-      const pageNodes = includeAllProducts || !visiblePreviewFrame ? cataloguePageFrames : [visiblePreviewFrame];
+      const pageNodes = includeAllProducts ? cataloguePageFrames : cataloguePageFrames.slice(0, 1);
       if (!pageNodes.length) throw new Error('No catalogue pages are available to export.');
       const format = getCatalogueExportFormat(pageNodes.length, includeAllProducts);
       const activeFilename = activeProductData?.modelNumber || activeProductData?.title || activePageKey.replace(/[^a-z0-9-]+/gi,'-');
@@ -461,6 +468,7 @@ function prepareCataloguePageForExport(source: HTMLElement): HTMLElement {
         const exportFrame = sourcePage.parentElement;
         if (!exportFrame) throw new Error('The selected catalogue page is not attached to the export canvas.');
         exportFrame.appendChild(pageNode);
+        temporaryExportNodes.push(pageNode);
         const pageStyle = window.getComputedStyle(pageNode);
         const width = Number.parseFloat(pageStyle.width);
         const height = Number.parseFloat(pageStyle.height);
@@ -519,6 +527,7 @@ function prepareCataloguePageForExport(source: HTMLElement): HTMLElement {
     } catch (error) {
       setStatus(error instanceof Error ? 'Export failed: ' + error.message : 'Catalogue export failed.');
     } finally {
+      temporaryExportNodes.forEach(node => node.remove());
       root.querySelectorAll<HTMLElement>('.cs-page[data-catalogue-export="true"]').forEach(page => page.remove());
     }
   };
