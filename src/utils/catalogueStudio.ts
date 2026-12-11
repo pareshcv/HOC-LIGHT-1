@@ -43,6 +43,21 @@ export const CATALOGUE_PAGE_PIXEL_HEIGHT = 4000;
 export const CATALOGUE_PDF_PAGE_WIDTH_PT = 750;
 export const CATALOGUE_PDF_PAGE_HEIGHT_PT = 1000;
 export type CatalogueExportFormat = 'jpeg' | 'pdf';
+export interface CatalogueCoverPhotoFit { x: number; y: number; zoom: number }
+
+/** Keep the complete uploaded image inside the cover-photo safety margin. */
+export function normalizeCatalogueCoverPhotoFit(value: unknown): CatalogueCoverPhotoFit {
+  const raw = value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+  const finite = (candidate: unknown, fallback: number, min: number, max: number) =>
+    Number.isFinite(Number(candidate)) ? Math.min(max, Math.max(min, Number(candidate))) : fallback;
+  return { x: finite(raw.x, 0, -40, 40), y: finite(raw.y, 0, -40, 40), zoom: finite(raw.zoom, 1, 0.5, 1) };
+}
+
+export function getCatalogueCoverPhotoTransform(value: unknown): string {
+  const fit = normalizeCatalogueCoverPhotoFit(value);
+  return `translate(${fit.x / 40 * 2}%, ${fit.y / 40 * 2}%) scale(${fit.zoom})`;
+}
+
 export function getCatalogueExportFormat(pageCount: number, fullCatalogue = false): CatalogueExportFormat {
   return !fullCatalogue && pageCount === 1 ? 'jpeg' : 'pdf';
 }

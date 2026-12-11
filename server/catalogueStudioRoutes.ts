@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { initMySQLPool } from './mysqlAdapter';
 import { inspectCatalogueImageDataUrl } from './catalogueImageValidation';
 import { resolveHostingerPersistentUploadsDir } from './uploadStorageUtils';
-import { isCatalogueComponentLayoutKey } from '../src/utils/catalogueStudio';
+import { isCatalogueComponentLayoutKey, normalizeCatalogueCoverPhotoFit } from '../src/utils/catalogueStudio';
 
 const TABLE = 'catalogue_product_overrides';
 const ALLOWED_SECTIONS = new Set(['specifications', 'features', 'variants', 'cct']);
@@ -74,11 +74,9 @@ function cleanDesignSettings(value: unknown): Record<string, unknown> {
         const finite = (value: unknown, fallback: number, min: number, max: number) => Number.isFinite(Number(value)) ? Math.min(max, Math.max(min, Number(value))) : fallback;
         return [[key, { x: finite(raw.x, 0, -100, 100), y: finite(raw.y, 0, -100, 100), scale: finite(raw.scale, 1, 0.25, 3), fontSize: finite(raw.fontSize, 0, 0, 100) }]];
       })) : {},
-    coverProductImageCrops: Array.from({ length: 5 }, (_, index) => {
-      const raw = Array.isArray(source.coverProductImageCrops) ? source.coverProductImageCrops[index] : null;
-      const finite = (value: unknown, fallback: number, min: number, max: number) => Number.isFinite(Number(value)) ? Math.min(max, Math.max(min, Number(value))) : fallback;
-      return { x: finite(raw?.x, 0, -40, 40), y: finite(raw?.y, 0, -40, 40), zoom: finite(raw?.zoom, 1, 0.5, 2.5) };
-    }),
+    coverProductImageCrops: Array.from({ length: 5 }, (_, index) => normalizeCatalogueCoverPhotoFit(
+      Array.isArray(source.coverProductImageCrops) ? source.coverProductImageCrops[index] : null
+    )),
     canvasBackgroundUrl: cleanImage(source.canvasBackgroundUrl) || '/catalogue/master-canvas.jpg', coverHeroImageUrl: cleanImage(source.coverHeroImageUrl),
     coverProductImages: Array.isArray(source.coverProductImages) ? source.coverProductImages.slice(0,5).map(cleanImage) : ['', '', '', '', ''],
     introTitle: cleanText(source.introTitle,120), introSummary: cleanText(source.introSummary,1000), hocIntroduction: cleanText(source.hocIntroduction,3000), lactoIntroduction: cleanText(source.lactoIntroduction,3000), approachText: cleanText(source.approachText,500), introProductImages: Array.isArray(source.introProductImages) ? source.introProductImages.slice(0,8).map(cleanImage) : Array(8).fill(''),
