@@ -103,7 +103,7 @@ export const CatalogueCover: React.FC<{ productCount: number; pageNumber?: numbe
     <div className="cs-cover-content">
       <h1 data-catalogue-edit="title" data-catalogue-text="true">{design.coverTitle || 'PRODUCT CATALOGUE'}</h1>
       {design.coverSubtitle && <h2 data-catalogue-edit="subtitle" data-catalogue-text="true">{design.coverSubtitle}</h2>}
-      <div className="cs-cover-rule"/>
+      <div data-catalogue-edit="coverRule" className="cs-cover-rule" aria-label="Product catalogue title accent bar"/>
       <svg data-catalogue-edit="scene" className="cs-cover-hero" role="img" aria-label="HOC Light showroom lighting scene" viewBox="0 0 180 104" preserveAspectRatio="xMidYMid meet">
         <defs>
           <linearGradient id={`${maskId}-x`} x1="0" y1="0" x2="180" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0%" stopColor="black"/><stop offset="9.6%" stopColor="white"/><stop offset="90.4%" stopColor="white"/><stop offset="100%" stopColor="black"/></linearGradient>
