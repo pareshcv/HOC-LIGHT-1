@@ -446,7 +446,9 @@ function prepareCataloguePageForExport(source: HTMLElement): HTMLElement {
       // that node directly also captures the ancestor scale and shrinks the
       // artwork into a corner of the 3000 × 4000 output. The portal renders
       // the same page components at their native 3:4 canvas dimensions.
-      const pageNodes = Array.from(root.querySelectorAll<HTMLElement>('.cs-page'));
+      const cataloguePageNodes = Array.from(root.querySelectorAll<HTMLElement>('.cs-page'));
+      const visiblePreviewPage = document.querySelector<HTMLElement>('.cs-preview .cs-page');
+      const pageNodes = includeAllProducts || !visiblePreviewPage ? cataloguePageNodes : [visiblePreviewPage];
       if (!pageNodes.length) throw new Error('No catalogue pages are available to export.');
       const format = getCatalogueExportFormat(pageNodes.length, includeAllProducts);
       const activeFilename = activeProductData?.modelNumber || activeProductData?.title || activePageKey.replace(/[^a-z0-9-]+/gi,'-');
