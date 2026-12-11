@@ -92,6 +92,13 @@ export const DEFAULT_CATALOGUE_DESIGN: CatalogueDesignSettings = {
   backTitle: 'GET IN TOUCH', backDescription: '', companyName: 'HOC Light · LACTO Enterprise', companyAddress: '69 Hirachand Industrial, Near Raktdan Kendra, Udhana Magdalla Road, Udhana, Surat 395002', companyPhone: '+91 63567 71469', companyEmail: 'lactoenterprise2016@gmail.com', companyWebsite: 'https://hoclight.in', companySocialLinks: [], backQrUrl: '/catalogue/hoclight-qr.png', backLogoSelection: 'both', backLogoPosition: 'center', backLogoOpacity: 1
 };
 
+export function normalizeCatalogueWebsite(value: unknown): string {
+  return String(value ?? '').trim()
+    .replace(/^https?:\/\//i, '')
+    .replace(/^(?:(?:◎|🌍|🌎|🌏)\s*)+/u, '')
+    .replace(/\/+$/, '');
+}
+
 export interface CatalogueProductData {
   id: string;
   title: string;
