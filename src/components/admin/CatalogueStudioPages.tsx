@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import type { CatalogueDesignSettings, CatalogueProductData } from '../../utils/catalogueStudio';
 
 export function CatalogueLayoutStyles({ pageType, design }: { pageType: 'cover'|'introduction'|'product'|'back'|'custom'|'contents'; design: CatalogueDesignSettings }) {
@@ -11,7 +12,8 @@ export function CatalogueLayoutStyles({ pageType, design }: { pageType: 'cover'|
       : `.cs-page[data-catalogue-page="${pageType}"] [data-catalogue-edit="${target}"]`;
     return `${selector}{transform:translate(${layout.x}mm,${layout.y}mm) scale(${layout.scale})!important;transform-origin:top left!important;${layout.fontSize > 0 ? `font-size:${layout.fontSize}px!important;` : ''}}`;
   }).join('\n');
-  return <style>{rules}</style>;
+  if (!rules || typeof document === 'undefined') return null;
+  return createPortal(<style data-catalogue-layout-style={pageType}>{rules}</style>, document.head);
 }
 
 export function CatalogueLogoGroup({ selection, opacity, design, editable = true }: {
