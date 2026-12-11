@@ -67,6 +67,9 @@
 .cs-cover-content{width:180mm!important;margin:30mm auto 0!important}
 .cs-cover-content h1{font:800 30pt Arial,sans-serif!important;text-align:left!important;margin:4mm 0 0!important;letter-spacing:1px}
 .cs-cover-content h2{font:500 14pt Arial,sans-serif!important;text-align:left!important;letter-spacing:3px;margin:1mm 0 2mm}
+.cs-cover-content h1[data-catalogue-edit="title"],.cs-cover-content h2[data-catalogue-edit="subtitle"]{color:#f5fbff!important;-webkit-text-stroke:.55px #09243b;paint-order:stroke fill;text-shadow:0 1px 0 #071c31,1px 2px 0 rgba(6,28,48,.92),0 3px 2px rgba(4,20,36,.72),0 0 5px rgba(71,190,245,.58)}
+.cs-cover-content h1[data-catalogue-edit="title"]{letter-spacing:1.5px;text-shadow:0 1px 0 #071c31,1px 2px 0 rgba(6,28,48,.92),0 3px 2px rgba(4,20,36,.72),0 0 7px rgba(71,190,245,.65)}
+.cs-cover-content h2[data-catalogue-edit="subtitle"]{font-weight:700!important;font-size:15pt!important;letter-spacing:2.5px}
 .cs-cover-rule{margin:0 0 3mm!important;width:28mm!important;height:1.2mm!important}
 .cs-cover-hero{height:102mm!important;object-fit:cover!important;object-position:center!important;margin:1mm 0 2mm!important;border-radius:0!important;mask-image:none!important;-webkit-mask-image:none!important}
 .cs-cover-products{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:2mm!important;margin:1mm auto 2mm!important}
