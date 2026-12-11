@@ -319,7 +319,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
       selectedVoltage && options.voltages.includes(selectedVoltage) ? selectedVoltage : undefined,
       selectedWattage && options.wattages.includes(selectedWattage) ? selectedWattage : undefined
     );
-  }, [options.drivers, options.voltages, product?.modelNumber, selectedCct, selectedVoltage, comprehensiveLogic]);
+  }, [options.drivers, options.voltages, options.wattages, product?.modelNumber, selectedCct, selectedVoltage, selectedWattage, comprehensiveLogic]);
 
   const handleWattageSelect = (newWatt: string) => {
     setSelectedWattage(newWatt);
