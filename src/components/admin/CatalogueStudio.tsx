@@ -418,21 +418,19 @@ export const CatalogueStudio: React.FC = () => {
     anchor.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 30000);
   };
-function prepareCataloguePageForExport(source: HTMLElement, design: CatalogueDesignSettings): HTMLElement {
+function prepareCataloguePageForExport(source: HTMLElement): HTMLElement {
   const page = source.cloneNode(true) as HTMLElement;
   page.setAttribute('data-catalogue-export', 'true');
-  const pageType = page.dataset.cataloguePage || '';
-  for (const [key, layout] of Object.entries(design.componentLayouts)) {
-    const isGlobal = key.startsWith('global:');
-    if (!isGlobal && !key.startsWith(pageType + ':')) continue;
-    const component = key.slice(isGlobal ? 'global:'.length : pageType.length + 1).replace(/[^a-zA-Z0-9_.-]/g, '');
-    page.querySelectorAll<HTMLElement>('[data-catalogue-edit]').forEach(element => {
-      if (element.dataset.catalogueEdit !== component) return;
-      element.style.setProperty('transform', `translate(${layout.x}mm, ${layout.y}mm) scale(${layout.scale})`, 'important');
-      element.style.setProperty('transform-origin', 'top left', 'important');
-      if (layout.fontSize > 0) element.style.setProperty('font-size', `${layout.fontSize}px`, 'important');
-    });
-  }
+  const sourceElements: Element[] = [source, ...Array.from(source.querySelectorAll('*'))];
+  const exportElements: Element[] = [page, ...Array.from(page.querySelectorAll('*'))];
+  sourceElements.forEach((element, index) => {
+    const computed = window.getComputedStyle(element);
+    const exportElement = exportElements[index] as HTMLElement;
+    for (const property of Array.from(computed)) {
+      const value = computed.getPropertyValue(property);
+      if (value) exportElement.style.setProperty(property, value, 'important');
+    }
+  });
   return page;
 }
 
@@ -458,7 +456,7 @@ function prepareCataloguePageForExport(source: HTMLElement, design: CatalogueDes
       for (let index = 0; index < pageNodes.length; index++) {
         setStatus(`Rendering page ${index + 1} of ${pageNodes.length} at 3000 × 4000…`);
         const sourcePage = pageNodes[index];
-        const pageNode = prepareCataloguePageForExport(sourcePage, designDraft);
+        const pageNode = prepareCataloguePageForExport(sourcePage);
         const exportFrame = sourcePage.parentElement;
         if (!exportFrame) throw new Error('The selected catalogue page is not attached to the export canvas.');
         exportFrame.appendChild(pageNode);
