@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { toCanvas } from 'html-to-image';
 import html2canvas from 'html2canvas';
 import { PDFDocument } from 'pdf-lib';
 import { Activity, CircleHelp, CircleOff, Download, Eye, EyeOff, Grid2X2, Layers, Palette, Save, Search, ShieldCheck, Star, Thermometer, Triangle, Waves, Wrench, Zap } from 'lucide-react';
@@ -439,42 +438,31 @@ export const CatalogueStudio: React.FC = () => {
       let singleJpeg: Blob | null = null;
       for (let index = 0; index < pageNodes.length; index++) {
         setStatus(`Rendering page ${index + 1} of ${pageNodes.length} at 3000 × 4000…`);
-        let renderedCanvas: HTMLCanvasElement;
-        let rendererFailure: unknown;
-        try {
-          // Rasterize the actual page node at print resolution. This renderer
-          // preserves the preview's CSS masks, clipped photos, transforms, and
-          // embedded artwork on mobile browsers.
-          renderedCanvas = await toCanvas(pageNodes[index], {
-            canvasWidth: CATALOGUE_PAGE_PIXEL_WIDTH,
-            canvasHeight: CATALOGUE_PAGE_PIXEL_HEIGHT,
-            pixelRatio: 1,
-            cacheBust: true,
-            backgroundColor: '#ffffff'
-          });
-          if (!hasCatalogueArtwork(renderedCanvas)) throw new Error('The preview renderer returned a blank page.');
-        } catch (error) {
-          rendererFailure = error;
-          const pageStyle = window.getComputedStyle(pageNodes[index]);
-          const width = Number.parseFloat(pageStyle.width);
-          const height = Number.parseFloat(pageStyle.height);
-          if (!width || !height) throw new Error('The selected catalogue page has no renderable size.');
-          renderedCanvas = await html2canvas(pageNodes[index], {
-            backgroundColor: '#ffffff',
-            width,
-            height,
-            scale: CATALOGUE_PAGE_PIXEL_WIDTH / width,
-            windowWidth: Math.max(window.innerWidth, width),
-            windowHeight: Math.max(window.innerHeight, height),
-            scrollX: 0,
-            scrollY: 0,
-            useCORS: true,
-            allowTaint: false,
-            removeContainer: true
-          });
-          if (!hasCatalogueArtwork(renderedCanvas)) {
-            throw new Error(`Both page renderers returned a blank page (${rendererFailure instanceof Error ? rendererFailure.message : 'preview capture failed'}).`);
-          }
+        const pageNode = pageNodes[index];
+        const pageStyle = window.getComputedStyle(pageNode);
+        const width = Number.parseFloat(pageStyle.width);
+        const height = Number.parseFloat(pageStyle.height);
+        if (!width || !height) throw new Error('The selected catalogue page has no renderable size.');
+        // Capture through the browser layout engine at native page coordinates.
+        // html-to-image's SVG foreignObject path re-applies saved component
+        // transforms differently from the live preview, causing headings and
+        // logos to overlap in exported pages. html2canvas reads the page node's
+        // computed layout directly and renders the same 3:4 composition.
+        const renderedCanvas = await html2canvas(pageNode, {
+          backgroundColor: '#ffffff',
+          width,
+          height,
+          scale: CATALOGUE_PAGE_PIXEL_WIDTH / width,
+          windowWidth: Math.max(window.innerWidth, width),
+          windowHeight: Math.max(window.innerHeight, height),
+          scrollX: 0,
+          scrollY: 0,
+          useCORS: true,
+          allowTaint: false,
+          removeContainer: true
+        });
+        if (!hasCatalogueArtwork(renderedCanvas)) {
+          throw new Error('The browser renderer returned a blank page.');
         }
         const canvas = normalizeCatalogueCanvas(renderedCanvas);
         const jpegBlob = await new Promise<Blob>((resolve, reject) => {
