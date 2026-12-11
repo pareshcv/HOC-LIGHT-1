@@ -119,6 +119,7 @@
 .cs-component-controls small { display:block; margin-top:8px; color:#5f778b; font-size:11px; line-height:1.35; }
 .cs-mobile-edit-tools { display:flex; align-items:center; gap:6px; flex-wrap:wrap; padding:7px; margin:0 0 6px; border:1px solid #9fc5df; border-radius:9px; background:#edf8ff; color:#16476c; flex:none; }
 .cs-mobile-edit-tools .cs-btn { min-height:34px; padding:5px 9px; justify-content:center; }
+.cs-mobile-edit-tools .cs-btn:disabled { opacity:.45; cursor:not-allowed; }
 .cs-edit-selection-label { max-width:150px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; font-weight:700; }
 .cs-edit-control-group { display:flex; gap:4px; }
 .cs-editing .cs-preview-bar { color:#075e96; font-weight:700; }
