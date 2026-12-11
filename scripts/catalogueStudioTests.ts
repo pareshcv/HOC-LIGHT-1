@@ -89,6 +89,8 @@ await assert.rejects(
 
 const printCss = await readFile(new URL('../src/components/admin/CatalogueStudio.css', import.meta.url), 'utf8');
 const studioSource = await readFile(new URL('../src/components/admin/CatalogueStudio.tsx', import.meta.url), 'utf8');
+const pageSource = await readFile(new URL('../src/components/admin/CatalogueStudioPages.tsx', import.meta.url), 'utf8');
+const routeSource = await readFile(new URL('../server/catalogueStudioRoutes.ts', import.meta.url), 'utf8');
 assert.match(printCss, /@page\s*\{\s*size:\s*210mm 280mm/);
 assert.match(printCss, /\.cs-export-preview-root/);
 assert.match(printCss, /\.cs-page:before/);
@@ -96,6 +98,12 @@ assert.match(printCss, /\.cs-cutout/);
 assert.match(studioSource, /import ['"]\.\/CatalogueStudio\.css['"]/);
 assert.match(studioSource, /cs-export-preview-root/);
 assert.match(studioSource, /cs-preview-scaled-page/);
+assert.match(pageSource, /cover-hero-mask-/);
+assert.match(pageSource, /<mask id=\{`\$\{maskId\}-mx`/);
+assert.match(pageSource, /<mask id=\{`\$\{maskId\}-my`/);
+assert.match(pageSource, /coverProductImage-\$\{index\}/);
+assert.match(studioSource, /updateCoverPhotoCrop/);
+assert.match(routeSource, /coverProductImageCrops: Array\.from\(\{ length: 5 \}/);
 assert.doesNotMatch(studioSource, /querySelector\(['"]\.cs-print-root['"]\)/);
 assert.doesNotMatch(studioSource, /<style>\{printStyles\}<\/style>/);
 
