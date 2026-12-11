@@ -425,15 +425,12 @@ export const CatalogueStudio: React.FC = () => {
       await new Promise<void>(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve())));
       try { await document.fonts.ready; } catch { /* Continue when the browser does not expose font readiness. */ }
       await Promise.all(Array.from(root.querySelectorAll('img')).map(image => image.decode().catch(() => undefined)));
-      // For a single download, capture the page node that is actually visible
-      // in the preview. Full-catalogue pages use the same page components in
-      // the complete preview-backed export list.
-      const visiblePreviewPage = !includeAllProducts
-        ? previewRef.current?.querySelector<HTMLElement>('.cs-page') || null
-        : null;
-      const pageNodes = visiblePreviewPage
-        ? [visiblePreviewPage]
-        : Array.from(root.querySelectorAll<HTMLElement>('.cs-page'));
+      // Capture the unscaled page nodes from the preview-backed portal. The
+      // visible editor preview is CSS-scaled to fit the workspace; rasterizing
+      // that node directly also captures the ancestor scale and shrinks the
+      // artwork into a corner of the 3000 × 4000 output. The portal renders
+      // the same page components at their native 3:4 canvas dimensions.
+      const pageNodes = Array.from(root.querySelectorAll<HTMLElement>('.cs-page'));
       if (!pageNodes.length) throw new Error('No catalogue pages are available to export.');
       const format = getCatalogueExportFormat(pageNodes.length, includeAllProducts);
       const activeFilename = activeProductData?.modelNumber || activeProductData?.title || activePageKey.replace(/[^a-z0-9-]+/gi,'-');
