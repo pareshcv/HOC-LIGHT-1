@@ -6,7 +6,7 @@ import { ComprehensiveCompatibilityLogic, ProductCompatibilityRule } from '../ty
  * Tier 2: Model Number -> Driver
  * Tier 3: Wattage -> CCT
  * Tier 4: CCT -> Driver
- * Tier 5: Voltage -> Driver
+ * Tier 5: Wattage -> Driver
  */
 
 /**
@@ -100,14 +100,15 @@ export function getCompatibleCcts(
 }
 
 /**
- * Calculates allowed Drivers by intersecting every applicable Model, CCT, and Voltage rule.
+ * Calculates allowed Drivers by intersecting every applicable Model, CCT, and Wattage rule.
  */
 export function getCompatibleDrivers(
   baseDrivers: string[],
   modelNumber?: string,
   selectedCct?: string,
   comprehensiveLogic?: ComprehensiveCompatibilityLogic,
-  selectedVoltage?: string
+  selectedVoltage?: string,
+  selectedWattage?: string
 ): string[] {
   if (!baseDrivers || baseDrivers.length === 0) return [];
   let filtered = [...baseDrivers];
@@ -116,7 +117,7 @@ export function getCompatibleDrivers(
 
   let isModelDriverRuleApplied = false;
   let isCctDriverRuleApplied = false;
-  let isVoltageDriverRuleApplied = false;
+  let isWattageDriverRuleApplied = false;
 
   // 1. Tier 2: Model -> Driver Rule
   if (modelNumber && comprehensiveLogic.modelDriverRules && comprehensiveLogic.modelDriverRules.length > 0) {
@@ -165,19 +166,18 @@ export function getCompatibleDrivers(
     }
   }
 
-  // 3. Tier 5: Voltage -> Driver Rule. Voltage matching is normalized but
-  // exact, so (for example) 12V never accidentally matches 120V or a range.
-  if (selectedVoltage && comprehensiveLogic.voltageDriverRules?.length) {
-    const normalizeVoltage = (value: string) =>
-      value.trim().toLowerCase().replace(/volts?/g, 'v').replace(/\s+/g, '');
-    const cleanVoltage = normalizeVoltage(selectedVoltage);
-    const voltageRule = comprehensiveLogic.voltageDriverRules.find(rule =>
-      rule.isActive !== false && normalizeVoltage(rule.voltage || '') === cleanVoltage
+  // 3. Tier 5: Wattage -> Driver Rule. Only standardized wattage options are
+  // accepted so the rule selector and product selector share one vocabulary.
+  if (selectedWattage && comprehensiveLogic.wattageDriverRules?.length) {
+    const normalizeWattage = (value: string) => value.trim().toUpperCase().replace(/\s+/g, '');
+    const cleanWattage = normalizeWattage(selectedWattage);
+    const wattageRule = comprehensiveLogic.wattageDriverRules.find(rule =>
+      rule.isActive !== false && normalizeWattage(rule.wattage || '') === cleanWattage
     );
 
-    if (voltageRule) {
-      isVoltageDriverRuleApplied = true;
-      const allowed = voltageRule.allowedDrivers || [];
+    if (wattageRule) {
+      isWattageDriverRuleApplied = true;
+      const allowed = wattageRule.allowedDrivers || [];
       if (allowed.length === 0) return [];
       filtered = filtered.filter(driver =>
         allowed.some(value =>
@@ -189,7 +189,7 @@ export function getCompatibleDrivers(
     }
   }
 
-  if ((isModelDriverRuleApplied || isCctDriverRuleApplied || isVoltageDriverRuleApplied) && filtered.length === 0) {
+  if ((isModelDriverRuleApplied || isCctDriverRuleApplied || isWattageDriverRuleApplied) && filtered.length === 0) {
     return [];
   }
 
