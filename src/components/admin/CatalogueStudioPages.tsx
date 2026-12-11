@@ -8,8 +8,8 @@ export function CatalogueLayoutStyles({ pageType, design }: { pageType: 'cover'|
     const scopeLength = isGlobal ? 'global:'.length : pageType.length + 1;
     const target = key.slice(scopeLength).replace(/[^a-zA-Z0-9_.-]/g, '');
     const selector = isGlobal
-      ? `.cs-page [data-catalogue-edit="${target}"]`
-      : `.cs-page[data-catalogue-page="${pageType}"] [data-catalogue-edit="${target}"]`;
+      ? `.cs-page:not([data-catalogue-export="true"]) [data-catalogue-edit="${target}"]`
+      : `.cs-page[data-catalogue-page="${pageType}"]:not([data-catalogue-export="true"]) [data-catalogue-edit="${target}"]`;
     return `${selector}{transform:translate(${layout.x}mm,${layout.y}mm) scale(${layout.scale})!important;transform-origin:top left!important;${layout.fontSize > 0 ? `font-size:${layout.fontSize}px!important;` : ''}}`;
   }).join('\n');
   if (!rules || typeof document === 'undefined') return null;

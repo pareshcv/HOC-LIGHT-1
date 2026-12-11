@@ -418,6 +418,24 @@ export const CatalogueStudio: React.FC = () => {
     anchor.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 30000);
   };
+function prepareCataloguePageForExport(source: HTMLElement, design: CatalogueDesignSettings): HTMLElement {
+  const page = source.cloneNode(true) as HTMLElement;
+  page.setAttribute('data-catalogue-export', 'true');
+  const pageType = page.dataset.cataloguePage || '';
+  for (const [key, layout] of Object.entries(design.componentLayouts)) {
+    const isGlobal = key.startsWith('global:');
+    if (!isGlobal && !key.startsWith(pageType + ':')) continue;
+    const component = key.slice(isGlobal ? 'global:'.length : pageType.length + 1).replace(/[^a-zA-Z0-9_.-]/g, '');
+    page.querySelectorAll<HTMLElement>('[data-catalogue-edit]').forEach(element => {
+      if (element.dataset.catalogueEdit !== component) return;
+      element.style.setProperty('transform', `translate(${layout.x}mm, ${layout.y}mm) scale(${layout.scale})`, 'important');
+      element.style.setProperty('transform-origin', 'top left', 'important');
+      if (layout.fontSize > 0) element.style.setProperty('font-size', `${layout.fontSize}px`, 'important');
+    });
+  }
+  return page;
+}
+
   const exportRenderedPages = async (includeAllProducts: boolean) => {
     const root = document.querySelector('.cs-export-preview-root') as HTMLElement | null;
     if (!root) { setStatus('The catalogue pages are not ready. Please try again.'); return; }
@@ -439,7 +457,11 @@ export const CatalogueStudio: React.FC = () => {
       let singleJpeg: Blob | null = null;
       for (let index = 0; index < pageNodes.length; index++) {
         setStatus(`Rendering page ${index + 1} of ${pageNodes.length} at 3000 × 4000…`);
-        const pageNode = pageNodes[index];
+        const sourcePage = pageNodes[index];
+        const pageNode = prepareCataloguePageForExport(sourcePage, designDraft);
+        const exportFrame = sourcePage.parentElement;
+        if (!exportFrame) throw new Error('The selected catalogue page is not attached to the export canvas.');
+        exportFrame.appendChild(pageNode);
         const pageStyle = window.getComputedStyle(pageNode);
         const width = Number.parseFloat(pageStyle.width);
         const height = Number.parseFloat(pageStyle.height);
@@ -477,6 +499,7 @@ export const CatalogueStudio: React.FC = () => {
           throw new Error('The browser renderer returned a blank page.');
         }
         const canvas = normalizeCatalogueCanvas(renderedCanvas);
+        pageNode.remove();
         const jpegBlob = await new Promise<Blob>((resolve, reject) => {
           canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not encode the rendered page.')), 'image/jpeg', 0.94);
         });
@@ -496,6 +519,8 @@ export const CatalogueStudio: React.FC = () => {
       setStatus(format === 'jpeg' ? `Current page JPEG downloaded at 3000 × 4000 (${Math.round((singleJpeg?.size || 0)/1024)} KB).` : `PDF downloaded with ${pageNodes.length} compressed 3:4 pages at 3000 × 4000 each.`);
     } catch (error) {
       setStatus(error instanceof Error ? 'Export failed: ' + error.message : 'Catalogue export failed.');
+    } finally {
+      root.querySelectorAll<HTMLElement>('.cs-page[data-catalogue-export="true"]').forEach(page => page.remove());
     }
   };
   const exportCurrent = () => { setFullCatalogueMode(false); setStatus('Preparing the current page JPEG…'); window.setTimeout(() => void exportRenderedPages(false), 120); };
