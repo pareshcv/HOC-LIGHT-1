@@ -32,6 +32,39 @@ async function hasTransparentPixels(file: File): Promise<boolean> {
 
 type SavedOverrides = Record<string, CatalogueOverride>;
 
+function hasCatalogueArtwork(canvas: HTMLCanvasElement): boolean {
+  const sample = document.createElement('canvas');
+  sample.width = 80;
+  sample.height = 107;
+  const context = sample.getContext('2d', { willReadFrequently: true });
+  if (!context || !canvas.width || !canvas.height) return false;
+  context.drawImage(canvas, 0, 0, sample.width, sample.height);
+  const pixels = context.getImageData(0, 0, sample.width, sample.height).data;
+  let contentPixels = 0;
+  for (let offset = 0; offset < pixels.length; offset += 4) {
+    const [red, green, blue, alpha] = pixels.slice(offset, offset + 4);
+    if (alpha > 8 && (Math.min(red, green, blue) < 244 || Math.max(red, green, blue) - Math.min(red, green, blue) > 12)) contentPixels++;
+  }
+  return contentPixels >= 8;
+}
+
+function normalizeCatalogueCanvas(source: HTMLCanvasElement): HTMLCanvasElement {
+  const ratio = source.width / source.height;
+  if (!source.width || !source.height || Math.abs(ratio - 0.75) > 0.002) {
+    throw new Error(`The renderer returned ${source.width} × ${source.height}, which is not a 3:4 page.`);
+  }
+  if (source.width === CATALOGUE_PAGE_PIXEL_WIDTH && source.height === CATALOGUE_PAGE_PIXEL_HEIGHT) return source;
+  const output = document.createElement('canvas');
+  output.width = CATALOGUE_PAGE_PIXEL_WIDTH;
+  output.height = CATALOGUE_PAGE_PIXEL_HEIGHT;
+  const context = output.getContext('2d');
+  if (!context) throw new Error('Could not prepare the 3000 × 4000 export canvas.');
+  context.drawImage(source, 0, 0, output.width, output.height);
+  source.width = 1;
+  source.height = 1;
+  return output;
+}
+
 function catalogueLayoutScope(pageType: string, component: string): string {
   return component === 'footerWebsite' || component === 'footerPageNumber' ? 'global' : pageType;
 }
@@ -132,7 +165,7 @@ export const CatalogueStudio: React.FC = () => {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.message || 'Could not load saved catalogue overrides.');
       return payload;
-    }).then(data => { if (active) { const saved = data.overrides || {}; const productOverrides = Object.fromEntries(Object.entries(saved).filter(([id]) => id !== '_master')) as SavedOverrides; setOverrides(productOverrides); setProductDrafts(productOverrides); const storedDesign=saved._master?.designSettings || {}; const mergedDesign={...DEFAULT_CATALOGUE_DESIGN,...storedDesign}; if(Number(storedDesign.designSchemaVersion||0)<2){ if(!storedDesign.coverHeroImageUrl) mergedDesign.coverHeroImageUrl=DEFAULT_CATALOGUE_DESIGN.coverHeroImageUrl; if(!storedDesign.backQrUrl) mergedDesign.backQrUrl=DEFAULT_CATALOGUE_DESIGN.backQrUrl; if(!storedDesign.companyAddress) mergedDesign.companyAddress=DEFAULT_CATALOGUE_DESIGN.companyAddress; if(!storedDesign.companyPhone) mergedDesign.companyPhone=DEFAULT_CATALOGUE_DESIGN.companyPhone; if(!storedDesign.companyEmail) mergedDesign.companyEmail=DEFAULT_CATALOGUE_DESIGN.companyEmail; if(storedDesign.backTitle==='CONTACT & COMPANY DETAILS') mergedDesign.backTitle=DEFAULT_CATALOGUE_DESIGN.backTitle; mergedDesign.designSchemaVersion=2; } setDesignDraft(mergedDesign); } })
+    }).then(data => { if (active) { const saved = data.overrides || {}; const productOverrides = Object.fromEntries(Object.entries(saved).filter(([id]) => id !== '_master')) as SavedOverrides; setOverrides(productOverrides); setProductDrafts(productOverrides); const storedDesign=saved._master?.designSettings || {}; const componentLayouts={...DEFAULT_CATALOGUE_DESIGN.componentLayouts,...(storedDesign.componentLayouts||{})}; ['product:title','product:model'].forEach(key=>{const layout=componentLayouts[key]; if(layout && layout.y<0) componentLayouts[key]={...layout,y:0};}); const mergedDesign={...DEFAULT_CATALOGUE_DESIGN,...storedDesign,componentLayouts}; if(Number(storedDesign.designSchemaVersion||0)<2){ if(!storedDesign.coverHeroImageUrl) mergedDesign.coverHeroImageUrl=DEFAULT_CATALOGUE_DESIGN.coverHeroImageUrl; if(!storedDesign.backQrUrl) mergedDesign.backQrUrl=DEFAULT_CATALOGUE_DESIGN.backQrUrl; if(!storedDesign.companyAddress) mergedDesign.companyAddress=DEFAULT_CATALOGUE_DESIGN.companyAddress; if(!storedDesign.companyPhone) mergedDesign.companyPhone=DEFAULT_CATALOGUE_DESIGN.companyPhone; if(!storedDesign.companyEmail) mergedDesign.companyEmail=DEFAULT_CATALOGUE_DESIGN.companyEmail; if(storedDesign.backTitle==='CONTACT & COMPANY DETAILS') mergedDesign.backTitle=DEFAULT_CATALOGUE_DESIGN.backTitle; mergedDesign.designSchemaVersion=2; } setDesignDraft(mergedDesign); } })
       .catch(error => { if (active) setStatus(error.message); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -385,14 +418,43 @@ export const CatalogueStudio: React.FC = () => {
     anchor.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 30000);
   };
+function prepareCataloguePageForExport(source: HTMLElement): HTMLElement {
+  const page = source.cloneNode(true) as HTMLElement;
+  page.setAttribute('data-catalogue-export', 'true');
+  // Layout overrides are emitted by CatalogueLayoutStyles on the live page.
+  // Exclude the cloned page itself so they are not applied a second time after
+  // their computed transforms have been copied inline from the exact preview.
+  const cataloguePages = page.matches('.cs-page')
+    ? [page]
+    : Array.from(page.querySelectorAll<HTMLElement>('.cs-page'));
+  cataloguePages.forEach(cataloguePage => cataloguePage.setAttribute('data-catalogue-export', 'true'));
+  const sourceElements: Element[] = [source, ...Array.from(source.querySelectorAll('*'))];
+  const exportElements: Element[] = [page, ...Array.from(page.querySelectorAll('*'))];
+  sourceElements.forEach((element, index) => {
+    const computed = window.getComputedStyle(element);
+    const exportElement = exportElements[index] as HTMLElement;
+    for (const property of Array.from(computed)) {
+      const value = computed.getPropertyValue(property);
+      if (value) exportElement.style.setProperty(property, value, 'important');
+    }
+  });
+  return page;
+}
+
   const exportRenderedPages = async (includeAllProducts: boolean) => {
     const root = document.querySelector('.cs-export-preview-root') as HTMLElement | null;
     if (!root) { setStatus('The catalogue pages are not ready. Please try again.'); return; }
+    const temporaryExportNodes: HTMLElement[] = [];
     try {
       await new Promise<void>(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve())));
       try { await document.fonts.ready; } catch { /* Continue when the browser does not expose font readiness. */ }
       await Promise.all(Array.from(root.querySelectorAll('img')).map(image => image.decode().catch(() => undefined)));
-      const pageNodes = Array.from(root.querySelectorAll<HTMLElement>('.cs-page'));
+      // The export tree uses the same React page component and saved database
+      // state as the visible preview, at the page's native 3:4 CSS dimensions.
+      // Capture it for both single-page JPG and full-catalogue PDF so mobile
+      // preview scaling can never change the exported layout.
+      const cataloguePageFrames = Array.from(root.querySelectorAll<HTMLElement>('.cs-preview-export-frame'));
+      const pageNodes = includeAllProducts ? cataloguePageFrames : cataloguePageFrames.slice(0, 1);
       if (!pageNodes.length) throw new Error('No catalogue pages are available to export.');
       const format = getCatalogueExportFormat(pageNodes.length, includeAllProducts);
       const activeFilename = activeProductData?.modelNumber || activeProductData?.title || activePageKey.replace(/[^a-z0-9-]+/gi,'-');
@@ -401,50 +463,52 @@ export const CatalogueStudio: React.FC = () => {
       let singleJpeg: Blob | null = null;
       for (let index = 0; index < pageNodes.length; index++) {
         setStatus(`Rendering page ${index + 1} of ${pageNodes.length} at 3000 × 4000…`);
-        let canvas: HTMLCanvasElement;
+        const sourcePage = pageNodes[index];
+        const pageNode = prepareCataloguePageForExport(sourcePage);
+        const exportFrame = sourcePage.parentElement;
+        if (!exportFrame) throw new Error('The selected catalogue page is not attached to the export canvas.');
+        exportFrame.appendChild(pageNode);
+        temporaryExportNodes.push(pageNode);
+        const pageStyle = window.getComputedStyle(pageNode);
+        const width = Number.parseFloat(pageStyle.width);
+        const height = Number.parseFloat(pageStyle.height);
+        if (!width || !height) throw new Error('The selected catalogue page has no renderable size.');
+        let renderedCanvas: HTMLCanvasElement;
         try {
-          canvas = await toCanvas(pageNodes[index], {
+          // Use the same CSS serialization path as the visible preview. Keeping
+          // layout rules in document.head prevents transformed styles from being
+          // cloned into and applied twice within the exported page.
+          renderedCanvas = await toCanvas(pageNode, {
             canvasWidth: CATALOGUE_PAGE_PIXEL_WIDTH,
             canvasHeight: CATALOGUE_PAGE_PIXEL_HEIGHT,
             pixelRatio: 1,
             cacheBust: true,
             backgroundColor: '#ffffff'
           });
-        } catch (primaryError) {
-          const width = pageNodes[index].offsetWidth;
-          const height = pageNodes[index].offsetHeight;
-          if (!width || !height) throw new Error('The selected catalogue page has no renderable size.');
-          try {
-            const fallbackCanvas = document.createElement('canvas');
-            fallbackCanvas.width = CATALOGUE_PAGE_PIXEL_WIDTH;
-            fallbackCanvas.height = CATALOGUE_PAGE_PIXEL_HEIGHT;
-            canvas = await html2canvas(pageNodes[index], {
-              canvas: fallbackCanvas,
-              backgroundColor: '#ffffff',
-              width,
-              height,
-              scale: CATALOGUE_PAGE_PIXEL_WIDTH / width,
-              windowWidth: Math.max(window.innerWidth, width),
-              windowHeight: Math.max(window.innerHeight, height),
-              useCORS: true,
-              allowTaint: false
-            });
-          } catch (fallbackError) {
-            const primaryMessage = primaryError instanceof Error ? primaryError.message : String(primaryError);
-            const fallbackMessage = fallbackError instanceof Error ? fallbackError.message : String(fallbackError);
-            throw new Error(`Page render failed (${primaryMessage || 'primary renderer error'}; fallback: ${fallbackMessage || 'canvas renderer error'}).`);
-          }
+        } catch {
+          // Keep a native-canvas fallback for browsers that cannot serialize
+          // a page's CSS or embedded image assets.
+          renderedCanvas = await html2canvas(pageNode, {
+            backgroundColor: '#ffffff',
+            width,
+            height,
+            scale: CATALOGUE_PAGE_PIXEL_WIDTH / width,
+            windowWidth: Math.max(window.innerWidth, width),
+            windowHeight: Math.max(window.innerHeight, height),
+            scrollX: 0,
+            scrollY: 0,
+            useCORS: true,
+            allowTaint: false,
+            removeContainer: true
+          });
         }
-        if (canvas.width !== CATALOGUE_PAGE_PIXEL_WIDTH || canvas.height !== CATALOGUE_PAGE_PIXEL_HEIGHT) {
-          throw new Error('The renderer did not produce the required 3000 × 4000 page.');
+        if (!hasCatalogueArtwork(renderedCanvas)) {
+          throw new Error('The browser renderer returned a blank page.');
         }
+        const canvas = normalizeCatalogueCanvas(renderedCanvas);
+        pageNode.remove();
         const jpegBlob = await new Promise<Blob>((resolve, reject) => {
-          const encode = (quality: number) => canvas.toBlob(blob => {
-            if (!blob) return reject(new Error('Could not compress the rendered page.'));
-            if (blob.size > 700 * 1024 && quality > 0.04) return encode(Number(Math.max(0.04, quality - 0.05).toFixed(2)));
-            resolve(blob);
-          }, 'image/jpeg', quality);
-          encode(0.84);
+          canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not encode the rendered page.')), 'image/jpeg', 0.94);
         });
         if (format === 'jpeg') {
           singleJpeg = jpegBlob;
@@ -462,6 +526,9 @@ export const CatalogueStudio: React.FC = () => {
       setStatus(format === 'jpeg' ? `Current page JPEG downloaded at 3000 × 4000 (${Math.round((singleJpeg?.size || 0)/1024)} KB).` : `PDF downloaded with ${pageNodes.length} compressed 3:4 pages at 3000 × 4000 each.`);
     } catch (error) {
       setStatus(error instanceof Error ? 'Export failed: ' + error.message : 'Catalogue export failed.');
+    } finally {
+      temporaryExportNodes.forEach(node => node.remove());
+      root.querySelectorAll<HTMLElement>('.cs-page[data-catalogue-export="true"]').forEach(page => page.remove());
     }
   };
   const exportCurrent = () => { setFullCatalogueMode(false); setStatus('Preparing the current page JPEG…'); window.setTimeout(() => void exportRenderedPages(false), 120); };
