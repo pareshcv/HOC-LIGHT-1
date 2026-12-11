@@ -408,10 +408,13 @@ export const CatalogueStudio: React.FC = () => {
       let singleJpeg: Blob | null = null;
       for (let index = 0; index < pageNodes.length; index++) {
         setStatus(`Rendering page ${index + 1} of ${pageNodes.length} at 3000 × 4000…`);
-        const width = pageNodes[index].offsetWidth;
-        const height = pageNodes[index].offsetHeight;
+        // offsetWidth/offsetHeight are rounded to integers on mobile. Use the
+        // fractional CSS box so 210 × 280 mm keeps its exact 3:4 ratio.
+        const pageStyle = window.getComputedStyle(pageNodes[index]);
+        const width = Number.parseFloat(pageStyle.width);
+        const height = Number.parseFloat(pageStyle.height);
         if (!width || !height) throw new Error('The selected catalogue page has no renderable size.');
-        const canvas = await html2canvas(pageNodes[index], {
+        const renderedCanvas = await html2canvas(pageNodes[index], {
           backgroundColor: '#ffffff',
           width,
           height,
@@ -425,8 +428,24 @@ export const CatalogueStudio: React.FC = () => {
           foreignObjectRendering: true,
           removeContainer: true
         });
-        if (canvas.width !== CATALOGUE_PAGE_PIXEL_WIDTH || canvas.height !== CATALOGUE_PAGE_PIXEL_HEIGHT) {
-          throw new Error('The renderer did not produce the required 3000 × 4000 page.');
+        const renderedRatio = renderedCanvas.width / renderedCanvas.height;
+        if (!renderedCanvas.width || !renderedCanvas.height || Math.abs(renderedRatio - 0.75) > 0.002) {
+          throw new Error(`The renderer returned ${renderedCanvas.width} × ${renderedCanvas.height}, which is not a 3:4 page.`);
+        }
+        // Browser canvas rounding can produce a one-pixel difference after
+        // scaling fractional CSS millimetres. Normalize that raster to the
+        // fixed output canvas; the strict ratio check above prevents cropping
+        // or stretching an incorrectly sized page.
+        let canvas = renderedCanvas;
+        if (renderedCanvas.width !== CATALOGUE_PAGE_PIXEL_WIDTH || renderedCanvas.height !== CATALOGUE_PAGE_PIXEL_HEIGHT) {
+          canvas = document.createElement('canvas');
+          canvas.width = CATALOGUE_PAGE_PIXEL_WIDTH;
+          canvas.height = CATALOGUE_PAGE_PIXEL_HEIGHT;
+          const context = canvas.getContext('2d');
+          if (!context) throw new Error('Could not prepare the 3000 × 4000 export canvas.');
+          context.drawImage(renderedCanvas, 0, 0, CATALOGUE_PAGE_PIXEL_WIDTH, CATALOGUE_PAGE_PIXEL_HEIGHT);
+          renderedCanvas.width = 1;
+          renderedCanvas.height = 1;
         }
         const jpegBlob = await new Promise<Blob>((resolve, reject) => {
           canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not encode the rendered page.')), 'image/jpeg', 0.94);
