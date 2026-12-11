@@ -1,6 +1,6 @@
 import React, { useId } from 'react';
 import { createPortal } from 'react-dom';
-import type { CatalogueDesignSettings, CatalogueProductData } from '../../utils/catalogueStudio';
+import { getCatalogueCoverPhotoTransform, normalizeCatalogueCoverPhotoFit, type CatalogueDesignSettings, type CatalogueProductData } from '../../utils/catalogueStudio';
 
 export function CatalogueLayoutStyles({ pageType, design }: { pageType: 'cover'|'introduction'|'product'|'back'|'custom'|'contents'; design: CatalogueDesignSettings }) {
   const rules = Object.entries(design.componentLayouts).filter(([key]) => key.startsWith(pageType + ':') || key.startsWith('global:')).map(([key, layout]) => {
@@ -113,8 +113,8 @@ export const CatalogueCover: React.FC<{ productCount: number; pageNumber?: numbe
         </defs>
         <g mask={`url(#${maskId}-mx)`}><image href={design.coverHeroImageUrl || '/catalogue/office-scene.jpg'} x="0" y="0" width="100" height="100" preserveAspectRatio="xMidYMid slice" mask={`url(#${maskId}-my)`}/></g>
       </svg>
-      <div className="cs-cover-products">{design.coverProductImages.map((src,index)=>{const image=src||featuredImages[index]||'';const crop=design.coverProductImageCrops[index]||{x:0,y:0,zoom:1};return <div data-catalogue-edit={`coverProduct-${index}`} className="cs-cover-product-slot" key={index}>
-          {image&&<img data-catalogue-edit={`coverProductImage-${index}`} draggable={false} src={image} alt={`Featured product ${index+1}`} style={{transform:`translate(${crop.x}%, ${crop.y}%) scale(${crop.zoom})`}}/>}
+      <div className="cs-cover-products">{design.coverProductImages.map((src,index)=>{const image=src||featuredImages[index]||'';const crop=normalizeCatalogueCoverPhotoFit(design.coverProductImageCrops[index]);return <div data-catalogue-edit={`coverProduct-${index}`} className="cs-cover-product-slot" key={index}>
+          {image&&<img data-catalogue-edit={`coverProductImage-${index}`} draggable={false} src={image} alt={`Featured product ${index+1}`} style={{transform:getCatalogueCoverPhotoTransform(crop)}}/>}
           <svg aria-hidden="true" focusable="false" className="cs-cover-product-outline" viewBox="0 0 100 100" preserveAspectRatio="none">
             {Array.from({length:10},(_,fadeStep)=><path
               key={fadeStep}
