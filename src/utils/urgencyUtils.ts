@@ -11,7 +11,7 @@ export interface UrgencyInfo {
 
 function localCalendarDate(value?: string): Date | null {
   if (!value) return null;
-  const dateOnly = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(value.trim());
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
   const parsed = dateOnly ? new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3])) : new Date(value);
   if (!Number.isFinite(parsed.getTime())) return null;
   return new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
@@ -25,8 +25,8 @@ export function getOrderUrgencyInfo(order: OrderRecord, todayOverride: Date = ne
   const isEmergency = Boolean(order.emergencyProduction);
   const configuredTimeline = order.deliveryTimeline !== undefined ? Number(order.deliveryTimeline) : 4;
   const timeline = Number.isFinite(configuredTimeline) ? configuredTimeline : 4;
-  const today = localCalendarDate(todayOverride.toISOString());
-  const currentDay = today ? calendarDayNumber(today) : calendarDayNumber(new Date());
+  // Use the user's local day so UTC conversion cannot shift early-morning India dates.
+  const currentDay = calendarDayNumber(new Date(todayOverride.getFullYear(), todayOverride.getMonth(), todayOverride.getDate()));
   const due = localCalendarDate(order.dueDate);
   const created = localCalendarDate(order.createdAt) || localCalendarDate(order.date);
 
@@ -62,6 +62,20 @@ export function getOrderUrgencyInfo(order: OrderRecord, todayOverride: Date = ne
     remainingDays,
     label
   };
+}
+
+/** Shows the selected SLA with the live remaining-day countdown. */
+export function getOrderTimelineLabel(order: OrderRecord, todayOverride: Date = new Date()): string {
+  const rawTimeline = order.deliveryTimeline !== undefined ? Number(order.deliveryTimeline) : 4;
+  const slaDays = Number.isFinite(rawTimeline) ? rawTimeline : 4;
+  const urgency = getOrderUrgencyInfo(order, todayOverride);
+  const remaining = urgency.remainingDays;
+  const pendingLabel = remaining < 0
+    ? `Overdue by ${Math.abs(remaining)} ${Math.abs(remaining) === 1 ? 'Day' : 'Days'}`
+    : remaining === 0
+      ? 'Deliver Today'
+      : `${remaining} ${remaining === 1 ? 'Day' : 'Days'} Pending`;
+  return `Timeline: ${slaDays} ${slaDays === 1 ? 'Day' : 'Days'} SLA · ${urgency.isEmergency ? 'Emergency · ' : ''}${pendingLabel}`;
 }
 
 export interface CompletedPerformanceInfo {
@@ -195,7 +209,7 @@ export function getMobileCircleDaysBadge(order: OrderRecord, todayOverride: Date
   const uInfo = getOrderUrgencyInfo(order, todayOverride);
   const rem = uInfo.remainingDays;
   if (uInfo.isEmergency) {
-    return { label: 'Emergency', badgeColorClass: 'theme-urgency-emergency font-black' };
+    return { label: rem < 0 ? `Emergency · ${Math.abs(rem)}d late` : rem === 0 ? 'Emergency · Today' : `Emergency · ${rem}d`, badgeColorClass: 'theme-urgency-emergency font-black' };
   }
 
   if (rem >= 4) {
@@ -220,7 +234,7 @@ export function getMobileCircleDaysBadge(order: OrderRecord, todayOverride: Date
     };
   } else {
     return {
-      label: rem < 0 ? `${Math.abs(rem)}d late` : '0d left',
+      label: rem < 0 ? `${Math.abs(rem)}d late` : 'Today',
       badgeColorClass: 'theme-urgency-critical'
     };
   }
