@@ -69,7 +69,8 @@ const savedDesign = cleanOverride({ designSettings: {
     'introduction:hocPhoto-0': { x: -18, y: 7, scale: 0.9, fontSize: 0 },
     'introduction:hocPhoto-1': { x: -6, y: 7, scale: 0.9, fontSize: 0 },
     'introduction:hocPhoto-2': { x: 6, y: 7, scale: 0.9, fontSize: 0 },
-    'introduction:hocPhoto-3': { x: 18, y: 7, scale: 0.9, fontSize: 0 },
+    'introduction:hocPhoto-3': { x: 155, y: -109, scale: 0.9, fontSize: 0 },
+    'introduction:lactoPhoto-0': { x: 2000, y: -2000, scale: 1, fontSize: 0 },
     'back:contactTitle': { x: 0, y: 5, scale: 1, fontSize: 22, color: '#654321' }
   }
 } }).designSettings as Record<string, any>;
@@ -92,8 +93,15 @@ assert.equal(savedDesign.coverTitleShadowOpacity, 0.63);
 assert.equal(savedDesign.coverTitleShadowBlur, 8);
 assert.equal(savedDesign.coverTitleShadowOffsetX, -5);
 assert.equal(savedDesign.coverTitleShadowOffsetY, 6);
-assert.deepEqual(savedDesign.componentLayouts['introduction:hocPhoto-3'], { x: 18, y: 7, scale: 0.9, fontSize: 0 });
+assert.deepEqual(savedDesign.componentLayouts['introduction:hocPhoto-3'], { x: 155, y: -109, scale: 0.9, fontSize: 0 });
+assert.deepEqual(savedDesign.componentLayouts['introduction:lactoPhoto-0'], { x: 2000, y: -2000, scale: 1, fontSize: 0 });
 assert.deepEqual(savedDesign.componentLayouts['back:contactTitle'], { x: 0, y: 5, scale: 1, fontSize: 22, color: '#654321' });
+const savedProductLayout = cleanOverride({ componentLayouts: {
+  specificationsPanel: { x: 109, y: -155, scale: 1, fontSize: 0 },
+  featuresPanel: { x: 2000, y: -2000, scale: 1, fontSize: 0 }
+} }).componentLayouts as Record<string, any>;
+assert.deepEqual(savedProductLayout.specificationsPanel, { x: 109, y: -155, scale: 1, fontSize: 0 });
+assert.deepEqual(savedProductLayout.featuresPanel, { x: 2000, y: -2000, scale: 1, fontSize: 0 });
 
 const source = {
   id: 'catalogue-test',
