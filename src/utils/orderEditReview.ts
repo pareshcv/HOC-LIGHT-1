@@ -25,6 +25,7 @@ const PRICE_FIELD_KEYS = new Set(['quotedPrice', 'price', 'unitPrice', 'sellingP
 
 export interface OrderEditReviewRow {
   rowNumber: number;
+  division?: string;
   oldLine: { supplyType: string; specification: string; quantity: string; unit: string; price?: string } | null;
   newLine: { supplyType: string; specification: string; quantity: string; unit: string; price?: string } | null;
   changedFields: string[];
@@ -117,12 +118,17 @@ export function buildOrderEditReviewRows(before: any, after: any, includePrice =
       ['Unit', oldLine?.unit, newLine?.unit],
       ...(includePrice ? [['Price', oldLine?.price, newLine?.price] as [string, string | undefined, string | undefined]] : [])
     ].filter(([, oldValue, newValue]) => oldValue !== newValue).map(([label]) => label) : ['Added'];
-    if (changedFields.length) rows.push({ rowNumber: index + 1, oldLine, newLine, changedFields });
+    if (changedFields.length) rows.push({
+      rowNumber: index + 1,
+      division: String(newItem?.workflowDivision || newItem?.factoryDivision || oldItem?.workflowDivision || oldItem?.factoryDivision || '').toUpperCase(),
+      oldLine, newLine, changedFields
+    });
   });
 
   oldItems.forEach((oldItem, index) => {
     if (!matchedOld.has(index)) rows.push({
       rowNumber: index + 1,
+      division: String(oldItem?.workflowDivision || oldItem?.factoryDivision || '').toUpperCase(),
       oldLine: reviewLine(oldItem, includePrice),
       newLine: null,
       changedFields: ['Removed']
@@ -249,6 +255,16 @@ const normalizedRole = (member: any): string => {
   return role;
 };
 
+/** Gives Mixed Line operators only the changed rows assigned to their division. */
+export function getOrderEditReviewRowsForRecipient(rows: OrderEditReviewRow[], roleValue: unknown): OrderEditReviewRow[] {
+  const role = String(roleValue || '').trim().toUpperCase();
+  if (role === 'FACTORY_MANAGER' || role === 'FACTORY_HEAD' || role === 'ACCOUNTING') return rows;
+  const division = role === 'PRODUCTION_TEAM' || role === 'PRODUCTION_SUPERVISOR' ? 'PRODUCTION_LINE'
+    : role === 'STORE_KEEPER_WAREHOUSE' || role === 'STORE_KEEPER' || role === 'STORE_IN_CHARGE' ? 'RAW_MATERIAL' : '';
+  if (!division || !rows.some(row => row.division)) return rows;
+  return rows.filter(row => row.division === division);
+}
+
 const isAccountingRelated = (order: any): boolean => {
   const stage = String(order?.factoryStage || '').toLowerCase();
   const piStatus = String(order?.piStatus || '').toUpperCase();
@@ -270,13 +286,21 @@ export function getOrderEditReviewRecipients(members: any[], before: any, after:
   const materialStatus = String(after?.materialStatus || before?.materialStatus || '').toUpperCase();
   const priceOnly = isOrderEditPriceOnly(before, after);
   const priceChanged = hasOrderEditPriceChange(before, after);
-  const relatedRoles = new Set<string>(priceOnly ? [] : ['FACTORY_MANAGER']); // Factory Head is canonicalized to FACTORY_MANAGER.
+  const relatedRoles = new Set<string>(priceOnly ? [] : ['FACTORY_MANAGER']); // Price-only edits remain Accounting-only.
+  const isMixed = division === 'MIXED' || [before, after].some((order: any) => Array.isArray(order?.items) && order.items.some((item: any) => ['RAW_MATERIAL', 'PRODUCTION_LINE'].includes(String(item?.workflowDivision || item?.factoryDivision || '').toUpperCase())));
+  if (isMixed && !priceOnly) {
+    relatedRoles.add('FACTORY_MANAGER');
+    for (const row of buildOrderEditReviewRows(before, after, true)) {
+      if (row.division === 'RAW_MATERIAL') relatedRoles.add('STORE_KEEPER_WAREHOUSE');
+      if (row.division === 'PRODUCTION_LINE') relatedRoles.add('PRODUCTION_TEAM');
+    }
+  }
   const productionOrder = division === 'PRODUCTION_LINE' || ['PRODUCTION', 'PRODUCTION_LINE'].includes(source);
   const storeOrder = division === 'RAW_MATERIAL' || source === 'DIRECT_SKD' ||
     ['material_requested', 'material_issued'].includes(stage) ||
     ['REQUESTED', 'PARTIAL_ISSUED', 'PARTIALLY_ISSUED', 'FULL_ISSUED', 'ISSUED'].includes(materialStatus);
-  if (!priceOnly && productionOrder) relatedRoles.add('PRODUCTION_TEAM');
-  if (!priceOnly && storeOrder) relatedRoles.add('STORE_KEEPER_WAREHOUSE');
+  if (!isMixed && !priceOnly && productionOrder) relatedRoles.add('PRODUCTION_TEAM');
+  if (!isMixed && !priceOnly && storeOrder) relatedRoles.add('STORE_KEEPER_WAREHOUSE');
   if (priceChanged || isAccountingRelated(before) || isAccountingRelated(after)) relatedRoles.add('ACCOUNTING');
 
   return (Array.isArray(members) ? members : [])

@@ -795,6 +795,8 @@ export interface QCRecord {
 
 export interface OrderItem {
   id?: string;
+  /** Mixed Line routing keeps each master order line on exactly one operational part. */
+  workflowDivision?: 'RAW_MATERIAL' | 'PRODUCTION_LINE';
   productId?: string;
   productName: string;
   name?: string;
@@ -898,7 +900,7 @@ export interface OrderRecord {
   referenceId: string;
   items: OrderItem[];
   totalQuantity?: string;
-  orderStatus: 'pending' | 'confirmed' | 'dispatched' | 'completed' | 'cancelled' | 'HOLD';
+  orderStatus: 'pending' | 'confirmed' | 'processing' | 'dispatched' | 'completed' | 'cancelled' | 'HOLD';
   isCancelled?: boolean;
   cancelledAt?: string;
   date: string;
@@ -974,7 +976,7 @@ export interface OrderRecord {
   piFileName?: string;
   inquiryPiFileUrl?: string;
   inquiryPiFileName?: string;
-  factoryStage?: 'new_order' | 'order_confirmed' | 'material_skd' | 'material_requested' | 'material_issued' | 'in_production' | 'qc' | 'qc_inspection' | 'packing' | 'packed' | 'parcel_packed' | 'billing' | 'dispatch' | 'completed' | 'cancelled';
+  factoryStage?: 'new_order' | 'order_confirmed' | 'material_skd' | 'material_requested' | 'material_issued' | 'in_production' | 'qc' | 'qc_inspection' | 'packing' | 'packed' | 'parcel_packed' | 'billing' | 'dispatch' | 'completed' | 'cancelled' | 'mixed_line' | 'merged';
   factoryPhotos?: FactoryPhoto[];
   billingStatus?: 'NOT_TRIGGERED' | 'BILLING_PENDING' | 'BILLING_IN_PROGRESS' | 'BILLING_COMPLETED';
   billingPaymentAmounts?: { cashAmount: number; bankAmount: number };
@@ -1016,7 +1018,18 @@ export interface OrderRecord {
   materialStatus?: 'PENDING' | 'REQUESTED' | 'PARTIALLY_ISSUED' | 'PARTIAL_ISSUED' | 'ISSUED' | 'FULL_ISSUED' | 'SHORTAGE' | 'NOT_APPLICABLE';
 
   // Multi-Division Factory Workflow Fields
-  factoryDivision?: 'RAW_MATERIAL' | 'PRODUCTION_LINE';
+  factoryDivision?: 'RAW_MATERIAL' | 'PRODUCTION_LINE' | 'MIXED';
+  /** Internal child task linked to a single master order for Mixed Line processing. */
+  mixedParentOrderId?: string;
+  mixedPartCode?: 'A' | 'B';
+  mixedPartStatus?: 'ACTIVE' | 'MERGED' | 'COMPLETED';
+  mixedPartOrderIds?: { A?: string; B?: string };
+  mixedPartBilling?: { A?: boolean; B?: boolean };
+  mixedPackingReady?: boolean;
+  mixedPackingConfirmedByRole?: string;
+  mixedPackingConfirmedAt?: string;
+  mixedBillingReady?: boolean;
+  mixedBillingGateMessage?: string;
   factoryAcceptanceStatus?: 'PENDING' | 'FULL_ACCEPTED' | 'PARTIAL_ACCEPTED' | 'REJECTED';
   acceptedQuantity?: number;
   balanceQuantity?: number;

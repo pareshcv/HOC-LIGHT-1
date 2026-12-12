@@ -27,7 +27,7 @@ import { verifiedStockJvItems } from '../src/utils/stockJvUtils';
 import { summarizeMountingPcbAutomaticUsage, summarizeMountingPcbJobWork, summarizeMountingPcbSmdStock } from '../src/utils/mountingPcbUtils';
 import { appendInstructionHistory } from '../src/utils/instructionHistoryUtils';
 import { UNIVERSAL_WATTAGES } from '../src/constants/universalSpecs';
-import { buildOrderEditReviewRows, describeOrderEditDiff, getOrderEditReviewRecipients, type OrderEditReviewRow } from '../src/utils/orderEditReview';
+import { buildOrderEditReviewRows, describeOrderEditDiff, getOrderEditReviewRecipients, getOrderEditReviewRowsForRecipient, type OrderEditReviewRow } from '../src/utils/orderEditReview';
 import { getInquiryPiHistory } from '../src/utils/inquiryPiHistory';
 import { formatUniversalItemLine, editedOrderItemLine } from '../src/utils/universalOrderItemUtils';
 import { createCrmReportPdf, sumCrmReportRevenue, type CrmReportSections } from './crmReportPdf';
@@ -1710,6 +1710,41 @@ export function createCrmRouter(
   }
 ): Router {
   const pendingOrderEditReviewEventIds = new Set<string>();
+  const persistDatabaseSnapshot = saveDatabase;
+  saveDatabase = async (database: ExtendedDatabase) => {
+    for (const master of database.orders || []) {
+      if (!master || !master.mixedPartOrderIds) continue;
+      const parts = (['A', 'B'] as const).map(code => ({
+        code,
+        order: (database.orders || []).find((candidate: any) => String(candidate.id) === String(master.mixedPartOrderIds?.[code]))
+      }));
+      const activeParts = parts.filter(part => part.order && part.order.mixedPartStatus !== 'MERGED');
+      const arrived = (part: any) => Boolean(part && (
+        part.mixedPartStatus === 'MERGED' ||
+        ['BILLING_PENDING', 'BILLING_IN_PROGRESS', 'BILLING_COMPLETED'].includes(String(part.billingStatus || '').toUpperCase()) ||
+        ['dispatch', 'completed'].includes(String(part.factoryStage || '').toLowerCase())
+      ));
+      const partBilling = { A: arrived(parts.find(part => part.code === 'A')?.order), B: arrived(parts.find(part => part.code === 'B')?.order) };
+      const bothReadyForBilling = Boolean(partBilling.A && partBilling.B);
+      master.mixedPartBilling = partBilling;
+      master.mixedBillingReady = bothReadyForBilling;
+      master.mixedBillingGateMessage = bothReadyForBilling
+        ? 'Part A and Part B are ready. The master order can now be billed once.'
+        : `Waiting for Part ${partBilling.A ? 'B' : partBilling.B ? 'A' : 'A and B'} before final billing.`;
+      const bothPacked = activeParts.length > 0 && activeParts.every(part => Boolean(part.order?.mixedPackingReady || ['dispatch', 'completed'].includes(String(part.order?.factoryStage || '').toLowerCase())));
+      master.mixedPackingReady = bothPacked;
+      const anyPartReady = Object.values(partBilling).some(Boolean);
+      if (anyPartReady && !['BILLING_COMPLETED', 'BILLING_IN_PROGRESS'].includes(String(master.billingStatus || '').toUpperCase())) {
+        master.billingStatus = 'BILLING_PENDING';
+      }
+      if (bothReadyForBilling && !['BILLING_COMPLETED', 'BILLING_IN_PROGRESS'].includes(String(master.billingStatus || '').toUpperCase())) {
+        master.factoryStage = 'billing';
+      }
+      if (bothPacked && !isOrderCancelled(master) && String(master.orderStatus || '').toLowerCase() !== 'completed') master.factoryStage = 'dispatch';
+    }
+    const persisted = await persistDatabaseSnapshot(database);
+    return persisted === false ? false : true;
+  };
 
   const hasDashboardAlertAcknowledgement = (settings: any, eventId: unknown, userId: unknown): boolean => {
     const normalizedEventId = String(eventId || '').trim();
@@ -2164,13 +2199,18 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     const eventId = String(alert.eventId || alert.id || '');
     if (!eventId) return;
     for (const recipient of recipients) {
+      const recipientRole = String(recipient.role || '').toUpperCase();
+      const recipientDivision = recipientRole === 'PRODUCTION_TEAM' || recipientRole === 'PRODUCTION_SUPERVISOR' ? 'PRODUCTION_LINE'
+        : recipientRole === 'STORE_KEEPER_WAREHOUSE' || recipientRole === 'STORE_KEEPER' || recipientRole === 'STORE_IN_CHARGE' ? 'RAW_MATERIAL'
+          : recipientRole === 'ACCOUNTING' ? 'ACCOUNTING' : alert.targetDivision;
       const isAccounting = String(recipient.role || '').toUpperCase() === 'ACCOUNTING';
       const details = Array.isArray(alert.details) ? alert.details.filter((line: unknown) => isAccounting || !/quoted price|unit price|selling price|price\s*:/i.test(String(line))) : [];
-      const changeRows = Array.isArray(alert.changeRows) ? alert.changeRows.map((row: any) => ({
+      const recipientRows = Array.isArray(alert.changeRows) ? getOrderEditReviewRowsForRecipient(alert.changeRows, recipient.role) : [];
+      const changeRows = recipientRows.map((row: any) => ({
         ...row,
         oldLine: row.oldLine && !isAccounting ? Object.fromEntries(Object.entries(row.oldLine).filter(([key]) => key !== 'price')) : row.oldLine,
         newLine: row.newLine && !isAccounting ? Object.fromEntries(Object.entries(row.newLine).filter(([key]) => key !== 'price')) : row.newLine
-      })) : [];
+      }));
       addUserNotification(db, String(recipient.id), recipient.role,
         String(alert.title || `Order review required · #${alert.orderId || alert.masterOrderId || ''}`),
         alert.eventType === 'ORDER_MODIFIED'
@@ -2191,9 +2231,11 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
           requiresAcknowledgement: true,
           updatedBy: alert.updatedBy,
           updatedByRole: alert.updatedByRole,
-          targetDepartment: alert.targetDepartment,
+          targetDepartment: recipientDivision === 'PRODUCTION_LINE' ? 'Production Line'
+            : recipientDivision === 'RAW_MATERIAL' ? 'Store Keeper (SKD Line)'
+              : recipientDivision === 'ACCOUNTING' ? 'Accounting' : alert.targetDepartment,
           targetStage: alert.targetStage,
-          targetDivision: alert.targetDivision,
+          targetDivision: recipientDivision,
           read: false,
           readBy: [],
           acknowledgedBy: [],
@@ -2212,8 +2254,11 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     if (wasPending) return;
 
     const orderId = String(order.masterOrderId || order.id);
+    const mixedPartNotice = order.mixedParentOrderId && order.mixedPartCode
+      ? ` Part ${order.mixedPartCode} is ready for accounting review; final billing remains locked until both Mixed Line parts arrive.`
+      : '';
     const customerLabel = order.customerShopName || order.customerName || 'Customer';
-    const message = `Order #${orderId} for ${customerLabel} ${reason}. Billing is pending.`;
+    const message = `Order #${orderId} for ${customerLabel} ${reason}. Billing is pending.${mixedPartNotice}`;
     for (const member of (db.members || []).filter((m: any) =>
       m.status !== 'inactive' && String(m.role || '').toUpperCase() === 'ACCOUNTING'
     )) {
@@ -7560,6 +7605,19 @@ identifier, password } = req.body;
       filtered = filtered.filter(o => !o.archivedAt);
     }
 
+    filtered = filtered.filter((order: any) => {
+      const isMixedPart = Boolean(order?.mixedParentOrderId && order?.mixedPartCode);
+      if (!isMixedPart) return true;
+      if (['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'SALES_HEAD', 'SALES_REPRESENTATIVE', 'CUSTOMER', 'ACCOUNTING'].includes(authRole)) return false;
+      if (authRole === 'PRODUCTION_TEAM') return order.factoryDivision === 'PRODUCTION_LINE';
+      if (authRole === 'STORE_KEEPER_WAREHOUSE') {
+        const stage = String(order.factoryStage || '').toLowerCase();
+        return order.factoryDivision === 'RAW_MATERIAL' ||
+          (order.factoryDivision === 'PRODUCTION_LINE' && ['material_requested', 'material_issued'].includes(stage));
+      }
+      return true;
+    });
+
     if (authRole === 'SALES_HEAD') filtered = filtered.filter(o => canAccessSalesRecord(db, authUser, o, ['salesRepId']));
 
     // Keep Production Line ownership separate from the Store Keeper receiving its material request.
@@ -8568,7 +8626,6 @@ identifier, password } = req.body;
     if (!order) {
       return res.status(404).json({ error: 'Master Order not found.' });
     }
-
     const linePrices: any[] = [];
     if (req.body.linePrices !== undefined) {
       if (!Array.isArray(req.body.linePrices)) return res.status(400).json({ error: 'PI line prices must be an array.' });
@@ -9089,7 +9146,6 @@ identifier, password } = req.body;
     if (!order) {
       return res.status(404).json({ error: 'Order not found.' });
     }
-
     // Permission and ownership check for Sales Representative
     const permCheck = checkSalesRepOrderEditPermission(req, db, order, true);
     if (!permCheck.allowed) {
@@ -9270,7 +9326,7 @@ identifier, password } = req.body;
           customerName: order.customerName || '',
           eventKey: `order-edit:${eventId}:${recipient.id}`,
           details: changes.filter((line: string) => String(recipient.role).toUpperCase() === 'ACCOUNTING' || !/quoted price|unit price|selling price|price\s*:/i.test(line)),
-          changeRows: buildOrderEditReviewRows(beforeOrderSnapshot, order, String(recipient.role).toUpperCase() === 'ACCOUNTING'),
+          changeRows: getOrderEditReviewRowsForRecipient(buildOrderEditReviewRows(beforeOrderSnapshot, order, String(recipient.role).toUpperCase() === 'ACCOUNTING'), recipient.role),
           colorVariant: actorRole === 'MAIN_ADMIN' || actorRole === 'ADMIN' ? 'admin-edit' : 'rep-edit',
           read: false,
           readBy: [],
@@ -9305,7 +9361,7 @@ identifier, password } = req.body;
   router.post('/orders/:id/edit-pre-factory', handleEditPreFactoryOrder);
 
   // 1. Factory Manager: Dual Division Routing ([PRODUCTION LINE] vs [RAW MATERIAL / SKD LINE])
-  router.post('/orders/:id/route-division', requireRoles('FACTORY_MANAGER'), (req: Request, res: Response) => {
+  router.post('/orders/:id/route-division', requireRoles('FACTORY_MANAGER'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { division, notes, updatedBy } = req.body;
@@ -9317,6 +9373,125 @@ identifier, password } = req.body;
     }
 
     if (!enforceWorkflowTransition(req, res, db, order, ['new_order', 'order_confirmed', 'material_skd'], ['FACTORY_MANAGER'])) return;
+    if (division === 'MIXED') {
+      const lineAssignments = Array.isArray(req.body?.lineAssignments) ? req.body.lineAssignments : [];
+      const productionMemberId = String(req.body?.productionMemberId || '').trim();
+      const storeMemberId = String(req.body?.storeMemberId || '').trim();
+      const productionMember = (db.members || []).find((member: any) => String(member.id) === productionMemberId && member.status !== 'inactive' && member.role === 'PRODUCTION_TEAM');
+      const storeMember = (db.members || []).find((member: any) => String(member.id) === storeMemberId && member.status !== 'inactive' && member.role === 'STORE_KEEPER_WAREHOUSE');
+      if (!productionMember || !storeMember) return res.status(400).json({ error: 'Select an active Production Line Manager and Store Keeper for the Mixed order.' });
+      if ((db.orders || []).some((candidate: any) => String(candidate.mixedParentOrderId || '') === String(order.id))) {
+        return res.status(409).json({ error: 'This order already has Mixed Line parts. Refresh the order before routing again.' });
+      }
+
+      const activeItems = (order.items || []).filter((item: any) => !item.isRejected && item.status !== 'rejected' && !item.rejected);
+      if (activeItems.length < 2) return res.status(400).json({ error: 'A Mixed order requires at least two active order lines.' });
+      const assignmentsById = new Map(lineAssignments.filter((row: any) => row?.itemId).map((row: any) => [String(row.itemId), String(row.division || '').toUpperCase()]));
+      const assignmentsByIndex = new Map(lineAssignments.filter((row: any) => Number.isInteger(Number(row?.itemIndex))).map((row: any) => [Number(row.itemIndex), String(row.division || '').toUpperCase()]));
+      const assignedItems: any[] = [];
+      for (const [index, item] of (order.items || []).entries()) {
+        if (item.isRejected || item.status === 'rejected' || item.rejected) continue;
+        const stableItemId = item.id || `item-${order.masterOrderId || order.id}-${index + 1}`;
+        const divisionForItem = assignmentsById.get(String(stableItemId)) || assignmentsById.get(`line-${index}`) || assignmentsByIndex.get(index);
+        if (divisionForItem !== 'PRODUCTION_LINE' && divisionForItem !== 'RAW_MATERIAL') {
+          return res.status(400).json({ error: `Choose Production or SKD for active line ${item.modelNumber || item.productName || index + 1}.` });
+        }
+        assignedItems.push({ ...structuredClone(item), id: stableItemId, workflowDivision: divisionForItem as 'PRODUCTION_LINE' | 'RAW_MATERIAL' });
+      }
+      const productionItems = assignedItems.filter((item: any) => item.workflowDivision === 'PRODUCTION_LINE');
+      const skdItems = assignedItems.filter((item: any) => item.workflowDivision === 'RAW_MATERIAL');
+      if (!productionItems.length || !skdItems.length) return res.status(400).json({ error: 'Assign at least one active line to Production and one to SKD.' });
+      if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+
+      const orderSnapshot = structuredClone(order);
+      const originalOrders = db.orders;
+      order.items = (order.items || []).map((item: any, index: number) => {
+        const assigned = assignedItems.find(candidate => String(candidate.id) === String(item.id || `item-${order.masterOrderId || order.id}-${index + 1}`));
+        return assigned ? { ...item, id: assigned.id, workflowDivision: assigned.workflowDivision } : item;
+      });
+      const orderNumber = order.masterOrderId || order.id;
+      const activeQuantity = (items: any[]) => items.reduce((sum, item) => sum + Math.max(0, Number(item.quantity) || 0), 0);
+      const partOrderId = (code: 'A' | 'B') => `${order.id}__PART_${code}`;
+      const makePart = (code: 'A' | 'B', divisionForPart: 'RAW_MATERIAL' | 'PRODUCTION_LINE', items: any[], member: any) => {
+        const quantity = activeQuantity(items);
+        const part: any = {
+          ...structuredClone(order),
+          id: partOrderId(code), masterOrderId: orderNumber, mixedParentOrderId: String(order.id),
+          mixedPartCode: code, mixedPartStatus: 'ACTIVE', factoryDivision: divisionForPart,
+          orderSource: divisionForPart === 'RAW_MATERIAL' ? 'DIRECT_SKD' : 'PRODUCTION',
+          factoryStage: divisionForPart === 'RAW_MATERIAL' ? 'material_skd' : 'order_confirmed',
+          orderStatus: 'processing', items: structuredClone(items), totalOrderedQty: quantity,
+          totalDeliverableQty: quantity, acceptedQuantity: quantity, totalQuantity: `${quantity} Units`,
+          responsibleMemberId: String(member.id), responsibleMemberName: String(member.name || member.memberId || member.id),
+          responsibleDepartment: String(member.role), materialStatus: 'PENDING',
+          mixedPartOrderIds: undefined, mixedPartBilling: undefined, mixedBillingReady: undefined,
+          mixedBillingGateMessage: undefined, mixedPackingReady: undefined,
+          version: 1, updatedAt: new Date().toISOString()
+        };
+        return part;
+      };
+      const partA = makePart('A', 'RAW_MATERIAL', skdItems, storeMember);
+      const partB = makePart('B', 'PRODUCTION_LINE', productionItems, productionMember);
+      order.factoryDivision = 'MIXED';
+      order.factoryAcceptanceStatus = 'FULL_ACCEPTED';
+      order.factoryStage = 'mixed_line';
+      order.orderStatus = 'processing';
+      order.orderSource = undefined;
+      order.responsibleMemberId = undefined;
+      order.responsibleDepartment = undefined;
+      order.mixedPartOrderIds = { A: partA.id, B: partB.id };
+      order.mixedPartBilling = { A: false, B: false };
+      order.mixedBillingReady = false;
+      order.mixedBillingGateMessage = 'Part A and Part B are both required before final billing.';
+      order.mixedPackingReady = false;
+      order.mixedPackingConfirmedByRole = undefined;
+      order.mixedPackingConfirmedAt = undefined;
+      order.acceptedQuantity = activeQuantity(assignedItems);
+      order.totalOrderedQty = activeQuantity(assignedItems);
+      order.totalDeliverableQty = activeQuantity(assignedItems);
+      order.updatedAt = new Date().toISOString();
+      db.orders = [...(db.orders || []), partA, partB];
+      if (!db.materialRequests) db.materialRequests = [];
+      db.materialRequests.unshift({
+        id: `mat-req-${Date.now()}-mixed-a`, orderId: partA.id, mixedParentOrderId: order.id, mixedPartCode: 'A',
+        masterOrderId: orderNumber, productModel: skdItems[0]?.modelNumber || 'Mixed SKD Part A', materialType: 'SKD',
+        requiredMaterial: skdItems.map(item => `${item.productName || item.modelNumber} (${item.modelNumber}): Qty ${item.quantity}`).join('; '),
+        requestedQuantity: activeQuantity(skdItems), availableQuantity: activeQuantity(skdItems), issuedQuantity: 0,
+        balanceQuantity: activeQuantity(skdItems), status: 'PENDING', requesterId: String(order.id),
+        requesterName: String(updatedBy || 'Factory Head'), storeKeeperId: String(storeMember.id),
+        storeKeeperName: String(storeMember.name || ''), createdAt: new Date().toISOString()
+      } as any);
+      appendOrderAudit(order, 'MIXED_LINE_ROUTED', 'Order Split into Mixed Line Parts',
+        `Order #${orderNumber} was split into Part A (${skdItems.length} SKD lines) and Part B (${productionItems.length} Production lines).`,
+        updatedBy || 'Factory Head', 'FACTORY_MANAGER', { partAOrderId: partA.id, partBOrderId: partB.id });
+      for (const [part, member, title, department] of [
+        [partA, storeMember, 'Mixed Order Part A assigned · SKD', 'Store Keeper (SKD Line)'],
+        [partB, productionMember, 'Mixed Order Part B assigned · Production', 'Production Line']
+      ] as any[]) {
+        addUserNotification(db, String(member.id), String(member.role), title,
+          `Order #${orderNumber} Part ${part.mixedPartCode} has ${part.items.length} assigned line(s). Follow the existing ${department} workflow.`,
+          { type: 'factory', masterOrderId: orderNumber, orderId: part.id, targetDivision: part.factoryDivision, targetStage: part.factoryStage });
+      }
+      logAudit(db, updatedBy || 'Factory Head', 'factory_manager', 'STAGE_UPDATE',
+        `Split Order #${orderNumber} into Mixed Line Part A (SKD) and Part B (Production).`, getClientIp(req));
+      let persisted: boolean | void;
+      try {
+        if (isOrdersSqlCutoverRequested()) {
+          if (!isOrdersSqlCutoverEnabled()) throw new Error('Orders SQL cutover is not ready.');
+          const orderIds = new Set([String(order.id), String(partA.id), String(partB.id)]);
+          await withCrmTransaction(async connection => { await persistOrdersWithinTransaction(db, connection, orderIds); });
+          markRelationalSnapshotCommitted(db, orderIds);
+        }
+        persisted = await saveDatabase(db);
+      } catch { persisted = false; }
+      if (persisted === false) {
+        Object.assign(order, orderSnapshot);
+        db.orders = originalOrders;
+        db.materialRequests = (db.materialRequests || []).filter((entry: any) => String(entry.orderId || '') !== partA.id);
+        return res.status(503).json({ error: 'PERSISTENCE_FAILED', message: 'Mixed Line routing was not confirmed in storage. Refresh before retrying.' });
+      }
+      return res.json({ success: true, order, parts: [partA, partB], message: `Order #${orderNumber} split into SKD Part A and Production Part B.` });
+    }
     if (division !== 'PRODUCTION_LINE' && division !== 'RAW_MATERIAL') {
       return res.status(400).json({ error: 'Invalid division. Must be PRODUCTION_LINE or RAW_MATERIAL.' });
     }
@@ -9436,6 +9611,75 @@ identifier, password } = req.body;
       order,
       message: `Order #${order.masterOrderId || order.id} successfully routed to ${division === 'PRODUCTION_LINE' ? 'Production Line' : 'Raw Material / SKD Line'}!`
     });
+  });
+
+  // Mixed Line only: move selected product rows between the SKD and Production child tasks.
+  // Standard SKD and Production orders continue through their existing routes unchanged.
+  router.post('/orders/:id/mixed-transfer', requireRoles('FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE', 'MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const source = (db.orders || []).find((candidate: any) => String(candidate.id) === String(req.params.id));
+    if (!source?.mixedParentOrderId || !source?.mixedPartCode) return res.status(400).json({ error: 'Mixed Line child order required.' });
+    const actor = (req as any).user || {};
+    const role = String(actor.role || '').toUpperCase();
+    if (!['FACTORY_MANAGER', 'MAIN_ADMIN', 'ADMIN'].includes(role) && String(actor.id || '') !== String(source.responsibleMemberId || '')) {
+      return res.status(403).json({ error: 'Only the assigned line owner or Factory Head can transfer this Mixed Line part.' });
+    }
+    const parent = (db.orders || []).find((candidate: any) => String(candidate.id) === String(source.mixedParentOrderId));
+    const targetCode = source.mixedPartCode === 'A' ? 'B' : 'A';
+    const targetId = parent?.mixedPartOrderIds?.[targetCode];
+    const target = (db.orders || []).find((candidate: any) => String(candidate.id) === String(targetId));
+    if (!parent || !target) return res.status(409).json({ error: 'Mixed Line counterpart task is missing. Refresh and contact the Factory Head.' });
+    const terminal = (task: any) => ['BILLING_COMPLETED', 'COMPLETED', 'CANCELLED'].includes(String(task?.billingStatus || task?.orderStatus || '').toUpperCase()) || ['completed', 'cancelled'].includes(String(task?.factoryStage || '').toLowerCase());
+    if (terminal(parent) || terminal(source) || terminal(target) || ['dispatch', 'completed', 'cancelled'].includes(String(source.factoryStage || '').toLowerCase()) || ['dispatch', 'completed', 'cancelled'].includes(String(target.factoryStage || '').toLowerCase())) {
+      return res.status(409).json({ error: 'Mixed Line parts cannot be transferred after billing or dispatch has started.' });
+    }
+    const requestedIds = Array.isArray(req.body?.itemIds) ? new Set(req.body.itemIds.map(String)) : null;
+    const selected = (source.items || []).filter((item: any) => !item.isRejected && item.status !== 'rejected' && !item.rejected && (!requestedIds || requestedIds.has(String(item.id))));
+    if (!selected.length) return res.status(400).json({ error: 'Select at least one active product line to transfer.' });
+    if (requestedIds && selected.length !== requestedIds.size) return res.status(400).json({ error: 'One or more selected product lines are no longer available on this part. Refresh and retry.' });
+    if ((target.items || []).some((item: any) => selected.some((moved: any) => String(moved.id) === String(item.id)))) return res.status(409).json({ error: 'A selected product line already exists in the destination part.' });
+    if (!checkAndBumpOrderVersionRequest(req, res, db, source)) return;
+    const snapshot = { source: structuredClone(source), target: structuredClone(target), parent: structuredClone(parent), orders: db.orders };
+    source.items = (source.items || []).filter((item: any) => !selected.some((moved: any) => String(moved.id) === String(item.id)));
+    target.items = [...(target.items || []), ...structuredClone(selected).map((item: any) => ({ ...item, workflowDivision: target.factoryDivision }))];
+    source.totalOrderedQty = (source.items || []).reduce((sum: number, item: any) => sum + (Number(item.quantity) || 0), 0);
+    source.totalDeliverableQty = source.totalOrderedQty;
+    target.totalOrderedQty = (target.items || []).reduce((sum: number, item: any) => sum + (Number(item.quantity) || 0), 0);
+    target.totalDeliverableQty = target.totalOrderedQty;
+    if (!(source.items || []).some((item: any) => !item.isRejected && item.status !== 'rejected' && !item.rejected)) {
+      source.mixedPartStatus = 'MERGED';
+      source.mixedPackingReady = true;
+      source.factoryStage = 'merged';
+    }
+    const now = new Date().toISOString();
+    target.version = (Number(target.version) || 0) + 1;
+    parent.version = (Number(parent.version) || 0) + 1;
+    parent.mixedPartOrderIds[source.mixedPartCode] = source.id;
+    source.updatedAt = target.updatedAt = parent.updatedAt = now;
+    for (const [task, description] of [[source, `Transferred ${selected.length} line(s) to Part ${targetCode}.`], [target, `Received ${selected.length} line(s) from Part ${source.mixedPartCode}.`], [parent, `Mixed Line transfer: Part ${source.mixedPartCode} → Part ${targetCode} (${selected.length} line(s)).`]] as any[]) {
+      appendOrderAudit(task, 'MIXED_LINE_TRANSFER', 'Mixed Line part transfer', description, actor.name || 'Line owner', role || 'OPERATIONS', { itemIds: selected.map((item: any) => item.id), fromPart: source.mixedPartCode, toPart: targetCode });
+    }
+    const sourceIndex = (db.orders || []).findIndex((candidate: any) => String(candidate.id) === String(source.id));
+    const targetIndex = (db.orders || []).findIndex((candidate: any) => String(candidate.id) === String(target.id));
+    const parentIndex = (db.orders || []).findIndex((candidate: any) => String(candidate.id) === String(parent.id));
+    try {
+      if (isOrdersSqlCutoverRequested()) {
+        if (!isOrdersSqlCutoverEnabled()) throw new Error('Orders SQL cutover is not ready.');
+        const orderIds = new Set([String(source.id), String(target.id), String(parent.id)]);
+        await withCrmTransaction(async connection => { await persistOrdersWithinTransaction(db, connection, orderIds); });
+        markRelationalSnapshotCommitted(db, orderIds);
+      }
+      const persisted = await saveDatabase(db);
+      if (persisted === false) throw new Error('Snapshot persistence failed.');
+    } catch (error) {
+      if (sourceIndex >= 0) db.orders[sourceIndex] = snapshot.source;
+      if (targetIndex >= 0) db.orders[targetIndex] = snapshot.target;
+      if (parentIndex >= 0) db.orders[parentIndex] = snapshot.parent;
+      db.orders = snapshot.orders;
+      console.error('[Mixed Line] Transfer persistence failed:', error);
+      return res.status(503).json({ error: 'PERSISTENCE_FAILED', message: 'The transfer was not confirmed in storage. Refresh the order and retry.' });
+    }
+    return res.json({ success: true, parent, source, target, transferredItemIds: selected.map((item: any) => item.id), message: `Moved ${selected.length} line(s) from Part ${source.mixedPartCode} to Part ${targetCode}.` });
   });
 
   // 2. Production Manager: Check Ready Stock & Enter Manufacturing Qty
@@ -10201,6 +10445,13 @@ identifier, password } = req.body;
       : photoUrl ? [photoUrl] : [];
 
     if (!enforceWorkflowTransition(req, res, db, order, ['packing', 'packed', 'parcel_packed'], ['PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE', 'FACTORY_MANAGER'])) return;
+    if (order.mixedPartCode) {
+      const expectedRole = order.mixedPartCode === 'A' ? 'STORE_KEEPER_WAREHOUSE' : 'PRODUCTION_TEAM';
+      const actorRole = String((req as any).user?.role || '').toUpperCase();
+      if (actorRole !== expectedRole && actorRole !== 'FACTORY_MANAGER') {
+        return res.status(403).json({ error: 'Only the assigned line owner can confirm packing for this Mixed Line part.' });
+      }
+    }
     if (allPackingPhotos.length === 0) {
       return res.status(400).json({ error: 'Mandatory Packing Photo Missing: Please attach at least one photo of the packed parcel.' });
     }
@@ -10209,6 +10460,22 @@ identifier, password } = req.body;
     order.packingPhotoUrl = allPackingPhotos[0];
     order.packingPhotoUrls = allPackingPhotos;
     order.factoryStage = 'dispatch';
+    if (order.mixedPartCode) {
+      order.mixedPackingReady = true;
+      order.mixedPackingConfirmedByRole = String((req as any).user?.role || 'FACTORY_MANAGER').toUpperCase();
+      order.mixedPackingConfirmedAt = new Date().toISOString();
+      const parent = (db.orders || []).find((candidate: any) => String(candidate.id) === String(order.mixedParentOrderId));
+      if (parent) {
+        const otherCode = order.mixedPartCode === 'A' ? 'B' : 'A';
+        const otherId = parent.mixedPartOrderIds?.[otherCode];
+        const other = (db.orders || []).find((candidate: any) => String(candidate.id) === String(otherId));
+        if (other && other.mixedPartStatus !== 'MERGED') {
+          const counterpartRole = otherCode === 'A' ? 'STORE_KEEPER_WAREHOUSE' : 'PRODUCTION_TEAM';
+          const counterpart = (db.members || []).find((member: any) => member.status !== 'inactive' && member.role === counterpartRole && (!other.responsibleMemberId || String(member.id) === String(other.responsibleMemberId)));
+          if (counterpart) addUserNotification(db, String(counterpart.id), counterpartRole, 'Mixed order awaiting shared packing', `Part ${order.mixedPartCode} is packed for Order #${order.masterOrderId || parent.id}. Confirm Part ${otherCode} packing so both parts can ship in one parcel.`, { type: 'factory', orderId: other.id, masterOrderId: parent.masterOrderId || parent.id, eventKey: `mixed-pack-ready:${parent.id}:${order.mixedPartCode}:${counterpart.id}` });
+        }
+      }
+    }
 
     queueOrderForAccountingBilling(db, order, 'entered dispatch after packing');
 
@@ -10239,7 +10506,9 @@ identifier, password } = req.body;
     if (isOrdersSqlCutoverRequested()) {
       try {
         if (!isOrdersSqlCutoverEnabled()) throw new Error('Orders SQL cutover is not ready.');
-        const orderIds = new Set<string>([String(order.id)]);
+        const orderIds = new Set<string>([String(order.id), ...(order.mixedParentOrderId ? [String(order.mixedParentOrderId)] : [])]);
+        const mixedParentRecord = order.mixedParentOrderId ? (db.orders || []).find((entry: any) => String(entry.id) === String(order.mixedParentOrderId)) : undefined;
+        for (const partId of [mixedParentRecord?.mixedPartOrderIds?.A, mixedParentRecord?.mixedPartOrderIds?.B]) if (partId) orderIds.add(String(partId));
         await withCrmTransaction(async connection => {
           await persistOrdersWithinTransaction(db, connection, orderIds);
         });
@@ -10279,6 +10548,23 @@ identifier, password } = req.body;
 
     if (!enforceWorkflowTransition(req, res, db, order, ['dispatch', 'packed', 'parcel_packed'], ['PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE', 'FACTORY_MANAGER'])) return;
 
+    const mixedParent = order.mixedPartCode
+      ? (db.orders || []).find((candidate: any) => String(candidate.id) === String(order.mixedParentOrderId))
+      : undefined;
+    if (order.mixedPartCode) {
+      if (String((req as any).user?.role || '').toUpperCase() !== 'STORE_KEEPER_WAREHOUSE') {
+        return res.status(403).json({ error: 'The Store Keeper completes the single shared dispatch after both line owners confirm packing.' });
+      }
+      const partIds = mixedParent?.mixedPartOrderIds;
+      const parts = partIds ? [partIds.A, partIds.B].map((partId: string) => (db.orders || []).find((candidate: any) => String(candidate.id) === String(partId))) : [];
+      if (!mixedParent || parts.length !== 2 || parts.some((part: any) => !part || (part.mixedPartStatus !== 'MERGED' && !part.mixedPackingReady))) {
+        return res.status(409).json({ error: 'MIXED_PACKING_CONFIRMATION_PENDING', message: 'Both Part A and Part B must be confirmed packed before dispatching the single parcel.' });
+      }
+      if (parts.every((part: any) => part.orderStatus === 'completed' || part.factoryStage === 'completed')) {
+        return res.status(409).json({ error: 'MIXED_ORDER_ALREADY_DISPATCHED', message: 'This Mixed Line order has already been dispatched.' });
+      }
+    }
+
     // At least 1 Parcel Photo is ALWAYS mandatory
     if (allParcelPhotos.length === 0) {
       return res.status(400).json({ 
@@ -10308,6 +10594,37 @@ identifier, password } = req.body;
     order.orderStatus = 'completed';
     order.completedAt = new Date().toISOString();
     queueOrderForAccountingBilling(db, order, 'was dispatched and completed');
+    if (mixedParent && order.mixedPartCode) {
+      const partIds = mixedParent.mixedPartOrderIds;
+      for (const partId of [partIds?.A, partIds?.B]) {
+        const part = (db.orders || []).find((candidate: any) => String(candidate.id) === String(partId));
+        if (!part || part.mixedPartStatus === 'MERGED') continue;
+        part.factoryStage = 'completed';
+        part.orderStatus = 'completed';
+        part.completedAt = order.completedAt;
+        part.parcelPhotoUrl = allParcelPhotos[0];
+        part.parcelPhotoUrls = [...allParcelPhotos];
+        part.parcelLabelPhoto = allParcelPhotos[0];
+        part.transporterName = order.transporterName;
+        part.lrNumber = order.lrNumber;
+        part.biltyNumber = order.biltyNumber;
+        part.biltyPhotoUrl = order.biltyPhotoUrl;
+        part.isLocalDelivery = localDelivery;
+        part.noBiltyRequired = localDelivery;
+      }
+      mixedParent.factoryStage = 'completed';
+      mixedParent.orderStatus = 'completed';
+      mixedParent.completedAt = order.completedAt;
+      mixedParent.parcelPhotoUrl = allParcelPhotos[0];
+      mixedParent.parcelPhotoUrls = [...allParcelPhotos];
+      mixedParent.parcelLabelPhoto = allParcelPhotos[0];
+      mixedParent.transporterName = order.transporterName;
+      mixedParent.lrNumber = order.lrNumber;
+      mixedParent.biltyNumber = order.biltyNumber;
+      mixedParent.biltyPhotoUrl = order.biltyPhotoUrl;
+      mixedParent.isLocalDelivery = localDelivery;
+      mixedParent.noBiltyRequired = localDelivery;
+    }
 
     if (!order.factoryPhotos) order.factoryPhotos = [];
     const existingPhotoUrls = new Set(order.factoryPhotos.map(p => p.photoUrl));
@@ -10414,7 +10731,9 @@ identifier, password } = req.body;
     if (isOrdersSqlCutoverRequested()) {
       try {
         if (!isOrdersSqlCutoverEnabled()) throw new Error('Orders SQL cutover is not ready.');
-        const orderIds = new Set<string>([String(order.id)]);
+        const orderIds = new Set<string>([String(order.id), ...(order.mixedParentOrderId ? [String(order.mixedParentOrderId)] : [])]);
+        const mixedParentRecord = order.mixedParentOrderId ? (db.orders || []).find((entry: any) => String(entry.id) === String(order.mixedParentOrderId)) : undefined;
+        for (const partId of [mixedParentRecord?.mixedPartOrderIds?.A, mixedParentRecord?.mixedPartOrderIds?.B]) if (partId) orderIds.add(String(partId));
         await withCrmTransaction(async connection => {
           await persistOrdersWithinTransaction(db, connection, orderIds);
         });
@@ -12665,6 +12984,9 @@ identifier, password } = req.body;
     if (!order) {
       return res.status(404).json({ error: 'Master Order not found.' });
     }
+    if (order.mixedPartOrderIds && order.mixedBillingReady !== true) {
+      return res.status(409).json({ error: 'MIXED_PART_PENDING', message: order.mixedBillingGateMessage || 'Waiting for the other Mixed Line part before final billing.', mixedPartBilling: order.mixedPartBilling || { A: false, B: false } });
+    }
 
     // Strict validation: Invoice Number and Invoice Amount are mandatory
     if (!invoiceNumber || typeof invoiceNumber !== 'string' || !invoiceNumber.trim()) {
@@ -12838,6 +13160,9 @@ identifier, password } = req.body;
     const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
     if (!order) {
       return res.status(404).json({ error: 'Order not found.' });
+    }
+    if ((order as any).mixedPartOrderIds && (order as any).mixedBillingReady !== true) {
+      return res.status(409).json({ error: 'MIXED_PART_PENDING', message: (order as any).mixedBillingGateMessage || 'Waiting for the other Mixed Line part before final billing.', mixedPartBilling: (order as any).mixedPartBilling || { A: false, B: false } });
     }
 
     if (!invoiceNumber || typeof invoiceNumber !== 'string' || !invoiceNumber.trim()) {
@@ -13083,14 +13408,59 @@ identifier, password } = req.body;
   const isCancellationType = (value: unknown) =>
     ['CANCEL', 'CANCELLATION', 'CANCEL_ORDER'].includes(String(value || '').trim().toUpperCase());
 
+  // Cancellation reviews must reach every active dashboard that can still hold work
+  // for this order. Resolve by role rather than only the order's single assignee: legacy
+  // orders and staff accounts may have different assignment metadata, while the blocker
+  // is the safety gate that stops work from continuing after a cancellation.
+  const getCancellationReviewRecipients = (db: any, order: any, stage = order?.factoryStage, division = order?.factoryDivision) => {
+    const roles = new Set<string>(['FACTORY_MANAGER', 'FACTORY_HEAD', 'SALES_HEAD']);
+    const normalizedDivision = String(division || '').toUpperCase();
+    const normalizedStage = String(stage || '').toLowerCase();
+    const mixed = normalizedDivision === 'MIXED' || (Array.isArray(order?.items) && order.items.some((item: any) =>
+      ['RAW_MATERIAL', 'PRODUCTION_LINE'].includes(String(item?.workflowDivision || item?.factoryDivision || '').toUpperCase())
+    ));
+    const storeActive = mixed || normalizedDivision === 'RAW_MATERIAL' ||
+      ['material_skd', 'material_requested', 'material_request', 'material_pending', 'awaiting_store_issue', 'store_issue'].includes(normalizedStage) ||
+      Boolean(order?.materialStoreKeeperId) ||
+      ['REQUESTED', 'PARTIAL_ISSUED', 'PARTIALLY_ISSUED', 'FULL_ISSUED', 'ISSUED'].includes(String(order?.materialStatus || '').toUpperCase());
+    const productionActive = mixed || normalizedDivision === 'PRODUCTION_LINE' ||
+      ['order_confirmed', 'in_production', 'production', 'qc', 'qc_inspection', 'packing', 'packed', 'parcel_packed', 'dispatch'].includes(normalizedStage);
+    if (storeActive) roles.add('STORE_KEEPER_WAREHOUSE');
+    if (productionActive) roles.add('PRODUCTION_TEAM');
+    const accountingActive = Boolean(order?.billingReviewRequired || order?.invoiceNumber || order?.invoiceAmount || order?.finalInvoiceAmount ||
+      order?.billingHistory?.length || order?.stockJournalStatus && !['NONE', 'NOT_APPLICABLE'].includes(String(order.stockJournalStatus).toUpperCase()) ||
+      ['BILLING_PENDING', 'BILLING_IN_PROGRESS', 'BILLING_COMPLETED'].includes(String(order?.billingStatus || '').toUpperCase()) ||
+      (order?.piRequired && !['PI_APPROVED', 'PI_NOT_REQUIRED'].includes(String(order?.piStatus || '').toUpperCase())) ||
+      ['billing', 'stock_journal', 'stock_general'].includes(normalizedStage));
+    if (accountingActive) roles.add('ACCOUNTING');
+
+    const normalize = (value: unknown) => {
+      const role = String(value || '').toUpperCase();
+      if (role === 'FACTORY_HEAD') return 'FACTORY_MANAGER';
+      if (role === 'STORE_KEEPER' || role === 'STORE_IN_CHARGE') return 'STORE_KEEPER_WAREHOUSE';
+      if (role === 'PRODUCTION_SUPERVISOR') return 'PRODUCTION_TEAM';
+      return role;
+    };
+    const recipients = new Map<string, { id: string; role: string; name: string }>();
+    for (const member of (db.members || [])) {
+      if (!member || String(member.status || '').toLowerCase() === 'inactive') continue;
+      const role = normalize(member.role);
+      if (!roles.has(role) || !member.id) continue;
+      recipients.set(String(member.id), { id: String(member.id), role: String(member.role || role), name: String(member.name || member.memberId || member.id) });
+    }
+    if (order?.salesRepId) {
+      const owner = (db.members || []).find((member: any) => String(member?.id) === String(order.salesRepId) && String(member?.status || '').toLowerCase() !== 'inactive');
+      const rep = (db.salesReps || []).find((member: any) => String(member?.id) === String(order.salesRepId) && String(member?.status || '').toLowerCase() !== 'inactive');
+      if (owner) recipients.set(String(owner.id), { id: String(owner.id), role: String(owner.role || 'SALES_REPRESENTATIVE'), name: String(owner.name || owner.memberId || owner.id) });
+      else if (rep) recipients.set(String(rep.id), { id: String(rep.id), role: 'SALES_REPRESENTATIVE', name: String(rep.name || rep.id) });
+    }
+    return Array.from(recipients.values());
+  };
+
   const createCancellationReviewAlert = (db: any, order: any, request: any) => {
     if (!db.settings) db.settings = {};
     if (!Array.isArray(db.settings.dashboardAlerts)) db.settings.dashboardAlerts = [];
-    const operational = getOrderEditReviewRecipients(db.members || [], order, order);
-    const salesHeads = (db.members || [])
-      .filter((member: any) => member && member.status !== 'inactive' && String(member.role || '').toUpperCase() === 'SALES_HEAD')
-      .map((member: any) => ({ id: String(member.id), role: String(member.role), name: String(member.name || member.memberId || member.id) }));
-    const recipients = Array.from(new Map([...operational, ...salesHeads].filter(member => member.id).map(member => [member.id, member])).values());
+    const recipients = getCancellationReviewRecipients(db, order);
     const eventId = crypto.randomUUID();
     const orderNumber = order.masterOrderId || order.id;
     const requestedAt = request.requestedAt || request.createdAt || new Date().toISOString();
@@ -13129,18 +13499,7 @@ identifier, password } = req.body;
     if (!db.settings) db.settings = {};
     if (!Array.isArray(db.settings.dashboardAlerts)) db.settings.dashboardAlerts = [];
     const orderNumber = order.masterOrderId || order.id;
-    const operational = getOrderEditReviewRecipients(db.members || [], order, order);
-    const salesHeads = (db.members || [])
-      .filter((member: any) => member && member.status !== 'inactive' && String(member.role || '').toUpperCase() === 'SALES_HEAD')
-      .map((member: any) => ({ id: String(member.id), role: String(member.role), name: String(member.name || member.memberId || member.id) }));
-    const related = new Map<string, { id: string; role: string; name: string }>();
-    for (const member of [...operational, ...salesHeads]) related.set(member.id, member);
-    if (order.salesRepId) {
-      const owner = (db.members || []).find((member: any) => member.status !== 'inactive' && String(member.id) === String(order.salesRepId));
-      const salesRep = (db.salesReps || []).find((rep: any) => rep.status !== 'inactive' && String(rep.id) === String(order.salesRepId));
-      if (owner) related.set(String(owner.id), { id: String(owner.id), role: String(owner.role), name: String(owner.name || owner.memberId || owner.id) });
-      else if (salesRep) related.set(String(order.salesRepId), { id: String(order.salesRepId), role: 'SALES_REPRESENTATIVE', name: String(salesRep.name || order.salesRepId) });
-    }
+    const related = new Map(getCancellationReviewRecipients(db, order, previousStage, previousDivision).map((member: any) => [member.id, member]));
     const eventId = crypto.randomUUID();
     const details = [
       `Customer: ${order.customerShopName || order.customerName || 'Customer'}`,
@@ -13413,6 +13772,10 @@ identifier, password } = req.body;
         order.orderStatus = 'cancelled';
         order.factoryStage = 'cancelled';
         order.cancellationStatus = 'APPROVED';
+        for (const child of (db.orders || []).filter((candidate: any) => String(candidate.mixedParentOrderId || '') === String(order.id))) {
+          child.orderStatus = 'cancelled'; child.factoryStage = 'cancelled'; child.cancellationStatus = 'APPROVED';
+          child.approvalPendingStatus = 'NONE'; child.pendingApproval = undefined; child.cancellationReason = request.reason;
+        }
         (db.materialRequests || []).filter((r: any) => r.masterOrderId === (order.masterOrderId || order.id) && r.status !== 'ISSUED' && r.status !== 'COMPLETED').forEach((r: any) => { r.status = 'CANCELLED'; });
         notifyCustomerRequestCancellation(db, order, previousStage, previousDivision, request.reason, adminNotes || '');
         createFinalCancellationAlert(db, order, decisionBy, String(adminActor.role || 'MAIN_ADMIN'), request, previousStage, previousDivision, adminNotes || '');
@@ -15687,6 +16050,7 @@ identifier, password } = req.body;
 
     const approvalRequestSnapshot = {
       order: structuredClone(order), approvalRequests: structuredClone(db.approvalRequests || []),
+      mixedChildren: structuredClone((db.orders || []).filter((candidate: any) => String(candidate.mixedParentOrderId || '') === String(order.id))),
       orderRequests: structuredClone(db.orderRequests || []), notifications: structuredClone(db.notifications || []),
       dashboardAlerts: structuredClone(db.settings?.dashboardAlerts || []), auditLogs: structuredClone(db.auditLogs || [])
     };
@@ -15743,6 +16107,14 @@ identifier, password } = req.body;
     if (reqType === 'CANCEL') {
       order.cancellationStatus = 'PENDING';
       order.cancellationReason = approvalReq.reason;
+      for (const child of (db.orders || []).filter((candidate: any) => String(candidate.mixedParentOrderId || '') === String(order.id))) {
+        child.approvalPendingStatus = 'PENDING_CANCELLATION';
+        child.cancellationStatus = 'PENDING';
+        child.cancellationReason = approvalReq.reason;
+        child.pendingApproval = { ...approvalReq, orderId: child.id };
+        if (!Array.isArray(child.approvalHistory)) child.approvalHistory = [];
+        child.approvalHistory.push({ ...approvalReq, orderId: child.id });
+      }
       createCancellationReviewAlert(db, order, approvalReq);
     }
     order.pendingApproval = approvalReq;
@@ -15786,6 +16158,10 @@ identifier, password } = req.body;
     try { approvalRequestPersisted = await saveDatabase(db); } catch { approvalRequestPersisted = false; }
     if (approvalRequestPersisted === false) {
       Object.assign(order, approvalRequestSnapshot.order);
+      for (const childSnapshot of approvalRequestSnapshot.mixedChildren) {
+        const childIndex = (db.orders || []).findIndex((candidate: any) => String(candidate.id) === String(childSnapshot.id));
+        if (childIndex >= 0) db.orders[childIndex] = childSnapshot;
+      }
       db.approvalRequests = approvalRequestSnapshot.approvalRequests;
       db.orderRequests = approvalRequestSnapshot.orderRequests;
       db.notifications = approvalRequestSnapshot.notifications;
@@ -15826,6 +16202,7 @@ identifier, password } = req.body;
     }
     const approvalCommitSnapshot = {
       order: structuredClone(order),
+      mixedChildren: structuredClone((db.orders || []).filter((candidate: any) => String(candidate.mixedParentOrderId || '') === String(order.id))),
       approvalRequests: structuredClone(db.approvalRequests || []),
       materialRequests: structuredClone(db.materialRequests || []),
       notifications: structuredClone(db.notifications || []),
@@ -15915,6 +16292,15 @@ identifier, password } = req.body;
         order.factoryStage = 'cancelled';
         order.cancellationStatus = 'APPROVED';
         order.cancellationReason = currentReq.reason;
+        for (const child of (db.orders || []).filter((candidate: any) => String(candidate.mixedParentOrderId || '') === String(order.id))) {
+          child.factoryAcceptanceStatus = 'REJECTED';
+          child.orderStatus = 'cancelled';
+          child.factoryStage = 'cancelled';
+          child.approvalPendingStatus = 'NONE';
+          child.pendingApproval = undefined;
+          child.cancellationStatus = 'APPROVED';
+          child.cancellationReason = currentReq.reason;
+        }
         (db.materialRequests || []).filter((r: any) => r.masterOrderId === (order.masterOrderId || order.id) && r.status !== 'ISSUED' && r.status !== 'COMPLETED').forEach((r: any) => { r.status = 'CANCELLED'; });
         appendOrderAudit(
           order,
@@ -15925,90 +16311,18 @@ identifier, password } = req.body;
           'MAIN_ADMIN',
           { reason: currentReq.reason, notes }
         );
-        const now = new Date().toISOString();
-        const currentStage = activeStageBeforeDecision;
-        const currentDivision = activeDivisionBeforeDecision;
-        // Only notify the actual order owner and departments that had this order in
-        // an active queue. Never broadcast cancellation notices to all staff, Admin, or customers.
-        const activeRoles = new Set<string>();
-        const storeWorkActive = currentDivision === 'RAW_MATERIAL' ||
-          ['material_skd', 'material_requested', 'material_request', 'material_pending', 'awaiting_store_issue', 'store_issue'].includes(currentStage) ||
-          ['PENDING', 'REQUESTED', 'PARTIAL_ISSUED'].includes(String(order.materialStatus || '').toUpperCase());
-        const productionWorkActive = currentDivision === 'PRODUCTION_LINE' ||
-          ['in_production', 'production', 'qc', 'qc_inspection', 'packing', 'packed', 'parcel_packed', 'dispatch'].includes(currentStage);
-        const accountingWorkActive = String(order.stockJournalStatus || '').toUpperCase() === 'PENDING' ||
-          String(order.billingStatus || '').toUpperCase() === 'BILLING_PENDING' ||
-          (Boolean(order.piRequired) && ['PI_PENDING', 'PI_CREATED', 'PI_VERIFICATION_PENDING', 'PI_REVISION_REQUIRED'].includes(String(order.piStatus || '').toUpperCase())) ||
-          ['billing', 'stock_journal', 'stock_general'].includes(currentStage);
-        if (storeWorkActive) activeRoles.add('STORE_KEEPER_WAREHOUSE');
-        if (productionWorkActive) activeRoles.add('PRODUCTION_TEAM');
-        if (accountingWorkActive) activeRoles.add('ACCOUNTING');
-        activeRoles.add('FACTORY_MANAGER');
-        activeRoles.add('FACTORY_HEAD');
-        const activeDepartmentNames: Record<string, string> = {
-          FACTORY_MANAGER: 'Factory Operations',
-          FACTORY_HEAD: 'Factory Operations',
-          PRODUCTION_TEAM: 'Production Line',
-          STORE_KEEPER_WAREHOUSE: 'Store / Raw Material',
-          ACCOUNTING: 'Accounting (PI / Stock Journal / Billing)'
-        };
-        const affectedMembers = (db.members || []).filter((member: any) =>
-          member.status !== 'inactive' && activeRoles.has(String(member.role || '').toUpperCase()) &&
-          String(member.id) !== 'member-admin-1'
-        );
-        const targetUsers = new Map<string, string>();
-        for (const member of affectedMembers) targetUsers.set(String(member.id), String(member.role));
-        for (const member of (db.members || []).filter((entry: any) =>
-          entry.status !== 'inactive' && String(entry.role || '').toUpperCase() === 'SALES_HEAD'
-        )) targetUsers.set(String(member.id), String(member.role));
-        if (order.salesRepId) targetUsers.set(String(order.salesRepId), 'SALES_REPRESENTATIVE');
-        const orderNumber = order.masterOrderId || order.id;
-        const customerLabel = order.customerShopName || order.customerName || 'Customer';
-        const cancellationDetails = [
-          `Customer: ${customerLabel}${order.customerName ? ` · ${order.customerName}` : ''}`,
-          `Order items: ${(order.items || []).map((item: any) => `${item.productName || item.modelNumber || item.itemName || 'Item'}${item.modelNumber && item.productName !== item.modelNumber ? ` (${item.modelNumber})` : ''} · ${item.quantity || 0} ${item.unit || 'pcs'}${item.supplyType ? ` · ${item.supplyType}` : ''}`).join('; ') || 'No item details recorded'}`,
-          `Active departments at cancellation: ${Array.from(activeRoles).filter(role => activeDepartmentNames[role]).map(role => activeDepartmentNames[role]).join(', ')}`,
-          `Cancellation requested by: ${currentReq.requestedBy || currentReq.requestedByRole || 'Staff'}`,
-          `Reason: ${currentReq.reason || order.cancellationReason || 'Cancellation approved by Admin'}`,
-          `Admin approved by: ${reviewer}`,
-          `Admin note: ${notes}`,
-          'This order is terminal. Do not produce, issue material, bill, dispatch, edit, or forward it.'
-        ];
-        if (!db.settings) db.settings = {};
-        if (!Array.isArray(db.settings.dashboardAlerts)) db.settings.dashboardAlerts = [];
-        const cancelAlertId = crypto.randomUUID();
-        const cancellationAlert = {
-          id: cancelAlertId,
-          eventId: cancelAlertId,
-          eventType: 'ORDER_CANCELLED',
-          title: `Order #${orderNumber} cancelled · Review required`,
-          orderId: orderNumber,
-          masterOrderId: orderNumber,
-          customerShopName: customerLabel,
-          customerName: order.customerName || '',
-          updatedBy: reviewer,
-          message: `Order #${orderNumber} for ${customerLabel} was cancelled by Admin.`,
-          details: cancellationDetails,
-          division: 'BOTH',
-          targetDepartment: Array.from(activeRoles).filter(role => activeDepartmentNames[role]).map(role => activeDepartmentNames[role]).join(', '),
-          activeDepartments: Array.from(activeRoles),
-          targetStage: currentStage,
-          targetDivision: currentDivision,
-          recipientIds: Array.from(targetUsers.keys()),
-          colorVariant: 'cancellation',
-          createdAt: now,
-          updatedByRole: 'MAIN_ADMIN',
-          acknowledgedBy: [],
-          requiresAcknowledgement: true
-        };
-        db.settings.dashboardAlerts.unshift(cancellationAlert);
-        addBlockingAlertNotifications(db as ExtendedDatabase, cancellationAlert,
-          Array.from(targetUsers, ([recipientId, recipientRole]) => ({ id: recipientId, role: recipientRole })));
+        createFinalCancellationAlert(db, order, reviewer, 'MAIN_ADMIN', currentReq,
+          activeStageBeforeDecision, activeDivisionBeforeDecision, notes);
       }
     } else {
       order.cancellationStatus = 'REJECTED';
       order.approvalPendingStatus = 'NONE';
       order.pendingApproval = undefined;
+      for (const child of (db.orders || []).filter((candidate: any) => String(candidate.mixedParentOrderId || '') === String(order.id))) {
+        child.approvalPendingStatus = 'NONE';
+        child.pendingApproval = undefined;
+        child.cancellationStatus = 'REJECTED';
+      }
       appendOrderAudit(
         order,
         'ADMIN_DECLINED_REQUEST',
@@ -16028,6 +16342,10 @@ identifier, password } = req.body;
     try { decisionPersisted = await saveDatabase(db); } catch { decisionPersisted = false; }
     if (decisionPersisted === false) {
       Object.assign(order, approvalCommitSnapshot.order);
+      for (const childSnapshot of approvalCommitSnapshot.mixedChildren) {
+        const childIndex = (db.orders || []).findIndex((candidate: any) => String(candidate.id) === String(childSnapshot.id));
+        if (childIndex >= 0) db.orders[childIndex] = childSnapshot;
+      }
       db.approvalRequests = approvalCommitSnapshot.approvalRequests;
       db.materialRequests = approvalCommitSnapshot.materialRequests;
       db.notifications = approvalCommitSnapshot.notifications;
@@ -16275,6 +16593,7 @@ identifier, password } = req.body;
     if (!reason) return res.status(400).json({ error: 'A cancellation reason is required.' });
     const cancellationCommitSnapshot = {
       order: structuredClone(order), materialRequests: structuredClone(db.materialRequests || []),
+      mixedChildren: structuredClone((db.orders || []).filter((candidate: any) => String(candidate.mixedParentOrderId || '') === String(order.id))),
       notifications: structuredClone(db.notifications || []), dashboardAlerts: structuredClone(db.settings?.dashboardAlerts || []),
       auditLogs: structuredClone(db.auditLogs || [])
     };
@@ -16289,6 +16608,11 @@ identifier, password } = req.body;
     order.cancellationReason = reason;
     order.isCancelled = true;
     order.cancelledAt = new Date().toISOString();
+    for (const child of (db.orders || []).filter((candidate: any) => String(candidate.mixedParentOrderId || '') === String(order.id))) {
+      child.orderStatus = 'cancelled'; child.factoryStage = 'cancelled'; child.cancellationStatus = 'APPROVED';
+      child.isCancelled = true; child.cancelledAt = order.cancelledAt; child.cancellationReason = reason;
+      child.approvalPendingStatus = 'NONE'; child.pendingApproval = undefined;
+    }
     for (const request of (db.materialRequests || []).filter((entry: any) =>
       (entry.masterOrderId === (order.masterOrderId || order.id)) && !['ISSUED', 'COMPLETED'].includes(String(entry.status || '').toUpperCase()))) {
       request.status = 'CANCELLED';
@@ -16299,70 +16623,17 @@ identifier, password } = req.body;
       actorName, 'MAIN_ADMIN', { reason, previousStage, previousDivision });
     logAudit(db, actorName, 'super_admin', 'ORDER_CANCELLED',
       `Cancelled Order #${order.masterOrderId || order.id}; record retained. Reason: ${reason}`, getClientIp(req));
-    if (!db.settings) db.settings = {};
-    if (!Array.isArray(db.settings.dashboardAlerts)) db.settings.dashboardAlerts = [];
-    const cancellationDivision = previousDivision || 'PRODUCTION_LINE';
-    const cancellationTargetRoles = cancellationDivision === 'RAW_MATERIAL'
-      ? ['STORE_KEEPER_WAREHOUSE', 'FACTORY_MANAGER', 'FACTORY_HEAD', 'SALES_HEAD']
-      : ['PRODUCTION_TEAM', 'FACTORY_MANAGER', 'FACTORY_HEAD', 'SALES_HEAD'];
-    if (getOrderEditReviewRecipients(db.members || [], order, order).some(recipient => String(recipient.role || '').toUpperCase() === 'ACCOUNTING')) {
-      cancellationTargetRoles.push('ACCOUNTING');
-    }
-    const cancellationEventId = crypto.randomUUID();
-    const cancellationAlertId = crypto.randomUUID();
-    const cancellationTargetDepartment = cancellationDivision === 'RAW_MATERIAL'
-      ? 'Store / Raw Material'
-      : 'Production Line';
-    const cancellationDetails = [
-      `Customer: ${order.customerShopName || order.customerName || 'Customer'}`,
-      `Order items: ${(order.items || []).map((item: any) => `${item.productName || item.modelNumber || item.itemName || 'Item'} · ${item.quantity || 0} ${item.unit || 'pcs'}`).join('; ') || 'No item details recorded'}`,
-      `Cancellation approved by: ${actorName} (Admin)`,
-      `Active stage before cancellation: ${previousStage || 'unknown'} · ${cancellationTargetDepartment}`,
-      `Cancellation reason: ${reason}`,
-      'This order is terminal. Do not produce, issue material, bill, dispatch, edit, or forward it.'
-    ];
-    const cancellationAlert = {
-      id: cancellationAlertId,
-      eventId: cancellationEventId,
-      eventType: 'ORDER_CANCELLED',
-      title: `Order #${order.masterOrderId || order.id} cancelled · Review required`,
-      orderId: order.masterOrderId || order.id,
-      masterOrderId: order.masterOrderId || order.id,
-      customerShopName: order.customerShopName || order.customerName || 'Customer',
-      customerName: order.customerName || '',
-      message: `Order #${order.masterOrderId || order.id} was cancelled by ${actorName}.`,
-      details: cancellationDetails,
-      division: cancellationDivision,
-      targetDivision: cancellationDivision,
-      targetDepartment: cancellationTargetDepartment,
-      targetStage: previousStage || 'running',
-      updatedBy: actorName,
-      colorVariant: 'cancellation',
-      updatedByRole: 'MAIN_ADMIN',
-      recipientIds: Array.from(new Set([
-        ...(db.members || [])
-          .filter((member: any) => member.status !== 'inactive' && cancellationTargetRoles.includes(String(member.role || '').toUpperCase()))
-          .map((member: any) => String(member.id)),
-        ...(order.salesRepId && (
-          (db.members || []).some((member: any) => String(member.id) === String(order.salesRepId) && member.status !== 'inactive') ||
-          (db.salesReps || []).some((rep: any) => String(rep.id) === String(order.salesRepId) && rep.status !== 'inactive')
-        ) ? [String(order.salesRepId)] : [])
-      ])),
-      createdAt: new Date().toISOString(),
-      acknowledgedBy: [],
-      requiresAcknowledgement: true
-    };
-    db.settings.dashboardAlerts.unshift(cancellationAlert);
-    const cancellationRecipients = Array.from(new Set(cancellationAlert.recipientIds)).map((recipientId: any) => {
-      const member = (db.members || []).find((item: any) => String(item.id) === String(recipientId));
-      const salesRep = (db.salesReps || []).find((item: any) => String(item.id) === String(recipientId));
-      return { id: String(recipientId), role: String(member?.role || (salesRep ? 'SALES_REPRESENTATIVE' : '')) };
-    }).filter(recipient => recipient.role);
-    addBlockingAlertNotifications(db as ExtendedDatabase, cancellationAlert, cancellationRecipients);
+    createFinalCancellationAlert(db, order, actorName, String(actor.role || 'MAIN_ADMIN'), {
+      requestedBy: actorName, requestedByRole: String(actor.role || 'MAIN_ADMIN'), reason
+    }, previousStage, previousDivision, 'Cancelled by Main Admin');
     let cancellationPersisted: boolean | void;
     try { cancellationPersisted = await saveDatabase(db); } catch { cancellationPersisted = false; }
     if (cancellationPersisted === false) {
       Object.assign(order, cancellationCommitSnapshot.order);
+      for (const childSnapshot of cancellationCommitSnapshot.mixedChildren) {
+        const childIndex = (db.orders || []).findIndex((candidate: any) => String(candidate.id) === String(childSnapshot.id));
+        if (childIndex >= 0) db.orders[childIndex] = childSnapshot;
+      }
       db.materialRequests = cancellationCommitSnapshot.materialRequests;
       db.notifications = cancellationCommitSnapshot.notifications;
       if (!db.settings) db.settings = {};
@@ -16591,7 +16862,7 @@ identifier, password } = req.body;
             customerName: order.customerName || '',
             eventKey: `order-edit:${eventId}:${recipient.id}`,
             details: changeDetails.filter((line: string) => String(recipient.role).toUpperCase() === 'ACCOUNTING' || !/quoted price|unit price|selling price|price\s*:/i.test(line)),
-            changeRows: buildOrderEditReviewRows(beforeOrderSnapshot, order, String(recipient.role).toUpperCase() === 'ACCOUNTING'),
+            changeRows: getOrderEditReviewRowsForRecipient(buildOrderEditReviewRows(beforeOrderSnapshot, order, String(recipient.role).toUpperCase() === 'ACCOUNTING'), recipient.role),
             colorVariant: isRepEdit ? 'rep-edit' : 'admin-edit',
             requiresAcknowledgement: true,
             updatedBy: editorName,
@@ -16678,7 +16949,8 @@ identifier, password } = req.body;
         if (!enriched.updatedBy && editorMatch?.[1]) enriched.updatedBy = editorMatch[1].trim();
         if (!enriched.updatedByRole && editorMatch?.[2]) enriched.updatedByRole = editorMatch[2].trim();
         if (role === 'ACCOUNTING') return enriched;
-        const changeRows = Array.isArray(enriched.changeRows) ? enriched.changeRows.map((row: any) => ({
+        const recipientRows = Array.isArray(enriched.changeRows) ? getOrderEditReviewRowsForRecipient(enriched.changeRows, role) : undefined;
+        const changeRows = Array.isArray(recipientRows) ? recipientRows.map((row: any) => ({
           ...row,
           oldLine: row.oldLine ? Object.fromEntries(Object.entries(row.oldLine).filter(([key]) => key !== 'price')) : null,
           newLine: row.newLine ? Object.fromEntries(Object.entries(row.newLine).filter(([key]) => key !== 'price')) : null

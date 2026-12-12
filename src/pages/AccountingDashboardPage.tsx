@@ -2041,6 +2041,11 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                                 </span>
                               )}
                             </div>
+                            {(order as any).mixedPartOrderIds && (order as any).mixedBillingReady !== true && (
+                              <div role="status" className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-950">
+                                Mixed Line billing is waiting for Part {(order as any).mixedPartBilling?.A ? 'B' : (order as any).mixedPartBilling?.B ? 'A' : 'A and B'}. The full order matrix and final invoice will unlock when both parts arrive.
+                              </div>
+                            )}
 
                             <div className="text-xs text-cyan-800 bg-cyan-50/60 p-2 rounded-xl border border-cyan-200/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                               <span>Store Keeper: <strong>{getRecordedStorekeeperName(order as any)}</strong></span>
@@ -2152,6 +2157,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                         ? `Split · Bank ${Number(approvedPayment?.bankPercent ?? 50)}% / Cash ${100 - Number(approvedPayment?.bankPercent ?? 50)}%`
                         : paymentMode ? paymentMode.charAt(0).toUpperCase() + paymentMode.slice(1) : 'Payment terms not recorded';
                       const money = (value: unknown) => `₹${(Number(value) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+                      const mixedBillingBlocked = Boolean((order as any).mixedPartOrderIds && (order as any).mixedBillingReady !== true);
 
                       return (
                         <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" data-order-cancelled={isOrderCancelled(order) || order.approvalPendingStatus === 'PENDING_CANCELLATION' ? 'true' : undefined} data-order-edit-actor={!isOrderCancelled(order) && order.approvalPendingStatus !== 'PENDING_CANCELLATION' && order.isModifiedBySalesRep ? 'sales' : !isOrderCancelled(order) && order.approvalPendingStatus !== 'PENDING_CANCELLATION' && order.isModifiedByAdmin ? 'admin' : undefined} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} accounting-card-neutral py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
@@ -2208,6 +2214,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                           </div>
 
                           <button
+                            disabled={mixedBillingBlocked}
                             onClick={() => {
                               setSelectedOrderForBilling(order);
                               setInvoiceNumber('');
@@ -2223,10 +2230,10 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                               setBillingMismatchPrompt(null);
                               setForceBillingSave(false);
                             }}
-                            className="px-4 py-2.5 text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5 shrink-0"
+                            className="px-4 py-2.5 text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white rounded-xl shadow-xs cursor-pointer disabled:cursor-not-allowed disabled:bg-slate-400 flex items-center gap-1.5 shrink-0"
                           >
                             <DollarSign className="w-3.5 h-3.5" />
-                            <span>View Matrix & Add Invoice</span>
+                            <span>{mixedBillingBlocked ? 'Waiting for Both Parts' : 'View Matrix & Add Invoice'}</span>
                           </button>
                         </div>
                       );
