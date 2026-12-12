@@ -1043,7 +1043,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                           {perfInfo.label}
                         </span>
                       ) : (
-                        <span className="text-xs font-black font-mono text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-md shrink-0">
+                        <span data-theme-foreground="fixed" className={`text-xs font-black font-mono px-2 py-0.5 rounded-md shrink-0 ${getMobileCircleDaysBadge(order).badgeColorClass}`}>
                           {getOrderTimelineLabel(order)}
                         </span>
                       )}
