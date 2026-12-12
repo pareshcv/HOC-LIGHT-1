@@ -10,7 +10,7 @@ import { formatPiSplitShareMessage } from '../utils/piShareMessage';
 import { OrderRecord, OrderAuditTrailItem, OrderApprovalRequest } from '../types';
 import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
-import { getOrderUrgencyInfo, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge } from '../utils/urgencyUtils';
+import { getOrderUrgencyInfo, getOrderTimelineLabel, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge } from '../utils/urgencyUtils';
 import { formatOrderItemLine, getSupplyTypeBadgeKey, isOrderCancelled, parseToUniversalItem, stripSupplyTypePrefix } from '../utils/universalOrderItemUtils';
 import { formatInstructionByline, getOrderInstructionHistory } from '../utils/instructionHistoryUtils';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
@@ -532,7 +532,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 {(() => {
                   const mBadge = getMobileCircleDaysBadge(order);
                   return (
-                    <span data-order-timeline-badge data-theme-foreground="fixed" className={`px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-[11px] font-black tracking-tight shrink-0 whitespace-nowrap shadow-2xs ${mBadge.badgeColorClass}`}>
+                    <span title={getOrderTimelineLabel(order)} data-order-timeline-badge data-theme-foreground="fixed" className={`px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-[11px] font-black tracking-tight shrink-0 whitespace-nowrap shadow-2xs ${mBadge.badgeColorClass}`}>
                       {mBadge.label}
                     </span>
                   );
@@ -728,7 +728,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 {(() => {
                   const mBadge = getMobileCircleDaysBadge(order);
                   return (
-                    <span data-order-timeline-badge data-theme-foreground="fixed" className={`px-3 py-1.5 rounded-full text-[11px] lg:text-xs font-black tracking-tight shrink-0 whitespace-nowrap shadow-2xs ${mBadge.badgeColorClass}`}>
+                    <span title={getOrderTimelineLabel(order)} data-order-timeline-badge data-theme-foreground="fixed" className={`px-3 py-1.5 rounded-full text-[11px] lg:text-xs font-black tracking-tight shrink-0 whitespace-nowrap shadow-2xs ${mBadge.badgeColorClass}`}>
                       {mBadge.label}
                     </span>
                   );

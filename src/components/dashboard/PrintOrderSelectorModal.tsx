@@ -3,6 +3,7 @@ import { X, Search, Printer, CheckSquare, Square, Download, Factory, Boxes, Chec
 import { OrderRecord } from '../../types';
 import { getOrderStatusPresentation } from '../../utils/crmOrderStatusUtils';
 import { isOrderCancelled } from '../../utils/universalOrderItemUtils';
+import { getOrderTimelineLabel } from '../../utils/urgencyUtils';
 import { ThermalPrintModal } from './ThermalPrintModal';
 import { generateThermalPackingSlipPdf, downloadPdfBlob } from '../../utils/thermalPdfGenerator';
 
@@ -383,7 +384,7 @@ export const PrintOrderSelectorModal: React.FC<PrintOrderSelectorModalProps> = (
                             <span>
                               Timeline:{' '}
                               <strong className="text-slate-700">
-                                {order.deliveryTimeline ? `${order.deliveryTimeline}d SLA` : 'Standard'}
+                                {getOrderTimelineLabel(order).replace(/^Timeline:\\s*/, '')}
                               </strong>
                             </span>
                             {order.factoryInstructions && (

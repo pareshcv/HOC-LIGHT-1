@@ -59,7 +59,7 @@ import { MatrixScrollContainer } from '../components/common/MatrixScrollContaine
 import { DispatchPhotoFields } from '../components/dashboard/DispatchPhotoFields';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { PhotoUploadModal } from '../components/dashboard/PhotoUploadModal';
-import { sortOrdersByUrgency, getOrderUrgencyInfo, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge, DUE_DAYS_OPTIONS, filterOrdersByDueDays } from '../utils/urgencyUtils';
+import { sortOrdersByUrgency, getOrderUrgencyInfo, getOrderTimelineLabel, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge, DUE_DAYS_OPTIONS, filterOrdersByDueDays } from '../utils/urgencyUtils';
 import { UrgentStamp } from '../components/dashboard/UrgentStamp';
 import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
@@ -1047,7 +1047,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                             {(() => {
                               const mobileBadge = getMobileCircleDaysBadge(order);
                               return (
-                                <span data-order-timeline-badge data-theme-foreground="fixed" className={`px-2 py-0.5 rounded-full text-[10px] font-black tracking-tight shrink-0 whitespace-nowrap shadow-2xs ${mobileBadge.badgeColorClass}`}>
+                                <span title={getOrderTimelineLabel(order)} data-order-timeline-badge data-theme-foreground="fixed" className={`px-2 py-0.5 rounded-full text-[10px] font-black tracking-tight shrink-0 whitespace-nowrap shadow-2xs ${mobileBadge.badgeColorClass}`}>
+
                                   {mobileBadge.label}
                                 </span>
                               );
@@ -1077,7 +1078,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                               </span>
                             ) : (
                               <span className="text-xs font-black font-mono text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-md shrink-0 whitespace-nowrap">
-                                Timeline: {order.deliveryTimeline !== undefined ? order.deliveryTimeline : 4} Days ({uInfo.label})
+                                {getOrderTimelineLabel(order)}
                               </span>
                             )}
                           </div>

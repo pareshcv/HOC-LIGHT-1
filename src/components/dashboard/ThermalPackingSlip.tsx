@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import { OrderRecord, OrderItem } from '../../types';
 import { formatOrderItemLine } from '../../utils/universalOrderItemUtils';
+import { getOrderTimelineLabel } from '../../utils/urgencyUtils';
 
 interface ThermalPackingSlipProps {
   order: OrderRecord;
@@ -203,11 +204,7 @@ export const ThermalPackingSlip: React.FC<ThermalPackingSlipProps> = ({
         <div className="flex items-center justify-between font-black">
           <span>
             DELIVERY:{' '}
-            {order.deliveryTimeline
-              ? `${order.deliveryTimeline} DAYS`
-              : order.dueDate
-              ? `DUE: ${order.dueDate}`
-              : 'STANDARD SLA'}
+            {getOrderTimelineLabel(order).replace(/^Timeline:\\s*/, '')}
           </span>
           <span className="text-black font-black uppercase text-[9px] px-1 bg-gray-200 border border-black">
             {order.emergencyProduction ? '⚡ URGENT' : (order.priorityStatus || 'NORMAL')}

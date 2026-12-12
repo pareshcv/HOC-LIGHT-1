@@ -12,10 +12,8 @@ export function CatalogueLayoutStyles({ pageType, design, productId, productLayo
       layout.textAlign ? `text-align:${layout.textAlign}!important;` : '',
       layout.color ? `color:${layout.color}!important;-webkit-text-fill-color:${layout.color}!important;` : ''
     ].join('');
-    // CSS zoom participates in intrinsic grid sizing; the old transform scale
-    // only changed paint size and could still leave a large table's layout row
-    // overflowing its page. Keep movement as a transform, but size the block.
-    return `${selector}{transform:translate(${layout.x}mm,${layout.y}mm)!important;transform-origin:top left!important;zoom:${layout.scale}!important;${layout.fontSize > 0 ? `font-size:${layout.fontSize}px!important;` : ''}${typography}}`;
+    // Keep scaling out of flow so resizing one section never moves adjacent content.
+    return `${selector}{transform:translate(${layout.x}mm,${layout.y}mm) scale(${layout.scale})!important;transform-origin:top left!important;${layout.fontSize > 0 ? `font-size:${layout.fontSize}px!important;` : ''}${typography}}`;
   };
   const sharedRules = Object.entries(design.componentLayouts).filter(([key]) => key.startsWith(pageType + ':') || key.startsWith('global:')).map(([key, layout]) => {
     const isGlobal = key.startsWith('global:');
