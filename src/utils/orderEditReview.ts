@@ -286,9 +286,9 @@ export function getOrderEditReviewRecipients(members: any[], before: any, after:
   const materialStatus = String(after?.materialStatus || before?.materialStatus || '').toUpperCase();
   const priceOnly = isOrderEditPriceOnly(before, after);
   const priceChanged = hasOrderEditPriceChange(before, after);
-  const relatedRoles = new Set<string>(['FACTORY_MANAGER']); // Factory Head reviews every order edit, including price-only edits.
+  const relatedRoles = new Set<string>(priceOnly ? [] : ['FACTORY_MANAGER']); // Price-only edits remain Accounting-only.
   const isMixed = division === 'MIXED' || [before, after].some((order: any) => Array.isArray(order?.items) && order.items.some((item: any) => ['RAW_MATERIAL', 'PRODUCTION_LINE'].includes(String(item?.workflowDivision || item?.factoryDivision || '').toUpperCase())));
-  if (isMixed) {
+  if (isMixed && !priceOnly) {
     relatedRoles.add('FACTORY_MANAGER');
     for (const row of buildOrderEditReviewRows(before, after, true)) {
       if (row.division === 'RAW_MATERIAL') relatedRoles.add('STORE_KEEPER_WAREHOUSE');

@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 22575)
+Total output lines: 1067
+
 import { stockPlanningFamilies } from '../src/utils/stockPlanningFamilies';
 import { orderAuditContext, resolveOrderAuditIdentity } from '../server/orderAuditContext';
 import { isAccountingStockJvPendingOrder } from '../src/utils/accountingStockJvQueue';
@@ -56,7 +59,7 @@ export const developmentTests = [
     ], before, after);
     assert.deepEqual(recipients.map(user => user.id).sort(), ['accounting', 'factory', 'store-a']);
   }},
-  { name: 'order review shows changed rows, routes price-only events to Accounting and Factory Head, and keeps prices private', run: () => {
+  { name: 'order review shows changed rows, routes price-only events only to Accounting, and keeps prices private', run: () => {
     const before = { factoryDivision: 'PRODUCTION_LINE', factoryStage: 'in_production', items: [
       { id: 'line-1', supplyType: 'Driver', orderLine: 'Finish Driver 12W 300MA HPF', productName: 'Finish Driver 12W 300MA HPF', quantity: 20, unit: 'Pcs', quotedPrice: 95 },
       { id: 'line-2', supplyType: 'Housing', orderLine: '221 3W CP', quantity: 10, unit: 'Pcs', quotedPrice: 41 }
@@ -68,7 +71,7 @@ export const developmentTests = [
       { id: 'accounting', role: 'ACCOUNTING', status: 'active' }
     ];
     assert.equal(isOrderEditPriceOnly(before, priceOnly), true);
-    assert.deepEqual(getOrderEditReviewRecipients(members, before, priceOnly).map(user => user.id).sort(), ['accounting', 'factory']);
+    assert.deepEqual(getOrderEditReviewRecipients(members, before, priceOnly).map(user => user.id), ['accounting']);
     const accountingRows = buildOrderEditReviewRows(before, priceOnly, true);
     assert.equal(accountingRows.length, 1);
     assert.equal(accountingRows[0].rowNumber, 1);
@@ -83,14 +86,19 @@ export const developmentTests = [
   }},
   { name: 'Mixed Line edits alert Factory Head and only the division assigned to each changed row', run: () => {
     const before = { factoryDivision: 'MIXED', items: [
-      { id: 'part-a-line', workflowDivision: 'RAW_MATERIAL', modelNumber: 'SKD-1', quantity: 10 },
-      { id: 'part-b-line', workflowDivision: 'PRODUCTION_LINE', modelNumber: 'PROD-1', quantity: 5 }
+      { id: 'part-a-line', workflowDivision: 'RAW_MATERIAL', modelNumber: 'SKD-1', quantity: 10, quotedPrice: 90 },
+      { id: 'part-b-line', workflowDivision: 'PRODUCTION_LINE', modelNumber: 'PROD-1', quantity: 5, quotedPrice: 100 }
     ] };
     const members = [
       { id: 'factory-head', role: 'FACTORY_HEAD', status: 'active' },
       { id: 'storekeeper', role: 'STORE_KEEPER_WAREHOUSE', status: 'active' },
       { id: 'production', role: 'PRODUCTION_TEAM', status: 'active' }
     ];
+    const priceOnly = structuredClone(before);
+    priceOnly.items[0].quotedPrice = 95;
+    assert.deepEqual(getOrderEditReviewRecipients(members, before, priceOnly).map(user => user.id), [], 'mixed order without an Accounting user still excludes Factory and line roles for price-only edits');
+    const accountingMembers = [...members, { id: 'accounting', role: 'ACCOUNTING', status: 'active' }];
+    assert.deepEqual(getOrderEditReviewRecipients(accountingMembers, before, priceOnly).map(user => user.id), ['accounting']);
     const partAEdit = structuredClone(before);
     partAEdit.items[0].quantity = 12;
     const partARows = buildOrderEditReviewRows(before, partAEdit, true);
@@ -396,315 +404,7 @@ export const developmentTests = [
     assert.equal(resolveOrderAuditIdentity({ members: [{ id: 'custom-dept', name: 'Named Staff', department: 'Factory QC' }] }, { userId: 'custom-dept', role: 'PRODUCTION_TEAM' })?.actorDepartment, 'Factory QC');
     const orders = await Promise.all([actor, { actorId: 'accountant', actorName: 'Full Accounting Operator Name', actorRole: 'ACCOUNTING', actorDepartment: 'Accounting' }].map((identity, index) => orderAuditContext.run(identity, async () => {
       await new Promise(resolve => setTimeout(resolve, index ? 1 : 5));
-      const order: any = { id: 'concurrent-' + index };
-      const entry = appendOrderAudit(order, 'STAGE_UPDATE', 'Stage changed', 'Test stage', 'Forged Client Name', 'MAIN_ADMIN');
-      assert.equal(entry.actorName, identity.actorName); assert.equal(entry.actorId, identity.actorId);
-      assert.equal(entry.actorRole, identity.actorRole); assert.equal(entry.actorDepartment, identity.actorDepartment);
-      assert.equal(entry.formattedDate, formatAuditTimestamp(entry.timestamp));
-      return order;
-    })));
-    assert.notEqual(orders[0].orderAuditTrail[0].actorId, orders[1].orderAuditTrail[0].actorId);
-    assert.equal(orderAuditContext.getStore(), undefined);
-  }},
-  { name: 'stock journal displays only a recorded storekeeper name', run: () => {
-    assert.equal(getRecordedStorekeeperName({ materialIssuedByName: 'Ravi Patel' }), 'Ravi Patel');
-    assert.equal(getRecordedStorekeeperName({ storeKeeperName: 'Store Keeper', materialIssuedBy: 'Nita Shah' }), 'Nita Shah');
-    assert.equal(getRecordedStorekeeperName({ materialIssuedByName: 'dummy test' }), 'Not recorded');
-    assert.equal(getRecordedStorekeeperName({}), 'Not recorded');
-  }},
-  { name: 'ready-stock quantities: one finished piece plus five issued pieces bill six, JV posts only five', run: () => {
-    const order = { id: 'ready-stock-example', readyStockQty: 1, materialIssuedQty: 5, factoryDivision: 'PRODUCTION_LINE', items: [
-      { id: 'finished', quantity: 1, readyStockQty: 1, issuedQuantity: 0, producedQuantity: 99, quotedPrice: 290 },
-      { id: 'manufactured', quantity: 5, readyStockQty: 0, issuedQuantity: 5, quotedPrice: 100 }
-    ] };
-    const before = JSON.stringify(order);
-    const [finished, manufactured] = order.items.map(item => calculateItemQuantities(item));
-    assert.equal(finished.readyQty, 1); assert.equal(finished.issuedQty, 0); assert.equal(finished.deliverableQty, 1);
-    assert.equal(manufactured.readyQty, 0); assert.equal(manufactured.issuedQty, 5); assert.equal(manufactured.deliverableQty, 5);
-    assert.equal(calculateOrderDeliverableQty(order), 6);
-    const ledger = verifiedStockJvItems(order);
-    assert.equal(ledger.reduce((sum, row) => sum + (row.checked ? row.issuedQuantity : 0), 0), 5);
-    assert.equal(ledger[0].checked, false);
-    assert.equal(JSON.stringify(order), before);
-    const unissued = { quantity: 10, readyStockQty: 2, toManufactureQty: 8, materialRequestedQty: 8 };
-    assert.equal(calculateItemQuantities(unissued).issuedQty, 0);
-    assert.equal(calculateItemQuantities(unissued).deliverableQty, 2);
-    assert.equal(stockJvItems({ id: 'unissued', items: [unissued] })[0].actualIssuedQty, 0);
-    assert.throws(() => verifiedStockJvItems({ id: 'unissued', items: [unissued] }));
-    assert.equal(calculateItemQuantities({ quantity: 5, producedQuantity: 0, toManufactureQty: 5 }).issuedQty, 0);
-    assert.equal(calculateOrderDeliverableQty({ readyStockQty: 1, toManufactureQty: 5 }), 1);
-    assert.equal(calculateOrderDeliverableQty({ readyStockQty: 1, materialIssuedQty: 5 }), 6);
-    assert.equal(calculateOrderDeliverableQty({ readyStockQty: 5, materialIssuedQty: 5, items: [{ quantity: 5, isRejected: true }] }), 0);
-  }},
-  { name: 'production and storekeeper pipeline show planned make qty until issue, then actual issued qty', run: () => {
-    const pendingItem = { quantity: 100, readyStockQty: 25, toManufactureQty: 75, issuedQuantity: 0 };
-    const pending = calculatePipelineItemQuantities(pendingItem, false, false);
-    assert.equal(pending.issuedQty, 75);
-    assert.equal(pending.deliverableQty, 100);
-    // Accounting and ledger calculations still treat the stored zero as no actual issue.
-    assert.equal(calculateItemQuantities(pendingItem).issuedQty, 0);
-    assert.equal(calculateItemQuantities(pendingItem).deliverableQty, 25);
-
-    const full = calculatePipelineItemQuantities({ ...pendingItem, issuedQuantity: 75 }, false, true);
-    assert.equal(full.issuedQty, 75);
-    assert.equal(full.deliverableQty, 100);
-    const partial = calculatePipelineItemQuantities({ ...pendingItem, issuedQuantity: 70 }, false, true);
-    assert.equal(partial.issuedQty, 70);
-    assert.equal(partial.deliverableQty, 95);
-  }},
-  { name: 'accounting fixes: canonical issued facts, legacy rows, rejected selections and forged JV inputs', run: () => {
-    const order: any = { id: 'stock-test', items: [
-      { id: 'issued', modelNumber: 'LED', quantity: 10, readyStockQty: 8, actualIssuedQty: 2, quotedPrice: 75 },
-      { modelNumber: 'Legacy', quantity: 3, issuedQuantity: 0 },
-      { id: 'rejected', quantity: 7, issuedQuantity: 7, isRejected: true }
-    ] };
-    const before = JSON.stringify(order);
-    assert.equal(stockJvItems(order)[0].actualIssuedQty, 2);
-    assert.equal(stockJvItems(order)[1].actualIssuedQty, 0);
-    const posted = verifiedStockJvItems(order, [{ id: 'issued', checked: true, modelNumber: 'FORGED' }]);
-    assert.equal(posted[0].modelNumber, 'LED'); assert.equal(posted[0].issuedQuantity, 2);
-    for (const selection of [
-      [{ id: 'issued', checked: true, actualIssuedQty: 999 }],
-      [{ id: 'issued', checked: true, quantity: -1 }],
-      [{ id: 'issued', checked: true, issuedQuantity: null }],
-      [{ id: 'missing', checked: true }],
-      [{ id: 'issued', checked: true }, { id: 'issued', checked: true }],
-      [{ id: 'rejected', checked: true }], [{ id: 'item-1', checked: true }], [], {}
-    ]) assert.throws(() => verifiedStockJvItems(order, selection));
-    assert.equal(JSON.stringify(order), before);
-    const legacy = { id: 'legacy', materialIssuedQty: 4, items: [] };
-    assert.equal(verifiedStockJvItems(legacy, [{ id: 'order-legacy-item-1', checked: true }])[0].quantity, 4);
-    const readyStock = { id: 'ready', items: [{ quantity: 100, readyStockQty: 100, issuedQuantity: 0 }, { quantity: 1, issuedQuantity: 1 }] };
-    assert.equal(verifiedStockJvItems(readyStock).reduce((sum, row) => sum + (row.checked ? row.issuedQuantity : 0), 0), 1);
-    const legacyFullReady = { id: 'ready-legacy', readyStockQty: 6, toManufactureQty: 0, materialIssuedQty: 6, items: [{ quantity: 6, readyStockQty: 6, producedQuantity: 6, issuedQuantity: 0 }] };
-    assert.equal(stockJvItems(legacyFullReady)[0].actualIssuedQty, 0);
-    assert.throws(() => verifiedStockJvItems(legacyFullReady));
-    for (const value of ['9876543210', '+91 98765 43210', '91 (98765) 43210']) assert(isPhoneLikeModel(value));
-    for (const value of ['HOC-213', '213', '101', '']) assert(!isPhoneLikeModel(value));
-  }},
-  { name: 'development: monetary zero, explicit zero issuance, rejected rows and shared table selections', run: () => {
-    assert.equal(calculateItemQuantities({ quantity: 10, readyStockQty: 2, issuedQuantity: 0 }).deliverableQty, 2);
-    assert.equal(calculateItemQuantities({ quantity: 10, issuedQuantity: 0 }, true).deliverableQty, 0);
-    assert.equal(calculateItemQuantities({ quantity: 10, isRejected: true, issuedQuantity: 9 }).deliverableQty, 0);
-    const items = [{ id: 'zero', modelNumber: 'LED', quantity: 0, quotedPrice: 0, unitPrice: 0, totalPrice: 0 }];
-    const html = renderToStaticMarkup(React.createElement(OrderItemMatrixTable, { items, showQuotedPrice: true, selection: { checked: [true], onToggle: () => {}, onToggleAll: () => {} } }));
-    assert(html.includes('₹0')); assert(html.includes('0 Pcs')); assert(html.includes('Verify item 1')); assert(html.includes('checked=""'));
-    const enquiry = renderToStaticMarkup(React.createElement(EnquiryItemTable, { items }));
-    const custom = renderToStaticMarkup(React.createElement(EnquiryItemTable, { items: [{ isCustom: true, description: 'Custom linear panel 12W', variant: '12W', quantity: 1 }] }));
-    assert.equal((custom.match(/linear panel 12W/g) || []).length, 1);
-    const approved = { verified: true, isCurrentApproved: true, revisionNumber: 1, linePrices: [{ itemId: 'zero', specification: 'Finish LED', unitPrice: 0, quantity: 1, amount: 0 }] };
-    const priced = renderToStaticMarkup(React.createElement(OrderItemMatrixTable, { items, showApprovedPrices: true, approvedPi: approved }));
-    assert(priced.includes('Approved PI Rate')); assert(priced.includes('₹0 / 1'));
-    assert(enquiry.includes('₹0')); assert(enquiry.includes('0 Pcs')); assert.equal((enquiry.match(/<tr/g) || []).length, 2);
-  }},
-  { name: 'development: date validation, IST boundaries, closed/invalid follow-up filtering', run: () => {
-    assert(isValidFollowupDate('2028-02-29'));
-    for (const value of ['2026-02-29', '2026-04-31', '', 'tomorrow', '2026-10-22T99:00:00Z']) assert(!isValidFollowupDate(value));
-    assert.equal(indianDateKey('2026-10-22T20:00:00Z'), '2026-10-23');
-    assert(matchesFollowupView({ status: 'Pending', dueDate: '2026-10-22T20:00:00Z' }, 'today', '2026-10-23'));
-    for (const status of ['Completed', 'DONE', 'Cancelled']) assert(!matchesFollowupView({ status, dueDate: '2026-10-01' }, 'overdue', '2026-10-23'));
-    assert(!matchesFollowupView({ dueDate: '' }, 'overdue', '2026-10-23'));
-  }},
-  { name: 'development: mobile model exclusion, stable item facts and strict approved PI selection', run: () => {
-    for (const phone of ['9876543210', '+91 98765 43210', '91 (98765) 43210']) assert.equal(parseToUniversalItem({ modelNumber: phone }).modelNumber, 'HOC-ITEM');
-    assert.equal(parseToUniversalItem({ modelNumber: 'HOC-213' }).modelNumber, 'HOC-213');
-    const pi = { id: 'approved-1', revisionNumber: 1, verified: true, isCurrentApproved: true, piFileUrl: '/approved.pdf' };
-    const order: any = { id: 'o', items: [{ id: 'i', modelNumber: 'LED', quantity: 8, issuedQuantity: 4, readyStockQty: 2 }], currentApprovedPi: pi, piRevisions: [pi, { id: 'draft', revisionNumber: 2 }] };
-    assert.equal(getApprovedPi(order).id, pi.id);
-    assert.equal(getApprovedPi({ piRevisions: [{ verified: false, isCurrentApproved: true }] }), undefined);
-    applyOrderEditsAndAudit(order, { items: [{ id: 'i', modelNumber: 'LED-NEW', quantity: 8, issuedQuantity: 0 }] }, 'Editor', 'MAIN_ADMIN');
-    assert.equal(order.items[0].issuedQuantity, 4);
-    assert.equal(order.items[0].readyStockQty, 2);
-    assert.equal(order.items[0].id, 'i');
-    assert.equal(order.currentApprovedPi, pi);
-  }},
-  { name: 'development: missing team mapping fails closed and shop name resolves without changing identity', run: () => {
-    const db = { members: [], salesReps: [], customers: [{ id: 'CUST-1', fullName: 'Person', shopName: 'HOC Dealer' }] };
-    assert(!canAccessSalesRecord(db, { userId: 'head-1', role: 'SALES_HEAD' }, { userId: 'rep-other' }));
-    assert(!canAccessSalesRecord(db, { role: 'SALES_REPRESENTATIVE' }, { userId: '' }));
-    assert.equal(sessionDisplayName(db, { role: 'customer', userId: 'CUST-1', name: 'CUST-1' }), 'HOC Dealer');
-    const staffDb = { members: [{ id: 'member-rep-x', name: 'Rep X' }, { id: 'head-x', memberId: 'head-x', name: 'Head X' }], salesReps: [{ id: 'rep-x', salesHeadId: 'head-x' }] };
-    assert.equal(sessionDisplayName(staffDb, { role: 'SALES_HEAD', userId: 'head-x' }), 'Head X');
-  }},
-  { name: 'development: English CRM PDF exports every record across multiple pages', run: async () => {
-    const calls = Array.from({ length: 120 }, (_, i) => ({
-      date: '2026-11-18T09:00:00Z', party: `HOC Light House ${i}`, outcome: 'Interested', followUp: '0 times'
-    }));
-    const bytes = await createCrmReportPdf(['Total Calls: 120'], { calls, visits: [], inquiries: [], orders: [] }, true);
-    const pdf = await PDFDocument.load(bytes);
-    assert(pdf.getPageCount() >= 3);
-  }},
-  { name: 'development: API role/ownership negatives, reschedule audit, financial references and notification isolation', run: async () => {
-    const pi = { id: 'pi-v1', revisionNumber: 1, verified: true, isCurrentApproved: true, piFileUrl: '/approved.pdf' };
-    const db: any = {
-      products: [], categories: [], settings: {}, members: [
-        { id: 'dev-b', memberId: 'employee-dev-b', name: 'Rep B', role: 'SALES_REPRESENTATIVE', status: 'active', canViewOrderHistoryTimeline: false },
-        { id: 'member-dev-a', memberId: 'employee-dev-a', name: 'Rep A', role: 'SALES_REPRESENTATIVE', status: 'active', canViewOrderHistoryTimeline: false },
-        { id: 'dev-head', memberId: 'employee-dev-head', name: 'Head', role: 'SALES_HEAD', status: 'active', canViewOrderHistoryTimeline: false },
-        { id: 'dev-accounting', memberId: 'accounting', name: 'Full Accounting Staff Name', role: 'ACCOUNTING', status: 'active', canViewOrderHistoryTimeline: false },
-        { id: 'dev-factory', memberId: 'factory', name: 'Factory Staff', role: 'FACTORY_MANAGER', status: 'active', canViewOrderHistoryTimeline: false },
-        { id: 'standard-admin', memberId: 'standard-admin', name: 'Standard Admin', role: 'ADMIN', status: 'active' },
-        { id: 'dev-prod-assigned', memberId: 'prod-assigned', name: 'Assigned Production Manager', role: 'PRODUCTION_TEAM', status: 'active' },
-        { id: 'dev-prod-other', memberId: 'prod-other', name: 'Other Production Manager', role: 'PRODUCTION_TEAM', status: 'active' },
-        { id: 'dev-store', memberId: 'store', name: 'Store Keeper', role: 'STORE_KEEPER_WAREHOUSE', status: 'active' }
-      ], salesReps: [{ id: 'dev-a', name: 'Rep A', employeeId: 'employee-dev-a', status: 'active', monthlyTarget: 0 }],
-      customers: [{ id: 'dev-customer', shopName: 'Dealer A', fullName: 'Person A', assignedSalesRepId: 'dev-a', createdAt: '2020-01-01', passwordHash: 'secret', plainPassword: 'secret' }],
-      orders: [
-        { id: 'dev-order-a', salesRepId: 'dev-a', customerId: 'dev-customer', createdAt: '2026-10-01', orderStatus: 'pending', factoryDivision: 'PRODUCTION_LINE', responsibleMemberId: 'dev-prod-assigned', items: [{ id: 'dev-item', modelNumber: 'LED', quantity: 2, quotedPrice: 99, issuedQuantity: 2 }], currentApprovedPi: pi, piRevisions: [pi, { id: 'draft', revisionNumber: 2 }], stockJournalStatus: 'PENDING' },
-        { id: 'dev-order-b', salesRepId: 'dev-b', createdAt: '2026-10-01', factoryDivision: 'PRODUCTION_LINE', factoryStage: 'new_order', responsibleMemberId: 'dev-prod-assigned', items: [], invoiceAmount: 123, orderAuditTrail: [{ metadata: { invoiceAmount: 123 } }] },
-        { id: 'dev-ready-production', createdAt: '2026-10-01', readyStockQty: 6, toManufactureQty: 6, items: [{ id: 'ready-production-item', modelNumber: 'LED', productName: 'Finished lamp', supplyType: 'Finish', quantity: 6 }] },
-        { id: 'dev-ready-legacy', createdAt: '2026-10-01', readyStockQty: 6, toManufactureQty: 0, materialStatus: 'FULL_ISSUED', materialIssuedQty: 6, stockJournalStatus: 'PENDING', items: [{ id: 'ready-legacy-item', modelNumber: 'LED', quantity: 6, readyStockQty: 6, issuedQuantity: 0 }] }
-      ],
-      crmCalls: [{ id: 'call-a', userId: 'dev-a' }, { id: 'call-b', userId: 'dev-b' }],
-      crmVisits: [{ id: 'visit-a', userId: 'dev-a' }, { id: 'visit-b', userId: 'dev-b' }],
-      crmProspects: [{ id: 'prospect-b', userId: 'dev-b', shopName: 'Other' }],
-      crmOpportunities: [{ id: 'opp-b', userId: 'dev-b', stage: 'New' }],
-      crmFollowUps: [{ id: 'follow-a', userId: 'dev-a', dueDate: '2026-10-20', status: 'Pending' }, { id: 'follow-b', userId: 'dev-b', dueDate: '2026-10-20', status: 'Pending' }],
-      notifications: [{ id: 'notif-b', recipientId: 'dev-b', recipientRole: 'SALES_REPRESENTATIVE', masterOrderId: 'dev-order-a', readBy: [] }],
-      enquiries: [], auditLogs: [], stockJvRecords: [], stockGeneral: [
-        { id: 'sg-ready-legacy', masterOrderId: 'dev-ready-legacy', status: 'PENDING', quantity: 6 },
-        { id: 'sg-ready-production', masterOrderId: 'dev-ready-production', status: 'PENDING', quantity: 6 }
-      ], orderRequests: [], approvalRequests: []
-    };
-    let saves = 0;
-    let failNextSave = false;
-    const app = express(); app.use(express.json()); app.use('/api', createCrmRouter(() => db, async () => {
-      saves++;
-      const shouldFail = failNextSave;
-      failNextSave = false;
-      return !shouldFail;
-    }));
-    const server = app.listen(0, '127.0.0.1');
-    await new Promise<void>(resolve => server.once('listening', resolve));
-    const address: any = server.address();
-    const sessions: any = { a: ['member-dev-a', 'SALES_REPRESENTATIVE'], b: ['dev-b', 'SALES_REPRESENTATIVE'], orphan: ['missing-member', 'SALES_REPRESENTATIVE'], head: ['dev-head', 'SALES_HEAD'], admin: ['admin', 'MAIN_ADMIN'], standardAdmin: ['standard-admin', 'ADMIN'], factory: ['dev-factory', 'FACTORY_MANAGER'], production: ['dev-prod-assigned', 'PRODUCTION_TEAM'], productionOther: ['dev-prod-other', 'PRODUCTION_TEAM'], store: ['dev-store', 'STORE_KEEPER_WAREHOUSE'], accounting: ['dev-accounting', 'ACCOUNTING'], customer: ['dev-customer', 'customer'] };
-    const tokens: string[] = [];
-    for (const [key, [userId, role]] of Object.entries(sessions) as any) {
-      const token = `development-${key}-test-session-token`; tokens.push(token);
-      activeSessions.set(token, { token, userId, role, name: key, createdAt: Date.now() });
-    }
-    const request = (role: string, url: string, method = 'GET', body?: any) => fetch(`http://127.0.0.1:${address.port}/api${url}`, { method, headers: { 'Content-Type': 'application/json', ...(role ? { Authorization: `Bearer development-${role}-test-session-token` } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
-    try {
-      for (const role of ['', 'customer']) assert([401, 403].includes((await request(role, '/orders/universal-search')).status));
-      const found: any = await (await request('a', '/orders/universal-search')).json();
-      assert.deepEqual(found.orders.map((o: any) => o.id), ['dev-order-a', 'dev-order-b', 'dev-ready-production', 'dev-ready-legacy']);
-      assert(!JSON.stringify(found).includes('quotedPrice')); assert(!JSON.stringify(found).includes('invoiceAmount'));
-      const repFiltered: any = await (await request('a', '/orders/universal-search?rep=dev-b')).json();
-      assert.equal(repFiltered.totalMatches, 1); assert.equal(repFiltered.orders[0].id, 'dev-order-b');
-      assert(!JSON.stringify(repFiltered).includes('invoiceAmount'));
-      const headSearch: any = await (await request('head', '/orders/universal-search')).json();
-      assert.equal(headSearch.totalMatches, 4); assert(!JSON.stringify(headSearch).includes('invoiceAmount'));
-      const adminSearch: any = await (await request('admin', '/orders/universal-search')).json();
-      assert.equal(adminSearch.totalMatches, 4); assert(JSON.stringify(adminSearch).includes('quotedPrice')); assert(JSON.stringify(adminSearch).includes('invoiceAmount'));
-      const accountingSearch: any = await (await request('accounting', '/orders/universal-search')).json();
-      assert(!JSON.stringify(accountingSearch).includes('quotedPrice'), 'Accounting should not receive sales-only quoted prices.'); assert(JSON.stringify(accountingSearch).includes('invoiceAmount'), 'Accounting must receive invoice amounts for billing history.');
-      const operational = await request('factory', '/orders/universal-search'); assert.equal(operational.status, 200);
-      const redacted = JSON.stringify(await operational.json()); assert(!redacted.includes('quotedPrice')); assert(!redacted.includes('invoiceAmount'));
-
-      assert.equal((await request('a', '/orders/dev-order-b')).status, 404, 'Sales Rep without history permission cannot open another rep’s order detail.');
-      db.members.find((member: any) => member.id === 'member-dev-a').canViewOrderHistoryTimeline = true;
-      const grantedSearch: any = await (await request('a', '/orders/universal-search')).json();
-      assert(!JSON.stringify(grantedSearch).includes('quotedPrice')); assert(!JSON.stringify(grantedSearch).includes('invoiceAmount'));
-      const grantedDetail: any = await (await request('a', '/orders/dev-order-b')).json();
-      assert.equal(grantedDetail.invoiceAmount, undefined, 'Timeline access must not grant accounting data.');
-      db.members.find((member: any) => member.id === 'member-dev-a').canViewAccountingData = true;
-      const accountingGrantedSearch: any = await (await request('a', '/orders/universal-search')).json();
-      assert(!JSON.stringify(accountingGrantedSearch).includes('quotedPrice')); assert(JSON.stringify(accountingGrantedSearch).includes('invoiceAmount'));
-      const accountingGrantedDetail: any = await (await request('a', '/orders/dev-order-b')).json();
-      assert.equal(accountingGrantedDetail.invoiceAmount, 123);
-      db.members.find((member: any) => member.id === 'member-dev-a').canViewAccountingData = false;
-      db.members.find((member: any) => member.id === 'member-dev-a').canViewOrderHistoryTimeline = false;
-      const ownDetail: any = await (await request('a', '/orders/dev-order-a')).json();
-      assert.equal(ownDetail.items[0].quotedPrice, 99, 'Sales reps must see their own quoted order prices.');
-      assert.equal(ownDetail.invoiceAmount, undefined, 'Quoted prices must not grant accounting data.');
-
-      db.members.find((member: any) => member.id === 'dev-head').canViewOrderHistoryTimeline = true;
-      const grantedHead: any = await (await request('head', '/orders/universal-search')).json();
-      assert(!JSON.stringify(grantedHead).includes('invoiceAmount'));
-      db.members.find((member: any) => member.id === 'dev-accounting').canViewOrderHistoryTimeline = true;
-      const grantedAccounting: any = await (await request('accounting', '/orders/universal-search')).json();
-      assert(JSON.stringify(grantedAccounting).includes('invoiceAmount'), 'Accounting role must receive billing fields without an extra member flag.');
-      db.members.find((member: any) => member.id === 'dev-accounting').canViewAccountingData = true;
-      const explicitlyGrantedAccounting: any = await (await request('accounting', '/orders/universal-search')).json();
-      assert(!JSON.stringify(explicitlyGrantedAccounting).includes('quotedPrice')); assert(JSON.stringify(explicitlyGrantedAccounting).includes('invoiceAmount'));
-      db.members.find((member: any) => member.id === 'dev-factory').canViewOrderHistoryTimeline = true;
-      const grantedFactory: any = await (await request('factory', '/orders/universal-search')).json();
-      assert(!JSON.stringify(grantedFactory).includes('invoiceAmount'));
-      for (const [url, method, body] of [ ['/crm/opportunities/opp-b', 'PUT', { stage: 'Closed' }], ['/crm/prospects/prospect-b/convert', 'POST', {}], ['/crm/followups/follow-b/status', 'PUT', { status: 'Completed' }] ] as any) assert.equal((await request('a', url, method, body)).status, 403);
-      assert.equal(db.crmOpportunities[0].stage, 'New');
-      const before = saves;
-      assert.equal((await request('a', '/crm/followups/follow-a/status', 'PUT', { rescheduleDate: '2026-02-30' })).status, 400); assert.equal(saves, before);
-      assert.equal((await request('a', '/crm/followups/follow-a/status', 'PUT', { status: 'Rescheduled', rescheduleDate: '2026-10-25' })).status, 200);
-      assert.equal(db.crmFollowUps[0].history.length, 1); assert.equal(db.crmFollowUps[0].history[0].previousDueDate, '2026-10-20');
-      assert.equal((await request('a', '/crm/followups', 'POST', { shopName: 'Shop', dueDate: 'not-a-date' })).status, 400);
-      for (const [url, key] of [['/crm/calls', 'calls'], ['/crm/visits', 'visits'], ['/crm/followups', 'followups']]) {
-        const result: any = await (await request('a', url)).json(); assert.equal(result[key].length, 1);
-      }
-      const inactive: any = await (await request('a', '/crm/inactive-customers?days=1')).json(); assert(!JSON.stringify(inactive).includes('secret'));
-      await request('a', '/notifications/mark-read-by-context', 'POST', { orderId: 'dev-order-a', userId: 'dev-b', userRole: 'SALES_REPRESENTATIVE' }); assert.deepEqual(db.notifications[0].readBy, []);
-      assert.equal((await request('a', '/accounting/stock-jv-history')).status, 403);
-      assert.equal((await request('a', '/accounting/stock-jv/dev-order-a/post', 'POST', { jvNumber: 'JV-DEV' })).status, 403);
-      assert.equal((await request('accounting', '/accounting/stock-jv/dev-order-a/post', 'POST', { jvNumber: 'JV-INVALID', totalQuantity: 999 })).status, 400);
-      assert.equal(db.stockJvRecords.length, 0);
-
-      const readyCheck = await request('factory', '/orders/dev-ready-production/production-stock-check', 'POST', {
-        readyStockQty: 6, manufacturingQty: 0, itemStockSplits: [{
-          id: 'ready-production-item', itemIndex: 0, modelNumber: 'LED', orderedQty: 6,
-          readyStockQty: 6, toManufactureQty: 0, isRejected: false
-        }], updatedBy: 'Production Supervisor'
-      });
-      assert.equal(readyCheck.status, 200);
-      assert.equal(db.orders.find((o: any) => o.id === 'dev-ready-production').factoryStage, 'qc_inspection');
-      assert.equal(db.orders.find((o: any) => o.id === 'dev-ready-production').materialStatus, 'NOT_APPLICABLE');
-      assert.equal(db.orders.find((o: any) => o.id === 'dev-ready-production').materialIssuedQty, 0);
-      assert.equal(db.orders.find((o: any) => o.id === 'dev-ready-production').stockJournalStatus, 'NOT_APPLICABLE');
-      assert.equal(db.stockGeneral.find((x: any) => x.masterOrderId === 'dev-ready-production').status, 'NOT_APPLICABLE');
-
-      assert.equal((await request('a', '/accounting/stock-jv/dev-ready-legacy/not-required', 'POST', { reason: 'Mistaken 100 percent ready stock row' })).status, 403);
-      assert.equal((await request('accounting', '/accounting/stock-jv/dev-ready-legacy/not-required', 'POST', { reason: 'bad' })).status, 400);
-      assert.equal((await request('accounting', '/accounting/stock-jv/dev-ready-legacy/not-required', 'POST', { reason: 'Mistaken 100 percent ready stock row', updatedBy: 'Full Accounting Staff Name' })).status, 200);
-      assert.equal(db.orders.find((o: any) => o.id === 'dev-ready-legacy').stockJournalStatus, 'NOT_APPLICABLE');
-      assert.equal(db.orders.find((o: any) => o.id === 'dev-ready-legacy').materialIssuedQty, 0);
-      assert.equal(db.stockGeneral.find((x: any) => x.masterOrderId === 'dev-ready-legacy').status, 'NOT_APPLICABLE');
-      assert.equal(db.stockGeneral[0].terminationReason, 'Mistaken 100 percent ready stock row');
-      assert.equal(db.orders.find((o: any) => o.id === 'dev-ready-legacy').orderAuditTrail.some((e: any) => e.stage === 'STOCK_JV_NOT_REQUIRED'), true);
-      for (const items of [
-        [{ id: 'dev-item', checked: true, actualIssuedQty: 999 }],
-        [{ id: 'FAKE', modelNumber: 'FAKE-MODEL', quantity: 999, checked: true }],
-        [{ id: 'dev-item', checked: true }, { id: 'dev-item', checked: true }]
-      ]) {
-        const beforeSaves = saves;
-        assert.equal((await request('accounting', '/accounting/stock-jv/dev-order-a/post', 'POST', { jvNumber: 'FORGED-JV', items, totalQuantity: 999 })).status, 400);
-        assert.equal(saves, beforeSaves); assert.equal(db.stockJvRecords.length, 0);
-      }
-      const posted = await request('accounting', '/accounting/stock-jv/dev-order-a/post', 'POST', { jvNumber: 'JV-DEV', updatedBy: 'Forged Request Name', items: [{ id: 'dev-item', checked: true }], totalQuantity: 2 }); assert.equal(posted.status, 200);
-      assert.equal(db.stockJvRecords[0].approvedPiReference.id, 'pi-v1');
-      assert.equal(db.stockJvRecords[0].postedBy, 'Full Accounting Staff Name');
-      const jvEvent = db.orders[0].orderAuditTrail.find((e: any) => e.stage === 'STOCK_JV_POSTED');
-      assert.equal(jvEvent.actorName, 'Full Accounting Staff Name'); assert.equal(jvEvent.actorRole, 'ACCOUNTING');
-      assert.equal(jvEvent.actorDepartment, 'Accounting'); assert.equal(jvEvent.actorId, 'dev-accounting');
-
-      const savedJv = JSON.stringify(db.stockJvRecords[0]);
-      const duplicateJv = await request('accounting', '/accounting/stock-jv/dev-order-a/post', 'POST', { jvNumber: 'JV-OTHER' });
-      assert.equal(duplicateJv.status, 200);
-      assert.equal((await duplicateJv.json()).alreadyPosted, true);
-      assert.equal(JSON.stringify(db.stockJvRecords[0]), savedJv);
-      assert.equal((await request('a', '/orders/dev-order-a/pi', 'POST', { piFileUrl: '/draft.pdf', linePrices: [] })).status, 403);
-      assert.equal((await request('accounting', '/orders/dev-order-a/pi', 'POST', { piFileUrl: '/draft.pdf', linePrices: [{ itemId: 'unknown', quantity: 2, unitPrice: 90 }] })).status, 400);
-      assert.equal((await request('accounting', '/orders/dev-order-a/pi', 'POST', { piFileUrl: '/draft.pdf', linePrices: [{ itemId: 'dev-item', quantity: 2, unitPrice: -1 }] })).status, 400);
-      const draftResponse = await request('accounting', '/orders/dev-order-a/pi', 'POST', { piFileUrl: '/draft.pdf', linePrices: [{ itemId: 'dev-item', quantity: 2, unitPrice: 90, amount: 999 }] }); assert.equal(draftResponse.status, 200);
-      const draft: any = await draftResponse.json(); assert.equal(draft.revision.linePrices[0].amount, 180);
-      assert.equal(getApprovedPi(db.orders[0]).id, 'pi-v1'); assert.equal(getApprovedPiLinePrice(draft.revision, db.orders[0].items[0]), undefined);
-      assert.equal((await request('b', '/orders/dev-order-a/pi/verify', 'POST', {})).status, 403);
-      assert.equal((await request('accounting', '/orders/dev-order-a/pi/verify', 'POST', {})).status, 403);
-      assert.equal((await request('a', '/orders/dev-order-a/pi-decision', 'POST', { decision: 'APPROVE' })).status, 200);
-      assert.equal(getApprovedPiLinePrice(getApprovedPi(db.orders[0]), db.orders[0].items[0]).unitPrice, 90);
-      assert.equal(getApprovedPiLinePrice(getApprovedPi(db.orders[0]), { ...db.orders[0].items[0], modelNumber: 'CHANGED' }), undefined);
-      assert.equal(db.stockJvRecords[0].approvedPiReference.id, 'pi-v1');
-      for (const path of ['/orders', '/orders/dev-order-a']) { const response = await request('factory', path); assert.equal(response.status, 200); const body = JSON.stringify(await response.json()); assert(!body.includes('linePrices'), 'factory timeline access must not expose PI line pricing'); assert(!body.includes('quotedPrice'), 'factory timeline access must not expose quoted prices'); }
-      assert.equal((await request('accounting', '/orders/dev-order-a/billing', 'POST', { invoiceNumber: 'DEV-INV', invoiceAmount: 198 })).status, 200);
-      assert.equal(db.orders[0].billingHistory[0].approvedPiReference.id, draft.revision.id);
-      const documentOnly = await request('accounting', '/orders/dev-order-a/pi', 'POST', { piFileUrl: '/scanned-pi.jpg', changeReason: 'Document upload' });
+      const order: any = { id: 'concurrent-' + in…7575 tokens truncated…ccounting', '/orders/dev-order-a/pi', 'POST', { piFileUrl: '/scanned-pi.jpg', changeReason: 'Document upload' });
       assert.equal(documentOnly.status, 200);
       const documentRevision: any = await documentOnly.json();
       assert.deepEqual(documentRevision.revision.linePrices, []);
