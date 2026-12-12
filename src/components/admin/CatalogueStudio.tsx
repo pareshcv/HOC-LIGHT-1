@@ -7,7 +7,7 @@ import { useCatalogue } from '../../context/CatalogueContext';
 import { createPortal } from 'react-dom';
 import { compressImageForUpload } from '../../utils/imageCompression';
 import { CataloguePreview } from './CataloguePreview';
-import { CATALOGUE_PAGE_PIXEL_HEIGHT, CATALOGUE_PAGE_PIXEL_WIDTH, CATALOGUE_PDF_PAGE_HEIGHT_PT, CATALOGUE_PDF_PAGE_WIDTH_PT, DEFAULT_CATALOGUE_DESIGN, getCatalogueExportFormat, getCataloguePrintedPageNumber, getVisibleCataloguePageKeys, mapProductToCatalogue, normalizeCatalogueCoverPhotoFit, normalizeCatalogueWebsite, patchCatalogueDraft, resolveCatalogueDraft, type CatalogueDesignSettings, type CatalogueOverride, type CatalogueProductData } from '../../utils/catalogueStudio';
+import { CATALOGUE_FONT_OPTIONS, CATALOGUE_PAGE_PIXEL_HEIGHT, CATALOGUE_PAGE_PIXEL_WIDTH, CATALOGUE_PDF_PAGE_HEIGHT_PT, CATALOGUE_PDF_PAGE_WIDTH_PT, DEFAULT_CATALOGUE_DESIGN, getCatalogueExportFormat, getCataloguePrintedPageNumber, getCatalogueProductImageTransform, getVisibleCataloguePageKeys, loadCatalogueFont, mapProductToCatalogue, normalizeCatalogueCoverPhotoFit, normalizeCatalogueWebsite, patchCatalogueDraft, resolveCatalogueDraft, type CatalogueDesignSettings, type CatalogueOverride, type CatalogueProductData } from '../../utils/catalogueStudio';
 import { createUndoRedoHistory } from '../../utils/undoRedoHistory';
 import { CatalogueBackCover, CatalogueBrandHeader, CatalogueCover, CatalogueCustomPage, CatalogueIntroduction, CatalogueLayoutStyles, CatalogueWatermark } from './CatalogueStudioPages';
 import './CatalogueStudio.css';
@@ -105,7 +105,7 @@ function CataloguePage({ data, pageNumber, design }: { data: CatalogueProductDat
     <div data-catalogue-edit="model" data-catalogue-text="true" className="cs-model">Model : {data.modelNumber}</div>
     <main className="cs-grid">
       <section data-catalogue-edit="mainPhoto" className="cs-main-photo">
-        <div className="cs-product-image-frame">{data.mainImage ? <img className={data.mainImageHasTransparency ? 'cs-cutout' : undefined} src={data.mainImage} alt={data.title} /> : <div className="cs-empty">Main product photo not available</div>}</div>
+        <div className="cs-product-image-frame">{data.mainImage ? <img data-catalogue-edit="mainImage" draggable={false} className={data.mainImageHasTransparency ? 'cs-cutout' : undefined} src={data.mainImage} alt={data.title} style={{transform:getCatalogueProductImageTransform(data.imageTransforms.main)}} /> : <div className="cs-empty">Main product photo not available</div>}</div>
       </section>
       <section data-catalogue-edit="specificationsPanel" className="cs-specs">
         {visibleSpecs.length > 0 && <>
@@ -113,13 +113,13 @@ function CataloguePage({ data, pageNumber, design }: { data: CatalogueProductDat
           <div className="cs-spec-list" data-catalogue-edit="specificationsTable">{visibleSpecs.map((row, index) => <div className="cs-spec" key={index}><span className="cs-spec-icon"><SpecificationIcon label={row.name}/></span><b>{row.name}</b><span>:</span><span>{row.value}</span></div>)}</div>
         </>}
       </section>
-      <section className="cs-photo-pair">{[0, 1].map(index => <div className="cs-extra-photo" data-catalogue-edit={`extraPhoto-${index+1}`} key={index}>{data.additionalImages[index] ? <img className={data.additionalImageTransparency[index] ? 'cs-cutout' : undefined} src={data.additionalImages[index]} alt={data.title + ' detail ' + (index + 1)} /> : <div className="cs-empty">Additional photo {index + 1} not available</div>}</div>)}</section>
+      <section className="cs-photo-pair">{[0, 1].map(index => <div className="cs-extra-photo" data-catalogue-edit={`extraPhoto-${index+1}`} key={index}>{data.additionalImages[index] ? <img data-catalogue-edit={`additionalImage-${index+1}`} draggable={false} className={data.additionalImageTransparency[index] ? 'cs-cutout' : undefined} src={data.additionalImages[index]} alt={data.title + ' detail ' + (index + 1)} style={{transform:getCatalogueProductImageTransform(data.imageTransforms[`additional-${index+1}`])}} /> : <div className="cs-empty">Additional photo {index + 1} not available</div>}</div>)}</section>
       <section data-catalogue-edit="featuresPanel" className="cs-features">
         {data.visibleSections.features && <>
           <SectionRibbon editKey="featuresTitle">{data.sectionLabels.features}</SectionRibbon>
-          {data.features.length > 0 && <ul data-catalogue-edit="featuresTable">{data.features.map((feature, index) => { const Icon=FeatureIcons[index % FeatureIcons.length]; return <li key={index}><span className="cs-feature-icon"><Icon size={17} strokeWidth={1.7}/></span>{feature}</li>; })}</ul>}
+          {data.features.some(feature => feature.trim()) && <ul data-catalogue-edit="featuresTable">{data.features.filter(feature => feature.trim()).map((feature, index) => { const Icon=FeatureIcons[index % FeatureIcons.length]; return <li key={index}><span className="cs-feature-icon"><Icon size={17} strokeWidth={1.7}/></span>{feature}</li>; })}</ul>}
         </>}
-        {data.applications.length > 0 && <p className="cs-applications"><b>Applications:</b> {data.applications.join(', ')}</p>}
+        {data.applications.some(application => application.trim()) && <p className="cs-applications"><b>Applications:</b> {data.applications.filter(application => application.trim()).join(', ')}</p>}
       </section>
       <section data-catalogue-edit="variantsPanel" className="cs-variants">
         {data.visibleSections.variants && data.variants.length > 0 && columns.length > 0 && <>
@@ -157,6 +157,7 @@ export const CatalogueStudio: React.FC = () => {
   const [designMode, setDesignMode] = useState(false);
   const [multiSelectMode, setMultiSelectMode] = useState(false);
   const [selectedComponents, setSelectedComponents] = useState<string[]>([]);
+  const [multilineDrafts, setMultilineDrafts] = useState<Record<string, string>>({});
   const editorSnapshotRef = React.useRef<CatalogueEditorSnapshot>({designDraft,productDrafts});
   const historyRef = React.useRef(createUndoRedoHistory<CatalogueEditorSnapshot>(20));
   const [historyAvailability, setHistoryAvailability] = useState({canUndo:false,canRedo:false});
@@ -181,6 +182,8 @@ export const CatalogueStudio: React.FC = () => {
     setProductDraftsState(next);
     refreshHistoryAvailability();
   };
+  const multilineValue = (key: string, fallback: string) => multilineDrafts[key] ?? fallback;
+  const updateMultilineDraft = (key: string, value: string) => setMultilineDrafts(current => ({...current,[key]:value}));
   const replaceEditorSnapshot = (snapshot: CatalogueEditorSnapshot) => {
     historyRef.current.reset();
     editorSnapshotRef.current = snapshot;
@@ -247,6 +250,9 @@ export const CatalogueStudio: React.FC = () => {
   const activeProductData = activeProduct ? mapProductToCatalogue(activeProduct, activeProductDraft, designDraft) : null;
   const activeLayoutPageType = activePageKey === 'front-cover' ? 'cover' : activePageKey === 'introduction' ? 'introduction' : activePageKey === 'back-cover' ? 'back' : activePageKey.startsWith('product:') ? 'product' : 'custom';
   const selectedComponent = selectedComponents[selectedComponents.length - 1] || '';
+  const selectedImageKey = selectedComponent === 'mainImage' ? 'main'
+    : /^additionalImage-[12]$/.test(selectedComponent) ? `additional-${selectedComponent.slice(-1)}` : '';
+  const selectedImageTransform = activeDraft.imageTransforms?.[selectedImageKey] || {x:0,y:0,zoom:1};
   const activeLayoutKey = selectedComponent ? `${catalogueLayoutScope(activeLayoutPageType, selectedComponent)}:${selectedComponent}` : '';
   const selectedLogoField = selectedComponent === 'logo-hoc' ? 'hocLogoUrl' : selectedComponent === 'logo-secondary' ? 'secondaryLogoUrl' : null;
   const selectedLayout = designDraft.componentLayouts[activeLayoutKey] || {x:0,y:0,scale:1,fontSize:0};
@@ -254,6 +260,15 @@ export const CatalogueStudio: React.FC = () => {
     if (!selectedComponents.length) return;
     setDesignDraft(value=>({...value,componentLayouts:{...value.componentLayouts,...Object.fromEntries(selectedComponents.map(component=>{const key=`${catalogueLayoutScope(activeLayoutPageType,component)}:${component}`;return [key,{...(value.componentLayouts[key]||{x:0,y:0,scale:1,fontSize:0}),...patch}]}))}}));
   };
+  const updateSelectedProductImage = (patch: Partial<typeof selectedImageTransform>) => {
+    if (!product || !selectedImageKey) return;
+    const current = activeDraft.imageTransforms?.[selectedImageKey] || {x:0,y:0,zoom:1};
+    update({imageTransforms:{...activeDraft.imageTransforms,[selectedImageKey]:{...current,...patch}}});
+  };
+  useEffect(() => {
+    new Set(Object.values(designDraft.componentLayouts).map(layout => layout.fontFamily).filter((family): family is string => Boolean(family)))
+      .forEach(loadCatalogueFont);
+  }, [designDraft.componentLayouts]);
   const adjustSelectedLayout = (axis: 'x'|'y'|'scale'|'fontSize', amount: number) => {
     const current = axis === 'x' ? selectedLayout.x : axis === 'y' ? selectedLayout.y : axis === 'scale' ? selectedLayout.scale : (selectedLayout.fontSize || 16);
     const value = axis === 'scale' ? Math.min(3,Math.max(0.25,Number((current+amount).toFixed(2)))) : axis === 'fontSize' ? Math.min(72,Math.max(8,current+amount)) : Math.min(100,Math.max(-100,current+amount));
@@ -418,6 +433,11 @@ export const CatalogueStudio: React.FC = () => {
       dragRef.current = null;
       return;
     }
+    if (component === 'mainImage' || /^additionalImage-[12]$/.test(component)) {
+      event.preventDefault();
+      dragRef.current = null;
+      return;
+    }
     if(target.dataset.catalogueText==='true'&&activeLayoutKey===key&&selectedComponents.length<=1&&!toggleSelection) return;
     historyRef.current.begin(editorSnapshotRef.current);
     const bounds=page.getBoundingClientRect();
@@ -525,6 +545,7 @@ function prepareCataloguePageForExport(source: HTMLElement): HTMLElement {
         if (!exportFrame) throw new Error('The selected catalogue page is not attached to the export canvas.');
         exportFrame.appendChild(pageNode);
         temporaryExportNodes.push(pageNode);
+        await document.fonts.ready;
         const pageStyle = window.getComputedStyle(pageNode);
         const width = Number.parseFloat(pageStyle.width);
         const height = Number.parseFloat(pageStyle.height);
@@ -605,7 +626,28 @@ function prepareCataloguePageForExport(source: HTMLElement): HTMLElement {
         <label htmlFor="catalogue-page-picker">Catalogue page</label><select id="catalogue-page-picker" value={activePageKey} onChange={event=>{setSelectedComponents([]);setActivePageKey(event.target.value);setFullCatalogueMode(false);if(event.target.value.startsWith('product:'))setCurrentId(event.target.value.slice(8));}}>{pageKeys.filter(key=>{if(key.startsWith('product:')){const p=products.find(item=>item.id===key.slice(8));return Boolean(p&&String(p.name+' '+p.modelNumber).toLowerCase().includes(query.toLowerCase()));}if(key.startsWith('custom:'))return Boolean(designDraft.customPages.find(item=>`custom:${item.id}`===key)?.title.toLowerCase().includes(query.toLowerCase()));return !query||key.toLowerCase().includes(query.toLowerCase());}).map(key=>{const p=key.startsWith('product:')?products.find(item=>item.id===key.slice(8)):undefined;const custom=key.startsWith('custom:')?designDraft.customPages.find(item=>`custom:${item.id}`===key):undefined;const label=key==='front-cover'?'Front cover':key==='introduction'?'Introduction page':key==='back-cover'?'Back cover':p?`${p.modelNumber} · ${p.name}`:custom?.title||'Custom page';return <option key={key} value={key}>{String(pageKeys.indexOf(key)+1).padStart(2,'0')} · {label}</option>;})}</select>
         <label>Page order and visibility · set position or include in the catalogue</label><div className="cs-page-order">{pageKeys.map((key,index)=>{const p=key.startsWith('product:')?products.find(item=>item.id===key.slice(8)):undefined;const custom=key.startsWith('custom:')?designDraft.customPages.find(item=>`custom:${item.id}`===key):undefined;const label=key==='front-cover'?'Front cover':key==='introduction'?'Introduction page':key==='back-cover'?'Back cover':p?`${p.modelNumber} · ${p.name}`:custom?.title||'Custom page';const isHidden=designDraft.hiddenCataloguePages.includes(key);return <div key={key} className={`${key===activePageKey?'active ':''}${isHidden?'is-hidden':''}`}><span onClick={()=>{setActivePageKey(key);if(p)setCurrentId(p.id);}}>{label}</span><input aria-label={`Page order for ${label}`} type="number" inputMode="numeric" min="1" max={Math.min(999,pageKeys.length)} step="1" value={index+1} onChange={event=>movePage(key,Number(event.target.value))}/><button type="button" className="cs-page-visibility" aria-label={`${isHidden?'Include':'Exclude'} ${label} ${isHidden?'in':'from'} full catalogue`} aria-pressed={!isHidden} title={`${isHidden?'Include':'Exclude'} ${label} ${isHidden?'in':'from'} full catalogue`} onClick={()=>{updateDesign({hiddenCataloguePages:isHidden?designDraft.hiddenCataloguePages.filter(item=>item!==key):[...designDraft.hiddenCataloguePages,key]});setStatus('Page visibility changed. Save Master Design to keep it.');}}>{isHidden?<EyeOff size={16}/>:<Eye size={16}/>}</button></div>;})}</div>
         <button className="cs-btn cs-btn-primary" type="button" onClick={addCustomPage}>+ Add Another Page</button>
-        {designMode && selectedComponent && !selectedComponent.startsWith('coverProductImage-') && <div className="cs-component-controls"><b>{selectedComponents.length>1?`${selectedComponents.length} components selected`:`Selected: ${selectedComponent}`}</b><div className="cs-component-axis"><label>Left / right (mm)<input type="number" min="-100" max="100" step="1" value={Math.round(selectedLayout.x)} onChange={event=>updateSelectedLayout({x:Number(event.target.value)})}/></label><label>Up / down (mm)<input type="number" min="-100" max="100" step="1" value={Math.round(selectedLayout.y)} onChange={event=>updateSelectedLayout({y:Number(event.target.value)})}/></label></div><label>Zoom · {Math.round(selectedLayout.scale*100)}%{selectedComponents.length>1?' · applies to selection':''}</label><input type="range" min="0.25" max="3" step="0.05" value={selectedLayout.scale} onChange={event=>updateSelectedLayout({scale:Number(event.target.value)})}/><label>Text size · {selectedLayout.fontSize||16}px{selectedComponents.length>1?' · applies to selection':''}</label><input type="range" min="8" max="72" step="1" value={selectedLayout.fontSize||16} onChange={event=>updateSelectedLayout({fontSize:Number(event.target.value)})}/><small>Ctrl / Shift + click selects multiple components. Drag to move the selection; use Zoom and Text size to change all selected components together.</small></div>}
+        {designMode && selectedComponent && !selectedComponent.startsWith('coverProductImage-') && !selectedImageKey && <div className="cs-component-controls">
+          <b>{selectedComponents.length>1?`${selectedComponents.length} components selected`:`Selected: ${selectedComponent}`}</b>
+          <div className="cs-component-axis"><label>Left / right (mm)<input type="number" min="-100" max="100" step="1" value={Math.round(selectedLayout.x)} onChange={event=>updateSelectedLayout({x:Number(event.target.value)})}/></label><label>Up / down (mm)<input type="number" min="-100" max="100" step="1" value={Math.round(selectedLayout.y)} onChange={event=>updateSelectedLayout({y:Number(event.target.value)})}/></label></div>
+          <label>Zoom · {Math.round(selectedLayout.scale*100)}%{selectedComponents.length>1?' · applies to selection':''}</label><input type="range" min="0.25" max="3" step="0.05" value={selectedLayout.scale} onChange={event=>updateSelectedLayout({scale:Number(event.target.value)})}/>
+          <label>Text size · {selectedLayout.fontSize||16}px{selectedComponents.length>1?' · applies to selection':''}</label><input type="range" min="8" max="72" step="1" value={selectedLayout.fontSize||16} onChange={event=>updateSelectedLayout({fontSize:Number(event.target.value)})}/>
+          <label>Font family</label><select value={selectedLayout.fontFamily || CATALOGUE_FONT_OPTIONS[0].value} onChange={event=>{loadCatalogueFont(event.target.value);updateSelectedLayout({fontFamily:event.target.value});}}>{CATALOGUE_FONT_OPTIONS.map(font=><option key={font.label} value={font.value}>{font.label}</option>)}</select>
+          <label>Text colour</label><input aria-label="Selected text colour" type="color" value={selectedLayout.color || '#173c5c'} onChange={event=>updateSelectedLayout({color:event.target.value})}/>
+          <div className="cs-typography-controls" aria-label="Text formatting">
+            <button type="button" className={selectedLayout.bold?'active':''} aria-pressed={Boolean(selectedLayout.bold)} onClick={()=>updateSelectedLayout({bold:!selectedLayout.bold})}>Bold</button>
+            <button type="button" className={selectedLayout.italic?'active':''} aria-pressed={Boolean(selectedLayout.italic)} onClick={()=>updateSelectedLayout({italic:!selectedLayout.italic})}>Italic</button>
+            <button type="button" className={selectedLayout.underline?'active':''} aria-pressed={Boolean(selectedLayout.underline)} onClick={()=>updateSelectedLayout({underline:!selectedLayout.underline})}>Underline</button>
+            <select aria-label="Text alignment" value={selectedLayout.textAlign || 'left'} onChange={event=>updateSelectedLayout({textAlign:event.target.value as NonNullable<typeof selectedLayout.textAlign>})}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option><option value="justify">Justify</option></select>
+          </div>
+          <small>Typography, text size and layout settings are saved with the catalogue design. Product-page formatting is shared by all product pages.</small>
+        </div>}
+        {designMode && activeLayoutPageType==='product' && selectedImageKey && <div className="cs-component-controls">
+          <b>Adjust {selectedImageKey === 'main' ? 'main photo' : `additional photo ${selectedImageKey.slice(-1)}`} for this product</b>
+          <label>Zoom · {Math.round(selectedImageTransform.zoom*100)}%</label><input aria-label="Product photo zoom" type="range" min="0.25" max="3" step="0.05" value={selectedImageTransform.zoom} onChange={event=>updateSelectedProductImage({zoom:Number(event.target.value)})}/>
+          <label>Horizontal position · {selectedImageTransform.x}%</label><input aria-label="Product photo horizontal position" type="range" min="-100" max="100" step="1" value={selectedImageTransform.x} onChange={event=>updateSelectedProductImage({x:Number(event.target.value)})}/>
+          <label>Vertical position · {selectedImageTransform.y}%</label><input aria-label="Product photo vertical position" type="range" min="-100" max="100" step="1" value={selectedImageTransform.y} onChange={event=>updateSelectedProductImage({y:Number(event.target.value)})}/>
+          <small>Photo fit is saved independently for this product image; the product-page frame stays consistent across the catalogue.</small>
+        </div>}
         {designMode && activeLayoutPageType==='product' && selectedComponent==='mainPhoto' && <div className="cs-custom-editor"><b>Replace main product photo</b><input type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadCatalogueImage(file,'main');event.currentTarget.value='';}}/></div>}
         {designMode && activeLayoutPageType==='product' && /^extraPhoto-[12]$/.test(selectedComponent) && <div className="cs-custom-editor"><b>Replace extra photo {selectedComponent.slice(-1)}</b><input type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadCatalogueImage(file,'additional',Number(selectedComponent.slice(-1))-1);event.currentTarget.value='';}}/></div>}
         {designMode && selectedLogoField && <div className="cs-custom-editor"><b>Selected: {selectedLogoField==='hocLogoUrl'?'HOC Light logo':'LACTO Enterprise logo'}</b><label>Replace selected logo</label><input type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadDesignImage(file,selectedLogoField);event.currentTarget.value='';}}/><button className="cs-btn cs-btn-primary" onClick={saveActivePage}><Save size={16}/>Save Logo</button></div>}
@@ -661,7 +703,7 @@ function prepareCataloguePageForExport(source: HTMLElement): HTMLElement {
           <label>Phone / WhatsApp contacts</label><textarea value={designDraft.companyPhone} onChange={event=>updateDesign({companyPhone:event.target.value})}/>
           <label>Company email</label><input value={designDraft.companyEmail} onChange={event=>updateDesign({companyEmail:event.target.value})}/>
           <label>Company website / product-page footer link</label><input value={designDraft.companyWebsite} onChange={event=>updateDesign({companyWebsite:event.target.value})}/>
-          <label>Social links (one label | HTTPS URL per line)</label><textarea value={designDraft.companySocialLinks.map(link=>link.label+' | '+link.url).join('\n')} onChange={event=>updateDesign({companySocialLinks:event.target.value.split('\n').map(line=>{const [label,...parts]=line.split('|');return {label:label.trim(),url:parts.join('|').trim()};}).filter(link=>link.label&&link.url)})}/>
+          <label>Social links (one label | HTTPS URL per line)</label><textarea value={designDraft.companySocialLinks.map(link=>link.label+' | '+link.url).join('\n')} onChange={event=>updateDesign({companySocialLinks:event.target.value.split('\n').map(line=>{const [label,...parts]=line.split('|');return {label:label.trim(),url:parts.join('|').trim()};})})}/>
           <label>Back cover description</label><textarea value={designDraft.backDescription} onChange={event=>updateDesign({backDescription:event.target.value})}/>
           <label>Back cover logos</label><select value={designDraft.backLogoSelection} onChange={event=>updateDesign({backLogoSelection:event.target.value as CatalogueDesignSettings['backLogoSelection']})}><option value="hoc">HOC Light</option><option value="secondary">Secondary / Electro</option><option value="both">Both</option><option value="none">No logo</option></select>
           <label>Back cover logo position</label><select value={designDraft.backLogoPosition} onChange={event=>updateDesign({backLogoPosition:event.target.value as CatalogueDesignSettings['backLogoPosition']})}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select>
@@ -675,17 +717,17 @@ function prepareCataloguePageForExport(source: HTMLElement): HTMLElement {
         <label>Subtitle</label><input value={activeDraft.subtitle ?? data?.subtitle ?? ''} onChange={event => update({subtitle:event.target.value})}/>
         <label>Model / series</label><input value={activeDraft.modelNumber ?? data?.modelNumber ?? ''} onChange={event => update({modelNumber:event.target.value})}/>
         <label>Category ribbon</label><input value={activeDraft.categoryName ?? data?.categoryName ?? ''} onChange={event => update({categoryName:event.target.value})}/>
-        <label>Specifications (one label | value per line)</label><textarea value={specsText} onChange={event => update({specifications:event.target.value.split('\n').map(line => { const [name,...rest] = line.split('|'); return {name:name.trim(),value:rest.join('|').trim()}; }).filter(row => row.name && row.value)})}/>
-        <label>Features (one feature per line)</label><textarea value={featuresText} onChange={event => update({features:event.target.value.split('\n').map(value=>value.trim()).filter(Boolean)})}/>
+        <label>Specifications (one label | value per line)</label><textarea value={specsText} onChange={event => update({specifications:event.target.value.split('\n').map(line => { const [name,...rest] = line.split('|'); return {name:name.trim(),value:rest.join('|').trim()}; })})}/>
+        <label>Features (one feature per line)</label><textarea value={featuresText} onChange={event => update({features:event.target.value.split('\n').map(value=>value.trim())})}/>
         <label>Main image URL override</label><input value={data?.mainImage || ''} onChange={event => update({mainImage:event.target.value, mainImageHasTransparency:false})}/>
         <label>Main product photo · catalogue-only upload</label><input type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event => { const file=event.target.files?.[0]; if(file) void uploadCatalogueImage(file,'main'); event.currentTarget.value=''; }}/>
         <p className="cs-settings-note">Upload a transparent PNG/WebP for a backgroundless product cutout. The original Product Settings image stays unchanged.</p>
-        <label>Additional image URLs (up to two, one per line)</label><textarea value={(data?.additionalImages || []).join('\n')} onChange={event => update({additionalImages:event.target.value.split('\n').map(value=>value.trim()).filter(Boolean).slice(0,2), additionalImageTransparency:[]})}/>
+        <label>Additional image URLs (up to two, one per line)</label><textarea value={(data?.additionalImages || []).join('\n')} onChange={event => update({additionalImages:event.target.value.split('\n').map(value=>value.trim()).slice(0,2), additionalImageTransparency:[]})}/>
         {[0,1].map(index => <React.Fragment key={index}><label>Additional photo {index+1} · catalogue-only upload</label><input type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event => { const file=event.target.files?.[0]; if(file) void uploadCatalogueImage(file,'additional',index); event.currentTarget.value=''; }}/></React.Fragment>)}
-        <label>Applications (one per line)</label><textarea value={(data?.applications || []).join('\n')} onChange={event=>update({applications:event.target.value.split('\n').map(value=>value.trim()).filter(Boolean)})}/>
-        <label>CCT options (one supported value per line)</label><textarea value={(data?.cctOptions || []).join('\n')} onChange={event=>update({cctOptions:event.target.value.split('\n').map(value=>value.trim()).filter(Boolean), visibleSections:{...activeDraft.visibleSections,cct:event.target.value.split('\n').some(Boolean)}})}/>
-        <label>Variant columns (JSON)</label><textarea value={JSON.stringify(data?.variantColumns || [], null, 2)} onChange={event=>{try{update({variantColumns:JSON.parse(event.target.value)});}catch{setStatus('Variant columns must be valid JSON.');}}}/>
-        <label>Variant rows (JSON)</label><textarea value={JSON.stringify(data?.variants || [], null, 2)} onChange={event=>{try{update({variants:JSON.parse(event.target.value)});}catch{setStatus('Variant rows must be valid JSON.');}}}/>
+        <label>Applications (one per line)</label><textarea aria-label="Applications, one per line" value={(data?.applications || []).join('\n')} onChange={event=>update({applications:event.target.value.split('\n').map(value=>value.trim())})}/>
+        <label>CCT options (one supported value per line)</label><textarea value={multilineValue(`product:${activeProductId}:cctOptions`,(data?.cctOptions || []).join('\n'))} onChange={event=>{const value=event.target.value;updateMultilineDraft(`product:${activeProductId}:cctOptions`,value);update({cctOptions:value.split('\n').map(item=>item.trim()).filter(Boolean), visibleSections:{...activeDraft.visibleSections,cct:value.split('\n').some(Boolean)}})}}/>
+        <label>Variant columns (JSON)</label><textarea value={multilineValue(`product:${activeProductId}:variantColumns`,JSON.stringify(data?.variantColumns || [], null, 2))} onChange={event=>{const value=event.target.value;updateMultilineDraft(`product:${activeProductId}:variantColumns`,value);try{update({variantColumns:JSON.parse(value)});}catch{setStatus('Variant columns must be valid JSON.');}}}/>
+        <label>Variant rows (JSON)</label><textarea value={multilineValue(`product:${activeProductId}:variants`,JSON.stringify(data?.variants || [], null, 2))} onChange={event=>{const value=event.target.value;updateMultilineDraft(`product:${activeProductId}:variants`,value);try{update({variants:JSON.parse(value)});}catch{setStatus('Variant rows must be valid JSON.');}}}/>
         <label>Product page logo override</label><select value={activeDraft.logoSelection ?? data?.logoSelection ?? 'hoc'} onChange={event=>update({logoSelection:event.target.value as CatalogueOverride['logoSelection']})}><option value="hoc">HOC Light</option><option value="secondary">Secondary / Electro</option><option value="both">Both</option><option value="none">No logo</option></select>
         <label>Product logo opacity</label><input type="range" min="0" max="1" step="0.05" value={activeDraft.logoOpacity ?? data?.logoOpacity ?? 1} onChange={event=>update({logoOpacity:Number(event.target.value)})}/>
         <label>Product watermark logo</label><select value={activeDraft.watermarkSelection ?? data?.watermarkSelection ?? 'hoc'} onChange={event=>update({watermarkSelection:event.target.value as CatalogueOverride['watermarkSelection']})}><option value="hoc">HOC Light</option><option value="secondary">Secondary / Electro</option><option value="both">Both</option><option value="none">No watermark</option></select>

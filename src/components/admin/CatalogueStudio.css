@@ -163,10 +163,10 @@
 .cs-page[data-catalogue-page="product"] img[data-catalogue-edit^="logo-"],
 .cs-page[data-catalogue-page="back"] img[data-catalogue-edit^="logo-"] { width:50mm!important; min-width:50mm!important; max-width:50mm!important; height:27mm!important; }
 .cs-main-photo { overflow:visible; }
-.cs-product-image-frame { box-sizing:border-box; width:80mm; max-width:100%; aspect-ratio:4/3; max-height:100%; border:1.2px solid #123b67; background:#fff; overflow:hidden; display:flex; align-items:center; justify-content:center; }
+.cs-product-image-frame { box-sizing:border-box; width:80mm; max-width:100%; aspect-ratio:4/3; max-height:100%; border:0; background:transparent; overflow:hidden; display:flex; align-items:center; justify-content:center; }
 .cs-product-image-frame img,.cs-product-image-frame .cs-empty { width:100%; height:100%; object-fit:contain; }
-.cs-extra-photo { box-sizing:border-box; width:42mm; max-width:100%; aspect-ratio:4/3; height:auto; max-height:100%; justify-self:center; align-self:center; border:1.2px solid #123b67!important; border-radius:0!important; background:#fff; }
-.cs-extra-photo img { width:100%; height:100%; object-fit:contain; }
+.cs-extra-photo { box-sizing:border-box; width:42mm; max-width:100%; aspect-ratio:4/3; height:auto; max-height:100%; justify-self:center; align-self:center; border:2.4px solid #123b67!important; border-radius:5mm!important; overflow:hidden; background:#fff; }
+.cs-extra-photo img { width:100%; height:100%; object-fit:contain; border-radius:inherit; }
 .cs-variants>.cs-ribbon,.cs-cct>.cs-ribbon { box-sizing:border-box; padding-left:10mm!important; clip-path:polygon(7% 0,100% 0,95% 100%,0 100%); }
 
 /* Match every product-page and back-cover heading to the compact model ribbon. */
@@ -366,3 +366,7 @@
   clip-path:none!important;
   transform-origin:center center;
 }
+
+.cs-typography-controls { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin-top:8px; }
+.cs-typography-controls button,.cs-typography-controls select { min-height:36px; border:1px solid #cfdae5; border-radius:7px; background:#fff; color:#173c5c; font-size:12px; font-weight:700; padding:6px; }
+.cs-typography-controls button.active { background:#dceeff; border-color:#1784c7; color:#075a9c; }

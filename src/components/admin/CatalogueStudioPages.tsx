@@ -10,7 +10,15 @@ export function CatalogueLayoutStyles({ pageType, design }: { pageType: 'cover'|
     const selector = isGlobal
       ? `.cs-page:not([data-catalogue-export="true"]) [data-catalogue-edit="${target}"]`
       : `.cs-page[data-catalogue-page="${pageType}"]:not([data-catalogue-export="true"]) [data-catalogue-edit="${target}"]`;
-    return `${selector}{transform:translate(${layout.x}mm,${layout.y}mm) scale(${layout.scale})!important;transform-origin:top left!important;${layout.fontSize > 0 ? `font-size:${layout.fontSize}px!important;` : ''}}`;
+    const typography = [
+      layout.fontFamily ? `font-family:${layout.fontFamily}!important;` : '',
+      typeof layout.bold === 'boolean' ? `font-weight:${layout.bold ? 700 : 400}!important;` : '',
+      typeof layout.italic === 'boolean' ? `font-style:${layout.italic ? 'italic' : 'normal'}!important;` : '',
+      typeof layout.underline === 'boolean' ? `text-decoration:${layout.underline ? 'underline' : 'none'}!important;` : '',
+      layout.textAlign ? `text-align:${layout.textAlign}!important;` : '',
+      layout.color ? `color:${layout.color}!important;-webkit-text-fill-color:${layout.color}!important;` : ''
+    ].join('');
+    return `${selector}{transform:translate(${layout.x}mm,${layout.y}mm) scale(${layout.scale})!important;transform-origin:top left!important;${layout.fontSize > 0 ? `font-size:${layout.fontSize}px!important;` : ''}${typography}}`;
   }).join('\n');
   if (!rules || typeof document === 'undefined') return null;
   return createPortal(<style data-catalogue-layout-style={pageType}>{rules}</style>, document.head);
@@ -60,8 +68,9 @@ function displayWebsite(value: string): string {
 }
 
 function SocialLinks({ links }: { links: CatalogueDesignSettings['companySocialLinks'] }) {
-  if (!links.length) return null;
-  return <nav className="cs-social-links" aria-label="Company social links">{links.map(link => <a key={link.label + link.url} href={link.url}>{link.label}</a>)}</nav>;
+  const visibleLinks = links.filter(link => link.label.trim() && link.url.trim());
+  if (!visibleLinks.length) return null;
+  return <nav className="cs-social-links" aria-label="Company social links">{visibleLinks.map(link => <a key={link.label + link.url} href={link.url}>{link.label}</a>)}</nav>;
 }
 
 function PageFooter({ pageNumber, website, links = [] }: { pageNumber: number | null; website: string; links?: CatalogueDesignSettings['companySocialLinks'] }) {

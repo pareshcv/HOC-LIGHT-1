@@ -15,6 +15,7 @@ export interface CatalogueOverride {
   additionalImages?: string[];
   mainImageHasTransparency?: boolean;
   additionalImageTransparency?: boolean[];
+  imageTransforms?: Record<string, { x: number; y: number; zoom: number }>;
   visibleSections?: { specifications?: boolean; features?: boolean; variants?: boolean; cct?: boolean };
   cctOptions?: string[];
   logoSelection?: 'hoc' | 'secondary' | 'both' | 'none';
@@ -28,7 +29,7 @@ export interface CatalogueDesignSettings {
   cataloguePageOrder: string[];
   hiddenCataloguePages: string[];
   customPages: { id: string; title: string; body: string; images: string[] }[];
-  componentLayouts: Record<string, { x: number; y: number; scale: number; fontSize: number }>;
+  componentLayouts: Record<string, { x: number; y: number; scale: number; fontSize: number; fontFamily?: string; bold?: boolean; italic?: boolean; underline?: boolean; textAlign?: 'left'|'center'|'right'|'justify'; color?: string }>;
   coverProductImageCrops: { x: number; y: number; zoom: number }[];
   hocLogoUrl: string; secondaryLogoUrl: string; secondaryLogoLabel: string;
   headerSubtitle: string; headerLogoScale: number; photoShadowOpacity: number; productLogoSelection: 'hoc'|'secondary'|'both'|'none'; productLogoPosition: 'left'|'center'|'right'; productLogoOpacity: number;
@@ -42,6 +43,33 @@ export const CATALOGUE_PAGE_PIXEL_WIDTH = 3000;
 export const CATALOGUE_PAGE_PIXEL_HEIGHT = 4000;
 export const CATALOGUE_PDF_PAGE_WIDTH_PT = 750;
 export const CATALOGUE_PDF_PAGE_HEIGHT_PT = 1000;
+export const CATALOGUE_FONT_OPTIONS = [
+  { label: 'System Sans', value: 'Arial, Helvetica, sans-serif' },
+  { label: 'System Serif', value: 'Georgia, "Times New Roman", serif' },
+  { label: 'Inter', value: 'Inter' },
+  { label: 'Roboto', value: 'Roboto' },
+  { label: 'Montserrat', value: 'Montserrat' },
+  { label: 'Poppins', value: 'Poppins' },
+  { label: 'Lato', value: 'Lato' },
+  { label: 'Open Sans', value: 'Open Sans' },
+  { label: 'Nunito Sans', value: 'Nunito Sans' },
+  { label: 'Merriweather', value: 'Merriweather' },
+  { label: 'Playfair Display', value: 'Playfair Display' },
+  { label: 'Oswald', value: 'Oswald' }
+] as const;
+
+export function loadCatalogueFont(fontFamily: string): void {
+  if (typeof document === 'undefined' || !CATALOGUE_FONT_OPTIONS.some(font => font.value === fontFamily)) return;
+  const family = CATALOGUE_FONT_OPTIONS.find(font => font.value === fontFamily)?.value || '';
+  if (!family || family.includes(',')) return;
+  const id = `catalogue-font-${family.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+  if (document.getElementById(id)) return;
+  const link = document.createElement('link');
+  link.id = id;
+  link.rel = 'stylesheet';
+  link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(family).replace(/%20/g, '+')}:wght@400;500;600;700;800&display=swap`;
+  document.head.appendChild(link);
+}
 export type CatalogueExportFormat = 'jpeg' | 'pdf';
 export interface CatalogueCoverPhotoFit { x: number; y: number; zoom: number }
 
@@ -56,6 +84,15 @@ export function normalizeCatalogueCoverPhotoFit(value: unknown): CatalogueCoverP
 export function getCatalogueCoverPhotoTransform(value: unknown): string {
   const fit = normalizeCatalogueCoverPhotoFit(value);
   return `translate(${fit.x / 40 * 2}%, ${fit.y / 40 * 2}%) scale(${fit.zoom})`;
+}
+
+export function getCatalogueProductImageTransform(value: unknown): string {
+  const raw = value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+  const finite = (candidate: unknown, fallback: number, min: number, max: number) => Number.isFinite(Number(candidate)) ? Math.min(max, Math.max(min, Number(candidate))) : fallback;
+  const x = finite(raw.x, 0, -100, 100);
+  const y = finite(raw.y, 0, -100, 100);
+  const zoom = finite(raw.zoom, 1, 0.25, 3);
+  return `translate(${x}%,${y}%) scale(${zoom})`;
 }
 
 export function getCatalogueExportFormat(pageCount: number, fullCatalogue = false): CatalogueExportFormat {
@@ -109,6 +146,7 @@ export interface CatalogueProductData {
   additionalImages: string[];
   mainImageHasTransparency: boolean;
   additionalImageTransparency: boolean[];
+  imageTransforms: Record<string, { x: number; y: number; zoom: number }>;
   specifications: ProductSpec[];
   features: string[];
   applications: string[];
@@ -193,6 +231,7 @@ export function mapProductToCatalogue(product: Product, override: CatalogueOverr
     additionalImages: override.additionalImages ?? uniqueImages.filter(image => image !== (override.mainImage ?? product.mainImage)).slice(0, 2),
     mainImageHasTransparency: override.mainImageHasTransparency ?? false,
     additionalImageTransparency: [0, 1].map(index => Boolean(override.additionalImageTransparency?.[index])),
+    imageTransforms: override.imageTransforms ?? {},
     specifications: (override.specifications ?? baseSpecs).filter(row => row && !COMMERCIAL_LABEL.test(String(row.name))),
     features: (override.features ?? features).filter(value => !COMMERCIAL_LABEL.test(String(value))),
     applications: (override.applications ?? (Array.isArray(product.applications) ? product.applications.filter(Boolean).map(String) : [])).filter(value => !COMMERCIAL_LABEL.test(String(value))),

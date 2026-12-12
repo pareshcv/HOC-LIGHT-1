@@ -23,18 +23,35 @@ export class ErrorBoundary extends Component<Props, State> {
     errorInfo: null
   };
 
+  public componentDidMount() {
+    window.setTimeout(() => {
+      try { sessionStorage.removeItem('hoc_chunk_retry_at'); } catch { /* Storage may be disabled. */ }
+    }, 30_000);
+  }
+
   public static getDerivedStateFromError(error: Error): State {
     return { hasError: true, error, errorInfo: null };
   }
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error('Uncaught error caught by ErrorBoundary:', error, errorInfo);
-    if (isChunkLoadError(error) && navigator.onLine && navigator.userActivation?.hasBeenActive === false) {
+    if (isChunkLoadError(error) && navigator.onLine) {
       try {
-        const guard = 'hoc_chunk_reloaded';
-        if (!sessionStorage.getItem(guard)) {
-          sessionStorage.setItem(guard, 'true');
-          window.location.reload();
+        const guard = 'hoc_chunk_retry_at';
+        const lastRetry = Number(sessionStorage.getItem(guard) || 0);
+        if (Date.now() - lastRetry > 30_000) {
+          sessionStorage.setItem(guard, String(Date.now()));
+          void (async () => {
+            try {
+              const registration = await navigator.serviceWorker?.getRegistration();
+              await registration?.update();
+              const keys = await caches.keys();
+              await Promise.all(keys.filter(key => key.startsWith('hoc-light-pwa-')).map(key => caches.delete(key)));
+            } catch (recoveryError) {
+              console.warn('Chunk recovery cache refresh was skipped:', recoveryError);
+            }
+            window.location.reload();
+          })();
           return;
         }
       } catch {
@@ -60,15 +77,23 @@ export class ErrorBoundary extends Component<Props, State> {
   };
 
   private handleResetDataAndReload = () => {
-    if (window.confirm('Reset local app session data and reload? This can clear corrupted state.')) {
+    if (window.confirm('Refresh the app cache and reload? Your saved work and sign-in data will be kept.')) {
       try {
-        localStorage.clear();
-        sessionStorage.clear();
+        sessionStorage.removeItem('hoc_chunk_retry_at');
       } catch (e) {
-        console.error('Failed to clear storage:', e);
+        console.error('Failed to clear the app recovery flag:', e);
       }
-      window.location.href = '/';
-      window.location.reload();
+      void (async () => {
+        try {
+          const registration = await navigator.serviceWorker?.getRegistration();
+          await registration?.unregister();
+          const keys = await caches.keys();
+          await Promise.all(keys.filter(key => key.startsWith('hoc-light-pwa-')).map(key => caches.delete(key)));
+        } catch (e) {
+          console.error('Failed to refresh the app cache:', e);
+        }
+        window.location.assign('/');
+      })();
     }
   };
 
@@ -129,7 +154,7 @@ export class ErrorBoundary extends Component<Props, State> {
                 className="w-full py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs tracking-wide rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer border border-slate-700"
               >
                 <Trash2 className="w-3.5 h-3.5 text-slate-400" />
-                <span>Reset Local Cache & Reload</span>
+                <span>Refresh App Cache & Reload</span>
               </button>
             </div>
           </div>
