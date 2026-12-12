@@ -123,6 +123,13 @@ assert.match(studioSource, /const redoLastChange = \(\) => applyHistorySnapshot\
 assert.match(studioSource, /createUndoRedoHistory<CatalogueEditorSnapshot>\(20\)/);
 assert.match(previewSource, /pages\.length > 1 &&/);
 assert.match(previewSource, /isMobileDesignPreview \? widthScale/);
+assert.match(previewSource, /onOffCanvasElementsChange\?: \(elements: OffCanvasCatalogueElement\[\]\) => void/);
+assert.match(previewSource, /bounds\.bottom > pageBounds\.bottom/);
+assert.match(studioSource, /Off-page elements/);
+assert.match(studioSource, /Bring into page/);
+assert.match(studioSource, /x:0,y:0,scale:1/);
+assert.match(printCss, /\.cs-preview-stage\.cs-preview-stage-design \{[^}]*overflow:auto/);
+assert.match(printCss, /\.cs-design-mode \[data-catalogue-page\] \{ overflow:visible; \}/);
 assert.match(printCss, /grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
 assert.match(printCss, /cs-preview-stage-design[\s\S]*overflow-y:auto/);
 assert.match(pageSource, /cover-hero-mask-/);
