@@ -27,7 +27,7 @@ export interface CatalogueOverride {
 }
 
 export interface CatalogueComponentLayout {
-  x: number; y: number; scale: number; fontSize: number;
+  x: number; y: number; scale: number; fontSize: number; rotation?: number; opacity?: number;
   fontFamily?: string; bold?: boolean; italic?: boolean; underline?: boolean;
   textAlign?: 'left'|'center'|'right'|'justify'; color?: string;
 }
@@ -44,7 +44,7 @@ export interface CatalogueDesignSettings {
   cataloguePageOrder: string[];
   hiddenCataloguePages: string[];
   customPages: { id: string; title: string; body: string; images: string[] }[];
-  componentLayouts: Record<string, { x: number; y: number; scale: number; fontSize: number; fontFamily?: string; bold?: boolean; italic?: boolean; underline?: boolean; textAlign?: 'left'|'center'|'right'|'justify'; color?: string }>;
+  componentLayouts: Record<string, CatalogueComponentLayout>;
   coverProductImageCrops: { x: number; y: number; zoom: number }[];
   hocLogoUrl: string; secondaryLogoUrl: string; secondaryLogoLabel: string;
   headerSubtitle: string; headerLogoScale: number; photoShadowOpacity: number; productLogoSelection: 'hoc'|'secondary'|'both'|'none'; productLogoPosition: 'left'|'center'|'right'; productLogoOpacity: number;

@@ -28,7 +28,7 @@ export function CatalogueLayoutStyles({ pageType, design, productId, productLayo
       useLayoutColor && layout.color ? `color:${layout.color}!important;-webkit-text-fill-color:${layout.color}!important;` : ''
     ].join('');
     // Keep scaling out of flow so resizing one section never moves adjacent content.
-    return `${selector}{transform:translate(${layout.x}mm,${layout.y}mm) scale(${layout.scale})!important;transform-origin:top left!important;${layout.fontSize > 0 ? `font-size:${layout.fontSize}px!important;` : ''}${typography}}`;
+    return `${selector}{transform:translate(${layout.x}mm,${layout.y}mm) rotate(${Number(layout.rotation || 0)}deg) scale(${layout.scale})!important;transform-origin:top left!important;opacity:${Number.isFinite(layout.opacity) ? layout.opacity : 1}!important;${layout.fontSize > 0 ? `font-size:${layout.fontSize}px!important;` : ''}${typography}}`;
   };
   const sharedRules = Object.entries(design.componentLayouts).filter(([key]) => key.startsWith(pageType + ':') || key.startsWith('global:')).map(([key, layout]) => {
     const isGlobal = key.startsWith('global:');
