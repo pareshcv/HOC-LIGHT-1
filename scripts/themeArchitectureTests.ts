@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { contrastRatio, getThemeSemanticTokens, hasThemeAaContrast, resolveThemeScope, THEME_PRESETS } from '../src/theme/themeConfig';
-import { getMobileCircleDaysBadge, getOrderUrgencyInfo } from '../src/utils/urgencyUtils';
+import { getMobileCircleDaysBadge, getOrderTimelineLabel, getOrderUrgencyInfo } from '../src/utils/urgencyUtils';
 import type { OrderRecord } from '../src/types';
 
 const expectedPresetIds = [
@@ -55,6 +55,7 @@ const themeCss = readFileSync(new URL('../src/index.css', import.meta.url), 'utf
 const providerSource = readFileSync(new URL('../src/theme/ThemeProvider.tsx', import.meta.url), 'utf8');
 const pipelineSource = readFileSync(new URL('../src/components/dashboard/PipelineDistributionCards.tsx', import.meta.url), 'utf8');
 const accountingSource = readFileSync(new URL('../src/pages/AccountingDashboardPage.tsx', import.meta.url), 'utf8');
+const crmServerSource = readFileSync(new URL('../server/crmServer.ts', import.meta.url), 'utf8');
 const itemMatrixSource = readFileSync(new URL('../src/components/dashboard/OrderItemMatrixTable.tsx', import.meta.url), 'utf8');
 const productEditorSource = readFileSync(new URL('../src/pages/admin/AdminProductsPage.tsx', import.meta.url), 'utf8');
 const adminSettingsSource = readFileSync(new URL('../src/pages/admin/AdminSettingsPage.tsx', import.meta.url), 'utf8');
@@ -149,7 +150,12 @@ const threeDays = order({ dueDate:'2026-11-10' });
 assert.equal(getMobileCircleDaysBadge(threeDays, today).badgeColorClass, 'theme-urgency-approaching');
 const emergency = order({ dueDate:'2026-11-20', emergencyProduction:true });
 assert.equal(getOrderUrgencyInfo(emergency, today).isEmergency, true);
-assert.equal(getMobileCircleDaysBadge(emergency, today).label, 'Emergency · 13d', 'emergency badges retain the live pending-day count');
-assert.equal(getMobileCircleDaysBadge(emergency, today).badgeColorClass, 'theme-urgency-emergency font-black');
+assert.equal(getMobileCircleDaysBadge(emergency, today).label, '🚨 Emergency · 13d left', 'emergency badges retain the live pending-day count');
+assert.equal(getMobileCircleDaysBadge(emergency, today).badgeColorClass, 'theme-urgency-safe font-black', 'emergency urgency tone follows the remaining delivery time');
+assert.equal(getMobileCircleDaysBadge(order({ dueDate:'2026-11-07', emergencyProduction:true }), today).badgeColorClass, 'theme-urgency-critical font-black', 'emergency due today uses the critical red tone');
+assert.match(getOrderTimelineLabel(order({ deliveryTimeline:0, dueDate:'2026-11-07' }), today), /0 Days SLA · Deliver Today/,
+  'a zero-day SLA is displayed without falling back to four days');
+assert.match(crmServerSource, /key\.toLowerCase\(\) !== 'deliverytimeline'/,
+  'role-based history redaction must retain the configured delivery SLA');
 
 console.log('Theme architecture and urgency semantic tests passed.');
