@@ -77,7 +77,7 @@ export function cleanDesignSettings(value: unknown): Record<string, unknown> {
         const fontFamily = CATALOGUE_FONT_OPTIONS.find(font => font.value === raw.fontFamily)?.value;
         const textAlign = ['left', 'center', 'right', 'justify'].includes(raw.textAlign) ? raw.textAlign : undefined;
         const color = /^#[0-9a-f]{6}$/i.test(String(raw.color || '')) ? String(raw.color) : undefined;
-        return [[key, { x: finite(raw.x, 0, -100, 100), y: finite(raw.y, 0, -100, 100), scale: finite(raw.scale, 1, 0.25, 3), fontSize: finite(raw.fontSize, 0, 0, 100), ...(fontFamily ? {fontFamily} : {}), ...(typeof raw.bold === 'boolean' ? {bold:raw.bold} : {}), ...(typeof raw.italic === 'boolean' ? {italic:raw.italic} : {}), ...(typeof raw.underline === 'boolean' ? {underline:raw.underline} : {}), ...(textAlign ? {textAlign} : {}), ...(color ? {color} : {}) }]];
+        return [[key, { x: finite(raw.x, 0, -2000, 2000), y: finite(raw.y, 0, -2000, 2000), scale: finite(raw.scale, 1, 0.25, 3), fontSize: finite(raw.fontSize, 0, 0, 100), ...(fontFamily ? {fontFamily} : {}), ...(typeof raw.bold === 'boolean' ? {bold:raw.bold} : {}), ...(typeof raw.italic === 'boolean' ? {italic:raw.italic} : {}), ...(typeof raw.underline === 'boolean' ? {underline:raw.underline} : {}), ...(textAlign ? {textAlign} : {}), ...(color ? {color} : {}) }]];
       })) : {},
     coverProductImageCrops: Array.from({ length: 5 }, (_, index) => normalizeCatalogueCoverPhotoFit(
       Array.isArray(source.coverProductImageCrops) ? source.coverProductImageCrops[index] : null
@@ -190,7 +190,7 @@ export function cleanOverride(value: unknown): Record<string, unknown> {
       const fontFamily = CATALOGUE_FONT_OPTIONS.find(font => font.value === raw.fontFamily)?.value;
       const textAlign = ['left', 'center', 'right', 'justify'].includes(raw.textAlign) ? raw.textAlign : undefined;
       const color = /^#[0-9a-f]{6}$/i.test(String(raw.color || '')) ? String(raw.color) : undefined;
-      return [[key, { x: finite(raw.x, 0, -100, 100), y: finite(raw.y, 0, -100, 100), scale: finite(raw.scale, 1, 0.25, 3), fontSize: finite(raw.fontSize, 0, 0, 100), ...(fontFamily ? {fontFamily} : {}), ...(typeof raw.bold === 'boolean' ? {bold:raw.bold} : {}), ...(typeof raw.italic === 'boolean' ? {italic:raw.italic} : {}), ...(typeof raw.underline === 'boolean' ? {underline:raw.underline} : {}), ...(textAlign ? {textAlign} : {}), ...(color ? {color} : {}) }]];
+      return [[key, { x: finite(raw.x, 0, -2000, 2000), y: finite(raw.y, 0, -2000, 2000), scale: finite(raw.scale, 1, 0.25, 3), fontSize: finite(raw.fontSize, 0, 0, 100), ...(fontFamily ? {fontFamily} : {}), ...(typeof raw.bold === 'boolean' ? {bold:raw.bold} : {}), ...(typeof raw.italic === 'boolean' ? {italic:raw.italic} : {}), ...(typeof raw.underline === 'boolean' ? {underline:raw.underline} : {}), ...(textAlign ? {textAlign} : {}), ...(color ? {color} : {}) }]];
     }));
   }
   if (source.visibleSections && typeof source.visibleSections === 'object') {

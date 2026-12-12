@@ -389,3 +389,44 @@
 .cs-preview-stage.cs-preview-stage-design { align-items:flex-start; justify-content:flex-start; overflow:auto; padding:70px; box-sizing:border-box; overscroll-behavior:contain; }
 .cs-preview-stage.cs-preview-stage-design .cs-preview-frame { margin:0; overflow:visible; }
 .cs-design-mode [data-catalogue-page] { overflow:visible; }
+
+/* Keep the complete Catalogue Studio editor readable across the selected admin themes. */
+.cs-studio { color:var(--theme-body,#172033); background:var(--theme-canvas-color,#e8eef5); }
+.cs-head h1 { color:var(--theme-heading,#123b67); }
+.cs-head p { color:var(--theme-muted,#66788b); }
+.cs-editor[data-theme-surface-level="2"] {
+  color:var(--theme-surface-text-2,#172033);
+  background:var(--theme-surface-2,#fff);
+  border-color:var(--theme-surface-border-2,#dce8f2);
+}
+.cs-editor :is(label,b,h3,summary) { color:var(--theme-heading,#172033)!important; }
+.cs-editor :is(p,small) { color:var(--theme-muted,#566b80); }
+.cs-editor input:not([type="checkbox"]):not([type="range"]),
+.cs-editor textarea,
+.cs-editor select {
+  color:var(--theme-input-text,var(--theme-surface-text-3,#172033));
+  background:var(--theme-input,var(--theme-surface-3,#f8fafc));
+  border-color:var(--theme-input-border,var(--theme-surface-border-3,#cbd5e1));
+}
+.cs-editor input[type="range"] { accent-color:var(--theme-primary,#0876c9); }
+.cs-editor [data-theme-surface-level="3"] {
+  color:var(--theme-surface-text-3,#172033);
+  background:var(--theme-surface-3,#f1f5f9);
+  border-color:var(--theme-surface-border-3,#cbd5e1);
+}
+.cs-editor [data-theme-surface-level="3"] :is(label,b,h3,summary) { color:var(--theme-surface-heading-3,var(--theme-surface-text-3,#172033))!important; }
+.cs-editor [data-theme-surface-level="3"] :is(small,p) { color:var(--theme-surface-muted-3,var(--theme-surface-text-3,#475569)); }
+.cs-editor .cs-page-order>div { color:var(--theme-surface-text-3,#172033); border-color:var(--theme-surface-border-3,#cbd5e1); }
+.cs-editor .cs-page-order>div.active { background:var(--theme-surface-4,#e7f3fc); }
+.cs-editor .cs-page-order>div.is-hidden { background:var(--theme-surface-2,#e2e8f0); }
+.cs-editor .cs-page-order span,
+.cs-editor .cs-component-controls,
+.cs-editor .cs-custom-editor,
+.cs-editor .cs-off-canvas-list { color:var(--theme-surface-text-3,#172033); }
+.cs-editor .cs-ribbon-style-controls>small,
+.cs-editor .cs-component-controls small,
+.cs-editor .cs-off-canvas-list>small,
+.cs-editor .cs-off-canvas-list>div>span small { color:var(--theme-surface-muted-3,#566b80); }
+.cs-editor .cs-typography-controls button,
+.cs-editor .cs-typography-controls select { color:var(--theme-input-text,var(--theme-surface-text-3,#172033)); background:var(--theme-input,var(--theme-surface-3,#f8fafc)); border-color:var(--theme-input-border,var(--theme-surface-border-3,#cbd5e1)); }
+.cs-editor .cs-typography-controls button.active { color:var(--theme-button-text,#fff); background:var(--theme-button,#0876c9); }
