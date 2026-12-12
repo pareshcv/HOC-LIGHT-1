@@ -8,6 +8,7 @@ import { activeSessions, AuthSession, cacheActiveSession, configureLegacySession
 export { activeSessions } from './sessionStore';
 export type { AuthSession } from './sessionStore';
 import { orderAuditContext, resolveOrderAuditIdentity } from './orderAuditContext';
+import { createMixedPartOrderItems } from './persistenceUtils';
 import { auditDateTime, auditDepartment } from '../src/utils/orderAuditUtils';
 import { getYearMonth, isItemInSelectedMonth } from '../src/utils/pipelineDateUtils';
 import { getOrderPartyDisplayName } from '../src/utils/orderNotificationUtils';
@@ -9420,12 +9421,13 @@ identifier, password } = req.body;
           mixedPartCode: code, mixedPartStatus: 'ACTIVE', factoryDivision: divisionForPart,
           orderSource: divisionForPart === 'RAW_MATERIAL' ? 'DIRECT_SKD' : 'PRODUCTION',
           factoryStage: divisionForPart === 'RAW_MATERIAL' ? 'material_skd' : 'order_confirmed',
-          orderStatus: 'processing', items: structuredClone(items), totalOrderedQty: quantity,
+          orderStatus: 'processing', totalOrderedQty: quantity,
           totalDeliverableQty: quantity, acceptedQuantity: quantity, totalQuantity: `${quantity} Units`,
           responsibleMemberId: String(member.id), responsibleMemberName: String(member.name || member.memberId || member.id),
           responsibleDepartment: String(member.role), materialStatus: 'PENDING',
           mixedPartOrderIds: undefined, mixedPartBilling: undefined, mixedBillingReady: undefined,
           mixedBillingGateMessage: undefined, mixedPackingReady: undefined,
+          items: createMixedPartOrderItems(items, code),
           version: 1, updatedAt: new Date().toISOString()
         };
         return part;
@@ -9483,7 +9485,10 @@ identifier, password } = req.body;
           markRelationalSnapshotCommitted(db, orderIds);
         }
         persisted = await saveDatabase(db);
-      } catch { persisted = false; }
+      } catch (error) {
+        console.error('[Mixed Line] Routing persistence failed:', error);
+        persisted = false;
+      }
       if (persisted === false) {
         Object.assign(order, orderSnapshot);
         db.orders = originalOrders;
