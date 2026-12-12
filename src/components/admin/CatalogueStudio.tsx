@@ -410,23 +410,45 @@ export const CatalogueStudio: React.FC = () => {
       } else {updateDesign({[field]:result.url} as Partial<CatalogueDesignSettings>);setStatus('Catalogue artwork uploaded. Save Master Design to keep it.');}
     } catch(error) { setStatus(error instanceof Error?error.message:'Could not upload catalogue artwork.'); } finally { setImageUploadBusy(false); }
   };
-  const save = async () => {
-    if (!product) return;
+  const save = async (): Promise<boolean> => {
+    if (!product) return false;
     setStatus('Saving catalogue overrides…');
     try {
+      const submitted = JSON.stringify(activeDraft);
       const response = await fetch('/api/catalogue-studio/overrides/' + encodeURIComponent(product.id), {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(activeDraft)
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: submitted
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.message || 'Could not save catalogue overrides.');
-      setOverrides(value => ({ ...value, [product.id]: activeDraft }));
-      setProductDrafts(value => ({ ...value, [product.id]: activeDraft }));
+      const savedOverride = result.override as CatalogueOverride | undefined;
+      if (!savedOverride) throw new Error('The server did not confirm the saved product settings. Please retry.');
+      const submittedKeys = Object.keys(JSON.parse(submitted) as Record<string, unknown>);
+      const missingKeys = submittedKeys.filter(key => !Object.prototype.hasOwnProperty.call(savedOverride, key));
+      if (missingKeys.length) throw new Error('The server did not confirm every product setting. Please retry the save.');
+      setOverrides(value => ({ ...value, [product.id]: savedOverride }));
+      setProductDrafts(value => ({ ...value, [product.id]: savedOverride }));
       setStatus('Draft saved.');
-    } catch (error) { setStatus(error instanceof Error ? error.message : 'Could not save catalogue overrides.'); }
+      return true;
+    } catch (error) { setStatus(error instanceof Error ? error.message : 'Could not save catalogue overrides.'); return false; }
   };
-  const saveDesign = async () => { setStatus('Saving page and master design settings…'); try { const response = await fetch('/api/catalogue-studio/overrides/_master',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({designSettings:designDraft})}); const result=await response.json(); if(!response.ok) throw new Error(result.message || 'Could not save master design settings.'); setStatus('Page and master design settings saved.'); } catch(error) { setStatus(error instanceof Error ? error.message : 'Could not save master design settings.'); } };
+  const saveDesign = async (): Promise<boolean> => {
+    const submittedDesign = designDraft;
+    setStatus('Saving page and master design settings…');
+    try {
+      const response = await fetch('/api/catalogue-studio/overrides/_master', { method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify({designSettings:submittedDesign}) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || 'Could not save master design settings.');
+      const savedDesign = result.override?.designSettings as CatalogueDesignSettings | undefined;
+      const missingKeys = Object.keys(DEFAULT_CATALOGUE_DESIGN).filter(key => !savedDesign || !Object.prototype.hasOwnProperty.call(savedDesign, key));
+      if (missingKeys.length) throw new Error('The server did not confirm every catalogue design setting. Please retry the save.');
+      const normalizedDesign = { ...DEFAULT_CATALOGUE_DESIGN, ...savedDesign, componentLayouts:{...DEFAULT_CATALOGUE_DESIGN.componentLayouts, ...savedDesign.componentLayouts} };
+      setDesignDraft(current => current === submittedDesign ? normalizedDesign : current);
+      setStatus('Page and master design settings saved.');
+      return true;
+    } catch(error) { setStatus(error instanceof Error ? error.message : 'Could not save master design settings.'); return false; }
+  };
   const saveActivePage = async () => {
-    if (isProductPage) await save();
+    if (isProductPage && !(await save())) return;
     await saveDesign();
   };
   const movePage = (key: string, position: number) => {

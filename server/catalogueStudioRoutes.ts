@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { initMySQLPool } from './mysqlAdapter';
 import { inspectCatalogueImageDataUrl } from './catalogueImageValidation';
 import { resolveHostingerPersistentUploadsDir } from './uploadStorageUtils';
-import { CATALOGUE_FONT_OPTIONS, CATALOGUE_PRODUCT_LOCAL_COMPONENTS, isCatalogueComponentLayoutKey, normalizeCatalogueCoverPhotoFit } from '../src/utils/catalogueStudio';
+import { CATALOGUE_FONT_OPTIONS, CATALOGUE_PRODUCT_LOCAL_COMPONENTS, DEFAULT_CATALOGUE_DESIGN, isCatalogueComponentLayoutKey, normalizeCatalogueCoverPhotoFit } from '../src/utils/catalogueStudio';
 
 const TABLE = 'catalogue_product_overrides';
 const ALLOWED_SECTIONS = new Set(['specifications', 'features', 'variants', 'cct']);
@@ -46,7 +46,7 @@ function cleanChoice(value: unknown, choices: string[], fallback: string): strin
   return choices.includes(choice) ? choice : fallback;
 }
 
-function cleanDesignSettings(value: unknown): Record<string, unknown> {
+export function cleanDesignSettings(value: unknown): Record<string, unknown> {
   const source = value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, any> : {};
   const selection = (key: string) => cleanChoice(source[key], ['hoc', 'secondary', 'both', 'none'], 'hoc');
   const position = (key: string) => cleanChoice(source[key], ['left', 'center', 'right'], 'center');
@@ -58,7 +58,9 @@ function cleanDesignSettings(value: unknown): Record<string, unknown> {
     const number = Number(source[key]);
     return Number.isFinite(number) ? Math.min(max, Math.max(min, number)) : fallback;
   };
-  const themeColor = /^#[0-9a-f]{6}$/i.test(String(source.themeColor || '')) ? String(source.themeColor) : '#0876bd';
+  const color = (key: string, fallback: string) => /^#[0-9a-f]{6}$/i.test(String(source[key] || '')) ? String(source[key]) : fallback;
+  const boolean = (key: string, fallback: boolean) => typeof source[key] === 'boolean' ? source[key] : fallback;
+  const themeColor = color('themeColor', DEFAULT_CATALOGUE_DESIGN.themeColor);
   return {
     designSchemaVersion: Number.isFinite(Number(source.designSchemaVersion)) ? Math.max(0, Math.min(2, Number(source.designSchemaVersion))) : 0,
     cataloguePageOrder: Array.isArray(source.cataloguePageOrder) ? source.cataloguePageOrder.slice(0, 250).map((key: unknown) => cleanText(key, 100)).filter(Boolean) : [],
@@ -108,6 +110,21 @@ function cleanDesignSettings(value: unknown): Record<string, unknown> {
     coverLogoSelection: cleanChoice(source.coverLogoSelection, ['hoc', 'secondary', 'both', 'none'], 'hoc'),
     coverLogoPosition: position('coverLogoPosition'),
     coverLogoOpacity: opacity('coverLogoOpacity', 1, 1),
+    coverTitleColor: color('coverTitleColor', DEFAULT_CATALOGUE_DESIGN.coverTitleColor),
+    coverTitleUseGradient: boolean('coverTitleUseGradient', DEFAULT_CATALOGUE_DESIGN.coverTitleUseGradient),
+    coverTitleGradientStart: color('coverTitleGradientStart', DEFAULT_CATALOGUE_DESIGN.coverTitleGradientStart),
+    coverTitleGradientMiddle: color('coverTitleGradientMiddle', DEFAULT_CATALOGUE_DESIGN.coverTitleGradientMiddle),
+    coverTitleGradientEnd: color('coverTitleGradientEnd', DEFAULT_CATALOGUE_DESIGN.coverTitleGradientEnd),
+    coverTitleOutlineColor: color('coverTitleOutlineColor', DEFAULT_CATALOGUE_DESIGN.coverTitleOutlineColor),
+    coverTitleOutlineWidth: range('coverTitleOutlineWidth', DEFAULT_CATALOGUE_DESIGN.coverTitleOutlineWidth, 0, 3),
+    coverTitleShadowEnabled: boolean('coverTitleShadowEnabled', DEFAULT_CATALOGUE_DESIGN.coverTitleShadowEnabled),
+    coverTitleShadowColor: color('coverTitleShadowColor', DEFAULT_CATALOGUE_DESIGN.coverTitleShadowColor),
+    coverTitleShadowOpacity: opacity('coverTitleShadowOpacity', DEFAULT_CATALOGUE_DESIGN.coverTitleShadowOpacity, 1),
+    coverTitleShadowBlur: range('coverTitleShadowBlur', DEFAULT_CATALOGUE_DESIGN.coverTitleShadowBlur, 0, 12),
+    coverTitleShadowOffsetX: range('coverTitleShadowOffsetX', DEFAULT_CATALOGUE_DESIGN.coverTitleShadowOffsetX, -12, 12),
+    coverTitleShadowOffsetY: range('coverTitleShadowOffsetY', DEFAULT_CATALOGUE_DESIGN.coverTitleShadowOffsetY, -12, 12),
+    ribbonGradientStart: color('ribbonGradientStart', DEFAULT_CATALOGUE_DESIGN.ribbonGradientStart),
+    ribbonGradientEnd: color('ribbonGradientEnd', DEFAULT_CATALOGUE_DESIGN.ribbonGradientEnd),
     backTitle: cleanText(source.backTitle, 120),
     backDescription: cleanText(source.backDescription, 3000),
     companyName: cleanText(source.companyName, 160),
@@ -126,7 +143,7 @@ function cleanDesignSettings(value: unknown): Record<string, unknown> {
   };
 }
 
-function cleanOverride(value: unknown): Record<string, unknown> {
+export function cleanOverride(value: unknown): Record<string, unknown> {
   const source = value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, any> : {};
   const result: Record<string, unknown> = {};
   for (const key of ['title', 'subtitle', 'modelNumber', 'categoryName'] as const) {
