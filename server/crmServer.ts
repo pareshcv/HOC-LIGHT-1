@@ -753,7 +753,8 @@ function redactOrderTimelineData<T>(value: T, allowTimeline: boolean): T {
   if (typeof value !== 'object') return value;
   const result: Record<string, unknown> = {};
   for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
-    if (key.toLowerCase() !== 'instructionhistory' && /(?:timeline|history|auditlog)/i.test(key)) continue;
+    // The configured delivery SLA is operational metadata required by every order dashboard. Keep it visible even when detailed order history is restricted for the current role.
+    if (key.toLowerCase() !== 'deliverytimeline' && key.toLowerCase() !== 'instructionhistory' && /(?:timeline|history|auditlog)/i.test(key)) continue;
     result[key] = redactOrderTimelineData(entry, false);
   }
   return result as T;

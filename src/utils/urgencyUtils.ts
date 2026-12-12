@@ -75,7 +75,7 @@ export function getOrderTimelineLabel(order: OrderRecord, todayOverride: Date = 
     : remaining === 0
       ? 'Deliver Today'
       : `${remaining} ${remaining === 1 ? 'Day' : 'Days'} Pending`;
-  return `Timeline: ${slaDays} ${slaDays === 1 ? 'Day' : 'Days'} SLA · ${urgency.isEmergency ? 'Emergency · ' : ''}${pendingLabel}`;
+  return `Timeline: ${slaDays} ${slaDays === 1 ? 'Day' : 'Days'} SLA · ${urgency.isEmergency ? '🚨 Emergency · ' : ''}${pendingLabel}`;
 }
 
 export interface CompletedPerformanceInfo {
@@ -196,6 +196,14 @@ export interface MobileCircleBadgeInfo {
   badgeColorClass: string;
 }
 
+function urgencyBadgeColor(remainingDays: number): string {
+  if (remainingDays >= 4) return 'theme-urgency-safe';
+  if (remainingDays === 3) return 'theme-urgency-approaching';
+  if (remainingDays === 2) return 'theme-urgency-warning';
+  if (remainingDays === 1) return 'theme-urgency-high';
+  return 'theme-urgency-critical';
+}
+
 export function getMobileCircleDaysBadge(order: OrderRecord, todayOverride: Date = new Date()): MobileCircleBadgeInfo {
   const perfInfo = getCompletedOrderPerformanceInfo(order);
   if (perfInfo.isCompleted) {
@@ -209,35 +217,13 @@ export function getMobileCircleDaysBadge(order: OrderRecord, todayOverride: Date
   const uInfo = getOrderUrgencyInfo(order, todayOverride);
   const rem = uInfo.remainingDays;
   if (uInfo.isEmergency) {
-    return { label: rem < 0 ? `Emergency · ${Math.abs(rem)}d late` : rem === 0 ? 'Emergency · Today' : `Emergency · ${rem}d`, badgeColorClass: 'theme-urgency-emergency font-black' };
+    const countdown = rem < 0 ? `${Math.abs(rem)}d late` : rem === 0 ? 'Deliver Today' : `${rem}d left`;
+    return { label: `🚨 Emergency · ${countdown}`, badgeColorClass: `${urgencyBadgeColor(rem)} font-black` };
   }
-
-  if (rem >= 4) {
-    return {
-      label: `${rem}d left`,
-      badgeColorClass: 'theme-urgency-safe'
-    };
-  } else if (rem === 3) {
-    return {
-      label: '3d left',
-      badgeColorClass: 'theme-urgency-approaching'
-    };
-  } else if (rem === 2) {
-    return {
-      label: '2d left',
-      badgeColorClass: 'theme-urgency-warning'
-    };
-  } else if (rem === 1) {
-    return {
-      label: '1d left',
-      badgeColorClass: 'theme-urgency-high'
-    };
-  } else {
-    return {
-      label: rem < 0 ? `${Math.abs(rem)}d late` : 'Today',
-      badgeColorClass: 'theme-urgency-critical'
-    };
-  }
+  return {
+    label: rem < 0 ? `${Math.abs(rem)}d late` : rem === 0 ? 'Deliver Today' : `${rem}d left`,
+    badgeColorClass: urgencyBadgeColor(rem)
+  };
 }
 
 export const DUE_DAYS_OPTIONS = [

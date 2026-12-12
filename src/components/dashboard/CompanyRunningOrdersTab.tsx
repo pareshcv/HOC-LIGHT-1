@@ -4,6 +4,7 @@ import { getSupplyTypeBadgeKey } from '../../utils/universalOrderItemUtils';
 import { sortOrdersUniversally } from '../../utils/orderSortingUtils';
 import { stockPlanningFamilies } from '../../utils/stockPlanningFamilies';
 import { OrderCardItemMatrix } from './OrderCardItemMatrix';
+import { getMobileCircleDaysBadge, getOrderTimelineLabel } from '../../utils/urgencyUtils';
 
 export interface CompanyRunningOrdersTabProps {
   embedded?: boolean;
@@ -326,9 +327,9 @@ export const CompanyRunningOrdersTab: React.FC<CompanyRunningOrdersTabProps> = (
                       <div className="flex flex-wrap items-center gap-2 text-xs">
                         <strong>#{ord.masterOrderId || ord.id}</strong>
                         <span className={`rounded border px-2 py-0.5 ${getStageColor(ord.factoryStage)}`}>{formatStageLabel(ord.factoryStage)}</span>
-                        {ord.emergencyProduction && <strong className="text-rose-700">Emergency</strong>}
+                        {ord.emergencyProduction && <strong className="text-rose-700">🚨 Emergency</strong>}
                         <span>Rep: {ord.salesRepName}</span>
-                        {ord.dueDate && <span>Due: {ord.dueDate}</span>}
+                        {ord.dueDate && <span data-theme-foreground="fixed" title={getOrderTimelineLabel(ord)} className={`rounded-full border px-2 py-0.5 font-bold ${getMobileCircleDaysBadge(ord).badgeColorClass}`}>{getMobileCircleDaysBadge(ord).label} · Due: {ord.dueDate}</span>}
                       </div>
                       <OrderCardItemMatrix order={ord} compact showTotalQuantity />
                     </article>
