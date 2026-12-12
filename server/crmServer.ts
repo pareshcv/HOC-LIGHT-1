@@ -5373,7 +5373,7 @@ identifier, password } = req.body;
       const isPiRequired = Boolean(makePi ?? req.body.piRequired);
       const timelineVal = deliveryTimeline !== undefined ? Number(deliveryTimeline) : 4;
       const isEmergency = Boolean(emergencyProduction);
-      const orderDueDate = new Date(now.getTime() + timelineVal * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      const orderDueDate = indianDateKey(new Date(now.getTime() + timelineVal * 24 * 60 * 60 * 1000));
   
       const newOrder: OrderRecord = {
         id: orderId,
@@ -5911,7 +5911,7 @@ identifier, password } = req.body;
     const isPiRequired = Boolean(makePi ?? piRequired);
     const timelineVal = deliveryTimeline !== undefined ? Number(deliveryTimeline) : 4;
     const isEmergency = Boolean(emergencyProduction);
-    const orderDueDate = new Date(now.getTime() + timelineVal * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const orderDueDate = indianDateKey(new Date(now.getTime() + timelineVal * 24 * 60 * 60 * 1000));
 
     // Resolve Sales Rep
     const rep = (salesRepId ? db.salesReps.find(r => r.id === salesRepId || r.mobile === salesRepMobile) : null) || db.salesReps.find(r => r.status === 'active');
@@ -7020,7 +7020,7 @@ identifier, password } = req.body;
 
     const timelineVal = deliveryTimeline !== undefined ? Number(deliveryTimeline) : 4;
     const isEmergency = Boolean(emergencyProduction);
-    const orderDueDate = new Date(now.getTime() + timelineVal * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const orderDueDate = indianDateKey(new Date(now.getTime() + timelineVal * 24 * 60 * 60 * 1000));
 
     const newOrder: OrderRecord = {
       id: orderId,
@@ -16766,7 +16766,7 @@ identifier, password } = req.body;
       if (Number.isFinite(days) && days >= 0) {
         order.deliveryTimeline = Math.min(365, Math.round(days));
         const orderDate = new Date(order.createdAt || order.date || Date.now());
-        order.dueDate = new Date(orderDate.getTime() + order.deliveryTimeline * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+        order.dueDate = indianDateKey(new Date(orderDate.getTime() + order.deliveryTimeline * 24 * 60 * 60 * 1000));
       }
     }
     if (emergencyProduction !== undefined) order.emergencyProduction = Boolean(emergencyProduction);
