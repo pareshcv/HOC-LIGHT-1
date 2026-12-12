@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 let mysqlWriteTail: Promise<void> = Promise.resolve();
 
 /** Runs MySQL writes in invocation order, recovering the queue after a failure. */
@@ -15,6 +17,15 @@ export function flushMySQLWriteQueue(): Promise<void> {
 export function getStableOrderItemId(orderId: string, item: any, index: number): string {
   const itemId = String(item?.id || '').trim();
   return itemId || `${String(orderId)}_line_${index + 1}`;
+}
+
+/** Create persistence-safe line identities for a Mixed Line child part. */
+export function createMixedPartOrderItems(items: any[], partCode: 'A' | 'B'): any[] {
+  return (Array.isArray(items) ? items : []).map(item => ({
+    ...structuredClone(item),
+    mixedSourceItemId: String(item?.id || ''),
+    id: `mixed-${partCode}-${randomUUID()}`
+  }));
 }
 
 /** Captures the request-time database state before an asynchronous save starts. */
