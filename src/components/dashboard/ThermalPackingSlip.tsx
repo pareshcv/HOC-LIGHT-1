@@ -203,7 +203,7 @@ export const ThermalPackingSlip: React.FC<ThermalPackingSlipProps> = ({
         <div className="flex items-center justify-between font-black">
           <span>
             DELIVERY:{' '}
-            {order.deliveryTimeline
+            {order.deliveryTimeline !== undefined
               ? `${order.deliveryTimeline} DAYS`
               : order.dueDate
               ? `DUE: ${order.dueDate}`
