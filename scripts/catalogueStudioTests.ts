@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import sharp from 'sharp';
 import { inspectCatalogueImageDataUrl } from '../server/catalogueImageValidation';
+import { cleanOverride } from '../server/catalogueStudioRoutes';
 import type { Product } from '../src/types';
-import { CATALOGUE_PAGE_PIXEL_HEIGHT, CATALOGUE_PAGE_PIXEL_WIDTH, CATALOGUE_PDF_PAGE_HEIGHT_PT, CATALOGUE_PDF_PAGE_WIDTH_PT, getCatalogueCoverPhotoTransform, getCatalogueExportFormat, getCataloguePrintedPageNumber, getVisibleCataloguePageKeys, isCatalogueComponentLayoutKey, mapProductToCatalogue, normalizeCatalogueCoverPhotoFit, patchCatalogueDraft, resolveCatalogueDraft } from '../src/utils/catalogueStudio';
+import { CATALOGUE_PAGE_PIXEL_HEIGHT, CATALOGUE_PAGE_PIXEL_WIDTH, CATALOGUE_PDF_PAGE_HEIGHT_PT, CATALOGUE_PDF_PAGE_WIDTH_PT, DEFAULT_CATALOGUE_DESIGN, getCatalogueCoverPhotoTransform, getCatalogueExportFormat, getCataloguePrintedPageNumber, getVisibleCataloguePageKeys, isCatalogueComponentLayoutKey, mapProductToCatalogue, normalizeCatalogueCoverPhotoFit, patchCatalogueDraft, resolveCatalogueDraft } from '../src/utils/catalogueStudio';
 import { createUndoRedoHistory } from '../src/utils/undoRedoHistory';
 
 assert.equal(CATALOGUE_PAGE_PIXEL_WIDTH, 3000);
@@ -45,6 +46,54 @@ assert.equal(getCataloguePrintedPageNumber(['front-cover', 'introduction', 'prod
 assert.equal(isCatalogueComponentLayoutKey('global:footerWebsite'), true);
 assert.equal(isCatalogueComponentLayoutKey('global:footerPageNumber'), true);
 assert.equal(isCatalogueComponentLayoutKey('unsupported:footerWebsite'), false);
+
+const savedDesign = cleanOverride({ designSettings: {
+  ...DEFAULT_CATALOGUE_DESIGN,
+  coverTitleColor: '#123456',
+  coverTitleUseGradient: false,
+  coverTitleGradientStart: '#234567',
+  coverTitleGradientMiddle: '#345678',
+  coverTitleGradientEnd: '#456789',
+  coverTitleOutlineColor: '#56789a',
+  coverTitleOutlineWidth: 2.1,
+  coverTitleShadowEnabled: false,
+  coverTitleShadowColor: '#6789ab',
+  coverTitleShadowOpacity: 0.63,
+  coverTitleShadowBlur: 8,
+  coverTitleShadowOffsetX: -5,
+  coverTitleShadowOffsetY: 6,
+  ribbonGradientStart: '#789abc',
+  ribbonGradientEnd: '#89abcd',
+  componentLayouts: {
+    'cover:title': { x: 4.5, y: -2.25, scale: 1.1, fontSize: 42, color: '#123456' },
+    'introduction:hocPhoto-0': { x: -18, y: 7, scale: 0.9, fontSize: 0 },
+    'introduction:hocPhoto-1': { x: -6, y: 7, scale: 0.9, fontSize: 0 },
+    'introduction:hocPhoto-2': { x: 6, y: 7, scale: 0.9, fontSize: 0 },
+    'introduction:hocPhoto-3': { x: 18, y: 7, scale: 0.9, fontSize: 0 },
+    'back:contactTitle': { x: 0, y: 5, scale: 1, fontSize: 22, color: '#654321' }
+  }
+} }).designSettings as Record<string, any>;
+const sanitizedDefaultDesign = cleanOverride({ designSettings: DEFAULT_CATALOGUE_DESIGN }).designSettings as Record<string, unknown>;
+assert.deepEqual(Object.keys(sanitizedDefaultDesign).sort(), Object.keys(DEFAULT_CATALOGUE_DESIGN).sort());
+assert.equal(savedDesign.coverTitleColor, '#123456');
+assert.equal(savedDesign.coverTitleUseGradient, false);
+assert.deepEqual([
+  savedDesign.coverTitleGradientStart,
+  savedDesign.coverTitleGradientMiddle,
+  savedDesign.coverTitleGradientEnd,
+  savedDesign.coverTitleOutlineColor,
+  savedDesign.coverTitleShadowColor,
+  savedDesign.ribbonGradientStart,
+  savedDesign.ribbonGradientEnd
+], ['#234567', '#345678', '#456789', '#56789a', '#6789ab', '#789abc', '#89abcd']);
+assert.equal(savedDesign.coverTitleOutlineWidth, 2.1);
+assert.equal(savedDesign.coverTitleShadowEnabled, false);
+assert.equal(savedDesign.coverTitleShadowOpacity, 0.63);
+assert.equal(savedDesign.coverTitleShadowBlur, 8);
+assert.equal(savedDesign.coverTitleShadowOffsetX, -5);
+assert.equal(savedDesign.coverTitleShadowOffsetY, 6);
+assert.deepEqual(savedDesign.componentLayouts['introduction:hocPhoto-3'], { x: 18, y: 7, scale: 0.9, fontSize: 0 });
+assert.deepEqual(savedDesign.componentLayouts['back:contactTitle'], { x: 0, y: 5, scale: 1, fontSize: 22, color: '#654321' });
 
 const source = {
   id: 'catalogue-test',
