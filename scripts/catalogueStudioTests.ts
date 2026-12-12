@@ -4,7 +4,7 @@ import sharp from 'sharp';
 import { inspectCatalogueImageDataUrl } from '../server/catalogueImageValidation';
 import { cleanOverride } from '../server/catalogueStudioRoutes';
 import type { Product } from '../src/types';
-import { CATALOGUE_PAGE_PIXEL_HEIGHT, CATALOGUE_PAGE_PIXEL_WIDTH, CATALOGUE_PDF_PAGE_HEIGHT_PT, CATALOGUE_PDF_PAGE_WIDTH_PT, DEFAULT_CATALOGUE_DESIGN, getCatalogueCoverPhotoTransform, getCatalogueExportFormat, getCataloguePrintedPageNumber, getVisibleCataloguePageKeys, isCatalogueComponentLayoutKey, mapProductToCatalogue, normalizeCatalogueCoverPhotoFit, patchCatalogueDraft, resolveCatalogueDraft } from '../src/utils/catalogueStudio';
+import { CATALOGUE_PAGE_PIXEL_HEIGHT, CATALOGUE_PAGE_PIXEL_WIDTH, CATALOGUE_PDF_PAGE_HEIGHT_PT, CATALOGUE_PDF_PAGE_WIDTH_PT, CATALOGUE_PREVIEW_ZOOM_MAX, CATALOGUE_PREVIEW_ZOOM_MIN, CATALOGUE_PREVIEW_ZOOM_STEP, DEFAULT_CATALOGUE_DESIGN, clampCataloguePreviewZoomPercent, getCatalogueCoverPhotoTransform, getCatalogueExportFormat, getCataloguePrintedPageNumber, getVisibleCataloguePageKeys, isCatalogueComponentLayoutKey, mapProductToCatalogue, normalizeCatalogueCoverPhotoFit, patchCatalogueDraft, resolveCatalogueDraft } from '../src/utils/catalogueStudio';
 import { createUndoRedoHistory } from '../src/utils/undoRedoHistory';
 
 assert.equal(CATALOGUE_PAGE_PIXEL_WIDTH, 3000);
@@ -14,6 +14,9 @@ assert.equal(CATALOGUE_PDF_PAGE_WIDTH_PT / CATALOGUE_PDF_PAGE_HEIGHT_PT, 0.75);
 assert.equal(getCatalogueExportFormat(1), 'jpeg');
 assert.equal(getCatalogueExportFormat(2), 'pdf');
 assert.equal(getCatalogueExportFormat(1, true), 'pdf');
+assert.equal(clampCataloguePreviewZoomPercent(CATALOGUE_PREVIEW_ZOOM_MIN - CATALOGUE_PREVIEW_ZOOM_STEP), 25);
+assert.equal(clampCataloguePreviewZoomPercent(CATALOGUE_PREVIEW_ZOOM_MAX + CATALOGUE_PREVIEW_ZOOM_STEP), 500);
+assert.equal(clampCataloguePreviewZoomPercent(Number.NaN), 100);
 const history=createUndoRedoHistory<number>(20);
 for(let step=0;step<25;step++) history.record(step);
 assert.equal(history.undo(25),24);
