@@ -199,7 +199,18 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 
   // Routing Modal for New Orders ([PRODUCTION LINE] vs [RAW MATERIAL/SKD LINE])
   const [routingOrder, setRoutingOrder] = useState<OrderRecord | null>(null);
-  const [selectedDivision, setSelectedDivision] = useState<'PRODUCTION_LINE' | 'RAW_MATERIAL'>('PRODUCTION_LINE');
+  const [selectedDivision, setSelectedDivision] = useState<'PRODUCTION_LINE' | 'RAW_MATERIAL' | 'MIXED'>('PRODUCTION_LINE');
+  const [mixedLineAssignments, setMixedLineAssignments] = useState<Record<string, 'PRODUCTION_LINE' | 'RAW_MATERIAL'>>({});
+  const [mixedProductionMemberId, setMixedProductionMemberId] = useState('');
+  const [mixedStoreMemberId, setMixedStoreMemberId] = useState('');
+  useEffect(() => {
+    if (!routingOrder) return;
+    setMixedLineAssignments(Object.fromEntries((routingOrder.items || []).map((item, index) => [
+      String(item.id || `line-${index}`), item.workflowDivision || ''
+    ]).filter((entry): entry is [string, 'PRODUCTION_LINE' | 'RAW_MATERIAL'] => Boolean(entry[1]))));
+    setMixedProductionMemberId('');
+    setMixedStoreMemberId('');
+  }, [routingOrder?.id]);
   const [selectedRoutingMemberId, setSelectedRoutingMemberId] = useState('');
   const [routingNotes, setRoutingNotes] = useState('');
   const [routingSubmitting, setRoutingSubmitting] = useState(false);
@@ -471,8 +482,23 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   // Execute Division Routing
   const handleConfirmRouting = async () => {
     if (!routingOrder) return;
+    if (selectedDivision === 'MIXED') {
+      const activeItems = (routingOrder.items || []).filter(item => !item.isRejected && item.status !== 'rejected' && !item.rejected);
+      const productionItems = activeItems.filter((item, index) => mixedLineAssignments[String(item.id || `line-${index}`)] === 'PRODUCTION_LINE');
+      const skdItems = activeItems.filter((item, index) => mixedLineAssignments[String(item.id || `line-${index}`)] === 'RAW_MATERIAL');
+      const productionMember = assignableMembers.find(member => member.id === mixedProductionMemberId && member.role === 'PRODUCTION_TEAM');
+      const storeMember = assignableMembers.find(member => member.id === mixedStoreMemberId && member.role === 'STORE_KEEPER_WAREHOUSE');
+      if (!productionItems.length || !skdItems.length) {
+        setFeedbackMsg('Assign at least one active item to each line before routing a Mixed order.');
+        return;
+      }
+      if (!productionMember || !storeMember) {
+        setFeedbackMsg('Select an active Production Line Manager and Store Keeper for the two parts.');
+        return;
+      }
+    }
     const eligibleRoutingMembers = assignableMembers.filter(member => member.role === (selectedDivision === 'RAW_MATERIAL' ? 'STORE_KEEPER_WAREHOUSE' : 'PRODUCTION_TEAM'));
-    if (!eligibleRoutingMembers.some(member => member.id === selectedRoutingMemberId)) {
+    if (selectedDivision !== 'MIXED' && !eligibleRoutingMembers.some(member => member.id === selectedRoutingMemberId)) {
       setFeedbackMsg('Select an active operator for the chosen division before routing.');
       return;
     }
@@ -492,6 +518,14 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
           version: Number((routingOrder as any).version) || 1,
           division: selectedDivision,
           memberId: selectedRoutingMemberId,
+          ...(selectedDivision === 'MIXED' ? {
+            lineAssignments: (routingOrder.items || []).map((item, index) => ({
+              itemId: String(item.id || `line-${index}`),
+              division: mixedLineAssignments[String(item.id || `line-${index}`)]
+            })),
+            productionMemberId: mixedProductionMemberId,
+            storeMemberId: mixedStoreMemberId
+          } : {}),
           notes: routingNotes,
           updatedBy: memberUser?.name || 'Kishore Patel (Factory Head)'
         })
@@ -507,7 +541,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
       }
       if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === routingOrder.id ? { ...o, version: Number(data.order.version) || 1 } : o));
 
-      const targetDept = selectedDivision === 'PRODUCTION_LINE' ? 'Production Line' : 'Store Keeper (SKD Line)';
+      const targetDept = selectedDivision === 'MIXED' ? 'Mixed Line (Part A · SKD + Part B · Production)' : selectedDivision === 'PRODUCTION_LINE' ? 'Production Line' : 'Store Keeper (SKD Line)';
       const toastText = `Order #${routingOrder.masterOrderId || routingOrder.id} successfully diverted to ${targetDept}!`;
       setCopyToast(toastText);
       setTimeout(() => setCopyToast(''), 5000);
@@ -966,6 +1000,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                           #{masterId}
                         </button>
                         <OrderRouteBadge order={order} />
+                        {(order as any).mixedPartCode && <span className="rounded-full border border-rose-700 bg-rose-600 px-2 py-0.5 text-[9px] font-black text-white">PART {(order as any).mixedPartCode}</span>}
                         {(() => {
                           const mobileBadge = getMobileCircleDaysBadge(order);
                           return (
@@ -998,6 +1033,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                         #{masterId}
                       </button>
                       <OrderRouteBadge order={order} />
+                      {(order as any).mixedPartCode && <span className="rounded-full border border-rose-700 bg-rose-600 px-2 py-0.5 text-[10px] font-black text-white">PART {(order as any).mixedPartCode}</span>}
                       <div className="font-mono text-xs text-slate-500 shrink-0 leading-tight flex items-center gap-1.5">
                         <span className="font-bold text-slate-700">{order.date}</span>
                         <span className="text-[10px] text-slate-400">{order.time}</span>
@@ -1144,7 +1180,35 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                     if (!canChangeRoute) return null;
 
                     return (
-                      <div className="pt-2 border-t border-slate-100 flex items-center justify-end">
+                      <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-end gap-2">
+                        {order.mixedPartCode && order.mixedPartStatus !== 'MERGED' && (order.items || []).some(item => !item.isRejected && item.status !== 'rejected' && !item.rejected) && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const destination = order.mixedPartCode === 'A' ? 'Part B · Production' : 'Part A · SKD';
+                              if (!window.confirm(`Move all remaining active lines from Part ${order.mixedPartCode} to ${destination}? The destination line will continue through its normal workflow.`)) return;
+                              try {
+                                const response = await fetchOrderWrite(`/api/orders/${order.id}/mixed-transfer`, {
+                                  method: 'POST', headers: getStaffHeader(),
+                                  body: JSON.stringify({ updatedBy: memberUser?.name || 'Factory Head', version: Number((order as any).version) || 1 })
+                                });
+                                const result = await response.json();
+                                if (!response.ok || !result.success) throw new Error(result.message || result.error || 'Transfer failed.');
+                                setCopyToast(result.message || `Part transferred to ${destination}.`);
+                                setTimeout(() => setCopyToast(''), 5000);
+                                await fetchOrders(true);
+                              } catch (error: any) {
+                                setCopyToast(error?.message || 'Transfer failed. Refresh and try again.');
+                                setTimeout(() => setCopyToast(''), 6000);
+                              }
+                            }}
+                            className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-lg border border-rose-700 flex items-center gap-1.5 cursor-pointer transition-colors"
+                            title="Transfer the remaining active lines to the other Mixed Line part"
+                          >
+                            <ArrowRight className="w-3.5 h-3.5" />
+                            <span>Move remaining lines to {order.mixedPartCode === 'A' ? 'Production' : 'SKD'}</span>
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => {
@@ -1202,7 +1266,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                   Select Department to Send:
                 </label>
                 {/* 2 Routing Choices */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div
                     onClick={() => { setSelectedDivision('PRODUCTION_LINE'); setSelectedRoutingMemberId(''); }}
                     className={`p-4 rounded-2xl border-2 cursor-pointer transition-all ${
@@ -1246,10 +1310,50 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                       Storekeeper supply, knocked-down profile & kit dispatch.
                     </p>
                   </div>
+
+                  <div
+                    onClick={() => { setSelectedDivision('MIXED'); setSelectedRoutingMemberId(''); }}
+                    className={`p-4 rounded-2xl border-2 cursor-pointer transition-all ${
+                      selectedDivision === 'MIXED'
+                        ? 'border-rose-600 bg-rose-50/80 shadow-xs ring-2 ring-rose-500/20'
+                        : 'border-slate-200 hover:border-rose-300 bg-white'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-2">
+                      <Layers className={`w-6 h-6 ${selectedDivision === 'MIXED' ? 'text-rose-600' : 'text-slate-400'}`} />
+                      <span className={`rounded-md border border-rose-700 bg-rose-600 px-2 py-0.5 text-[10px] font-black text-white ${selectedDivision === 'MIXED' ? 'shadow-sm' : ''}`}>MIXED</span>
+                    </div>
+                    <h4 className="font-bold text-xs text-slate-900">Mixed Line</h4>
+                    <p className="text-[11px] text-slate-500 mt-1 leading-tight">Split active order lines into Part A (SKD) and Part B (Production).</p>
+                  </div>
                 </div>
               </div>
 
-              <div>
+              {selectedDivision === 'MIXED' ? (
+                <div className="space-y-3 rounded-xl border border-rose-200 bg-rose-50/40 p-3">
+                  <div>
+                    <div className="text-xs font-black text-slate-800">Assign each active order line</div>
+                    <div className="text-[10px] text-slate-500">Part A will follow the existing SKD flow. Part B will follow the existing Production flow.</div>
+                  </div>
+                  <div className="max-h-64 space-y-2 overflow-y-auto">
+                    {(routingOrder.items || []).map((item, index) => {
+                      if (item.isRejected || item.status === 'rejected' || item.rejected) return null;
+                      const key = String(item.id || `line-${index}`);
+                      return <div key={key} className="grid grid-cols-[1fr_150px] items-center gap-2 rounded-lg border border-slate-200 bg-white p-2">
+                        <div className="min-w-0"><div className="truncate text-[11px] font-bold text-slate-800">{item.productName || item.modelNumber}</div><div className="text-[10px] text-slate-500">{item.modelNumber} · {item.quantity} {item.unit || 'pcs'}</div></div>
+                        <select aria-label={`Route ${item.modelNumber}`} value={mixedLineAssignments[key] || ''} onChange={event => setMixedLineAssignments(previous => ({ ...previous, [key]: event.target.value as 'PRODUCTION_LINE' | 'RAW_MATERIAL' }))} className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-[10px] font-semibold text-slate-800">
+                          <option value="">Choose line</option><option value="RAW_MATERIAL">Part A · SKD</option><option value="PRODUCTION_LINE">Part B · Production</option>
+                        </select>
+                      </div>;
+                    })}
+                  </div>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <label className="text-[10px] font-bold text-slate-700">Part B · Production Manager<select required value={mixedProductionMemberId} onChange={event => setMixedProductionMemberId(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"><option value="">Select Production Line Manager</option>{assignableMembers.filter(member => member.role === 'PRODUCTION_TEAM').map(member => <option key={member.id} value={member.id}>{member.name}</option>)}</select></label>
+                    <label className="text-[10px] font-bold text-slate-700">Part A · Store Keeper<select required value={mixedStoreMemberId} onChange={event => setMixedStoreMemberId(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"><option value="">Select Store Keeper</option>{assignableMembers.filter(member => member.role === 'STORE_KEEPER_WAREHOUSE').map(member => <option key={member.id} value={member.id}>{member.name}</option>)}</select></label>
+                  </div>
+                  <div className="rounded-lg border border-rose-300 bg-rose-600 px-3 py-2 text-[10px] font-bold text-white">The two parts stay linked to one master order. Billing and dispatch remain gated until both parts are ready.</div>
+                </div>
+              ) : <div>
                 <label htmlFor="routing-operator-select" className="text-xs font-bold text-slate-700 block mb-1">
                   Assign to active operator:
                 </label>
@@ -1260,7 +1364,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                   {assignableMembers.filter(member => member.role === (selectedDivision === 'RAW_MATERIAL' ? 'STORE_KEEPER_WAREHOUSE' : 'PRODUCTION_TEAM'))
                     .map(member => <option key={member.id} value={member.id}>{member.name}</option>)}
                 </select>
-              </div>
+              </div>}
 
               <div>
                 <label className="text-xs font-bold text-slate-700 block mb-1">
