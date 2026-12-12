@@ -149,7 +149,7 @@ const threeDays = order({ dueDate:'2026-11-10' });
 assert.equal(getMobileCircleDaysBadge(threeDays, today).badgeColorClass, 'theme-urgency-approaching');
 const emergency = order({ dueDate:'2026-11-20', emergencyProduction:true });
 assert.equal(getOrderUrgencyInfo(emergency, today).isEmergency, true);
-assert.equal(getMobileCircleDaysBadge(emergency, today).label, 'Emergency', 'emergency must override remaining-days mobile styling');
+assert.equal(getMobileCircleDaysBadge(emergency, today).label, 'Emergency · 13d', 'emergency badges retain the live pending-day count');
 assert.equal(getMobileCircleDaysBadge(emergency, today).badgeColorClass, 'theme-urgency-emergency font-black');
 
 console.log('Theme architecture and urgency semantic tests passed.');
