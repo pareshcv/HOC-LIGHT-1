@@ -9403,10 +9403,13 @@ identifier, password } = req.body;
       const productionItems = assignedItems.filter((item: any) => item.workflowDivision === 'PRODUCTION_LINE');
       const skdItems = assignedItems.filter((item: any) => item.workflowDivision === 'RAW_MATERIAL');
       if (!productionItems.length || !skdItems.length) return res.status(400).json({ error: 'Assign at least one active line to Production and one to SKD.' });
-      if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
-
       const orderSnapshot = structuredClone(order);
       const originalOrders = db.orders;
+      const originalMaterialRequests = db.materialRequests;
+      const originalNotifications = db.notifications;
+      const originalAuditLogs = db.auditLogs;
+      const originalSettings = db.settings;
+      if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
       order.items = (order.items || []).map((item: any, index: number) => {
         const assigned = assignedItems.find(candidate => String(candidate.id) === String(item.id || `item-${order.masterOrderId || order.id}-${index + 1}`));
         return assigned ? { ...item, id: assigned.id, workflowDivision: assigned.workflowDivision } : item;
@@ -9477,13 +9480,14 @@ identifier, password } = req.body;
       }
       logAudit(db, updatedBy || 'Factory Head', 'factory_manager', 'STAGE_UPDATE',
         `Split Order #${orderNumber} into Mixed Line Part A (SKD) and Part B (Production).`, getClientIp(req));
+      // This route creates three order rows and linked material/notification
+      // records. Let the request's Orders SQL cutover persist all of them in
+      // one transaction, with every affected order explicitly included.
+      (req as any).hocOrderMutationIds = [String(order.id), String(partA.id), String(partB.id)];
       let persisted: boolean | void;
       try {
-        if (isOrdersSqlCutoverRequested()) {
-          if (!isOrdersSqlCutoverEnabled()) throw new Error('Orders SQL cutover is not ready.');
-          const orderIds = new Set([String(order.id), String(partA.id), String(partB.id)]);
-          await withCrmTransaction(async connection => { await persistOrdersWithinTransaction(db, connection, orderIds); });
-          markRelationalSnapshotCommitted(db, orderIds);
+        if (isOrdersSqlCutoverRequested() && !isOrdersSqlCutoverEnabled()) {
+          throw new Error('Orders SQL cutover is not ready.');
         }
         persisted = await saveDatabase(db);
       } catch (error) {
@@ -9493,7 +9497,10 @@ identifier, password } = req.body;
       if (persisted === false) {
         Object.assign(order, orderSnapshot);
         db.orders = originalOrders;
-        db.materialRequests = (db.materialRequests || []).filter((entry: any) => String(entry.orderId || '') !== partA.id);
+        db.materialRequests = originalMaterialRequests;
+        db.notifications = originalNotifications;
+        db.auditLogs = originalAuditLogs;
+        db.settings = originalSettings;
         return res.status(503).json({ error: 'PERSISTENCE_FAILED', message: 'Mixed Line routing was not confirmed in storage. Refresh before retrying.' });
       }
       return res.json({ success: true, order, parts: [partA, partB], message: `Order #${orderNumber} split into SKD Part A and Production Part B.` });

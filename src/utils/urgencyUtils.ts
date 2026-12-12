@@ -64,18 +64,16 @@ export function getOrderUrgencyInfo(order: OrderRecord, todayOverride: Date = ne
   };
 }
 
-/** Shows the selected SLA with the live remaining-day countdown. */
+/** Shows the live days remaining, or the negative overdue-day count. */
 export function getOrderTimelineLabel(order: OrderRecord, todayOverride: Date = new Date()): string {
-  const rawTimeline = order.deliveryTimeline !== undefined ? Number(order.deliveryTimeline) : 4;
-  const slaDays = Number.isFinite(rawTimeline) ? rawTimeline : 4;
   const urgency = getOrderUrgencyInfo(order, todayOverride);
   const remaining = urgency.remainingDays;
-  const pendingLabel = remaining < 0
-    ? `Overdue by ${Math.abs(remaining)} ${Math.abs(remaining) === 1 ? 'Day' : 'Days'}`
+  const daysLabel = remaining < 0
+    ? `-${Math.abs(remaining)} ${Math.abs(remaining) === 1 ? 'Day' : 'Days'} Overdue`
     : remaining === 0
-      ? 'Deliver Today'
-      : `${remaining} ${remaining === 1 ? 'Day' : 'Days'} Pending`;
-  return `Timeline: ${slaDays} ${slaDays === 1 ? 'Day' : 'Days'} SLA · ${urgency.isEmergency ? '🚨 Emergency · ' : ''}${pendingLabel}`;
+      ? '0 Days · Deliver Today'
+      : `+${remaining} ${remaining === 1 ? 'Day' : 'Days'} Pending`;
+  return `Timeline: ${urgency.isEmergency ? '🚨 Emergency · ' : ''}${daysLabel}`;
 }
 
 export interface CompletedPerformanceInfo {
@@ -197,6 +195,7 @@ export interface MobileCircleBadgeInfo {
 }
 
 function urgencyBadgeColor(remainingDays: number): string {
+  if (remainingDays < 0) return 'theme-urgency-overdue';
   if (remainingDays >= 4) return 'theme-urgency-safe';
   if (remainingDays === 3) return 'theme-urgency-approaching';
   if (remainingDays === 2) return 'theme-urgency-warning';

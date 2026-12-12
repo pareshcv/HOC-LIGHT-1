@@ -1695,8 +1695,11 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
     const ordersCutoverEnabled = isOrdersSqlCutoverEnabled();
     if (ordersCutoverEnabled && isOrderMutationRequest && requestContext) {
       const explicitOrderIds = (requestContext.requestRef as any)?.hocOrderMutationIds;
-      if (!requestContext.orderIds?.length && Array.isArray(explicitOrderIds)) {
-        requestContext.orderIds = Array.from(new Set(explicitOrderIds.map((id: any) => String(id || '').trim()).filter(Boolean)));
+      if (Array.isArray(explicitOrderIds)) {
+        requestContext.orderIds = Array.from(new Set([
+          ...(requestContext.orderIds || []),
+          ...explicitOrderIds.map((id: any) => String(id || '').trim()).filter(Boolean)
+        ]));
       }
       if (!requestContext.orderIds?.length && Array.isArray(requestContext.rollbackSnapshot?.orders)) {
         requestContext.orderIds = getChangedRecordIds(

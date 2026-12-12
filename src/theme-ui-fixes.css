@@ -457,6 +457,14 @@ html[data-theme-preset] body #root#root :is([data-order-timeline-badge],.theme-u
   color:#000000 !important;
   -webkit-text-fill-color:#000000 !important;
 }
+html[data-theme-preset] body #root#root .theme-urgency-overdue,
+html[data-theme-preset] body #root#root .theme-urgency-overdue * {
+  background-color:#dc2626 !important;
+  background-image:none !important;
+  border-color:#991b1b !important;
+  color:#ffffff !important;
+  -webkit-text-fill-color:#ffffff !important;
+}
 
 /* Stage cards, stage/substage tabs, filter pills (Accounting, Factory, Production, StoreKeeper, Sales, Customer, Admin), and count ovals:
    Selected uses active theme menu/accent color; unselected uses surface-3; count ovals use uniform input fill + contrast text across all 15 themes. */
