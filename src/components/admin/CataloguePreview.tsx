@@ -14,11 +14,13 @@ export const CataloguePreview: React.FC<{
   pages: React.ReactNode[];
   pageSetKey: string;
   designMode?: boolean;
+  zoomPercent?: number;
   onOffCanvasElementsChange?: (elements: OffCanvasCatalogueElement[]) => void;
-}> = ({ pages, pageSetKey, designMode = false, onOffCanvasElementsChange }) => {
+}> = ({ pages, pageSetKey, designMode = false, zoomPercent = 100, onOffCanvasElementsChange }) => {
   const stageRef = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(0.45);
+  const [fitScale, setFitScale] = useState(0.45);
   const [pageIndex, setPageIndex] = useState(0);
+  const scale = fitScale * zoomPercent / 100;
 
   useEffect(() => {
     const element = stageRef.current;
@@ -28,7 +30,7 @@ export const CataloguePreview: React.FC<{
       const widthScale = Math.min((width - 20) / PAGE_WIDTH_PX, 1);
       const isMobileDesignPreview = designMode && window.matchMedia('(max-width: 900px)').matches;
       const nextScale = isMobileDesignPreview ? widthScale : Math.min(widthScale, (height - 20) / PAGE_HEIGHT_PX);
-      setScale(Math.max(0.2, nextScale));
+      setFitScale(Math.max(0.2, nextScale));
     };
     const observer = new ResizeObserver(measure);
     const mobileQuery = window.matchMedia('(max-width: 900px)');

@@ -394,10 +394,11 @@
 .cs-studio { color:var(--theme-body,#172033); background:var(--theme-canvas-color,#e8eef5); }
 .cs-head h1 { color:var(--theme-heading,#123b67); }
 .cs-head p { color:var(--theme-muted,#66788b); }
-.cs-editor[data-theme-surface-level="2"] {
-  color:var(--theme-surface-text-2,#172033);
-  background:var(--theme-surface-2,#fff);
-  border-color:var(--theme-surface-border-2,#dce8f2);
+.cs-editor[data-theme-surface-level="3"],
+.cs-preview[data-theme-surface-level="3"] {
+  color:var(--theme-surface-text-3,#172033);
+  background:var(--theme-surface-3,#dce7f0);
+  border-color:var(--theme-surface-border-3,#cbd5e1);
 }
 .cs-editor :is(label,b,h3,summary) { color:var(--theme-heading,#172033)!important; }
 .cs-editor :is(p,small) { color:var(--theme-muted,#566b80); }
@@ -430,3 +431,23 @@
 .cs-editor .cs-typography-controls button,
 .cs-editor .cs-typography-controls select { color:var(--theme-input-text,var(--theme-surface-text-3,#172033)); background:var(--theme-input,var(--theme-surface-3,#f8fafc)); border-color:var(--theme-input-border,var(--theme-surface-border-3,#cbd5e1)); }
 .cs-editor .cs-typography-controls button.active { color:var(--theme-button-text,#fff); background:var(--theme-button,#0876c9); }
+.cs-preview-frame::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:2147483000;
+  box-sizing:border-box;
+  border:3px solid #050505;
+  pointer-events:none;
+}
+.cs-page-zoom-controls { display:inline-flex; align-items:center; gap:5px; }
+.cs-page-zoom-controls output {
+  min-width:48px;
+  text-align:center;
+  color:var(--theme-surface-text-3,#173c5c);
+  font-size:12px;
+  font-weight:700;
+  font-variant-numeric:tabular-nums;
+}
+.cs-page-zoom-controls .cs-btn { min-width:36px; padding:5px 8px; justify-content:center; }
+.cs-page-zoom-controls .cs-btn:disabled { opacity:.4; cursor:not-allowed; }

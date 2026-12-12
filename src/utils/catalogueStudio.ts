@@ -62,6 +62,13 @@ export const CATALOGUE_PAGE_PIXEL_WIDTH = 3000;
 export const CATALOGUE_PAGE_PIXEL_HEIGHT = 4000;
 export const CATALOGUE_PDF_PAGE_WIDTH_PT = 750;
 export const CATALOGUE_PDF_PAGE_HEIGHT_PT = 1000;
+export const CATALOGUE_PREVIEW_ZOOM_MIN = 25;
+export const CATALOGUE_PREVIEW_ZOOM_MAX = 500;
+export const CATALOGUE_PREVIEW_ZOOM_STEP = 25;
+
+export function clampCataloguePreviewZoomPercent(value: number): number {
+  return Math.min(CATALOGUE_PREVIEW_ZOOM_MAX, Math.max(CATALOGUE_PREVIEW_ZOOM_MIN, Number.isFinite(value) ? value : 100));
+}
 export const CATALOGUE_FONT_OPTIONS = [
   { label: 'System Sans', value: 'Arial, Helvetica, sans-serif' },
   { label: 'System Serif', value: 'Georgia, "Times New Roman", serif' },

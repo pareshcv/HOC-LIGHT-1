@@ -2,12 +2,12 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { toCanvas } from 'html-to-image';
 import html2canvas from 'html2canvas';
 import { PDFDocument } from 'pdf-lib';
-import { Activity, CircleHelp, CircleOff, Download, Eye, EyeOff, Grid2X2, Layers, Palette, Redo2, Save, Search, ShieldCheck, Star, Thermometer, Triangle, Undo2, Waves, Wrench, Zap } from 'lucide-react';
+import { Activity, CircleHelp, CircleOff, Download, Eye, EyeOff, Grid2X2, Layers, Palette, Redo2, Save, Search, ShieldCheck, Star, Thermometer, Triangle, Undo2, Waves, Wrench, Zap, ZoomIn, ZoomOut } from 'lucide-react';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { createPortal } from 'react-dom';
 import { compressImageForUpload } from '../../utils/imageCompression';
 import { CataloguePreview, type OffCanvasCatalogueElement } from './CataloguePreview';
-import { CATALOGUE_FONT_OPTIONS, CATALOGUE_PAGE_PIXEL_HEIGHT, CATALOGUE_PAGE_PIXEL_WIDTH, CATALOGUE_PDF_PAGE_HEIGHT_PT, CATALOGUE_PDF_PAGE_WIDTH_PT, CATALOGUE_PRODUCT_LOCAL_COMPONENTS, DEFAULT_CATALOGUE_DESIGN, getCatalogueExportFormat, getCataloguePrintedPageNumber, getCatalogueProductImageTransform, getVisibleCataloguePageKeys, loadCatalogueFont, mapProductToCatalogue, normalizeCatalogueCoverPhotoFit, normalizeCatalogueWebsite, patchCatalogueDraft, resolveCatalogueDraft, type CatalogueComponentLayout, type CatalogueDesignSettings, type CatalogueOverride, type CatalogueProductData } from '../../utils/catalogueStudio';
+import { CATALOGUE_FONT_OPTIONS, CATALOGUE_PAGE_PIXEL_HEIGHT, CATALOGUE_PAGE_PIXEL_WIDTH, CATALOGUE_PDF_PAGE_HEIGHT_PT, CATALOGUE_PDF_PAGE_WIDTH_PT, CATALOGUE_PREVIEW_ZOOM_MAX, CATALOGUE_PREVIEW_ZOOM_MIN, CATALOGUE_PREVIEW_ZOOM_STEP, CATALOGUE_PRODUCT_LOCAL_COMPONENTS, DEFAULT_CATALOGUE_DESIGN, clampCataloguePreviewZoomPercent, getCatalogueExportFormat, getCataloguePrintedPageNumber, getCatalogueProductImageTransform, getVisibleCataloguePageKeys, loadCatalogueFont, mapProductToCatalogue, normalizeCatalogueCoverPhotoFit, normalizeCatalogueWebsite, patchCatalogueDraft, resolveCatalogueDraft, type CatalogueComponentLayout, type CatalogueDesignSettings, type CatalogueOverride, type CatalogueProductData } from '../../utils/catalogueStudio';
 import { createUndoRedoHistory } from '../../utils/undoRedoHistory';
 import { CatalogueBackCover, CatalogueBrandHeader, CatalogueCover, CatalogueCustomPage, CatalogueIntroduction, CatalogueLayoutStyles, CatalogueWatermark, cataloguePageStyle } from './CatalogueStudioPages';
 import './CatalogueStudio.css';
@@ -159,6 +159,7 @@ export const CatalogueStudio: React.FC = () => {
   const [imageUploadBusy, setImageUploadBusy] = useState(false);
   const [activePageKey, setActivePageKey] = useState('front-cover');
   const [designMode, setDesignMode] = useState(false);
+  const [previewZoomPercent, setPreviewZoomPercent] = useState(100);
   const [multiSelectMode, setMultiSelectMode] = useState(false);
   const [selectedComponents, setSelectedComponents] = useState<string[]>([]);
   const [offCanvasElements, setOffCanvasElements] = useState<OffCanvasCatalogueElement[]>([]);
@@ -693,7 +694,7 @@ function prepareCataloguePageForExport(source: HTMLElement): HTMLElement {
       <div className="cs-controls" aria-label="Catalogue actions"><button className={designMode?'cs-btn cs-btn-primary':'cs-btn'} aria-label={designMode?'Exit design mode':'Enter design mode'} title={designMode?'Exit design mode':'Enter design mode'} onClick={()=>{setDesignMode(value=>!value);setSelectedComponents([]);}}>{designMode?'Exit':'Design'}</button><button className="cs-btn cs-btn-primary" aria-label="Save current page" title="Save current page" onClick={saveActivePage}><Save size={16}/>Save</button><button className="cs-btn cs-btn-primary" aria-label="Download current page as JPG" title="Download current page as JPG" onClick={exportCurrent}><Download size={16}/>JPG</button><button className="cs-btn" aria-label="Download full catalogue PDF" title="Download full catalogue PDF" onClick={exportFullCatalogue}><Download size={16}/>PDF</button></div>
     </div>
     <div className="cs-workspace">
-      <aside className="cs-editor" data-theme-surface-level="2" onFocusCapture={beginEditorControlChange} onBlurCapture={endEditorControlChange} onPointerDownCapture={beginEditorControlChange} onPointerUpCapture={endEditorControlChange} onPointerCancelCapture={endEditorControlChange}>
+      <aside className="cs-editor" data-theme-surface-level="3" onFocusCapture={beginEditorControlChange} onBlurCapture={endEditorControlChange} onPointerDownCapture={beginEditorControlChange} onPointerUpCapture={endEditorControlChange} onPointerCancelCapture={endEditorControlChange}>
         <div className="cs-picker"><Search size={16}/><input aria-label="Search pages and products" placeholder="Search pages or products" value={query} onChange={event => setQuery(event.target.value)}/></div>
         <div className="cs-master-canvas-upload" data-theme-surface-level="3"><b>Master canvas · 3000 × 4000</b><label className="cs-btn cs-btn-primary"><span>{imageUploadBusy?'Uploading…':'Add / Change Master Canvas'}</span><input type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadDesignImage(file,'canvasBackgroundUrl');event.currentTarget.value='';}}/></label><small>Exact 3:4 resize; artwork is not cropped. Saved canvas applies to every page.</small></div>
         <label htmlFor="catalogue-page-picker">Catalogue page</label><select id="catalogue-page-picker" value={activePageKey} onChange={event=>{setSelectedComponents([]);setActivePageKey(event.target.value);setFullCatalogueMode(false);if(event.target.value.startsWith('product:'))setCurrentId(event.target.value.slice(8));}}>{pageKeys.filter(key=>{if(key.startsWith('product:')){const p=products.find(item=>item.id===key.slice(8));return Boolean(p&&String(p.name+' '+p.modelNumber).toLowerCase().includes(query.toLowerCase()));}if(key.startsWith('custom:'))return Boolean(designDraft.customPages.find(item=>`custom:${item.id}`===key)?.title.toLowerCase().includes(query.toLowerCase()));return !query||key.toLowerCase().includes(query.toLowerCase());}).map(key=>{const p=key.startsWith('product:')?products.find(item=>item.id===key.slice(8)):undefined;const custom=key.startsWith('custom:')?designDraft.customPages.find(item=>`custom:${item.id}`===key):undefined;const label=key==='front-cover'?'Front cover':key==='introduction'?'Introduction page':key==='back-cover'?'Back cover':p?`${p.modelNumber} · ${p.name}`:custom?.title||'Custom page';return <option key={key} value={key}>{String(pageKeys.indexOf(key)+1).padStart(2,'0')} · {label}</option>;})}</select>
@@ -849,7 +850,7 @@ function prepareCataloguePageForExport(source: HTMLElement): HTMLElement {
         <p style={{fontSize:11,color:'#718398'}}>Inherited values update from Product Settings until overridden. Catalogue Studio never writes to Product Settings.</p>
         </>}
       </aside>
-      <section ref={previewRef} className={'cs-preview'+(designMode?' cs-editing':'')} onPointerDown={handleDesignPointerDown} onPointerMove={handleDesignPointerMove} onPointerUp={handleDesignPointerUp} onPointerCancel={handleDesignPointerUp} onClick={handleDesignSelect} onBlurCapture={handleEditableTextBlur}>
+      <section ref={previewRef} className={'cs-preview'+(designMode?' cs-editing':'')} data-theme-surface-level="3" onPointerDown={handleDesignPointerDown} onPointerMove={handleDesignPointerMove} onPointerUp={handleDesignPointerUp} onPointerCancel={handleDesignPointerUp} onClick={handleDesignSelect} onBlurCapture={handleEditableTextBlur}>
         {designMode && <div className="cs-mobile-edit-tools" aria-label="Selected component controls">
           <button type="button" className="cs-btn" aria-label="Undo last change" title="Undo last change · up to 20 steps" disabled={!historyAvailability.canUndo} onClick={undoLastChange}><Undo2 size={16}/>Undo</button>
           <button type="button" className="cs-btn" aria-label="Redo last undone change" title="Redo last undone change · up to 20 steps" disabled={!historyAvailability.canRedo} onClick={redoLastChange}><Redo2 size={16}/>Redo</button>
@@ -869,8 +870,13 @@ function prepareCataloguePageForExport(source: HTMLElement): HTMLElement {
             </div>
           </>}
           <button type="button" className="cs-btn cs-btn-primary" onClick={saveActivePage}><Save size={16}/>Save</button>
+          <div className="cs-page-zoom-controls" aria-label="Preview page zoom">
+            <button type="button" className="cs-btn" aria-label="Zoom out preview page" title="Zoom out preview page" disabled={previewZoomPercent<=CATALOGUE_PREVIEW_ZOOM_MIN} onClick={()=>setPreviewZoomPercent(value=>clampCataloguePreviewZoomPercent(value-CATALOGUE_PREVIEW_ZOOM_STEP))}><ZoomOut size={16}/></button>
+            <output aria-live="polite">{previewZoomPercent}%</output>
+            <button type="button" className="cs-btn" aria-label="Zoom in preview page" title="Zoom in preview page" disabled={previewZoomPercent>=CATALOGUE_PREVIEW_ZOOM_MAX} onClick={()=>setPreviewZoomPercent(value=>clampCataloguePreviewZoomPercent(value+CATALOGUE_PREVIEW_ZOOM_STEP))}><ZoomIn size={16}/></button>
+          </div>
         </div>}
-        <CataloguePreview pages={[renderPage(activePageKey,activePageIndex)].filter(Boolean)} pageSetKey={activePageKey+'|'+activePageIndex} designMode={designMode} onOffCanvasElementsChange={reportOffCanvasElements}/>
+        <CataloguePreview pages={[renderPage(activePageKey,activePageIndex)].filter(Boolean)} pageSetKey={activePageKey+'|'+activePageIndex} designMode={designMode} zoomPercent={previewZoomPercent} onOffCanvasElementsChange={reportOffCanvasElements}/>
       </section>
     </div>
   </div>;
