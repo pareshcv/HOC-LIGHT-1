@@ -6,7 +6,7 @@ import { Activity, CircleHelp, CircleOff, Download, Eye, EyeOff, Grid2X2, Layers
 import { useCatalogue } from '../../context/CatalogueContext';
 import { createPortal } from 'react-dom';
 import { compressImageForUpload } from '../../utils/imageCompression';
-import { CataloguePreview } from './CataloguePreview';
+import { CataloguePreview, type OffCanvasCatalogueElement } from './CataloguePreview';
 import { CATALOGUE_FONT_OPTIONS, CATALOGUE_PAGE_PIXEL_HEIGHT, CATALOGUE_PAGE_PIXEL_WIDTH, CATALOGUE_PDF_PAGE_HEIGHT_PT, CATALOGUE_PDF_PAGE_WIDTH_PT, CATALOGUE_PRODUCT_LOCAL_COMPONENTS, DEFAULT_CATALOGUE_DESIGN, getCatalogueExportFormat, getCataloguePrintedPageNumber, getCatalogueProductImageTransform, getVisibleCataloguePageKeys, loadCatalogueFont, mapProductToCatalogue, normalizeCatalogueCoverPhotoFit, normalizeCatalogueWebsite, patchCatalogueDraft, resolveCatalogueDraft, type CatalogueComponentLayout, type CatalogueDesignSettings, type CatalogueOverride, type CatalogueProductData } from '../../utils/catalogueStudio';
 import { createUndoRedoHistory } from '../../utils/undoRedoHistory';
 import { CatalogueBackCover, CatalogueBrandHeader, CatalogueCover, CatalogueCustomPage, CatalogueIntroduction, CatalogueLayoutStyles, CatalogueWatermark } from './CatalogueStudioPages';
@@ -161,6 +161,7 @@ export const CatalogueStudio: React.FC = () => {
   const [designMode, setDesignMode] = useState(false);
   const [multiSelectMode, setMultiSelectMode] = useState(false);
   const [selectedComponents, setSelectedComponents] = useState<string[]>([]);
+  const [offCanvasElements, setOffCanvasElements] = useState<OffCanvasCatalogueElement[]>([]);
   const [multilineDrafts, setMultilineDrafts] = useState<Record<string, string>>({});
   const editorSnapshotRef = React.useRef<CatalogueEditorSnapshot>({designDraft,productDrafts});
   const historyRef = React.useRef(createUndoRedoHistory<CatalogueEditorSnapshot>(20));
@@ -272,6 +273,23 @@ export const CatalogueStudio: React.FC = () => {
       return {...value,[activeProductId]:{...draft,componentLayouts}};
     });
   };
+  const recoverOffCanvasElement = (component: string) => {
+    setSelectedComponents([component]);
+    if (isProductLocalLayout(activeLayoutPageType, component) && activeProductId) {
+      setProductDrafts(value => {
+        const draft = resolveCatalogueDraft(activeProductId, value, overrides);
+        const componentLayouts = {...(draft.componentLayouts || {})};
+        componentLayouts[component] = {...(componentLayouts[component] || {x:0,y:0,scale:1,fontSize:0}),x:0,y:0,scale:1};
+        return {...value,[activeProductId]:{...draft,componentLayouts}};
+      });
+      return;
+    }
+    const key = `${catalogueLayoutScope(activeLayoutPageType, component)}:${component}`;
+    setDesignDraft(value => ({...value,componentLayouts:{...value.componentLayouts,[key]:{...(value.componentLayouts[key]||{x:0,y:0,scale:1,fontSize:0}),x:0,y:0,scale:1}}}));
+  };
+  const reportOffCanvasElements = (elements: OffCanvasCatalogueElement[]) => setOffCanvasElements(previous =>
+    JSON.stringify(previous) === JSON.stringify(elements) ? previous : elements
+  );
   const updateSelectedProductImage = (patch: Partial<typeof selectedImageTransform>) => {
     if (!product || !selectedImageKey) return;
     const current = activeDraft.imageTransforms?.[selectedImageKey] || {x:0,y:0,zoom:1};
@@ -659,6 +677,14 @@ function prepareCataloguePageForExport(source: HTMLElement): HTMLElement {
         <label htmlFor="catalogue-page-picker">Catalogue page</label><select id="catalogue-page-picker" value={activePageKey} onChange={event=>{setSelectedComponents([]);setActivePageKey(event.target.value);setFullCatalogueMode(false);if(event.target.value.startsWith('product:'))setCurrentId(event.target.value.slice(8));}}>{pageKeys.filter(key=>{if(key.startsWith('product:')){const p=products.find(item=>item.id===key.slice(8));return Boolean(p&&String(p.name+' '+p.modelNumber).toLowerCase().includes(query.toLowerCase()));}if(key.startsWith('custom:'))return Boolean(designDraft.customPages.find(item=>`custom:${item.id}`===key)?.title.toLowerCase().includes(query.toLowerCase()));return !query||key.toLowerCase().includes(query.toLowerCase());}).map(key=>{const p=key.startsWith('product:')?products.find(item=>item.id===key.slice(8)):undefined;const custom=key.startsWith('custom:')?designDraft.customPages.find(item=>`custom:${item.id}`===key):undefined;const label=key==='front-cover'?'Front cover':key==='introduction'?'Introduction page':key==='back-cover'?'Back cover':p?`${p.modelNumber} · ${p.name}`:custom?.title||'Custom page';return <option key={key} value={key}>{String(pageKeys.indexOf(key)+1).padStart(2,'0')} · {label}</option>;})}</select>
         <label>Page order and visibility · set position or include in the catalogue</label><div className="cs-page-order">{pageKeys.map((key,index)=>{const p=key.startsWith('product:')?products.find(item=>item.id===key.slice(8)):undefined;const custom=key.startsWith('custom:')?designDraft.customPages.find(item=>`custom:${item.id}`===key):undefined;const label=key==='front-cover'?'Front cover':key==='introduction'?'Introduction page':key==='back-cover'?'Back cover':p?`${p.modelNumber} · ${p.name}`:custom?.title||'Custom page';const isHidden=designDraft.hiddenCataloguePages.includes(key);return <div key={key} className={`${key===activePageKey?'active ':''}${isHidden?'is-hidden':''}`}><span onClick={()=>{setActivePageKey(key);if(p)setCurrentId(p.id);}}>{label}</span><input aria-label={`Page order for ${label}`} type="number" inputMode="numeric" min="1" max={Math.min(999,pageKeys.length)} step="1" value={index+1} onChange={event=>movePage(key,Number(event.target.value))}/><button type="button" className="cs-page-visibility" aria-label={`${isHidden?'Include':'Exclude'} ${label} ${isHidden?'in':'from'} full catalogue`} aria-pressed={!isHidden} title={`${isHidden?'Include':'Exclude'} ${label} ${isHidden?'in':'from'} full catalogue`} onClick={()=>{updateDesign({hiddenCataloguePages:isHidden?designDraft.hiddenCataloguePages.filter(item=>item!==key):[...designDraft.hiddenCataloguePages,key]});setStatus('Page visibility changed. Save Master Design to keep it.');}}>{isHidden?<EyeOff size={16}/>:<Eye size={16}/>}</button></div>;})}</div>
         <button className="cs-btn cs-btn-primary" type="button" onClick={addCustomPage}>+ Add Another Page</button>
+        {designMode && <section className="cs-off-canvas-list" aria-label="Off-page catalogue elements">
+          <b>Off-page elements</b>
+          <small>{offCanvasElements.length ? 'These selected-page elements extend beyond the canvas. Reset placement to bring one back inside.' : 'No editable elements are outside this page.'}</small>
+          {offCanvasElements.map(item => <div key={item.component}>
+            <span><strong>{item.component.replace(/([A-Z])/g,' $1')}</strong><small>Outside: {item.overflow}</small></span>
+            <button type="button" className="cs-btn" onClick={()=>recoverOffCanvasElement(item.component)}>Bring into page</button>
+          </div>)}
+        </section>}
         {designMode && selectedComponent && !selectedComponent.startsWith('coverProductImage-') && !selectedImageKey && <div className="cs-component-controls">
           <b>{selectedComponents.length>1?`${selectedComponents.length} components selected`:`Selected: ${selectedComponent}`}</b>
           <div className="cs-component-axis"><label>Left / right (mm)<input type="number" min="-100" max="100" step="1" value={Math.round(selectedLayout.x)} onChange={event=>updateSelectedLayout({x:Number(event.target.value)})}/></label><label>Up / down (mm)<input type="number" min="-100" max="100" step="1" value={Math.round(selectedLayout.y)} onChange={event=>updateSelectedLayout({y:Number(event.target.value)})}/></label></div>
@@ -794,7 +820,7 @@ function prepareCataloguePageForExport(source: HTMLElement): HTMLElement {
           </>}
           <button type="button" className="cs-btn cs-btn-primary" onClick={saveActivePage}><Save size={16}/>Save</button>
         </div>}
-        <CataloguePreview pages={[renderPage(activePageKey,activePageIndex)].filter(Boolean)} pageSetKey={activePageKey+'|'+activePageIndex} designMode={designMode}/>
+        <CataloguePreview pages={[renderPage(activePageKey,activePageIndex)].filter(Boolean)} pageSetKey={activePageKey+'|'+activePageIndex} designMode={designMode} onOffCanvasElementsChange={reportOffCanvasElements}/>
       </section>
     </div>
   </div>;
