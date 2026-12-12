@@ -16,6 +16,8 @@ export interface CatalogueOverride {
   mainImageHasTransparency?: boolean;
   additionalImageTransparency?: boolean[];
   imageTransforms?: Record<string, { x: number; y: number; zoom: number }>;
+  /** Layout adjustments for variable product sections; these are isolated to this product. */
+  componentLayouts?: Record<string, CatalogueComponentLayout>;
   visibleSections?: { specifications?: boolean; features?: boolean; variants?: boolean; cct?: boolean };
   cctOptions?: string[];
   logoSelection?: 'hoc' | 'secondary' | 'both' | 'none';
@@ -23,6 +25,19 @@ export interface CatalogueOverride {
   watermarkSelection?: 'hoc' | 'secondary' | 'both' | 'none';
   watermarkOpacity?: number;
 }
+
+export interface CatalogueComponentLayout {
+  x: number; y: number; scale: number; fontSize: number;
+  fontFamily?: string; bold?: boolean; italic?: boolean; underline?: boolean;
+  textAlign?: 'left'|'center'|'right'|'justify'; color?: string;
+}
+
+export const CATALOGUE_PRODUCT_LOCAL_COMPONENTS = new Set([
+  'specificationsPanel', 'specificationsTitle', 'specificationsTable',
+  'featuresPanel', 'featuresTitle', 'featuresTable',
+  'variantsPanel', 'variantsTitle', 'variantsTable',
+  'cctPanel', 'cctTitle', 'cctTable'
+]);
 
 export interface CatalogueDesignSettings {
   designSchemaVersion: number;
@@ -147,6 +162,7 @@ export interface CatalogueProductData {
   mainImageHasTransparency: boolean;
   additionalImageTransparency: boolean[];
   imageTransforms: Record<string, { x: number; y: number; zoom: number }>;
+  componentLayouts: Record<string, CatalogueComponentLayout>;
   specifications: ProductSpec[];
   features: string[];
   applications: string[];
@@ -232,6 +248,7 @@ export function mapProductToCatalogue(product: Product, override: CatalogueOverr
     mainImageHasTransparency: override.mainImageHasTransparency ?? false,
     additionalImageTransparency: [0, 1].map(index => Boolean(override.additionalImageTransparency?.[index])),
     imageTransforms: override.imageTransforms ?? {},
+    componentLayouts: override.componentLayouts ?? {},
     specifications: (override.specifications ?? baseSpecs).filter(row => row && !COMMERCIAL_LABEL.test(String(row.name))),
     features: (override.features ?? features).filter(value => !COMMERCIAL_LABEL.test(String(value))),
     applications: (override.applications ?? (Array.isArray(product.applications) ? product.applications.filter(Boolean).map(String) : [])).filter(value => !COMMERCIAL_LABEL.test(String(value))),

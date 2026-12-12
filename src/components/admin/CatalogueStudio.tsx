@@ -7,7 +7,7 @@ import { useCatalogue } from '../../context/CatalogueContext';
 import { createPortal } from 'react-dom';
 import { compressImageForUpload } from '../../utils/imageCompression';
 import { CataloguePreview } from './CataloguePreview';
-import { CATALOGUE_FONT_OPTIONS, CATALOGUE_PAGE_PIXEL_HEIGHT, CATALOGUE_PAGE_PIXEL_WIDTH, CATALOGUE_PDF_PAGE_HEIGHT_PT, CATALOGUE_PDF_PAGE_WIDTH_PT, DEFAULT_CATALOGUE_DESIGN, getCatalogueExportFormat, getCataloguePrintedPageNumber, getCatalogueProductImageTransform, getVisibleCataloguePageKeys, loadCatalogueFont, mapProductToCatalogue, normalizeCatalogueCoverPhotoFit, normalizeCatalogueWebsite, patchCatalogueDraft, resolveCatalogueDraft, type CatalogueDesignSettings, type CatalogueOverride, type CatalogueProductData } from '../../utils/catalogueStudio';
+import { CATALOGUE_FONT_OPTIONS, CATALOGUE_PAGE_PIXEL_HEIGHT, CATALOGUE_PAGE_PIXEL_WIDTH, CATALOGUE_PDF_PAGE_HEIGHT_PT, CATALOGUE_PDF_PAGE_WIDTH_PT, CATALOGUE_PRODUCT_LOCAL_COMPONENTS, DEFAULT_CATALOGUE_DESIGN, getCatalogueExportFormat, getCataloguePrintedPageNumber, getCatalogueProductImageTransform, getVisibleCataloguePageKeys, loadCatalogueFont, mapProductToCatalogue, normalizeCatalogueCoverPhotoFit, normalizeCatalogueWebsite, patchCatalogueDraft, resolveCatalogueDraft, type CatalogueComponentLayout, type CatalogueDesignSettings, type CatalogueOverride, type CatalogueProductData } from '../../utils/catalogueStudio';
 import { createUndoRedoHistory } from '../../utils/undoRedoHistory';
 import { CatalogueBackCover, CatalogueBrandHeader, CatalogueCover, CatalogueCustomPage, CatalogueIntroduction, CatalogueLayoutStyles, CatalogueWatermark } from './CatalogueStudioPages';
 import './CatalogueStudio.css';
@@ -71,6 +71,10 @@ function catalogueLayoutScope(pageType: string, component: string): string {
   return component === 'footerWebsite' || component === 'footerPageNumber' ? 'global' : pageType;
 }
 
+function isProductLocalLayout(pageType: string, component: string): boolean {
+  return pageType === 'product' && CATALOGUE_PRODUCT_LOCAL_COMPONENTS.has(component);
+}
+
 const SectionRibbon: React.FC<{ children: React.ReactNode; editKey: string }> = ({ children, editKey }) => <div className="cs-ribbon" data-catalogue-edit={editKey} data-catalogue-text="true">{children}</div>;
 
 function displayCatalogueWebsite(value: string): string {
@@ -98,7 +102,7 @@ function cctLabel(value: string): string { const temperature = Number(value.matc
 function CataloguePage({ data, pageNumber, design }: { data: CatalogueProductData; pageNumber: number | null; design: CatalogueDesignSettings }) {
   const visibleSpecs = data.visibleSections.specifications ? data.specifications.filter(row => row.name && row.value) : [];
   const columns = data.variantColumns;
-  return <article className="cs-page" data-catalogue-page="product" style={{'--cs-photo-shadow-opacity': design.photoShadowOpacity, '--cs-blue': design.themeColor, '--cs-background':`url(${design.canvasBackgroundUrl})`} as React.CSSProperties}><CatalogueLayoutStyles pageType="product" design={design}/><CatalogueWatermark selection={data.watermarkSelection} opacity={data.watermarkOpacity} position={design.watermarkPosition} design={design}/>
+  return <article className="cs-page" data-catalogue-page="product" data-catalogue-product-id={data.id} style={{'--cs-photo-shadow-opacity': design.photoShadowOpacity, '--cs-blue': design.themeColor, '--cs-background':`url(${design.canvasBackgroundUrl})`} as React.CSSProperties}><CatalogueLayoutStyles pageType="product" design={design} productId={data.id} productLayouts={data.componentLayouts}/><CatalogueWatermark selection={data.watermarkSelection} opacity={data.watermarkOpacity} position={design.watermarkPosition} design={design}/>
     <div className="cs-top-wave" style={{opacity:design.backgroundWaveOpacity}} />
     <CatalogueBrandHeader label={data.categoryName || 'LED LIGHTING SERIES'} selection={data.logoSelection} opacity={data.logoOpacity} position={design.productLogoPosition} design={design}/>
     <h1 data-catalogue-edit="title" data-catalogue-text="true" className="cs-title">{data.title || 'Product Name'}</h1>
@@ -205,7 +209,7 @@ export const CatalogueStudio: React.FC = () => {
   };
   const endEditorControlChange = () => { historyRef.current.end(); refreshHistoryAvailability(); };
   const previewRef = React.useRef<HTMLElement>(null);
-  const dragRef = React.useRef<{ keys: string[]; startX: number; startY: number; layouts: Record<string,{x:number;y:number;scale:number;fontSize:number}>; pageWidth: number } | null>(null);
+  const dragRef = React.useRef<{ items: Array<{component:string;productId:string;local:boolean;key:string;layout:CatalogueComponentLayout}>; startX: number; startY: number; pageWidth: number } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -253,12 +257,20 @@ export const CatalogueStudio: React.FC = () => {
   const selectedImageKey = selectedComponent === 'mainImage' ? 'main'
     : /^additionalImage-[12]$/.test(selectedComponent) ? `additional-${selectedComponent.slice(-1)}` : '';
   const selectedImageTransform = activeDraft.imageTransforms?.[selectedImageKey] || {x:0,y:0,zoom:1};
-  const activeLayoutKey = selectedComponent ? `${catalogueLayoutScope(activeLayoutPageType, selectedComponent)}:${selectedComponent}` : '';
+  const activeLayoutKey = selectedComponent ? (isProductLocalLayout(activeLayoutPageType, selectedComponent) ? selectedComponent : `${catalogueLayoutScope(activeLayoutPageType, selectedComponent)}:${selectedComponent}`) : '';
   const selectedLogoField = selectedComponent === 'logo-hoc' ? 'hocLogoUrl' : selectedComponent === 'logo-secondary' ? 'secondaryLogoUrl' : null;
-  const selectedLayout = designDraft.componentLayouts[activeLayoutKey] || {x:0,y:0,scale:1,fontSize:0};
+  const selectedLayout = (isProductLocalLayout(activeLayoutPageType, selectedComponent) ? activeDraft.componentLayouts?.[activeLayoutKey] : designDraft.componentLayouts[activeLayoutKey]) || {x:0,y:0,scale:1,fontSize:0};
   const updateSelectedLayout = (patch: Partial<typeof selectedLayout>) => {
     if (!selectedComponents.length) return;
-    setDesignDraft(value=>({...value,componentLayouts:{...value.componentLayouts,...Object.fromEntries(selectedComponents.map(component=>{const key=`${catalogueLayoutScope(activeLayoutPageType,component)}:${component}`;return [key,{...(value.componentLayouts[key]||{x:0,y:0,scale:1,fontSize:0}),...patch}]}))}}));
+    const localComponents = selectedComponents.filter(component => isProductLocalLayout(activeLayoutPageType, component));
+    const sharedComponents = selectedComponents.filter(component => !isProductLocalLayout(activeLayoutPageType, component));
+    if (sharedComponents.length) setDesignDraft(value=>({...value,componentLayouts:{...value.componentLayouts,...Object.fromEntries(sharedComponents.map(component=>{const key=`${catalogueLayoutScope(activeLayoutPageType,component)}:${component}`;return [key,{...(value.componentLayouts[key]||{x:0,y:0,scale:1,fontSize:0}),...patch}]}))}}));
+    if (localComponents.length && activeProductId) setProductDrafts(value => {
+      const draft = resolveCatalogueDraft(activeProductId, value, overrides);
+      const componentLayouts = {...(draft.componentLayouts || {})};
+      localComponents.forEach(component => { componentLayouts[component] = {...(componentLayouts[component] || {x:0,y:0,scale:1,fontSize:0}),...patch}; });
+      return {...value,[activeProductId]:{...draft,componentLayouts}};
+    });
   };
   const updateSelectedProductImage = (patch: Partial<typeof selectedImageTransform>) => {
     if (!product || !selectedImageKey) return;
@@ -266,9 +278,9 @@ export const CatalogueStudio: React.FC = () => {
     update({imageTransforms:{...activeDraft.imageTransforms,[selectedImageKey]:{...current,...patch}}});
   };
   useEffect(() => {
-    new Set(Object.values(designDraft.componentLayouts).map(layout => layout.fontFamily).filter((family): family is string => Boolean(family)))
+    new Set([...Object.values(designDraft.componentLayouts), ...Object.values(activeDraft.componentLayouts || {})].map(layout => layout.fontFamily).filter((family): family is string => Boolean(family)))
       .forEach(loadCatalogueFont);
-  }, [designDraft.componentLayouts]);
+  }, [designDraft.componentLayouts, activeDraft.componentLayouts]);
   const adjustSelectedLayout = (axis: 'x'|'y'|'scale'|'fontSize', amount: number) => {
     const current = axis === 'x' ? selectedLayout.x : axis === 'y' ? selectedLayout.y : axis === 'scale' ? selectedLayout.scale : (selectedLayout.fontSize || 16);
     const value = axis === 'scale' ? Math.min(3,Math.max(0.25,Number((current+amount).toFixed(2)))) : axis === 'fontSize' ? Math.min(72,Math.max(8,current+amount)) : Math.min(100,Math.max(-100,current+amount));
@@ -280,7 +292,7 @@ export const CatalogueStudio: React.FC = () => {
       const target=element.closest<HTMLElement>('[data-catalogue-page]');
       const pageType=target?.dataset.cataloguePage||'';
       const component=element.dataset.catalogueEdit||'';
-      const key=`${catalogueLayoutScope(pageType,component)}:${component}`;
+      const key=isProductLocalLayout(pageType,component)?component:`${catalogueLayoutScope(pageType,component)}:${component}`;
       element.contentEditable=designMode&&selectedComponents.length===1&&key===activeLayoutKey&&element.dataset.catalogueText==='true'?'true':'false';
       if (designMode && selectedComponents.includes(element.dataset.catalogueEdit||'')) element.dataset.catalogueSelected='true'; else delete element.dataset.catalogueSelected;
       element.spellcheck=false;
@@ -423,7 +435,9 @@ export const CatalogueStudio: React.FC = () => {
     if(!target||!page) return;
     const pageType=page.dataset.cataloguePage||'custom';
     const component=target.dataset.catalogueEdit||'';
-    const key=`${catalogueLayoutScope(pageType,component)}:${component}`;
+    const productId=page.dataset.catalogueProductId || activeProductId;
+    const local=isProductLocalLayout(pageType,component);
+    const key=local?component:`${catalogueLayoutScope(pageType,component)}:${component}`;
     const toggleSelection=multiSelectMode||event.ctrlKey||event.metaKey||event.shiftKey;
     setSelectedComponents(previous=>toggleSelection
       ? previous.includes(component)?previous.filter(item=>item!==component):[...previous,component]
@@ -444,13 +458,32 @@ export const CatalogueStudio: React.FC = () => {
     const selected=toggleSelection
       ? (selectedComponents.includes(component)?selectedComponents.filter(item=>item!==component):[...selectedComponents,component])
       : selectedComponents.includes(component)?selectedComponents:[component];
-    dragRef.current={keys:selected.map(item=>`${catalogueLayoutScope(pageType,item)}:${item}`),startX:event.clientX,startY:event.clientY,pageWidth:bounds.width,layouts:Object.fromEntries(selected.map(item=>{const selectedKey=`${catalogueLayoutScope(pageType,item)}:${item}`;const layout=designDraft.componentLayouts[selectedKey]||{x:0,y:0,scale:1,fontSize:0};return [selectedKey,{...layout}]}))};
+    dragRef.current={items:selected.map(item=>{
+      const itemLocal=isProductLocalLayout(pageType,item);
+      const itemKey=itemLocal?item:`${catalogueLayoutScope(pageType,item)}:${item}`;
+      const layout=itemLocal?activeDraft.componentLayouts?.[itemKey]:designDraft.componentLayouts[itemKey];
+      return {component:item,productId:itemLocal?productId:'',local:itemLocal,key:itemKey,layout:{...(layout||{x:0,y:0,scale:1,fontSize:0})}};
+    }),startX:event.clientX,startY:event.clientY,pageWidth:bounds.width};
     try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* Pointer capture is optional on older mobile browsers. */ }
   };
   const handleDesignPointerMove = (event: React.PointerEvent<HTMLElement>) => {
     const drag=dragRef.current; if(!designMode||!drag) return;
     const dx=(event.clientX-drag.startX)*210/drag.pageWidth,dy=(event.clientY-drag.startY)*210/drag.pageWidth;
-    setDesignDraft(value=>({...value,componentLayouts:{...value.componentLayouts,...Object.fromEntries(drag.keys.map(key=>[key,{...drag.layouts[key],x:drag.layouts[key].x+dx,y:drag.layouts[key].y+dy}]))}}));
+    const shared=drag.items.filter(item=>!item.local);
+    if(shared.length) setDesignDraft(value=>({...value,componentLayouts:{...value.componentLayouts,...Object.fromEntries(shared.map(item=>[item.key,{...item.layout,x:item.layout.x+dx,y:item.layout.y+dy}]))}}));
+    const local=drag.items.filter(item=>item.local&&item.productId);
+    if(local.length) setProductDrafts(value=>{
+      const next={...value};
+      const grouped=new Map<string,typeof local>();
+      local.forEach(item=>grouped.set(item.productId,[...(grouped.get(item.productId)||[]),item]));
+      grouped.forEach((items,id)=>{
+        const draft=resolveCatalogueDraft(id,value,overrides);
+        const componentLayouts={...(draft.componentLayouts||{})};
+        items.forEach(item=>{componentLayouts[item.key]={...item.layout,x:item.layout.x+dx,y:item.layout.y+dy};});
+        next[id]={...draft,componentLayouts};
+      });
+      return next;
+    });
   };
   const handleDesignPointerUp = () => { dragRef.current=null; historyRef.current.end(); refreshHistoryAvailability(); };
   const handleDesignSelect = (event: React.MouseEvent<HTMLElement>) => {
@@ -639,7 +672,7 @@ function prepareCataloguePageForExport(source: HTMLElement): HTMLElement {
             <button type="button" className={selectedLayout.underline?'active':''} aria-pressed={Boolean(selectedLayout.underline)} onClick={()=>updateSelectedLayout({underline:!selectedLayout.underline})}>Underline</button>
             <select aria-label="Text alignment" value={selectedLayout.textAlign || 'left'} onChange={event=>updateSelectedLayout({textAlign:event.target.value as NonNullable<typeof selectedLayout.textAlign>})}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option><option value="justify">Justify</option></select>
           </div>
-          <small>Typography, text size and layout settings are saved with the catalogue design. Product-page formatting is shared by all product pages.</small>
+          <small>Logo, title, model and image positions stay consistent across product pages. Specification, feature, variant and CCT blocks save independently for the selected product page.</small>
         </div>}
         {designMode && activeLayoutPageType==='product' && selectedImageKey && <div className="cs-component-controls">
           <b>Adjust {selectedImageKey === 'main' ? 'main photo' : `additional photo ${selectedImageKey.slice(-1)}`} for this product</b>

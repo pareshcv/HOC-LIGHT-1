@@ -169,6 +169,21 @@
 .cs-extra-photo img { width:100%; height:100%; object-fit:contain; border-radius:inherit; }
 .cs-variants>.cs-ribbon,.cs-cct>.cs-ribbon { box-sizing:border-box; padding-left:10mm!important; clip-path:polygon(7% 0,100% 0,95% 100%,0 100%); }
 
+/* Product detail rows grow with their content. Each product can then adjust its
+   specification, feature, variant, and CCT blocks independently without the
+   fixed template rows covering another section or clipping a larger table. */
+.cs-page[data-catalogue-page="product"] .cs-grid {
+  grid-template-rows: minmax(60mm, max-content) max-content max-content max-content !important;
+  grid-auto-rows: max-content;
+  align-content: start;
+}
+.cs-page[data-catalogue-page="product"] .cs-main-photo { grid-column: 1; grid-row: 1; }
+.cs-page[data-catalogue-page="product"] .cs-specs { grid-column: 2; grid-row: 1; }
+.cs-page[data-catalogue-page="product"] .cs-photo-pair { grid-column: 1; grid-row: 2; }
+.cs-page[data-catalogue-page="product"] .cs-features { grid-column: 2; grid-row: 2; }
+.cs-page[data-catalogue-page="product"] .cs-variants { grid-column: 1 / -1; grid-row: 3; }
+.cs-page[data-catalogue-page="product"] .cs-cct { grid-column: 1 / -1; grid-row: 4; margin-top: 0; }
+
 /* Match every product-page and back-cover heading to the compact model ribbon. */
 .cs-page[data-catalogue-page="product"] .cs-category,
 .cs-page[data-catalogue-page="product"] .cs-model,
