@@ -74,7 +74,7 @@ const savedDesign = cleanOverride({ designSettings: {
     'introduction:hocPhoto-2': { x: 6, y: 7, scale: 0.9, fontSize: 0 },
     'introduction:hocPhoto-3': { x: 155, y: -109, scale: 0.9, fontSize: 0 },
     'introduction:lactoPhoto-0': { x: 2000, y: -2000, scale: 1, fontSize: 0 },
-    'back:contactTitle': { x: 0, y: 5, scale: 1, fontSize: 22, color: '#654321' }
+    'back:contactTitle': { x: 0, y: 5, scale: 1, fontSize: 22, color: '#654321', rotation: 17, opacity: 0.65 }
   }
 } }).designSettings as Record<string, any>;
 const sanitizedDefaultDesign = cleanOverride({ designSettings: DEFAULT_CATALOGUE_DESIGN }).designSettings as Record<string, unknown>;
@@ -98,13 +98,13 @@ assert.equal(savedDesign.coverTitleShadowOffsetX, -5);
 assert.equal(savedDesign.coverTitleShadowOffsetY, 6);
 assert.deepEqual(savedDesign.componentLayouts['introduction:hocPhoto-3'], { x: 155, y: -109, scale: 0.9, fontSize: 0 });
 assert.deepEqual(savedDesign.componentLayouts['introduction:lactoPhoto-0'], { x: 2000, y: -2000, scale: 1, fontSize: 0 });
-assert.deepEqual(savedDesign.componentLayouts['back:contactTitle'], { x: 0, y: 5, scale: 1, fontSize: 22, color: '#654321' });
+assert.deepEqual(savedDesign.componentLayouts['back:contactTitle'], { x: 0, y: 5, scale: 1, fontSize: 22, rotation: 17, opacity: 0.65, color: '#654321' });
 const savedProductLayout = cleanOverride({ componentLayouts: {
   specificationsPanel: { x: 109, y: -155, scale: 1, fontSize: 0 },
-  featuresPanel: { x: 2000, y: -2000, scale: 1, fontSize: 0 }
+  featuresPanel: { x: 2000, y: -2000, scale: 1, fontSize: 0, rotation: -35, opacity: 0.4 }
 } }).componentLayouts as Record<string, any>;
 assert.deepEqual(savedProductLayout.specificationsPanel, { x: 109, y: -155, scale: 1, fontSize: 0 });
-assert.deepEqual(savedProductLayout.featuresPanel, { x: 2000, y: -2000, scale: 1, fontSize: 0 });
+assert.deepEqual(savedProductLayout.featuresPanel, { x: 2000, y: -2000, scale: 1, fontSize: 0, rotation: -35, opacity: 0.4 });
 
 const source = {
   id: 'catalogue-test',
@@ -174,6 +174,9 @@ assert.match(printCss, /\.cs-cutout/);
 assert.match(studioSource, /import ['"]\.\/CatalogueStudio\.css['"]/);
 assert.match(studioSource, /cs-export-preview-root/);
 assert.match(studioSource, /cs-preview-scaled-page/);
+assert.match(studioSource, /component === 'canvas'.*\? 'global'/);
+assert.match(studioSource, /data-catalogue-edit="canvas" className="cs-canvas-layer"/);
+assert.match(studioSource, /Replace master canvas artwork/);
 assert.match(studioSource, /aria-label="Save current page"/);
 assert.match(studioSource, /aria-label="Download current page as JPG"/);
 assert.match(studioSource, /aria-label="Undo last change"[\s\S]*Undo2/);
@@ -192,6 +195,7 @@ assert.match(printCss, /\.cs-preview-stage\.cs-preview-stage-design \{[^}]*overf
 assert.match(printCss, /\.cs-design-mode \[data-catalogue-page\] \{ overflow:visible; \}/);
 assert.match(printCss, /grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
 assert.match(printCss, /cs-preview-stage-design[\s\S]*overflow-y:auto/);
+assert.match(printCss, /\.cs-canvas-layer\s*\{[^}]*background-image:var\(--cs-background\)/);
 assert.match(pageSource, /cover-hero-mask-/);
 assert.match(pageSource, /data-catalogue-edit="coverRule" className="cs-cover-rule"/);
 assert.match(printCss, /\.cs-cover \.cs-cover-content > \.cs-cover-hero \{ position:relative!important; z-index:0!important; \}/);
