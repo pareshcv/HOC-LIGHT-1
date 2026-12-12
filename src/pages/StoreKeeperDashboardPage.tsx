@@ -58,7 +58,7 @@ import { DispatchPhotoFields } from '../components/dashboard/DispatchPhotoFields
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { useDocumentViewer } from '../context/DocumentViewerContext';
 import { calculateItemQuantities } from '../utils/orderQuantityUtils';
-import { sortOrdersByUrgency, getOrderUrgencyInfo, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge, DUE_DAYS_OPTIONS, filterOrdersByDueDays } from '../utils/urgencyUtils';
+import { sortOrdersByUrgency, getOrderUrgencyInfo, getOrderTimelineLabel, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge, DUE_DAYS_OPTIONS, filterOrdersByDueDays } from '../utils/urgencyUtils';
 import { UrgentStamp } from '../components/dashboard/UrgentStamp';
 import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
@@ -925,6 +925,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                           const mobileBadge = getMobileCircleDaysBadge(order);
                           return (
                             <span
+                              title={getOrderTimelineLabel(order)}
                               data-order-timeline-badge
                               data-theme-foreground="fixed"
                               className={`px-2 py-0.5 rounded-full text-[10px] font-black tracking-tight shrink-0 shadow-2xs ${mobileBadge.badgeColorClass}`}
@@ -967,7 +968,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                         </span>
                       ) : (
                         <span className="text-xs font-black font-mono text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-md shrink-0">
-                          Timeline: {order.deliveryTimeline !== undefined ? order.deliveryTimeline : 4} Days ({uInfo.label})
+                          {getOrderTimelineLabel(order)}
                         </span>
                       )}
                     </div>
