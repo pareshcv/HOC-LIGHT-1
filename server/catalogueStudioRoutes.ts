@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { initMySQLPool } from './mysqlAdapter';
 import { inspectCatalogueImageDataUrl } from './catalogueImageValidation';
 import { resolveHostingerPersistentUploadsDir } from './uploadStorageUtils';
-import { isCatalogueComponentLayoutKey, normalizeCatalogueCoverPhotoFit } from '../src/utils/catalogueStudio';
+import { CATALOGUE_FONT_OPTIONS, CATALOGUE_PRODUCT_LOCAL_COMPONENTS, isCatalogueComponentLayoutKey, normalizeCatalogueCoverPhotoFit } from '../src/utils/catalogueStudio';
 
 const TABLE = 'catalogue_product_overrides';
 const ALLOWED_SECTIONS = new Set(['specifications', 'features', 'variants', 'cct']);
@@ -72,7 +72,10 @@ function cleanDesignSettings(value: unknown): Record<string, unknown> {
       ? Object.fromEntries(Object.entries(source.componentLayouts).slice(0, 150).flatMap(([key, raw]: [string, any]) => {
         if (!isCatalogueComponentLayoutKey(key) || !raw || typeof raw !== 'object') return [];
         const finite = (value: unknown, fallback: number, min: number, max: number) => Number.isFinite(Number(value)) ? Math.min(max, Math.max(min, Number(value))) : fallback;
-        return [[key, { x: finite(raw.x, 0, -100, 100), y: finite(raw.y, 0, -100, 100), scale: finite(raw.scale, 1, 0.25, 3), fontSize: finite(raw.fontSize, 0, 0, 100) }]];
+        const fontFamily = CATALOGUE_FONT_OPTIONS.find(font => font.value === raw.fontFamily)?.value;
+        const textAlign = ['left', 'center', 'right', 'justify'].includes(raw.textAlign) ? raw.textAlign : undefined;
+        const color = /^#[0-9a-f]{6}$/i.test(String(raw.color || '')) ? String(raw.color) : undefined;
+        return [[key, { x: finite(raw.x, 0, -100, 100), y: finite(raw.y, 0, -100, 100), scale: finite(raw.scale, 1, 0.25, 3), fontSize: finite(raw.fontSize, 0, 0, 100), ...(fontFamily ? {fontFamily} : {}), ...(typeof raw.bold === 'boolean' ? {bold:raw.bold} : {}), ...(typeof raw.italic === 'boolean' ? {italic:raw.italic} : {}), ...(typeof raw.underline === 'boolean' ? {underline:raw.underline} : {}), ...(textAlign ? {textAlign} : {}), ...(color ? {color} : {}) }]];
       })) : {},
     coverProductImageCrops: Array.from({ length: 5 }, (_, index) => normalizeCatalogueCoverPhotoFit(
       Array.isArray(source.coverProductImageCrops) ? source.coverProductImageCrops[index] : null
@@ -156,6 +159,23 @@ function cleanOverride(value: unknown): Record<string, unknown> {
   if (Array.isArray(source.additionalImages)) result.additionalImages = source.additionalImages.slice(0, 2).map(cleanImage).filter(Boolean);
   if (typeof source.mainImageHasTransparency === 'boolean') result.mainImageHasTransparency = source.mainImageHasTransparency;
   if (Array.isArray(source.additionalImageTransparency)) result.additionalImageTransparency = source.additionalImageTransparency.slice(0, 2).map((value: unknown) => value === true);
+  if (source.imageTransforms && typeof source.imageTransforms === 'object' && !Array.isArray(source.imageTransforms)) {
+    result.imageTransforms = Object.fromEntries(Object.entries(source.imageTransforms).slice(0, 3).flatMap(([key, raw]: [string, any]) => {
+      if (!['main', 'additional-1', 'additional-2'].includes(key) || !raw || typeof raw !== 'object') return [];
+      const finite = (value: unknown, fallback: number, min: number, max: number) => Number.isFinite(Number(value)) ? Math.min(max, Math.max(min, Number(value))) : fallback;
+      return [[key, { x: finite(raw.x, 0, -100, 100), y: finite(raw.y, 0, -100, 100), zoom: finite(raw.zoom, 1, 0.25, 3) }]];
+    }));
+  }
+  if (source.componentLayouts && typeof source.componentLayouts === 'object' && !Array.isArray(source.componentLayouts)) {
+    result.componentLayouts = Object.fromEntries(Object.entries(source.componentLayouts).slice(0, 20).flatMap(([key, raw]: [string, any]) => {
+      if (!CATALOGUE_PRODUCT_LOCAL_COMPONENTS.has(key) || !raw || typeof raw !== 'object') return [];
+      const finite = (value: unknown, fallback: number, min: number, max: number) => Number.isFinite(Number(value)) ? Math.min(max, Math.max(min, Number(value))) : fallback;
+      const fontFamily = CATALOGUE_FONT_OPTIONS.find(font => font.value === raw.fontFamily)?.value;
+      const textAlign = ['left', 'center', 'right', 'justify'].includes(raw.textAlign) ? raw.textAlign : undefined;
+      const color = /^#[0-9a-f]{6}$/i.test(String(raw.color || '')) ? String(raw.color) : undefined;
+      return [[key, { x: finite(raw.x, 0, -100, 100), y: finite(raw.y, 0, -100, 100), scale: finite(raw.scale, 1, 0.25, 3), fontSize: finite(raw.fontSize, 0, 0, 100), ...(fontFamily ? {fontFamily} : {}), ...(typeof raw.bold === 'boolean' ? {bold:raw.bold} : {}), ...(typeof raw.italic === 'boolean' ? {italic:raw.italic} : {}), ...(typeof raw.underline === 'boolean' ? {underline:raw.underline} : {}), ...(textAlign ? {textAlign} : {}), ...(color ? {color} : {}) }]];
+    }));
+  }
   if (source.visibleSections && typeof source.visibleSections === 'object') {
     const visible: Record<string, boolean> = {};
     for (const key of ALLOWED_SECTIONS) if (typeof source.visibleSections[key] === 'boolean') visible[key] = source.visibleSections[key];

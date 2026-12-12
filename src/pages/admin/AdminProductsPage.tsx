@@ -2458,35 +2458,47 @@ roup relative block"
                       </button>
                     </div>
 
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
-                      <input
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[11px]">
+                      <label className="block">Watt<input
                         type="text"
                         placeholder="Watt (e.g. 12W)"
                         value={variant.watt || ''}
                         onChange={(e) => handleUpdateVariantField(vIdx, 'watt', e.target.value)}
-                        className="p-1.5 bg-white border border-slate-200 rounded"
-                      />
-                      <input
+                        aria-label={`Variant ${vIdx + 1} wattage`}
+                        className="mt-1 w-full p-1.5 bg-white border border-slate-200 rounded"
+                      /></label>
+                      <label className="block">CCT / Light colour<input
+                        type="text"
+                        placeholder="e.g. 3000K / 3K,4K,6K"
+                        value={variant.cct || ''}
+                        onChange={(e) => handleUpdateVariantField(vIdx, 'cct', e.target.value)}
+                        aria-label={`Variant ${vIdx + 1} CCT / Light colour`}
+                        className="mt-1 w-full p-1.5 bg-white border border-slate-200 rounded"
+                      /></label>
+                      <label className="block">Cut-out<input
                         type="text"
                         placeholder="Cut-out (e.g. Ø75mm)"
                         value={variant.cutout || ''}
                         onChange={(e) => handleUpdateVariantField(vIdx, 'cutout', e.target.value)}
-                        className="p-1.5 bg-white border border-slate-200 rounded"
-                      />
-                      <input
+                        aria-label={`Variant ${vIdx + 1} cut-out`}
+                        className="mt-1 w-full p-1.5 bg-white border border-slate-200 rounded"
+                      /></label>
+                      <label className="block">Outer<input
                         type="text"
                         placeholder="Outer (e.g. Ø85mm)"
                         value={variant.outer || ''}
                         onChange={(e) => handleUpdateVariantField(vIdx, 'outer', e.target.value)}
-                        className="p-1.5 bg-white border border-slate-200 rounded"
-                      />
-                      <input
+                        aria-label={`Variant ${vIdx + 1} outer`}
+                        className="mt-1 w-full p-1.5 bg-white border border-slate-200 rounded"
+                      /></label>
+                      <label className="block">Height<input
                         type="text"
                         placeholder="Height (e.g. 90mm)"
                         value={variant.height || ''}
                         onChange={(e) => handleUpdateVariantField(vIdx, 'height', e.target.value)}
-                        className="p-1.5 bg-white border border-slate-200 rounded"
-                      />
+                        aria-label={`Variant ${vIdx + 1} height`}
+                        className="mt-1 w-full p-1.5 bg-white border border-slate-200 rounded"
+                      /></label>
                     </div>
                   </div>
                 ))}

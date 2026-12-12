@@ -1,17 +1,40 @@
 import React, { useId } from 'react';
 import { createPortal } from 'react-dom';
-import { getCatalogueCoverPhotoTransform, normalizeCatalogueCoverPhotoFit, normalizeCatalogueWebsite, type CatalogueDesignSettings, type CatalogueProductData } from '../../utils/catalogueStudio';
+import { getCatalogueCoverPhotoTransform, normalizeCatalogueCoverPhotoFit, normalizeCatalogueWebsite, type CatalogueComponentLayout, type CatalogueDesignSettings, type CatalogueProductData } from '../../utils/catalogueStudio';
 
-export function CatalogueLayoutStyles({ pageType, design }: { pageType: 'cover'|'introduction'|'product'|'back'|'custom'|'contents'; design: CatalogueDesignSettings }) {
-  const rules = Object.entries(design.componentLayouts).filter(([key]) => key.startsWith(pageType + ':') || key.startsWith('global:')).map(([key, layout]) => {
+export function CatalogueLayoutStyles({ pageType, design, productId, productLayouts = {} }: { pageType: 'cover'|'introduction'|'product'|'back'|'custom'|'contents'; design: CatalogueDesignSettings; productId?: string; productLayouts?: Record<string, CatalogueComponentLayout> }) {
+  const styleRule = (selector: string, layout: CatalogueComponentLayout) => {
+    const typography = [
+      layout.fontFamily ? `font-family:${layout.fontFamily}!important;` : '',
+      typeof layout.bold === 'boolean' ? `font-weight:${layout.bold ? 700 : 400}!important;` : '',
+      typeof layout.italic === 'boolean' ? `font-style:${layout.italic ? 'italic' : 'normal'}!important;` : '',
+      typeof layout.underline === 'boolean' ? `text-decoration:${layout.underline ? 'underline' : 'none'}!important;` : '',
+      layout.textAlign ? `text-align:${layout.textAlign}!important;` : '',
+      layout.color ? `color:${layout.color}!important;-webkit-text-fill-color:${layout.color}!important;` : ''
+    ].join('');
+    // CSS zoom participates in intrinsic grid sizing; the old transform scale
+    // only changed paint size and could still leave a large table's layout row
+    // overflowing its page. Keep movement as a transform, but size the block.
+    return `${selector}{transform:translate(${layout.x}mm,${layout.y}mm)!important;transform-origin:top left!important;zoom:${layout.scale}!important;${layout.fontSize > 0 ? `font-size:${layout.fontSize}px!important;` : ''}${typography}}`;
+  };
+  const sharedRules = Object.entries(design.componentLayouts).filter(([key]) => key.startsWith(pageType + ':') || key.startsWith('global:')).map(([key, layout]) => {
     const isGlobal = key.startsWith('global:');
     const scopeLength = isGlobal ? 'global:'.length : pageType.length + 1;
     const target = key.slice(scopeLength).replace(/[^a-zA-Z0-9_.-]/g, '');
     const selector = isGlobal
       ? `.cs-page:not([data-catalogue-export="true"]) [data-catalogue-edit="${target}"]`
       : `.cs-page[data-catalogue-page="${pageType}"]:not([data-catalogue-export="true"]) [data-catalogue-edit="${target}"]`;
-    return `${selector}{transform:translate(${layout.x}mm,${layout.y}mm) scale(${layout.scale})!important;transform-origin:top left!important;${layout.fontSize > 0 ? `font-size:${layout.fontSize}px!important;` : ''}}`;
+    return styleRule(selector, layout);
   }).join('\n');
+  const safeProductId = String(productId || '').replace(/[^a-zA-Z0-9_.-]/g, '');
+  const productRules = pageType === 'product' && safeProductId
+    ? Object.entries(productLayouts).map(([component, layout]) => {
+      const target = component.replace(/[^a-zA-Z0-9_.-]/g, '');
+      if (!target) return '';
+      return styleRule(`.cs-page[data-catalogue-page="product"][data-catalogue-product-id="${safeProductId}"]:not([data-catalogue-export="true"]) [data-catalogue-edit="${target}"]`, layout);
+    }).join('\n')
+    : '';
+  const rules = `${sharedRules}\n${productRules}`;
   if (!rules || typeof document === 'undefined') return null;
   return createPortal(<style data-catalogue-layout-style={pageType}>{rules}</style>, document.head);
 }
@@ -60,8 +83,9 @@ function displayWebsite(value: string): string {
 }
 
 function SocialLinks({ links }: { links: CatalogueDesignSettings['companySocialLinks'] }) {
-  if (!links.length) return null;
-  return <nav className="cs-social-links" aria-label="Company social links">{links.map(link => <a key={link.label + link.url} href={link.url}>{link.label}</a>)}</nav>;
+  const visibleLinks = links.filter(link => link.label.trim() && link.url.trim());
+  if (!visibleLinks.length) return null;
+  return <nav className="cs-social-links" aria-label="Company social links">{visibleLinks.map(link => <a key={link.label + link.url} href={link.url}>{link.label}</a>)}</nav>;
 }
 
 function PageFooter({ pageNumber, website, links = [] }: { pageNumber: number | null; website: string; links?: CatalogueDesignSettings['companySocialLinks'] }) {

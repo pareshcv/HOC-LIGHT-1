@@ -2199,26 +2199,34 @@ er-slate-200 rounded-xl font-semibold text-slate-900 text-xs"
               <thead>
                 <tr className="border-b border-slate-200 text-slate-500 bg-slate-50">
                   <th className="py-2 px-2.5 rounded-l-xl font-bold">#</th>
-                  {product.variantColumns ? (
-                    product.variantColumns.map((col) => (
+                  {(() => {
+                    const hasVariantCct = product.variants.some(variant => Boolean(variant.cct?.trim()));
+                    const matrixColumns = product.variantColumns
+                      ? [...product.variantColumns]
+                      : Object.keys(product.variants[0] || {}).map(k => ({ key: k, label: k }));
+                    if (hasVariantCct && !matrixColumns.some(column => column.key.toLowerCase() === 'cct')) {
+                      const wattIndex = matrixColumns.findIndex(column => column.key.toLowerCase() === 'watt');
+                      matrixColumns.splice(wattIndex >= 0 ? wattIndex + 1 : 0, 0, { key: 'cct', label: 'CCT' });
+                    }
+                    return matrixColumns.map((col) => (
                       <th key={col.key} className="py-2 px-2.5 font-bold uppercase tracking-wider text-[10px] sm:text-[11px]">
                         {col.label}
                       </th>
-                    ))
-                  ) : (
-                    Object.keys(product.variants[0] || {}).map((k) => (
-                      <th key={k} className="py-2 px-2.5 font-bold uppercase tracking-wider text-[10px] sm:text-[11px]">
-                        {k}
-                      </th>
-                    ))
-                  )}
+                    ));
+                  })()}
                   <th className="py-2 px-2.5 rounded-r-xl font-bold text-right">Select</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {product.variants.map((variant, idx) => {
                   const isSelected = selectedVariantIndex === idx;
-                  const columns = product.variantColumns || Object.keys(variant).map(k => ({ key: k, label: k }));
+                  const columns = product.variantColumns
+                    ? [...product.variantColumns]
+                    : Object.keys(variant).map(k => ({ key: k, label: k }));
+                  if (product.variants.some(row => Boolean(row.cct?.trim())) && !columns.some(column => column.key.toLowerCase() === 'cct')) {
+                    const wattIndex = columns.findIndex(column => column.key.toLowerCase() === 'watt');
+                    columns.splice(wattIndex >= 0 ? wattIndex + 1 : 0, 0, { key: 'cct', label: 'CCT' });
+                  }
 
                   return (
                     <tr

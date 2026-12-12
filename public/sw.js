@@ -44,6 +44,21 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Fingerprinted Vite chunks must come from the current deployment. Returning a
+  // cached old chunk after a new HTML shell is installed causes lazy imports to fail.
+  if (url.origin === self.location.origin && url.pathname.startsWith('/assets/')) {
+    event.respondWith(
+      fetch(new Request(event.request, { cache: 'no-cache' })).then((response) => {
+        if (response.ok) {
+          const responseToCache = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseToCache));
+        }
+        return response;
+      }).catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
   // Network-first strategy for manifest, icons and branding assets so custom logos update immediately
   if (url.pathname === '/manifest.json' || url.pathname.startsWith('/icons/') || url.pathname.includes('apple-touch-icon') || url.pathname.includes('favicon')) {
     event.respondWith(
