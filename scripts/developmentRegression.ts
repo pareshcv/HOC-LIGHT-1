@@ -25,7 +25,7 @@ import { createCrmReportPdf } from '../server/crmReportPdf';
 import { getStableOrderItemId } from '../server/persistenceUtils';
 import { getMySQLPoolRetryCooldownMs, retryTransientOrderSqlRead } from '../server/mysqlAdapter';
 import { buildFactoryOrderWhatsAppUrl } from '../src/utils/factoryOrderWhatsApp';
-import { buildOrderEditReviewRows, describeOrderEditDiff, getOrderEditEditor, getOrderEditFallbackChanges, getOrderEditReviewRecipients, isOrderEditPriceOnly } from '../src/utils/orderEditReview';
+import { buildOrderEditReviewRows, describeOrderEditDiff, getOrderEditEditor, getOrderEditFallbackChanges, getOrderEditReviewRecipients, getOrderEditReviewRowsForRecipient, isOrderEditPriceOnly } from '../src/utils/orderEditReview';
 import { readFileSync } from 'node:fs';
 
 export const developmentTests = [
@@ -56,7 +56,7 @@ export const developmentTests = [
     ], before, after);
     assert.deepEqual(recipients.map(user => user.id).sort(), ['accounting', 'factory', 'store-a']);
   }},
-  { name: 'order review shows changed rows, routes price-only events to Accounting, and keeps prices private', run: () => {
+  { name: 'order review shows changed rows, routes price-only events to Accounting and Factory Head, and keeps prices private', run: () => {
     const before = { factoryDivision: 'PRODUCTION_LINE', factoryStage: 'in_production', items: [
       { id: 'line-1', supplyType: 'Driver', orderLine: 'Finish Driver 12W 300MA HPF', productName: 'Finish Driver 12W 300MA HPF', quantity: 20, unit: 'Pcs', quotedPrice: 95 },
       { id: 'line-2', supplyType: 'Housing', orderLine: '221 3W CP', quantity: 10, unit: 'Pcs', quotedPrice: 41 }
@@ -68,7 +68,7 @@ export const developmentTests = [
       { id: 'accounting', role: 'ACCOUNTING', status: 'active' }
     ];
     assert.equal(isOrderEditPriceOnly(before, priceOnly), true);
-    assert.deepEqual(getOrderEditReviewRecipients(members, before, priceOnly).map(user => user.id), ['accounting']);
+    assert.deepEqual(getOrderEditReviewRecipients(members, before, priceOnly).map(user => user.id).sort(), ['accounting', 'factory']);
     const accountingRows = buildOrderEditReviewRows(before, priceOnly, true);
     assert.equal(accountingRows.length, 1);
     assert.equal(accountingRows[0].rowNumber, 1);
@@ -80,6 +80,31 @@ export const developmentTests = [
     const quantityEdit = { ...priceOnly, items: priceOnly.items.map((line, index) => index ? line : { ...line, quantity: 25 }) };
     assert.equal(isOrderEditPriceOnly(before, quantityEdit), false);
     assert.deepEqual(getOrderEditReviewRecipients(members, before, quantityEdit).map(user => user.id).sort(), ['accounting', 'factory', 'production']);
+  }},
+  { name: 'Mixed Line edits alert Factory Head and only the division assigned to each changed row', run: () => {
+    const before = { factoryDivision: 'MIXED', items: [
+      { id: 'part-a-line', workflowDivision: 'RAW_MATERIAL', modelNumber: 'SKD-1', quantity: 10 },
+      { id: 'part-b-line', workflowDivision: 'PRODUCTION_LINE', modelNumber: 'PROD-1', quantity: 5 }
+    ] };
+    const members = [
+      { id: 'factory-head', role: 'FACTORY_HEAD', status: 'active' },
+      { id: 'storekeeper', role: 'STORE_KEEPER_WAREHOUSE', status: 'active' },
+      { id: 'production', role: 'PRODUCTION_TEAM', status: 'active' }
+    ];
+    const partAEdit = structuredClone(before);
+    partAEdit.items[0].quantity = 12;
+    const partARows = buildOrderEditReviewRows(before, partAEdit, true);
+    assert.deepEqual(getOrderEditReviewRecipients(members, before, partAEdit).map(user => user.id).sort(), ['factory-head', 'storekeeper']);
+    assert.deepEqual(getOrderEditReviewRowsForRecipient(partARows, 'STORE_KEEPER_WAREHOUSE').map(row => row.rowNumber), [1]);
+    assert.deepEqual(getOrderEditReviewRowsForRecipient(partARows, 'PRODUCTION_TEAM'), []);
+
+    const bothPartsEdit = structuredClone(partAEdit);
+    bothPartsEdit.items[1].quantity = 7;
+    const bothRows = buildOrderEditReviewRows(before, bothPartsEdit, true);
+    assert.deepEqual(getOrderEditReviewRecipients(members, before, bothPartsEdit).map(user => user.id).sort(), ['factory-head', 'production', 'storekeeper']);
+    assert.deepEqual(getOrderEditReviewRowsForRecipient(bothRows, 'STORE_KEEPER_WAREHOUSE').map(row => row.rowNumber), [1]);
+    assert.deepEqual(getOrderEditReviewRowsForRecipient(bothRows, 'PRODUCTION_TEAM').map(row => row.rowNumber), [2]);
+    assert.deepEqual(getOrderEditReviewRowsForRecipient(bothRows, 'FACTORY_HEAD').map(row => row.rowNumber), [1, 2]);
   }},
   { name: 'legacy order review alerts recover editor attribution and suppress repeated derived totals', run: () => {
     assert.deepEqual(getOrderEditEditor({ details: ['Editor: Dishant V (SALES_HEAD)', 'Edited at: 8/12/2026'] }), {

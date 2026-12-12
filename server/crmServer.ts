@@ -27,7 +27,7 @@ import { verifiedStockJvItems } from '../src/utils/stockJvUtils';
 import { summarizeMountingPcbAutomaticUsage, summarizeMountingPcbJobWork, summarizeMountingPcbSmdStock } from '../src/utils/mountingPcbUtils';
 import { appendInstructionHistory } from '../src/utils/instructionHistoryUtils';
 import { UNIVERSAL_WATTAGES } from '../src/constants/universalSpecs';
-import { buildOrderEditReviewRows, describeOrderEditDiff, getOrderEditReviewRecipients, type OrderEditReviewRow } from '../src/utils/orderEditReview';
+import { buildOrderEditReviewRows, describeOrderEditDiff, getOrderEditReviewRecipients, getOrderEditReviewRowsForRecipient, type OrderEditReviewRow } from '../src/utils/orderEditReview';
 import { getInquiryPiHistory } from '../src/utils/inquiryPiHistory';
 import { formatUniversalItemLine, editedOrderItemLine } from '../src/utils/universalOrderItemUtils';
 import { createCrmReportPdf, sumCrmReportRevenue, type CrmReportSections } from './crmReportPdf';
@@ -2199,13 +2199,18 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     const eventId = String(alert.eventId || alert.id || '');
     if (!eventId) return;
     for (const recipient of recipients) {
+      const recipientRole = String(recipient.role || '').toUpperCase();
+      const recipientDivision = recipientRole === 'PRODUCTION_TEAM' || recipientRole === 'PRODUCTION_SUPERVISOR' ? 'PRODUCTION_LINE'
+        : recipientRole === 'STORE_KEEPER_WAREHOUSE' || recipientRole === 'STORE_KEEPER' || recipientRole === 'STORE_IN_CHARGE' ? 'RAW_MATERIAL'
+          : recipientRole === 'ACCOUNTING' ? 'ACCOUNTING' : alert.targetDivision;
       const isAccounting = String(recipient.role || '').toUpperCase() === 'ACCOUNTING';
       const details = Array.isArray(alert.details) ? alert.details.filter((line: unknown) => isAccounting || !/quoted price|unit price|selling price|price\s*:/i.test(String(line))) : [];
-      const changeRows = Array.isArray(alert.changeRows) ? alert.changeRows.map((row: any) => ({
+      const recipientRows = Array.isArray(alert.changeRows) ? getOrderEditReviewRowsForRecipient(alert.changeRows, recipient.role) : [];
+      const changeRows = recipientRows.map((row: any) => ({
         ...row,
         oldLine: row.oldLine && !isAccounting ? Object.fromEntries(Object.entries(row.oldLine).filter(([key]) => key !== 'price')) : row.oldLine,
         newLine: row.newLine && !isAccounting ? Object.fromEntries(Object.entries(row.newLine).filter(([key]) => key !== 'price')) : row.newLine
-      })) : [];
+      }));
       addUserNotification(db, String(recipient.id), recipient.role,
         String(alert.title || `Order review required · #${alert.orderId || alert.masterOrderId || ''}`),
         alert.eventType === 'ORDER_MODIFIED'
@@ -2226,9 +2231,11 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
           requiresAcknowledgement: true,
           updatedBy: alert.updatedBy,
           updatedByRole: alert.updatedByRole,
-          targetDepartment: alert.targetDepartment,
+          targetDepartment: recipientDivision === 'PRODUCTION_LINE' ? 'Production Line'
+            : recipientDivision === 'RAW_MATERIAL' ? 'Store Keeper (SKD Line)'
+              : recipientDivision === 'ACCOUNTING' ? 'Accounting' : alert.targetDepartment,
           targetStage: alert.targetStage,
-          targetDivision: alert.targetDivision,
+          targetDivision: recipientDivision,
           read: false,
           readBy: [],
           acknowledgedBy: [],
@@ -9319,7 +9326,7 @@ identifier, password } = req.body;
           customerName: order.customerName || '',
           eventKey: `order-edit:${eventId}:${recipient.id}`,
           details: changes.filter((line: string) => String(recipient.role).toUpperCase() === 'ACCOUNTING' || !/quoted price|unit price|selling price|price\s*:/i.test(line)),
-          changeRows: buildOrderEditReviewRows(beforeOrderSnapshot, order, String(recipient.role).toUpperCase() === 'ACCOUNTING'),
+          changeRows: getOrderEditReviewRowsForRecipient(buildOrderEditReviewRows(beforeOrderSnapshot, order, String(recipient.role).toUpperCase() === 'ACCOUNTING'), recipient.role),
           colorVariant: actorRole === 'MAIN_ADMIN' || actorRole === 'ADMIN' ? 'admin-edit' : 'rep-edit',
           read: false,
           readBy: [],
@@ -16855,7 +16862,7 @@ identifier, password } = req.body;
             customerName: order.customerName || '',
             eventKey: `order-edit:${eventId}:${recipient.id}`,
             details: changeDetails.filter((line: string) => String(recipient.role).toUpperCase() === 'ACCOUNTING' || !/quoted price|unit price|selling price|price\s*:/i.test(line)),
-            changeRows: buildOrderEditReviewRows(beforeOrderSnapshot, order, String(recipient.role).toUpperCase() === 'ACCOUNTING'),
+            changeRows: getOrderEditReviewRowsForRecipient(buildOrderEditReviewRows(beforeOrderSnapshot, order, String(recipient.role).toUpperCase() === 'ACCOUNTING'), recipient.role),
             colorVariant: isRepEdit ? 'rep-edit' : 'admin-edit',
             requiresAcknowledgement: true,
             updatedBy: editorName,
@@ -16942,7 +16949,8 @@ identifier, password } = req.body;
         if (!enriched.updatedBy && editorMatch?.[1]) enriched.updatedBy = editorMatch[1].trim();
         if (!enriched.updatedByRole && editorMatch?.[2]) enriched.updatedByRole = editorMatch[2].trim();
         if (role === 'ACCOUNTING') return enriched;
-        const changeRows = Array.isArray(enriched.changeRows) ? enriched.changeRows.map((row: any) => ({
+        const recipientRows = Array.isArray(enriched.changeRows) ? getOrderEditReviewRowsForRecipient(enriched.changeRows, role) : undefined;
+        const changeRows = Array.isArray(recipientRows) ? recipientRows.map((row: any) => ({
           ...row,
           oldLine: row.oldLine ? Object.fromEntries(Object.entries(row.oldLine).filter(([key]) => key !== 'price')) : null,
           newLine: row.newLine ? Object.fromEntries(Object.entries(row.newLine).filter(([key]) => key !== 'price')) : null
