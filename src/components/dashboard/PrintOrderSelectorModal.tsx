@@ -383,7 +383,7 @@ export const PrintOrderSelectorModal: React.FC<PrintOrderSelectorModalProps> = (
                             <span>
                               Timeline:{' '}
                               <strong className="text-slate-700">
-                                {order.deliveryTimeline ? `${order.deliveryTimeline}d SLA` : 'Standard'}
+                                {order.deliveryTimeline !== undefined ? `${order.deliveryTimeline}d SLA` : 'Standard'}
                               </strong>
                             </span>
                             {order.factoryInstructions && (
