@@ -2,15 +2,30 @@ import React, { useId } from 'react';
 import { createPortal } from 'react-dom';
 import { getCatalogueCoverPhotoTransform, normalizeCatalogueCoverPhotoFit, normalizeCatalogueWebsite, type CatalogueComponentLayout, type CatalogueDesignSettings, type CatalogueProductData } from '../../utils/catalogueStudio';
 
+export function cataloguePageStyle(design: CatalogueDesignSettings): React.CSSProperties {
+  return {
+    '--cs-blue': design.themeColor,
+    '--cs-ribbon-background': `linear-gradient(100deg,${design.ribbonGradientStart || design.themeColor},${design.ribbonGradientEnd || '#168ed0'})`,
+    '--cs-background': `url(${design.canvasBackgroundUrl})`
+  } as React.CSSProperties;
+}
+
+function colorWithOpacity(hexColor: string, opacity: number): string {
+  const match = /^#?([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(hexColor || '');
+  if (!match) return `rgba(18,59,98,${Math.min(1, Math.max(0, opacity))})`;
+  const alpha = Math.min(1, Math.max(0, opacity));
+  return `rgba(${parseInt(match[1], 16)},${parseInt(match[2], 16)},${parseInt(match[3], 16)},${alpha})`;
+}
+
 export function CatalogueLayoutStyles({ pageType, design, productId, productLayouts = {} }: { pageType: 'cover'|'introduction'|'product'|'back'|'custom'|'contents'; design: CatalogueDesignSettings; productId?: string; productLayouts?: Record<string, CatalogueComponentLayout> }) {
-  const styleRule = (selector: string, layout: CatalogueComponentLayout) => {
+  const styleRule = (selector: string, layout: CatalogueComponentLayout, useLayoutColor = true) => {
     const typography = [
       layout.fontFamily ? `font-family:${layout.fontFamily}!important;` : '',
       typeof layout.bold === 'boolean' ? `font-weight:${layout.bold ? 700 : 400}!important;` : '',
       typeof layout.italic === 'boolean' ? `font-style:${layout.italic ? 'italic' : 'normal'}!important;` : '',
       typeof layout.underline === 'boolean' ? `text-decoration:${layout.underline ? 'underline' : 'none'}!important;` : '',
       layout.textAlign ? `text-align:${layout.textAlign}!important;` : '',
-      layout.color ? `color:${layout.color}!important;-webkit-text-fill-color:${layout.color}!important;` : ''
+      useLayoutColor && layout.color ? `color:${layout.color}!important;-webkit-text-fill-color:${layout.color}!important;` : ''
     ].join('');
     // Keep scaling out of flow so resizing one section never moves adjacent content.
     return `${selector}{transform:translate(${layout.x}mm,${layout.y}mm) scale(${layout.scale})!important;transform-origin:top left!important;${layout.fontSize > 0 ? `font-size:${layout.fontSize}px!important;` : ''}${typography}}`;
@@ -22,7 +37,7 @@ export function CatalogueLayoutStyles({ pageType, design, productId, productLayo
     const selector = isGlobal
       ? `.cs-page:not([data-catalogue-export="true"]) [data-catalogue-edit="${target}"]`
       : `.cs-page[data-catalogue-page="${pageType}"]:not([data-catalogue-export="true"]) [data-catalogue-edit="${target}"]`;
-    return styleRule(selector, layout);
+    return styleRule(selector, layout, !(pageType === 'cover' && target === 'title'));
   }).join('\n');
   const safeProductId = String(productId || '').replace(/[^a-zA-Z0-9_.-]/g, '');
   const productRules = pageType === 'product' && safeProductId
@@ -117,13 +132,26 @@ function coverOctagonBandPath(innerProgress: number, outerProgress: number): str
 
 export const CatalogueCover: React.FC<{ productCount: number; pageNumber?: number; design: CatalogueDesignSettings; featuredImages?: string[] }> = ({ productCount, pageNumber = 1, design, featuredImages = [] }) => {
   const maskId = `cover-hero-mask-${useId().replace(/:/g, '')}`;
+  const titleBackground = design.coverTitleUseGradient
+    ? `linear-gradient(180deg,${design.coverTitleGradientStart} 0%,${design.coverTitleGradientMiddle} 52%,${design.coverTitleGradientEnd} 100%)`
+    : 'none';
+  const titleShadow = design.coverTitleShadowEnabled
+    ? `${design.coverTitleShadowOffsetX}px ${design.coverTitleShadowOffsetY}px ${design.coverTitleShadowBlur}px ${colorWithOpacity(design.coverTitleShadowColor, design.coverTitleShadowOpacity)}`
+    : 'none';
+  const titleStyle = {
+    '--cs-cover-title-color': design.coverTitleColor,
+    '--cs-cover-title-background-image': titleBackground,
+    '--cs-cover-title-fill': design.coverTitleUseGradient ? 'transparent' : design.coverTitleColor,
+    '--cs-cover-title-outline': `${design.coverTitleOutlineWidth}px ${design.coverTitleOutlineColor}`,
+    '--cs-cover-title-shadow': titleShadow
+  } as React.CSSProperties;
   return (
-  <article className="cs-page cs-cover" data-catalogue-page="cover" style={{"--cs-blue":design.themeColor, "--cs-background":`url(${design.canvasBackgroundUrl})`} as React.CSSProperties}>
+  <article className="cs-page cs-cover" data-catalogue-page="cover" style={cataloguePageStyle(design)}>
     <CatalogueLayoutStyles pageType="cover" design={design}/>
     <div className="cs-top-wave" style={{opacity:design.backgroundWaveOpacity}}/>
     <CatalogueBrandHeader label="" selection={design.coverLogoSelection} opacity={design.coverLogoOpacity} position={design.coverLogoPosition} design={design}/>
     <div className="cs-cover-content">
-      <h1 data-catalogue-edit="title" data-catalogue-text="true">{design.coverTitle || 'PRODUCT CATALOGUE'}</h1>
+      <h1 data-catalogue-edit="title" data-catalogue-text="true" style={titleStyle}>{design.coverTitle || 'PRODUCT CATALOGUE'}</h1>
       {design.coverSubtitle && <h2 data-catalogue-edit="subtitle" data-catalogue-text="true">{design.coverSubtitle}</h2>}
       <div data-catalogue-edit="coverRule" className="cs-cover-rule" aria-label="Product catalogue title accent bar"/>
       <svg data-catalogue-edit="scene" className="cs-cover-hero" role="img" aria-label="HOC Light showroom lighting scene" viewBox="0 0 180 104" preserveAspectRatio="xMidYMid meet">
@@ -159,7 +187,7 @@ export const CatalogueCover: React.FC<{ productCount: number; pageNumber?: numbe
 };
 
 export const CatalogueIntroduction: React.FC<{ pageNumber: number | null; design: CatalogueDesignSettings; hocImages?: string[]; lactoImages?: string[] }> = ({ pageNumber, design, hocImages = [], lactoImages = [] }) => (
-  <article className="cs-page cs-introduction" data-catalogue-page="introduction" style={{"--cs-blue":design.themeColor, "--cs-background":`url(${design.canvasBackgroundUrl})`} as React.CSSProperties}>
+  <article className="cs-page cs-introduction" data-catalogue-page="introduction" style={cataloguePageStyle(design)}>
     <CatalogueLayoutStyles pageType="introduction" design={design}/><div className="cs-top-wave"/><CatalogueBrandHeader label="" selection="both" opacity={1} position="left" design={design}/>
     <main className="cs-intro-content"><h1 data-catalogue-edit="title" data-catalogue-text="true">{design.introTitle}</h1><p data-catalogue-edit="summary" data-catalogue-text="true" className="cs-intro-summary">{design.introSummary}</p>
       <section data-catalogue-edit="hocPanel"><h2 data-catalogue-edit="hocTitle">HOC LIGHT</h2><p data-catalogue-edit="hocText" data-catalogue-text="true">{design.hocIntroduction}</p><div className="cs-intro-images">{design.introProductImages.slice(0,4).map((src,i)=>{const image=src||hocImages[i]||'';return <div data-catalogue-edit={`hocPhoto-${i}`} key={i}>{image&&<img src={image} alt={`HOC Light product ${i+1}`}/>}</div>;})}</div></section>
@@ -176,7 +204,7 @@ export const CatalogueContents: React.FC<{
   productStartPage: number;
   design: CatalogueDesignSettings;
 }> = ({ products, startIndex, pageNumber, productStartPage, design }) => (
-  <article className="cs-page cs-contents" data-catalogue-page="contents" style={{"--cs-blue":design.themeColor, "--cs-background":`url(${design.canvasBackgroundUrl})`} as React.CSSProperties}>
+  <article className="cs-page cs-contents" data-catalogue-page="contents" style={cataloguePageStyle(design)}>
     <CatalogueLayoutStyles pageType="contents" design={design}/>
     <div className="cs-top-wave"/>
     <CatalogueBrandHeader label="CONTENTS" selection={design.productLogoSelection} opacity={design.productLogoOpacity} position={design.productLogoPosition} design={design}/>
@@ -192,7 +220,7 @@ export const CatalogueContents: React.FC<{
 );
 
 export const CatalogueBackCover: React.FC<{ pageNumber: number | null; design: CatalogueDesignSettings }> = ({ pageNumber, design }) => (
-  <article className="cs-page cs-back-cover" data-catalogue-page="back" style={{"--cs-blue":design.themeColor, "--cs-background":`url(${design.canvasBackgroundUrl})`} as React.CSSProperties}>
+  <article className="cs-page cs-back-cover" data-catalogue-page="back" style={cataloguePageStyle(design)}>
     <CatalogueLayoutStyles pageType="back" design={design}/><div className="cs-top-wave"/>
     <CatalogueBrandHeader label="" selection={design.backLogoSelection} opacity={design.backLogoOpacity} position={design.backLogoPosition} design={design}/>
     <main className="cs-back-content">
@@ -212,7 +240,7 @@ export const CatalogueBackCover: React.FC<{ pageNumber: number | null; design: C
 );
 
 export const CatalogueCustomPage: React.FC<{ pageNumber: number | null; design: CatalogueDesignSettings; title: string; body: string; images: string[] }> = ({ pageNumber, design, title, body, images }) => (
-  <article className="cs-page cs-custom-page" data-catalogue-page="custom" style={{"--cs-blue":design.themeColor, "--cs-background":`url(${design.canvasBackgroundUrl})`} as React.CSSProperties}>
+  <article className="cs-page cs-custom-page" data-catalogue-page="custom" style={cataloguePageStyle(design)}>
     <CatalogueLayoutStyles pageType="custom" design={design}/><div className="cs-top-wave"/><CatalogueBrandHeader label="" selection="both" opacity={1} position="left" design={design}/>
     <main className="cs-custom-content"><h1 data-catalogue-edit="title" data-catalogue-text="true">{title || 'Catalogue Page'}</h1>{body && <p data-catalogue-edit="body" data-catalogue-text="true">{body}</p>}<div data-catalogue-edit="images" className="cs-custom-images">{images.slice(0,4).map((url,index)=><div key={index}>{url && <img src={url} alt={`Catalogue image ${index+1}`}/>}</div>)}</div></main>
     <PageFooter pageNumber={pageNumber} website={design.companyWebsite}/>

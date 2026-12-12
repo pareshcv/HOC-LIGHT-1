@@ -50,6 +50,10 @@ export interface CatalogueDesignSettings {
   headerSubtitle: string; headerLogoScale: number; photoShadowOpacity: number; productLogoSelection: 'hoc'|'secondary'|'both'|'none'; productLogoPosition: 'left'|'center'|'right'; productLogoOpacity: number;
   watermarkSelection: 'hoc'|'secondary'|'both'|'none'; watermarkOpacity: number; watermarkPosition: 'center'|'left'|'right'; watermarkScale: number; watermarkRotation: number; watermarkX: number; watermarkY: number; backgroundWaveOpacity: number; themeColor: string;
   coverTitle: string; coverSubtitle: string; coverIntroduction: string; coverLogoSelection: 'hoc'|'secondary'|'both'|'none'; coverLogoPosition: 'left'|'center'|'right'; coverLogoOpacity: number;
+  coverTitleColor: string; coverTitleUseGradient: boolean; coverTitleGradientStart: string; coverTitleGradientMiddle: string; coverTitleGradientEnd: string;
+  coverTitleOutlineColor: string; coverTitleOutlineWidth: number;
+  coverTitleShadowEnabled: boolean; coverTitleShadowColor: string; coverTitleShadowOpacity: number; coverTitleShadowBlur: number; coverTitleShadowOffsetX: number; coverTitleShadowOffsetY: number;
+  ribbonGradientStart: string; ribbonGradientEnd: string;
   canvasBackgroundUrl: string; coverHeroImageUrl: string; coverProductImages: string[]; introTitle: string; introSummary: string; hocIntroduction: string; lactoIntroduction: string; approachText: string; introProductImages: string[]; backThankYou: string; backMessage: string; backQrUrl: string;
   backTitle: string; backDescription: string; companyName: string; companyAddress: string; companyPhone: string; companyEmail: string; companyWebsite: string; companySocialLinks: {label:string;url:string}[]; backLogoSelection: 'hoc'|'secondary'|'both'|'none'; backLogoPosition: 'left'|'center'|'right'; backLogoOpacity: number;
 }
@@ -141,6 +145,10 @@ export const DEFAULT_CATALOGUE_DESIGN: CatalogueDesignSettings = {
   headerSubtitle: 'PRODUCT CATALOGUE', headerLogoScale: 1, photoShadowOpacity: 0.28, productLogoSelection: 'both', productLogoPosition: 'left', productLogoOpacity: 1,
   watermarkSelection: 'hoc', watermarkOpacity: 0.1, watermarkPosition: 'center', watermarkScale: 1, watermarkRotation: 0, watermarkX: 0, watermarkY: 0, backgroundWaveOpacity: 0.08, themeColor: '#0876bd',
   coverTitle: 'LED LIGHTING', coverSubtitle: 'PRODUCT CATALOGUE', coverIntroduction: 'Finished LED luminaires and SKD lighting components for residential, commercial, retail, hospitality and OEM applications.', coverLogoSelection: 'both', coverLogoPosition: 'center', coverLogoOpacity: 1,
+  coverTitleColor: '#2c78b8', coverTitleUseGradient: true, coverTitleGradientStart: '#4d91ce', coverTitleGradientMiddle: '#2d78b7', coverTitleGradientEnd: '#15558d',
+  coverTitleOutlineColor: '#f7fcff', coverTitleOutlineWidth: 0.85,
+  coverTitleShadowEnabled: true, coverTitleShadowColor: '#123b62', coverTitleShadowOpacity: 0.24, coverTitleShadowBlur: 1, coverTitleShadowOffsetX: 1, coverTitleShadowOffsetY: 1.5,
+  ribbonGradientStart: '#07589a', ribbonGradientEnd: '#168ed0',
   backTitle: 'GET IN TOUCH', backDescription: '', companyName: 'HOC Light · LACTO Enterprise', companyAddress: '69 Hirachand Industrial, Near Raktdan Kendra, Udhana Magdalla Road, Udhana, Surat 395002', companyPhone: '+91 63567 71469', companyEmail: 'lactoenterprise2016@gmail.com', companyWebsite: 'https://hoclight.in', companySocialLinks: [], backQrUrl: '/catalogue/hoclight-qr.png', backLogoSelection: 'both', backLogoPosition: 'center', backLogoOpacity: 1
 };
 

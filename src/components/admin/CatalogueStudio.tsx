@@ -9,7 +9,7 @@ import { compressImageForUpload } from '../../utils/imageCompression';
 import { CataloguePreview, type OffCanvasCatalogueElement } from './CataloguePreview';
 import { CATALOGUE_FONT_OPTIONS, CATALOGUE_PAGE_PIXEL_HEIGHT, CATALOGUE_PAGE_PIXEL_WIDTH, CATALOGUE_PDF_PAGE_HEIGHT_PT, CATALOGUE_PDF_PAGE_WIDTH_PT, CATALOGUE_PRODUCT_LOCAL_COMPONENTS, DEFAULT_CATALOGUE_DESIGN, getCatalogueExportFormat, getCataloguePrintedPageNumber, getCatalogueProductImageTransform, getVisibleCataloguePageKeys, loadCatalogueFont, mapProductToCatalogue, normalizeCatalogueCoverPhotoFit, normalizeCatalogueWebsite, patchCatalogueDraft, resolveCatalogueDraft, type CatalogueComponentLayout, type CatalogueDesignSettings, type CatalogueOverride, type CatalogueProductData } from '../../utils/catalogueStudio';
 import { createUndoRedoHistory } from '../../utils/undoRedoHistory';
-import { CatalogueBackCover, CatalogueBrandHeader, CatalogueCover, CatalogueCustomPage, CatalogueIntroduction, CatalogueLayoutStyles, CatalogueWatermark } from './CatalogueStudioPages';
+import { CatalogueBackCover, CatalogueBrandHeader, CatalogueCover, CatalogueCustomPage, CatalogueIntroduction, CatalogueLayoutStyles, CatalogueWatermark, cataloguePageStyle } from './CatalogueStudioPages';
 import './CatalogueStudio.css';
 
 async function hasTransparentPixels(file: File): Promise<boolean> {
@@ -102,7 +102,7 @@ function cctLabel(value: string): string { const temperature = Number(value.matc
 function CataloguePage({ data, pageNumber, design }: { data: CatalogueProductData; pageNumber: number | null; design: CatalogueDesignSettings }) {
   const visibleSpecs = data.visibleSections.specifications ? data.specifications.filter(row => row.name && row.value) : [];
   const columns = data.variantColumns;
-  return <article className="cs-page" data-catalogue-page="product" data-catalogue-product-id={data.id} style={{'--cs-photo-shadow-opacity': design.photoShadowOpacity, '--cs-blue': design.themeColor, '--cs-background':`url(${design.canvasBackgroundUrl})`} as React.CSSProperties}><CatalogueLayoutStyles pageType="product" design={design} productId={data.id} productLayouts={data.componentLayouts}/><CatalogueWatermark selection={data.watermarkSelection} opacity={data.watermarkOpacity} position={design.watermarkPosition} design={design}/>
+  return <article className="cs-page" data-catalogue-page="product" data-catalogue-product-id={data.id} style={{...cataloguePageStyle(design), '--cs-photo-shadow-opacity': design.photoShadowOpacity} as React.CSSProperties}><CatalogueLayoutStyles pageType="product" design={design} productId={data.id} productLayouts={data.componentLayouts}/><CatalogueWatermark selection={data.watermarkSelection} opacity={data.watermarkOpacity} position={design.watermarkPosition} design={design}/>
     <div className="cs-top-wave" style={{opacity:design.backgroundWaveOpacity}} />
     <CatalogueBrandHeader label={data.categoryName || 'LED LIGHTING SERIES'} selection={data.logoSelection} opacity={data.logoOpacity} position={design.productLogoPosition} design={design}/>
     <h1 data-catalogue-edit="title" data-catalogue-text="true" className="cs-title">{data.title || 'Product Name'}</h1>
@@ -685,13 +685,20 @@ function prepareCataloguePageForExport(source: HTMLElement): HTMLElement {
             <button type="button" className="cs-btn" onClick={()=>recoverOffCanvasElement(item.component)}>Bring into page</button>
           </div>)}
         </section>}
+        {designMode && <section className="cs-custom-editor cs-ribbon-style-controls" aria-label="Catalogue ribbon gradient controls">
+          <h3>All ribbon colours</h3>
+          <small>Change the gradient used by category ribbons, section headings and back-cover ribbons throughout the catalogue.</small>
+          <label>Gradient start</label><input aria-label="Ribbon gradient start colour" type="color" value={designDraft.ribbonGradientStart} onChange={event=>updateDesign({ribbonGradientStart:event.target.value})}/>
+          <label>Gradient end</label><input aria-label="Ribbon gradient end colour" type="color" value={designDraft.ribbonGradientEnd} onChange={event=>updateDesign({ribbonGradientEnd:event.target.value})}/>
+          <button type="button" className="cs-btn cs-btn-primary" onClick={saveDesign}><Save size={16}/>Save Ribbon Colours</button>
+        </section>}
         {designMode && selectedComponent && !selectedComponent.startsWith('coverProductImage-') && !selectedImageKey && <div className="cs-component-controls">
           <b>{selectedComponents.length>1?`${selectedComponents.length} components selected`:`Selected: ${selectedComponent}`}</b>
           <div className="cs-component-axis"><label>Left / right (mm)<input type="number" min="-100" max="100" step="1" value={Math.round(selectedLayout.x)} onChange={event=>updateSelectedLayout({x:Number(event.target.value)})}/></label><label>Up / down (mm)<input type="number" min="-100" max="100" step="1" value={Math.round(selectedLayout.y)} onChange={event=>updateSelectedLayout({y:Number(event.target.value)})}/></label></div>
           <label>Zoom · {Math.round(selectedLayout.scale*100)}%{selectedComponents.length>1?' · applies to selection':''}</label><input type="range" min="0.25" max="3" step="0.05" value={selectedLayout.scale} onChange={event=>updateSelectedLayout({scale:Number(event.target.value)})}/>
           <label>Text size · {selectedLayout.fontSize||16}px{selectedComponents.length>1?' · applies to selection':''}</label><input type="range" min="8" max="72" step="1" value={selectedLayout.fontSize||16} onChange={event=>updateSelectedLayout({fontSize:Number(event.target.value)})}/>
           <label>Font family</label><select value={selectedLayout.fontFamily || CATALOGUE_FONT_OPTIONS[0].value} onChange={event=>{loadCatalogueFont(event.target.value);updateSelectedLayout({fontFamily:event.target.value});}}>{CATALOGUE_FONT_OPTIONS.map(font=><option key={font.label} value={font.value}>{font.label}</option>)}</select>
-          <label>Text colour</label><input aria-label="Selected text colour" type="color" value={selectedLayout.color || '#173c5c'} onChange={event=>updateSelectedLayout({color:event.target.value})}/>
+          {!(activeLayoutPageType==='cover'&&selectedComponent==='title')&&<><label>Text colour</label><input aria-label="Selected text colour" type="color" value={selectedLayout.color || '#173c5c'} onChange={event=>updateSelectedLayout({color:event.target.value})}/></>}
           <div className="cs-typography-controls" aria-label="Text formatting">
             <button type="button" className={selectedLayout.bold?'active':''} aria-pressed={Boolean(selectedLayout.bold)} onClick={()=>updateSelectedLayout({bold:!selectedLayout.bold})}>Bold</button>
             <button type="button" className={selectedLayout.italic?'active':''} aria-pressed={Boolean(selectedLayout.italic)} onClick={()=>updateSelectedLayout({italic:!selectedLayout.italic})}>Italic</button>
@@ -700,6 +707,27 @@ function prepareCataloguePageForExport(source: HTMLElement): HTMLElement {
           </div>
           <small>Logo, title, model and image positions stay consistent across product pages. Specification, feature, variant and CCT blocks save independently for the selected product page.</small>
         </div>}
+        {designMode && activeLayoutPageType==='cover' && selectedComponent==='title' && <section className="cs-custom-editor cs-title-style-controls" aria-label="Front cover title style controls">
+          <h3>Front cover title style</h3>
+          <label>Font colour</label><input aria-label="Title font colour" type="color" value={designDraft.coverTitleColor} onChange={event=>updateDesign({coverTitleColor:event.target.value})}/>
+          <label className="cs-style-toggle"><input type="checkbox" checked={designDraft.coverTitleUseGradient} onChange={event=>updateDesign({coverTitleUseGradient:event.target.checked})}/>Use gradient fill</label>
+          {designDraft.coverTitleUseGradient && <div className="cs-title-gradient-colors">
+            <label>Gradient start</label><input aria-label="Title gradient start colour" type="color" value={designDraft.coverTitleGradientStart} onChange={event=>updateDesign({coverTitleGradientStart:event.target.value})}/>
+            <label>Gradient middle</label><input aria-label="Title gradient middle colour" type="color" value={designDraft.coverTitleGradientMiddle} onChange={event=>updateDesign({coverTitleGradientMiddle:event.target.value})}/>
+            <label>Gradient end</label><input aria-label="Title gradient end colour" type="color" value={designDraft.coverTitleGradientEnd} onChange={event=>updateDesign({coverTitleGradientEnd:event.target.value})}/>
+          </div>}
+          <label>Font outline colour</label><input aria-label="Title outline colour" type="color" value={designDraft.coverTitleOutlineColor} onChange={event=>updateDesign({coverTitleOutlineColor:event.target.value})}/>
+          <label>Outline width · {designDraft.coverTitleOutlineWidth.toFixed(1)} px</label><input aria-label="Title outline width" type="range" min="0" max="3" step="0.1" value={designDraft.coverTitleOutlineWidth} onChange={event=>updateDesign({coverTitleOutlineWidth:Number(event.target.value)})}/>
+          <label className="cs-style-toggle"><input type="checkbox" checked={designDraft.coverTitleShadowEnabled} onChange={event=>updateDesign({coverTitleShadowEnabled:event.target.checked})}/>Show text shadow</label>
+          {designDraft.coverTitleShadowEnabled && <div className="cs-title-shadow-controls">
+            <label>Shadow colour</label><input aria-label="Title shadow colour" type="color" value={designDraft.coverTitleShadowColor} onChange={event=>updateDesign({coverTitleShadowColor:event.target.value})}/>
+            <label>Shadow darkness · {Math.round(designDraft.coverTitleShadowOpacity*100)}%</label><input aria-label="Title shadow darkness" type="range" min="0" max="1" step="0.01" value={designDraft.coverTitleShadowOpacity} onChange={event=>updateDesign({coverTitleShadowOpacity:Number(event.target.value)})}/>
+            <label>Shadow size / blur · {designDraft.coverTitleShadowBlur} px</label><input aria-label="Title shadow size" type="range" min="0" max="12" step="0.5" value={designDraft.coverTitleShadowBlur} onChange={event=>updateDesign({coverTitleShadowBlur:Number(event.target.value)})}/>
+            <label>Shadow left / right · {designDraft.coverTitleShadowOffsetX} px</label><input aria-label="Title shadow horizontal direction" type="range" min="-12" max="12" step="0.5" value={designDraft.coverTitleShadowOffsetX} onChange={event=>updateDesign({coverTitleShadowOffsetX:Number(event.target.value)})}/>
+            <label>Shadow up / down · {designDraft.coverTitleShadowOffsetY} px</label><input aria-label="Title shadow vertical direction" type="range" min="-12" max="12" step="0.5" value={designDraft.coverTitleShadowOffsetY} onChange={event=>updateDesign({coverTitleShadowOffsetY:Number(event.target.value)})}/>
+          </div>}
+          <button type="button" className="cs-btn cs-btn-primary" onClick={saveDesign}><Save size={16}/>Save Title Style</button>
+        </section>}
         {designMode && activeLayoutPageType==='product' && selectedImageKey && <div className="cs-component-controls">
           <b>Adjust {selectedImageKey === 'main' ? 'main photo' : `additional photo ${selectedImageKey.slice(-1)}`} for this product</b>
           <label>Zoom · {Math.round(selectedImageTransform.zoom*100)}%</label><input aria-label="Product photo zoom" type="range" min="0.25" max="3" step="0.05" value={selectedImageTransform.zoom} onChange={event=>updateSelectedProductImage({zoom:Number(event.target.value)})}/>
