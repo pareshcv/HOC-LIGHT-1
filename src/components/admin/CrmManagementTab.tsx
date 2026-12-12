@@ -675,7 +675,7 @@ export const CrmManagementTab: React.FC = () => {
       factoryInstructions: order.factoryInstructions || '',
       notes: order.notes || '',
       piInstructions: order.piInstructions || '',
-      deliveryTimeline: Number(order.deliveryTimeline) || 4,
+      deliveryTimeline: order.deliveryTimeline !== undefined && Number.isFinite(Number(order.deliveryTimeline)) ? Number(order.deliveryTimeline) : 4,
       emergencyProduction: Boolean(order.emergencyProduction),
       piRequired: Boolean(order.piRequired)
     });
