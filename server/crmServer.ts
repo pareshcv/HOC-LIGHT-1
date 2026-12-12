@@ -16763,7 +16763,11 @@ identifier, password } = req.body;
     if (piInstructions !== undefined) order.piInstructions = String(piInstructions || '');
     if (deliveryTimeline !== undefined) {
       const days = Number(deliveryTimeline);
-      if (Number.isFinite(days) && days > 0) order.deliveryTimeline = Math.min(365, Math.round(days));
+      if (Number.isFinite(days) && days >= 0) {
+        order.deliveryTimeline = Math.min(365, Math.round(days));
+        const orderDate = new Date(order.createdAt || order.date || Date.now());
+        order.dueDate = new Date(orderDate.getTime() + order.deliveryTimeline * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      }
     }
     if (emergencyProduction !== undefined) order.emergencyProduction = Boolean(emergencyProduction);
     if (piRequired !== undefined) order.piRequired = Boolean(piRequired);
