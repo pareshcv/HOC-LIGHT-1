@@ -523,13 +523,23 @@
 .cs-dock-save { min-height:36px!important; padding:6px 10px!important; }
 .cs-dock-save span { display:none; }
 .cs-editor .cs-component-controls>b { font-size:12px; }
-.cs-editor-settings.is-design:not(.is-open) { display:none; }
+.cs-editor-settings:not(.is-open) { display:none; }
 .cs-editor-settings.is-open { position:fixed; inset:0; z-index:2000; display:flex; flex-direction:column; box-sizing:border-box; padding:5vh 5vw; background:rgb(9 20 35 / 62%); }
 .cs-settings-dialog-head,.cs-editor-settings-content { width:min(760px,100%); margin-inline:auto; box-sizing:border-box; border:1px solid var(--theme-surface-border-3,#cbd5e1); background:var(--theme-surface-3,#dce7f0); color:var(--theme-surface-text-3,#172033); }
 .cs-settings-dialog-head { display:flex; align-items:center; justify-content:space-between; flex:none; padding:8px 12px; border-radius:14px 14px 0 0; }
 .cs-editor-settings-content { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; padding:12px; border-top:0; border-radius:0 0 14px 14px; }
 .cs-settings-dialog-head .cs-icon-btn { width:30px; height:30px; }
 .cs-editor-settings.is-design .cs-settings-dialog-head { color:var(--theme-surface-heading-3,var(--theme-surface-text-3,#172033)); }
+.cs-editor-settings.is-open .cs-settings-dialog-head { flex:none; }
+.cs-editor-settings.is-open .cs-editor-settings-content { width:min(760px,100%); max-height:calc(90dvh - 64px); }
+.cs-mobile-edit-tools { min-width:0; flex-wrap:nowrap; overflow-x:auto; overflow-y:hidden; overscroll-behavior-x:contain; scrollbar-width:none; -webkit-overflow-scrolling:touch; touch-action:pan-x; }
+.cs-mobile-edit-tools::-webkit-scrollbar { display:none; }
+.cs-mobile-edit-tools>* { flex:0 0 auto; }
+.cs-preview-stage { touch-action:none; }
+.cs-preview-stage-design { align-items:center!important; justify-content:center!important; overflow:hidden!important; padding:12px!important; }
+.cs-preview-stage-design .cs-preview-frame { margin:0!important; }
+.cs-preview-panning { cursor:grabbing!important; }
+.cs-preview-stage:not(.cs-preview-panning) .cs-preview-frame { cursor:grab; }
 .cs-studio :is(button,input,select,textarea,summary):focus-visible { outline:2px solid var(--theme-primary,#0876c9); outline-offset:2px; }
 .cs-page { background-image:none!important; }
 .cs-canvas-layer { position:absolute!important; inset:0!important; z-index:0!important; width:100%!important; height:100%!important; background-image:var(--cs-background)!important; background-size:100% 100%!important; background-position:center!important; background-repeat:no-repeat!important; pointer-events:none; }
@@ -569,4 +579,5 @@
   .cs-preview .cs-page-zoom-controls { right:7px; bottom:6px; }
   .cs-command-list { right:0; }
   .cs-editor-settings.is-open { padding: max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom)); }
+  .cs-editor-settings.is-open .cs-editor-settings-content { max-height:calc(100dvh - 96px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
 }
