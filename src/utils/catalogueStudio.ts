@@ -29,7 +29,9 @@ export interface CatalogueOverride {
 export interface CatalogueComponentLayout {
   x: number; y: number; scale: number; fontSize: number; rotation?: number; opacity?: number;
   fontFamily?: string; bold?: boolean; italic?: boolean; underline?: boolean;
-  textAlign?: 'left'|'center'|'right'|'justify'; color?: string;
+  textAlign?: 'left'|'center'|'right'|'justify'; color?: string; backgroundColor?: string;
+  textOutlineColor?: string; textOutlineWidth?: number; textShadowColor?: string; textShadowBlur?: number;
+  textShadowOpacity?: number; textShadowOffsetX?: number; textShadowOffsetY?: number;
 }
 
 export interface CatalogueUserElement {
@@ -81,20 +83,24 @@ export const CATALOGUE_PREVIEW_ZOOM_STEP = 25;
 export function clampCataloguePreviewZoomPercent(value: number): number {
   return Math.min(CATALOGUE_PREVIEW_ZOOM_MAX, Math.max(CATALOGUE_PREVIEW_ZOOM_MIN, Number.isFinite(value) ? value : 100));
 }
-export const CATALOGUE_FONT_OPTIONS = [
-  { label: 'System Sans', value: 'Arial, Helvetica, sans-serif' },
-  { label: 'System Serif', value: 'Georgia, "Times New Roman", serif' },
-  { label: 'Inter', value: 'Inter' },
-  { label: 'Roboto', value: 'Roboto' },
-  { label: 'Montserrat', value: 'Montserrat' },
-  { label: 'Poppins', value: 'Poppins' },
-  { label: 'Lato', value: 'Lato' },
-  { label: 'Open Sans', value: 'Open Sans' },
-  { label: 'Nunito Sans', value: 'Nunito Sans' },
-  { label: 'Merriweather', value: 'Merriweather' },
-  { label: 'Playfair Display', value: 'Playfair Display' },
-  { label: 'Oswald', value: 'Oswald' }
+const catalogueFontFamilies = [
+  'Arial, Helvetica, sans-serif', 'Georgia, "Times New Roman", serif',
+  'Inter', 'Roboto', 'Montserrat', 'Poppins', 'Lato', 'Open Sans', 'Nunito Sans', 'Merriweather', 'Playfair Display', 'Oswald',
+  'Roboto Condensed', 'Roboto Slab', 'Roboto Mono', 'Source Sans 3', 'Source Serif 4', 'Source Code Pro', 'IBM Plex Sans', 'IBM Plex Serif', 'IBM Plex Mono',
+  'Manrope', 'DM Sans', 'DM Serif Display', 'DM Serif Text', 'Work Sans', 'Figtree', 'Plus Jakarta Sans', 'Outfit', 'Urbanist', 'Sora',
+  'Space Grotesk', 'Space Mono', 'Archivo', 'Archivo Black', 'Barlow', 'Barlow Condensed', 'Barlow Semi Condensed', 'Public Sans', 'Libre Franklin', 'Karla',
+  'Mulish', 'Rubik', 'Quicksand', 'Cabin', 'Oxygen', 'Ubuntu', 'Exo 2', 'Titillium Web', 'Asap', 'Asap Condensed',
+  'Noto Sans', 'Noto Serif', 'Noto Sans Display', 'Noto Serif Display', 'Noto Sans Mono', 'Fira Sans', 'Fira Mono', 'Fira Code', 'Inconsolata', 'Alegreya Sans',
+  'Alegreya', 'Lora', 'Libre Baskerville', 'Bitter', 'Crimson Text', 'Cormorant Garamond', 'EB Garamond', 'Spectral', 'PT Sans', 'PT Serif',
+  'PT Sans Narrow', 'Josefin Sans', 'Raleway', 'Jost', 'Red Hat Display', 'Red Hat Text', 'Red Hat Mono', 'Lexend', 'Signika', 'Kanit',
+  'Teko', 'Bebas Neue', 'Anton', 'Archivo Narrow', 'League Spartan', 'Barlow', 'Chakra Petch', 'Rajdhani', 'Space Grotesk', 'Michroma',
+  'Exo', 'Orbitron', 'Audiowide', 'Russo One', 'Black Ops One', 'Big Shoulders Display', 'Big Shoulders Text', 'Bree Serif', 'Zilla Slab', 'Arvo',
+  'Roboto Flex', 'Instrument Sans', 'Instrument Serif', 'Newsreader', 'Onest', 'Albert Sans', 'Aptos', 'Montserrat Alternates', 'Maven Pro', 'Encode Sans'
 ] as const;
+export const CATALOGUE_FONT_OPTIONS = [...new Set(catalogueFontFamilies)].map(value => ({
+  label: value.includes(',') ? value.split(',')[0] : value,
+  value
+}));
 
 export function loadCatalogueFont(fontFamily: string): void {
   if (typeof document === 'undefined' || !CATALOGUE_FONT_OPTIONS.some(font => font.value === fontFamily)) return;

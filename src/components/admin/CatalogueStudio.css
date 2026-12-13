@@ -618,3 +618,38 @@
   .cs-editor-settings.is-open { top:42px; right:0; width:min(560px,calc(100vw - 16px)); max-height:calc(100dvh - 220px - env(safe-area-inset-bottom)); }
   .cs-editor-settings.is-open .cs-editor-settings-content { max-height:none!important; }
 }
+
+/* Contextual typography, transform and ribbon tools in the bottom ribbon. */
+.cs-tool-popover { position:relative; flex:0 0 auto; }
+.cs-tool-popover>summary { list-style:none; cursor:pointer; }
+.cs-tool-popover>summary::-webkit-details-marker { display:none; }
+.cs-tool-popover-panel { position:absolute; left:0; bottom:calc(100% + 8px); z-index:1400; box-sizing:border-box; width:min(420px,calc(100vw - 28px)); max-height:min(68dvh,620px); overflow:auto; overscroll-behavior:contain; padding:12px; border:1px solid var(--theme-surface-border-3,#cbd5e1); border-radius:12px; background:var(--theme-surface-3,#fff); color:var(--theme-surface-text-3,#172033); box-shadow:0 12px 34px rgb(9 20 35 / 30%); }
+.cs-tool-popover-panel strong { display:block; margin:0 0 6px; }
+.cs-tool-popover-panel label { display:block; margin:8px 0 3px; }
+.cs-tool-popover-panel input[type=range] { display:block; width:100%; padding:0; }
+.cs-font-popover { width:min(380px,calc(100vw - 28px)); }
+.cs-font-popover>small { display:block; margin-bottom:8px; color:var(--theme-surface-muted-3,#566b80); }
+.cs-font-options { display:grid; gap:3px; max-height:48dvh; overflow:auto; overscroll-behavior:contain; }
+.cs-font-options button { display:grid; grid-template-columns:minmax(0,1fr); gap:2px; text-align:left; border:1px solid transparent; border-radius:7px; padding:6px 8px; color:var(--theme-surface-text-3,#172033); background:var(--theme-surface-4,#edf3f8); cursor:pointer; }
+.cs-font-options button.active,.cs-font-options button:hover { border-color:var(--theme-primary,#0876c9); background:var(--theme-button,#0876c9); color:var(--theme-button-text,#fff); }
+.cs-font-options button small { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; color:inherit; opacity:.82; }
+.cs-format-popover { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; width:min(330px,calc(100vw - 28px)); }
+.cs-format-popover button { display:flex; align-items:center; justify-content:center; gap:5px; min-height:38px; border:1px solid var(--theme-input-border,#b8c9d8); border-radius:8px; background:var(--theme-input,#fff); color:var(--theme-input-text,#173c5c); cursor:pointer; }
+.cs-format-popover button[aria-pressed="true"] { border-color:var(--theme-primary,#0876c9); background:var(--theme-button,#0876c9); color:var(--theme-button-text,#fff); }
+.cs-color-popover { width:min(460px,calc(100vw - 24px)); }
+.cs-ribbon-popover { width:min(480px,calc(100vw - 24px)); }
+.cs-ribbon-apply-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+.cs-outline-icon { font-family:Georgia,serif; font-weight:800; -webkit-text-stroke:1px currentColor; text-shadow:1px 1px 0 #fff; }
+.cs-ribbon-style-controls { display:grid!important; grid-template-columns:minmax(0,1fr)!important; align-items:stretch!important; gap:6px!important; }
+.cs-ribbon-style-controls h3,.cs-ribbon-style-controls>button { grid-column:1!important; }
+.cs-ribbon-style-controls .grid { grid-template-columns:minmax(0,1fr) 28px minmax(78px,1fr) auto!important; }
+.cs-design-mode .cs-ribbon[data-catalogue-selected="true"],.cs-design-mode .cs-contact-ribbon[data-catalogue-selected="true"],.cs-design-mode .cs-user-layer-ribbon[data-catalogue-selected="true"] { outline:3px solid #10a9df!important; outline-offset:2px!important; box-shadow:0 0 0 5px rgb(16 169 223 / 32%),0 0 16px rgb(16 169 223 / 65%)!important; }
+
+@media (max-width:900px) {
+  .cs-editor:not(.is-idle) { margin-top:auto; flex:0 0 auto; }
+  .cs-mobile-edit-tools { min-height:42px; }
+  .cs-tool-popover-panel { position:fixed; left:8px; right:8px; bottom:calc(54px + env(safe-area-inset-bottom)); width:auto; max-width:none; max-height:min(62dvh,560px); }
+  .cs-font-popover,.cs-format-popover,.cs-color-popover,.cs-ribbon-popover { width:auto; }
+  .cs-font-options { max-height:45dvh; }
+  .cs-ribbon-style-controls .grid { grid-template-columns:minmax(0,1fr) 28px minmax(70px,1fr) auto!important; gap:5px!important; }
+}

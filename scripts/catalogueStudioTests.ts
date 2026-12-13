@@ -4,12 +4,15 @@ import sharp from 'sharp';
 import { inspectCatalogueImageDataUrl } from '../server/catalogueImageValidation';
 import { cleanOverride } from '../server/catalogueStudioRoutes';
 import type { Product } from '../src/types';
-import { CATALOGUE_PAGE_PIXEL_HEIGHT, CATALOGUE_PAGE_PIXEL_WIDTH, CATALOGUE_PDF_PAGE_HEIGHT_PT, CATALOGUE_PDF_PAGE_WIDTH_PT, CATALOGUE_PREVIEW_ZOOM_MAX, CATALOGUE_PREVIEW_ZOOM_MIN, CATALOGUE_PREVIEW_ZOOM_STEP, DEFAULT_CATALOGUE_DESIGN, clampCataloguePreviewZoomPercent, getCatalogueCoverPhotoTransform, getCatalogueExportFormat, getCataloguePrintedPageNumber, getVisibleCataloguePageKeys, isCatalogueComponentLayoutKey, mapProductToCatalogue, normalizeCatalogueCoverPhotoFit, patchCatalogueDraft, resolveCatalogueDraft } from '../src/utils/catalogueStudio';
+import { CATALOGUE_FONT_OPTIONS, CATALOGUE_PAGE_PIXEL_HEIGHT, CATALOGUE_PAGE_PIXEL_WIDTH, CATALOGUE_PDF_PAGE_HEIGHT_PT, CATALOGUE_PDF_PAGE_WIDTH_PT, CATALOGUE_PREVIEW_ZOOM_MAX, CATALOGUE_PREVIEW_ZOOM_MIN, CATALOGUE_PREVIEW_ZOOM_STEP, DEFAULT_CATALOGUE_DESIGN, clampCataloguePreviewZoomPercent, getCatalogueCoverPhotoTransform, getCatalogueExportFormat, getCataloguePrintedPageNumber, getVisibleCataloguePageKeys, isCatalogueComponentLayoutKey, mapProductToCatalogue, normalizeCatalogueCoverPhotoFit, patchCatalogueDraft, resolveCatalogueDraft } from '../src/utils/catalogueStudio';
 import { createUndoRedoHistory } from '../src/utils/undoRedoHistory';
 
 assert.equal(CATALOGUE_PAGE_PIXEL_WIDTH, 3000);
 assert.equal(CATALOGUE_PAGE_PIXEL_HEIGHT, 4000);
 assert.equal(CATALOGUE_PAGE_PIXEL_WIDTH / CATALOGUE_PAGE_PIXEL_HEIGHT, 0.75);
+assert.ok(CATALOGUE_FONT_OPTIONS.length >= 100);
+assert.equal(new Set(CATALOGUE_FONT_OPTIONS.map(font => font.value)).size, CATALOGUE_FONT_OPTIONS.length);
+assert.equal(CATALOGUE_FONT_OPTIONS.some(font => /cursive|script/i.test(font.label)), false);
 assert.equal(CATALOGUE_PDF_PAGE_WIDTH_PT / CATALOGUE_PDF_PAGE_HEIGHT_PT, 0.75);
 assert.equal(getCatalogueExportFormat(1), 'jpeg');
 assert.equal(getCatalogueExportFormat(2), 'pdf');
@@ -69,7 +72,7 @@ const savedDesign = cleanOverride({ designSettings: {
   ribbonGradientStart: '#789abc',
   ribbonGradientEnd: '#89abcd',
   componentLayouts: {
-    'cover:title': { x: 4.5, y: -2.25, scale: 1.1, fontSize: 42, color: '#123456' },
+    'cover:title': { x: 4.5, y: -2.25, scale: 1.1, fontSize: 42, color: '#123456', backgroundColor: '#abcdef', textOutlineColor: '#fedcba', textOutlineWidth: 2.5, textShadowColor: '#112233', textShadowBlur: 6, textShadowOpacity: 0.4, textShadowOffsetX: -2, textShadowOffsetY: 4 },
     'introduction:hocPhoto-0': { x: -18, y: 7, scale: 0.9, fontSize: 0 },
     'introduction:hocPhoto-1': { x: -6, y: 7, scale: 0.9, fontSize: 0 },
     'introduction:hocPhoto-2': { x: 6, y: 7, scale: 0.9, fontSize: 0 },
@@ -97,6 +100,7 @@ assert.equal(savedDesign.coverTitleShadowOpacity, 0.63);
 assert.equal(savedDesign.coverTitleShadowBlur, 8);
 assert.equal(savedDesign.coverTitleShadowOffsetX, -5);
 assert.equal(savedDesign.coverTitleShadowOffsetY, 6);
+assert.deepEqual(savedDesign.componentLayouts['cover:title'], { x: 4.5, y: -2.25, scale: 1.1, fontSize: 42, color: '#123456', backgroundColor: '#ABCDEF', textOutlineColor: '#FEDCBA', textOutlineWidth: 2.5, textShadowColor: '#112233', textShadowBlur: 6, textShadowOpacity: 0.4, textShadowOffsetX: -2, textShadowOffsetY: 4 });
 assert.deepEqual(savedDesign.customElements, [{id:'copied-logo',pageKey:'front-cover',kind:'image',content:'',src:'/media/copied-logo.png',x:211,y:-12,width:45,height:32,color:'#ABCDEF',backgroundColor:'#123456'}]);
 assert.deepEqual(savedDesign.componentLayouts['introduction:hocPhoto-3'], { x: 155, y: -109, scale: 0.9, fontSize: 0 });
 assert.deepEqual(savedDesign.componentLayouts['introduction:lactoPhoto-0'], { x: 2000, y: -2000, scale: 1, fontSize: 0 });
@@ -186,6 +190,13 @@ assert.match(studioSource, /aria-label="Redo last undone change"[\s\S]*Redo2/);
 assert.match(studioSource, /className="cs-command-pages"[\s\S]*cs-command-add-page[\s\S]*Add another page/);
 assert.match(studioSource, /aria-label="Open catalogue settings"[\s\S]*setSettingsOpen\(value=>!value\)/);
 assert.match(studioSource, /aria-label="Delete selected copied element"[\s\S]*deleteSelectedUserElement/);
+assert.match(studioSource, /aria-label="Selected element rotation and opacity"/);
+assert.match(studioSource, /aria-label="Choose font style"/);
+assert.match(studioSource, /aria-label="Text weight and style"/);
+assert.match(studioSource, /aria-label="Text alignment"/);
+assert.match(studioSource, /aria-label="Text shadow and outline"/);
+assert.match(studioSource, /aria-label="Ribbon colour"/);
+assert.match(studioSource, /Current ribbon[\s\S]*All ribbons/);
 assert.match(studioSource, /key === 'back-cover'|'back-cover'\s*\?/);
 assert.match(studioSource, /const undoLastChange = \(\) => applyHistorySnapshot\(historyRef\.current\.undo/);
 assert.match(studioSource, /const redoLastChange = \(\) => applyHistorySnapshot\(historyRef\.current\.redo/);
@@ -217,6 +228,11 @@ assert.match(studioSource, /className=\{'cs-workspace'\+\(designMode\?' is-desig
 assert.match(studioSource, /className="cs-direction-pad-hub"/);
 assert.match(printCss, /\.cs-direction-pad \{ box-sizing:border-box; width:100px; height:100px/);
 assert.match(previewSource, /if \(editable\) return;/);
+assert.match(printCss, /\.cs-design-mode \.cs-ribbon\[data-catalogue-selected="true"\]/);
+assert.match(printCss, /\.cs-font-options \{ display:grid; gap:3px; max-height:48dvh/);
+assert.match(studioSource, /Font style[\s\S]*selectedTextSample/);
+assert.match(studioSource, /className="cs-custom-editor cs-ribbon-style-controls" aria-label="Catalogue ribbon colours"/);
+assert.doesNotMatch(studioSource, /<details className="cs-custom-editor cs-ribbon-style-controls"/);
 assert.match(printCss, /\.cs-canvas-layer\s*\{[^}]*background-image:var\(--cs-background\)/);
 assert.match(pageSource, /cover-hero-mask-/);
 assert.match(pageSource, /data-catalogue-edit="coverRule" className="cs-cover-rule"/);
