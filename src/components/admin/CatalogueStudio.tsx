@@ -757,11 +757,12 @@ function prepareCataloguePageForExport(source: HTMLElement): HTMLElement {
     </div>
     <div className="cs-workspace">
       <aside className="cs-editor" data-theme-surface-level="3" onFocusCapture={beginEditorControlChange} onBlurCapture={endEditorControlChange} onPointerDownCapture={beginEditorControlChange} onPointerUpCapture={endEditorControlChange} onPointerCancelCapture={endEditorControlChange}>
-        {designMode && <div className="cs-mobile-edit-tools" aria-label="Selected component controls">
+        <div className="cs-mobile-edit-tools" aria-label="Catalogue controls">
+          <button type="button" className="cs-icon-btn" aria-label="Open catalogue settings" title="Catalogue settings" aria-haspopup="dialog" aria-expanded={settingsOpen} onClick={()=>setSettingsOpen(true)}><Settings2 size={18}/></button>
+          {designMode && <>
           <button type="button" className="cs-icon-btn" aria-label="Undo last change" title="Undo" disabled={!historyAvailability.canUndo} onClick={undoLastChange}><Undo2 size={18}/></button>
           <button type="button" className="cs-icon-btn" aria-label="Redo last undone change" title="Redo" disabled={!historyAvailability.canRedo} onClick={redoLastChange}><Redo2 size={18}/></button>
           <button type="button" className={multiSelectMode?'cs-icon-btn active':'cs-icon-btn'} aria-label="Toggle multi-select" aria-pressed={multiSelectMode} title="Multi-select" onClick={()=>setMultiSelectMode(value=>!value)}><Layers size={18}/></button>
-          <button type="button" className="cs-icon-btn" aria-label="Open selected item settings" title="Selected item settings" onClick={()=>setSettingsOpen(true)}><Settings2 size={17}/></button>
           {selectedComponent && <>
             <div className="cs-direction-pad" role="group" aria-label="Move selected component">
               <button type="button" aria-label="Move up" onClick={()=>adjustSelectedLayout('y',-1)}>↑</button><button type="button" aria-label="Move left" onClick={()=>adjustSelectedLayout('x',-1)}>←</button><span/><button type="button" aria-label="Move right" onClick={()=>adjustSelectedLayout('x',1)}>→</button><button type="button" aria-label="Move down" onClick={()=>adjustSelectedLayout('y',1)}>↓</button>
@@ -777,9 +778,10 @@ function prepareCataloguePageForExport(source: HTMLElement): HTMLElement {
             {canReplaceSelected && <label className="cs-icon-btn cs-replace-trigger" title="Replace selected image" aria-label="Replace selected image"><Image size={16}/><input className="cs-replace-input" type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value='';if(!file)return;const component=selectedComponent;if(selectedUserElement)void replaceCopiedImage(file,selectedUserElement.id);else if(selectedLogoField)void uploadDesignImage(file,selectedLogoField);else if(component==='canvas')void uploadDesignImage(file,'canvasBackgroundUrl');else if(component==='scene')void uploadDesignImage(file,'coverHeroImageUrl');else if(/^coverProduct(?:Image)?-[0-4]$/.test(component))void uploadDesignImage(file,'coverProductImages',Number(component.slice(-1)));else if(/^(hoc|lacto)Photo-[0-3]$/.test(component)){const [,brand,indexText]=component.match(/^(hoc|lacto)Photo-([0-3])$/)!;void uploadDesignImage(file,'introProductImages',Number(indexText)+(brand==='lacto'?4:0));}else if(component==='qr')void uploadDesignImage(file,'backQrUrl');else if(component==='mainPhoto'||component==='mainImage')void uploadCatalogueImage(file,'main');else if(/^extraPhoto-[12]$/.test(component)||/^additionalImage-[12]$/.test(component))void uploadCatalogueImage(file,'additional',Number(component.slice(-1))-1);}}/></label>}
           </>}
           <button type="button" className="cs-btn cs-btn-primary cs-dock-save" onClick={saveActivePage}><Save size={16}/><span>Save</span></button>
-        </div>}
-        <div className={'cs-editor-settings'+(designMode?' is-design':'')+(settingsOpen?' is-open':'')} onClick={event=>{if(event.target===event.currentTarget)setSettingsOpen(false);}}>
-          {designMode && <header className="cs-settings-dialog-head"><strong>{selectedComponent ? 'Selected item settings' : 'Catalogue settings'}</strong><button type="button" className="cs-icon-btn" aria-label="Close settings" onClick={()=>setSettingsOpen(false)}><X size={18}/></button></header>}
+          </>}
+        </div>
+        <div className={'cs-editor-settings'+(settingsOpen?' is-open':'')} role="dialog" aria-modal="true" aria-label="Catalogue settings" onClick={event=>{if(event.target===event.currentTarget)setSettingsOpen(false);}}>
+          <header className="cs-settings-dialog-head"><strong>{designMode && selectedComponent ? 'Selected item settings' : 'Catalogue settings'}</strong><button type="button" className="cs-icon-btn" aria-label="Close settings" onClick={()=>setSettingsOpen(false)}><X size={18}/></button></header>
           <div className="cs-editor-settings-content">
         <div className="cs-picker"><Search size={16}/><input aria-label="Search pages and products" placeholder="Search pages or products" value={query} onChange={event => setQuery(event.target.value)}/></div>
         <div className="cs-master-canvas-upload"><b>Master canvas · 3000 × 4000</b><button className="cs-btn" type="button" onClick={()=>{setSelectedComponents(['canvas']);setDesignMode(true);}}>Select canvas</button><small>Canvas edits apply consistently to every page.</small></div>
