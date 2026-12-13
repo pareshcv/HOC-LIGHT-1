@@ -541,6 +541,20 @@
 .cs-preview-panning { cursor:grabbing!important; }
 .cs-preview-stage:not(.cs-preview-panning) .cs-preview-frame { cursor:grab; }
 .cs-studio :is(button,input,select,textarea,summary):focus-visible { outline:2px solid var(--theme-primary,#0876c9); outline-offset:2px; }
+.cs-studio .cs-btn {
+  color:var(--theme-input-text,var(--theme-surface-text-3,#172033));
+  background:var(--theme-input,var(--theme-surface-4,#fff));
+  border-color:var(--theme-input-border,var(--theme-surface-border-3,#cbd5e1));
+}
+.cs-studio .cs-btn-primary { color:var(--theme-button-text,#fff); background:var(--theme-button,#0876c9); border-color:var(--theme-button,#0876c9); }
+.cs-studio .cs-head .cs-command-menu>summary.cs-btn { color:var(--theme-button-menu-text,var(--theme-button-text,#fff)); background:var(--theme-button-menu,var(--theme-button,#0876c9)); border-color:var(--theme-button-menu,var(--theme-button,#0876c9)); }
+.cs-studio .cs-page-zoom-controls .cs-btn { color:var(--theme-input-text,var(--theme-surface-text-3,#172033)); background:var(--theme-input,var(--theme-surface-4,#fff)); border-color:var(--theme-input-border,var(--theme-surface-border-3,#cbd5e1)); }
+.cs-editor .cs-settings { color:var(--theme-surface-text-4,var(--theme-surface-text-3,#172033)); background:var(--theme-surface-4,var(--theme-surface-3,#f7fbff)); border-color:var(--theme-surface-border-4,var(--theme-surface-border-3,#c9d9e7)); }
+.cs-editor .cs-settings summary { color:var(--theme-surface-heading-4,var(--theme-surface-text-4,var(--theme-surface-text-3,#145487))); }
+.cs-editor .cs-settings-note { color:var(--theme-surface-muted-4,var(--theme-surface-muted-3,#687d91)); }
+.cs-editor .cs-settings :is(input:not([type="checkbox"]),textarea,select) { color:var(--theme-input-text,var(--theme-surface-text-3,#172033)); background:var(--theme-input,var(--theme-surface-3,#fff)); border-color:var(--theme-input-border,var(--theme-surface-border-3,#cbd5e1)); }
+.cs-editor .cs-settings :is(button,.cs-btn) { color:var(--theme-input-text,var(--theme-surface-text-3,#172033)); background:var(--theme-input,var(--theme-surface-3,#fff)); border-color:var(--theme-input-border,var(--theme-surface-border-3,#cbd5e1)); }
+.cs-editor .cs-settings :is(button,.cs-btn).cs-btn-primary { color:var(--theme-button-text,#fff); background:var(--theme-button,#0876c9); border-color:var(--theme-button,#0876c9); }
 .cs-page { background-image:none!important; }
 .cs-canvas-layer { position:absolute!important; inset:0!important; z-index:0!important; width:100%!important; height:100%!important; background-image:var(--cs-background)!important; background-size:100% 100%!important; background-position:center!important; background-repeat:no-repeat!important; pointer-events:none; }
 .cs-design-mode .cs-canvas-layer { pointer-events:auto; cursor:move; }

@@ -120,11 +120,16 @@ export const ThemeColorControl:React.FC<{label:string;value:string;onChange:(val
   const rangeStyle=(gradient:string)=>({'--hsv-gradient':gradient} as React.CSSProperties);
   return <>
     <style>{`
-      .theme-hsv-range{appearance:none;-webkit-appearance:none;display:block;box-sizing:border-box;width:100%;height:58px;margin-top:8px;padding:5px 8px;border:1px solid #9aabba;border-radius:10px;background:#f3f7fb;touch-action:pan-x}
-      .theme-hsv-range::-webkit-slider-runnable-track{height:44px;border:1px solid #34495e;border-radius:7px;background:var(--hsv-gradient);box-shadow:inset 0 1px 2px #0005}
-      .theme-hsv-range::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:34px;height:50px;margin-top:-4px;border:3px solid #173c53;border-radius:999px;background:#fff;box-shadow:0 1px 5px #0007}
-      .theme-hsv-range::-moz-range-track{height:44px;border:1px solid #34495e;border-radius:7px;background:var(--hsv-gradient);box-shadow:inset 0 1px 2px #0005}
-      .theme-hsv-range::-moz-range-thumb{width:28px;height:44px;border:3px solid #173c53;border-radius:999px;background:#fff;box-shadow:0 1px 5px #0007}
+      .theme-hsv-range{appearance:none;-webkit-appearance:none;display:block;box-sizing:border-box;width:100%;height:30px;margin-top:5px;padding:3px 6px;border:1px solid var(--theme-input-border,#9aabba);border-radius:8px;background:var(--theme-input,var(--theme-surface-4,#f3f7fb));touch-action:pan-x}
+      .theme-hsv-range::-webkit-slider-runnable-track{height:22px;border:1px solid var(--theme-surface-border-3,#34495e);border-radius:6px;background:var(--hsv-gradient);box-shadow:inset 0 1px 2px #0005}
+      .theme-hsv-range::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:24px;height:26px;margin-top:-3px;border:2px solid var(--theme-primary,#173c53);border-radius:999px;background:var(--theme-input,#fff);box-shadow:0 1px 4px #0007}
+      .theme-hsv-range::-moz-range-track{height:22px;border:1px solid var(--theme-surface-border-3,#34495e);border-radius:6px;background:var(--hsv-gradient);box-shadow:inset 0 1px 2px #0005}
+      .theme-hsv-range::-moz-range-thumb{width:20px;height:22px;border:2px solid var(--theme-primary,#173c53);border-radius:999px;background:var(--theme-input,#fff);box-shadow:0 1px 4px #0007}
+      .theme-color-picker{color:var(--theme-surface-text-3,var(--theme-body,#172033));background:var(--theme-surface-3,#fff);border-color:var(--theme-surface-border-3,#cbd5e1)}
+      .theme-color-picker-backdrop{background:rgb(0 0 0 / 58%)}
+      .theme-color-picker [data-theme-surface-level="4"]{color:var(--theme-surface-text-4,var(--theme-surface-text-3,#172033));background:var(--theme-surface-4,#f8fafc);border-color:var(--theme-surface-border-4,var(--theme-surface-border-3,#cbd5e1))}
+      .theme-color-copy,.theme-color-cancel{color:var(--theme-button-secondary-text,var(--theme-surface-text-3,#172033));background:var(--theme-button-secondary,var(--theme-surface-4,#fff));border-color:var(--theme-surface-border-3,#94a3b8)}
+      .theme-color-set{color:var(--theme-button-text,#fff);background:var(--theme-button,#0876c9);border-color:var(--theme-button,#0876c9)}
     `}</style>
     <div className="grid min-w-0 grid-cols-[minmax(5.5rem,1fr)_1.75rem_minmax(5rem,6rem)_auto] items-center gap-1.5 border-b border-slate-200/80 py-2 text-xs last:border-b-0">
       <span className="min-w-0 break-words font-semibold text-slate-700">{label}</span>
@@ -136,33 +141,31 @@ export const ThemeColorControl:React.FC<{label:string;value:string;onChange:(val
         <button type="button" aria-label={'Copy '+label+' hex code'} title="Copy color code" onClick={copy} className="rounded border border-slate-300 bg-white p-1"><Copy className="h-3.5 w-3.5"/></button>
       </div>
     </div>
-    {pickerOpen&&<div className="fixed inset-0 z-[10050] flex items-center justify-center bg-black/60 p-4" onMouseDown={event=>{if(event.target===event.currentTarget)cancelPicker();}}>
-      <div role="dialog" aria-modal="true" aria-label={label+' color picker'} className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-3xl border border-slate-400 bg-white p-4 text-slate-900 shadow-2xl sm:p-5">
-        <h4 className="text-2xl font-semibold">Select colour</h4>
-        <div className="mt-3 space-y-2.5">
-          <label className="block rounded-lg border border-slate-300 bg-slate-50 p-2 text-lg font-medium">Hue <span className="text-sm text-slate-600">{Math.round(hsv.h)}°</span>
+    {pickerOpen&&<div className="theme-color-picker-backdrop fixed inset-0 z-[10050] flex items-center justify-center p-3" onMouseDown={event=>{if(event.target===event.currentTarget)cancelPicker();}}>
+      <div role="dialog" aria-modal="true" aria-label={label+' color picker'} data-theme-surface-level="3" className="theme-color-picker max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl border p-3 shadow-2xl sm:p-4">
+        <h4 className="text-xl font-semibold">Select colour</h4>
+        <div className="mt-2 space-y-1.5">
+          <label data-theme-surface-level="4" className="block rounded-lg border p-2 text-sm font-medium">Hue <span className="text-xs opacity-75">{Math.round(hsv.h)}°</span>
             <input aria-label={label+' hue'} type="range" min="0" max="360" step="1" value={hsv.h} onChange={event=>updateHsv({...hsv,h:Number(event.target.value)})} className="theme-hsv-range cursor-pointer" style={rangeStyle(hueGradient)}/>
           </label>
-          <label className="block rounded-lg border border-slate-300 bg-slate-50 p-2 text-lg font-medium">Saturation <span className="text-sm text-slate-600">{Math.round(hsv.s)}%</span>
+          <label data-theme-surface-level="4" className="block rounded-lg border p-2 text-sm font-medium">Saturation <span className="text-xs opacity-75">{Math.round(hsv.s)}%</span>
             <input aria-label={label+' saturation'} type="range" min="0" max="100" step="1" value={hsv.s} onChange={event=>updateHsv({...hsv,s:Number(event.target.value)})} className="theme-hsv-range cursor-pointer" style={rangeStyle('linear-gradient(to right, '+saturationStart+', '+saturationEnd+')')}/>
           </label>
-          <label className="block rounded-lg border border-slate-300 bg-slate-50 p-2 text-lg font-medium">Value <span className="text-sm text-slate-600">{Math.round(hsv.v)}%</span>
+          <label data-theme-surface-level="4" className="block rounded-lg border p-2 text-sm font-medium">Value <span className="text-xs opacity-75">{Math.round(hsv.v)}%</span>
             <input aria-label={label+' value'} type="range" min="0" max="100" step="1" value={hsv.v} onChange={event=>updateHsv({...hsv,v:Number(event.target.value)})} className="theme-hsv-range cursor-pointer" style={rangeStyle('linear-gradient(to right, #000000, '+valueEnd+')')}/>
           </label>
         </div>
-        <label className="mt-4 flex items-center gap-2 text-sm font-semibold">
-          <span>HEX</span>
-          <input aria-label={label+' selected HEX code'} value={hexDraft} maxLength={7} spellCheck={false} onChange={event=>setHex(event.target.value.trim())} onBlur={()=>{if(!/^#[0-9a-fA-F]{6}$/.test(hexDraft))setHexDraft(hsvToHex(hsv));}} className="h-11 min-w-0 flex-1 rounded border border-slate-500 bg-[#17191d] px-3 font-mono text-sm text-white"/>
-          <button type="button" aria-label={'Copy '+label+' selected HEX'} onClick={copy} className="h-11 rounded border border-slate-500 px-3"><Copy className="h-4 w-4"/></button>
-        </label>
-        <div className="mt-3 flex items-center gap-3 text-sm">
-          <span className="text-slate-600">Chosen colour</span>
-          <span className="h-10 w-10 rounded border border-slate-500" style={{backgroundColor:previewHex}}/>
-          <span className="font-mono">{previewHex}</span>
+        <div className="mt-2 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 text-sm">
+          <label htmlFor={'theme-selected-hex-'+label.replace(/[^a-z0-9]/gi,'-')} className="font-semibold">Chosen colour</label>
+          <div className="flex min-w-0 items-center gap-2">
+            <span aria-hidden="true" className="h-7 w-7 shrink-0 rounded border" style={{ backgroundColor: previewHex, borderColor: "var(--theme-surface-border-3, #64748b)" }}></span>
+            <input id={'theme-selected-hex-'+label.replace(/[^a-z0-9]/gi,'-')} aria-label={label+' selected HEX code'} value={hexDraft} maxLength={7} spellCheck={false} onChange={event=>setHex(event.target.value.trim())} onBlur={()=>{if(!/^#[0-9a-fA-F]{6}$/.test(hexDraft))setHexDraft(hsvToHex(hsv));}} className="h-9 min-w-0 w-full rounded border px-2 font-mono text-sm" style={{color:'var(--theme-input-text,var(--theme-surface-text-3,#172033))',background:'var(--theme-input,var(--theme-surface-4,#fff))',borderColor:'var(--theme-input-border,var(--theme-surface-border-3,#94a3b8))'}}/>
+          </div>
+          <button type="button" aria-label={'Copy '+label+' selected HEX'} onClick={copy} className="theme-color-copy flex h-9 w-9 items-center justify-center rounded-lg border"><Copy className="h-4 w-4"/></button>
         </div>
-        <div className="mt-4 flex justify-end gap-4">
-          <button type="button" onClick={cancelPicker} className="min-h-10 px-3 text-base font-semibold text-sky-300">Cancel</button>
-          <button type="button" onClick={applyPicker} className="min-h-10 px-3 text-base font-semibold text-sky-300">Set</button>
+        <div className="mt-3 flex justify-end gap-2">
+          <button type="button" onClick={cancelPicker} className="theme-color-cancel min-h-9 rounded-lg border px-4 text-sm font-semibold">Cancel</button>
+          <button type="button" onClick={applyPicker} className="theme-color-set min-h-9 rounded-lg border px-4 text-sm font-semibold">Set</button>
         </div>
       </div>
     </div>}

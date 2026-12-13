@@ -149,7 +149,7 @@ const ViewportSelect: React.FC<{
         <div ref={menuRef} role="listbox" aria-label={ariaLabel} data-placement={position.placement}
           style={{ position: 'fixed', zIndex: 10050, left: position.left, width: position.width, maxHeight: position.maxHeight,
             ...(position.placement === 'above' ? { bottom: position.bottom } : { top: position.top }) }}
-          className="overflow-y-auto overscroll-contain rounded-md border border-slate-400 bg-white p-1 shadow-xl">
+          data-theme-surface-level="3" className="overflow-y-auto overscroll-contain rounded-md border border-slate-400 bg-white p-1 shadow-xl">
           {options.map(option => <button key={option} type="button" role="option" aria-selected={option === value}
             onMouseDown={event => event.preventDefault()}
             onClick={() => { onChange(option); setOpen(false); }}
@@ -525,7 +525,7 @@ export const OrderItemSuggestionsManager: React.FC = () => {
   const buttonClass = 'flex h-10 min-h-0 w-full items-center justify-center gap-2 rounded-lg border px-2 py-0 text-center text-xs font-bold transition-colors disabled:cursor-wait disabled:opacity-60 cursor-pointer';
 
   return (
-    <section id="order-item-suggestion-settings" className="flex h-full min-h-0 flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3 sm:p-4 shadow-sm">
+    <section id="order-item-suggestion-settings" data-theme-surface-level="3" className="flex h-full min-h-0 flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3 sm:p-4 shadow-sm">
 
 
       <h2 className="suggestion-grid-title shrink-0 md:hidden">Item Suggestion &amp; Tax Settings</h2>

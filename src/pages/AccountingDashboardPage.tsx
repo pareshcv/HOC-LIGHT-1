@@ -1893,7 +1893,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                         : (order.totalOrderedQty || 0);
 
                       return (
-                        <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className={`${isOrderCancelled(order) ? '!bg-rose-100 !border-rose-400' : order.isModifiedBySalesRep ? '!bg-sky-100' : order.isModifiedByAdmin ? '!bg-emerald-100' : getAlternatingOrderCardClass(orderIndex)} accounting-card-neutral py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
+                        <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className={`${getAlternatingOrderCardClass(orderIndex)} accounting-card-neutral py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
                           <div className="space-y-2 flex-1">
                             {/* Primary Card Title: Shop Logo + Big Shop Name */}
                             <div className="pb-1.5 border-b border-slate-100">
@@ -3269,9 +3269,14 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                 {(() => {
                   const ordAny: any = selectedOrderForBilling;
 
-                  // 1. Approved Inquiry PI (if present & approved, excluding rejected)
-                  const hasApprovedInquiryPi = Boolean(ordAny.inquiryPiFileUrl) && 
-                    (ordAny.inquiryPiStatus === 'APPROVED' || ordAny.inquiryPiApprovedBySales === true || ordAny.inquiryPiApproved === true);
+                  // Inquiry PI approval is retained in the source revision history on conversion.
+                  const approvedInquiryRevision = (Array.isArray(ordAny.sourceInquiryPiHistory) ? ordAny.sourceInquiryPiHistory : [])
+                    .filter((revision: any) => ['VERIFIED', 'ACCEPTED'].includes(String(revision?.status || '').toUpperCase()))
+                    .sort((a: any, b: any) => Date.parse(b?.verifiedAt || b?.issuedAt || '') - Date.parse(a?.verifiedAt || a?.issuedAt || ''))[0];
+                  const approvedInquiryPiUrl = approvedInquiryRevision?.fileUrl || ordAny.inquiryPiFileUrl;
+                  const hasApprovedInquiryPi = Boolean(approvedInquiryPiUrl) && Boolean(approvedInquiryRevision ||
+                    ordAny.inquiryPiStatus === 'APPROVED' || ordAny.inquiryPiStatus === 'VERIFIED' || ordAny.inquiryPiStatus === 'ACCEPTED' ||
+                    ordAny.inquiryPiApprovedBySales === true || ordAny.inquiryPiApproved === true);
 
                   // 2. Approved Order PI (final approved version only, excluding rejected or pending revisions)
                   const approvedRevision = getApprovedPi(ordAny);
@@ -3294,16 +3299,16 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                           <div className="flex items-center justify-between p-2 bg-white border border-amber-200 rounded-xl text-xs shadow-2xs">
                             <div className="flex items-center gap-2 truncate">
                               <span className="px-2 py-0.5 bg-amber-100 text-amber-900 rounded font-bold text-[10px] border border-amber-300">Approved Inquiry PI</span>
-                              <span className="font-semibold text-slate-800 truncate">{ordAny.inquiryPiFileName || 'Enquiry_Estimate_PI_Approved.pdf'}</span>
+                              <span className="font-semibold text-slate-800 truncate">{approvedInquiryRevision?.fileName || ordAny.inquiryPiFileName || 'Enquiry_Estimate_PI_Approved.pdf'}</span>
                             </div>
                             <button
                               type="button"
                               onClick={() => openDocumentViewer({
-                                url: ordAny.inquiryPiFileUrl,
+                                url: approvedInquiryPiUrl,
                                 title: `Approved Inquiry Estimate PI - Order #${ordAny.orderNumber || ordAny.id}`,
-                                subtitle: ordAny.inquiryPiFileName || 'Enquiry_Estimate_PI',
+                                subtitle: approvedInquiryRevision?.fileName || ordAny.inquiryPiFileName || 'Enquiry_Estimate_PI',
                                 customerName: ordAny.customerShopName || ordAny.customerName,
-                                shareMessage: formatPiSplitShareMessage(ordAny.inquiryPiPaymentBreakdown, getPiShareMessageContext(ordAny)),
+                                shareMessage: formatPiSplitShareMessage(getApprovedPiPaymentBreakdown(ordAny) || ordAny.inquiryPiPaymentBreakdown, getPiShareMessageContext(ordAny)),
                                 documentType: 'PI'
                               })}
                               className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-lg text-[11px] flex items-center gap-1 shrink-0 shadow-2xs transition-colors cursor-pointer"

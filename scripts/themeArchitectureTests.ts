@@ -153,7 +153,7 @@ assert.equal(getOrderUrgencyInfo(emergency, today).isEmergency, true);
 assert.equal(getMobileCircleDaysBadge(emergency, today).label, '🚨 Emergency · 13d left', 'emergency badges retain the live pending-day count');
 assert.equal(getMobileCircleDaysBadge(emergency, today).badgeColorClass, 'theme-urgency-safe font-black', 'emergency urgency tone follows the remaining delivery time');
 assert.equal(getMobileCircleDaysBadge(order({ dueDate:'2026-11-07', emergencyProduction:true }), today).badgeColorClass, 'theme-urgency-critical font-black', 'emergency due today uses the critical red tone');
-assert.match(getOrderTimelineLabel(order({ deliveryTimeline:0, dueDate:'2026-11-07' }), today), /0 Days SLA · Deliver Today/,
+assert.match(getOrderTimelineLabel(order({ deliveryTimeline:0, dueDate:'2026-11-07' }), today), /Timeline: 0 Days · Deliver Today/,
   'a zero-day SLA is displayed without falling back to four days');
 assert.match(crmServerSource, /key\.toLowerCase\(\) !== 'deliverytimeline'/,
   'role-based history redaction must retain the configured delivery SLA');
