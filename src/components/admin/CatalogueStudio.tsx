@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { toCanvas } from 'html-to-image';
 import html2canvas from 'html2canvas';
 import { PDFDocument } from 'pdf-lib';
-import { Activity, CircleHelp, CircleOff, ClipboardPaste, Copy, Download, Eye, EyeOff, Grid2X2, Image, Layers, Palette, Redo2, Save, Search, ShieldCheck, Star, Thermometer, Triangle, Undo2, Waves, Wrench, Zap, ZoomIn, ZoomOut, MoreHorizontal } from 'lucide-react';
+import { Activity, CircleHelp, CircleOff, ClipboardPaste, Copy, Download, Eye, EyeOff, Grid2X2, Image, Layers, Palette, Redo2, Save, Search, Settings2, ShieldCheck, Star, Thermometer, Triangle, Undo2, Waves, Wrench, Zap, ZoomIn, ZoomOut, MoreHorizontal, Trash2, X } from 'lucide-react';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { createPortal } from 'react-dom';
 import { compressImageForUpload } from '../../utils/imageCompression';
@@ -160,6 +160,7 @@ export const CatalogueStudio: React.FC = () => {
   const [imageUploadBusy, setImageUploadBusy] = useState(false);
   const [activePageKey, setActivePageKey] = useState('front-cover');
   const [designMode, setDesignMode] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [previewZoomPercent, setPreviewZoomPercent] = useState(100);
   const [multiSelectMode, setMultiSelectMode] = useState(false);
   const [selectedComponents, setSelectedComponents] = useState<string[]>([]);
@@ -476,6 +477,18 @@ export const CatalogueStudio: React.FC = () => {
     setDesignDraft(value => ({...value,customPages:nextPages,cataloguePageOrder:nextOrder}));
     setActivePageKey(`custom:${id}`); setFullCatalogueMode(false);
   };
+  const deleteSelectedUserElement = () => {
+    if (!selectedUserElement) return;
+    const id = selectedUserElement.id;
+    setDesignDraft(value => {
+      const componentLayouts = { ...value.componentLayouts };
+      const layoutKey = `${catalogueLayoutScope(activeLayoutPageType, `layer_${id}`)}:layer_${id}`;
+      delete componentLayouts[layoutKey];
+      return { ...value, customElements: value.customElements.filter(item => item.id !== id), componentLayouts };
+    });
+    setSelectedComponents([]);
+    setStatus('Selected copied element deleted. Save the page to keep this change.');
+  };
   const updateCustomPage = (patch: Partial<NonNullable<typeof activeCustomPage>>) => {
     if (!activeCustomPage) return;
     updateDesign({customPages:designDraft.customPages.map(page => page.id === activeCustomPage.id ? {...page,...patch} : page)});
@@ -739,7 +752,7 @@ function prepareCataloguePageForExport(source: HTMLElement): HTMLElement {
         <button type="button" role="menuitem" aria-label="Save current page" onClick={event=>{event.currentTarget.closest('details')?.removeAttribute('open');saveActivePage();}}><Save size={16}/>Save current page</button>
         <button type="button" role="menuitem" aria-label="Download current page as JPG" onClick={event=>{event.currentTarget.closest('details')?.removeAttribute('open');exportCurrent();}}><Download size={16}/>Download page JPG</button>
         <button type="button" role="menuitem" onClick={event=>{event.currentTarget.closest('details')?.removeAttribute('open');exportFullCatalogue();}}><Download size={16}/>Download full catalogue PDF</button>
-        <div className="cs-command-pages" aria-label="Catalogue pages">{pageKeys.map((key,index)=>{const p=key.startsWith('product:')?products.find(item=>item.id===key.slice(8)):undefined;const custom=key.startsWith('custom:')?designDraft.customPages.find(item=>`custom:${item.id}`===key):undefined;const label=key==='front-cover'?'Front cover':key==='introduction'?'Introduction page':key==='back-cover'?'Back cover':p?`${p.modelNumber} · ${p.name}`:custom?.title||'Custom page';const isHidden=designDraft.hiddenCataloguePages.includes(key);return <div key={key} className={key===activePageKey?'active':''}><button type="button" className="cs-command-page-select" onClick={event=>{event.currentTarget.closest('details')?.removeAttribute('open');setSelectedComponents([]);setActivePageKey(key);setFullCatalogueMode(false);if(p)setCurrentId(p.id);}}><span>{String(index+1).padStart(2,'0')} · {label}</span></button><input aria-label={`Page number for ${label}`} type="number" min="1" max={pageKeys.length} value={index+1} onChange={event=>{movePage(key,Number(event.target.value));event.currentTarget.closest('details')?.removeAttribute('open');}}/><button type="button" className="cs-page-visibility" aria-label={`${isHidden?'Include':'Exclude'} ${label} ${isHidden?'in':'from'} full catalogue`} aria-pressed={!isHidden} onClick={event=>{event.currentTarget.closest('details')?.removeAttribute('open');updateDesign({hiddenCataloguePages:isHidden?designDraft.hiddenCataloguePages.filter(item=>item!==key):[...designDraft.hiddenCataloguePages,key]});}}>{isHidden?<EyeOff size={16}/>:<Eye size={16}/>}</button></div>;})}</div>
+        <div className="cs-command-pages" aria-label="Catalogue pages">{pageKeys.map((key,index)=>{const p=key.startsWith('product:')?products.find(item=>item.id===key.slice(8)):undefined;const custom=key.startsWith('custom:')?designDraft.customPages.find(item=>`custom:${item.id}`===key):undefined;const label=key==='front-cover'?'Front cover':key==='introduction'?'Introduction page':key==='back-cover'?'Back cover':p?`${p.modelNumber} · ${p.name}`:custom?.title||'Custom page';const isHidden=designDraft.hiddenCataloguePages.includes(key);return <div key={key} className={key===activePageKey?'active':''}><button type="button" className="cs-command-page-select" onClick={event=>{event.currentTarget.closest('details')?.removeAttribute('open');setSelectedComponents([]);setActivePageKey(key);setFullCatalogueMode(false);if(p)setCurrentId(p.id);}}><span>{String(index+1).padStart(2,'0')} · {label}</span></button><input aria-label={`Page number for ${label}`} type="number" min="1" max={pageKeys.length} value={index+1} onChange={event=>movePage(key,Number(event.target.value))}/><button type="button" className="cs-page-visibility" aria-label={`${isHidden?'Include':'Exclude'} ${label} ${isHidden?'in':'from'} full catalogue`} aria-pressed={!isHidden} onClick={event=>{event.currentTarget.closest('details')?.removeAttribute('open');updateDesign({hiddenCataloguePages:isHidden?designDraft.hiddenCataloguePages.filter(item=>item!==key):[...designDraft.hiddenCataloguePages,key]});}}>{isHidden?<EyeOff size={16}/>:<Eye size={16}/>}</button></div>;})}<button type="button" className="cs-command-add-page" onClick={event=>{event.currentTarget.closest('details')?.removeAttribute('open');addCustomPage();}}><span aria-hidden="true">＋</span>Add another page</button></div>
       </div></details>
     </div>
     <div className="cs-workspace">
@@ -748,6 +761,7 @@ function prepareCataloguePageForExport(source: HTMLElement): HTMLElement {
           <button type="button" className="cs-icon-btn" aria-label="Undo last change" title="Undo" disabled={!historyAvailability.canUndo} onClick={undoLastChange}><Undo2 size={18}/></button>
           <button type="button" className="cs-icon-btn" aria-label="Redo last undone change" title="Redo" disabled={!historyAvailability.canRedo} onClick={redoLastChange}><Redo2 size={18}/></button>
           <button type="button" className={multiSelectMode?'cs-icon-btn active':'cs-icon-btn'} aria-label="Toggle multi-select" aria-pressed={multiSelectMode} title="Multi-select" onClick={()=>setMultiSelectMode(value=>!value)}><Layers size={18}/></button>
+          <button type="button" className="cs-icon-btn" aria-label="Open selected item settings" title="Selected item settings" onClick={()=>setSettingsOpen(true)}><Settings2 size={17}/></button>
           {selectedComponent && <>
             <div className="cs-direction-pad" role="group" aria-label="Move selected component">
               <button type="button" aria-label="Move up" onClick={()=>adjustSelectedLayout('y',-1)}>↑</button><button type="button" aria-label="Move left" onClick={()=>adjustSelectedLayout('x',-1)}>←</button><span/><button type="button" aria-label="Move right" onClick={()=>adjustSelectedLayout('x',1)}>→</button><button type="button" aria-label="Move down" onClick={()=>adjustSelectedLayout('y',1)}>↓</button>
@@ -759,13 +773,16 @@ function prepareCataloguePageForExport(source: HTMLElement): HTMLElement {
             <button type="button" className="cs-icon-btn" title="Copy selected element" aria-label="Copy selected element" onClick={()=>{const item=snapshotSelectedElement();if(item){setElementClipboard(item);setStatus('Element copied. Use Paste or Duplicate to add it to a page.');}else setStatus('Select a visible element to copy.');}}><Copy size={16}/></button>
             <button type="button" className="cs-icon-btn" title="Paste copied element" aria-label="Paste copied element" disabled={!elementClipboard} onClick={()=>elementClipboard&&addCopiedElement(elementClipboard,5)}><ClipboardPaste size={16}/></button>
             <button type="button" className="cs-icon-btn" title="Duplicate selected element" aria-label="Duplicate selected element" onClick={()=>{const item=snapshotSelectedElement();if(item)addCopiedElement(item,5);else setStatus('Select a visible element to duplicate.');}}><Layers size={16}/></button>
+            <button type="button" className="cs-icon-btn" title="Delete selected copied element" aria-label="Delete selected copied element" disabled={!selectedUserElement} onClick={deleteSelectedUserElement}><Trash2 size={16}/></button>
             {canReplaceSelected && <label className="cs-icon-btn cs-replace-trigger" title="Replace selected image" aria-label="Replace selected image"><Image size={16}/><input className="cs-replace-input" type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value='';if(!file)return;const component=selectedComponent;if(selectedUserElement)void replaceCopiedImage(file,selectedUserElement.id);else if(selectedLogoField)void uploadDesignImage(file,selectedLogoField);else if(component==='canvas')void uploadDesignImage(file,'canvasBackgroundUrl');else if(component==='scene')void uploadDesignImage(file,'coverHeroImageUrl');else if(/^coverProduct(?:Image)?-[0-4]$/.test(component))void uploadDesignImage(file,'coverProductImages',Number(component.slice(-1)));else if(/^(hoc|lacto)Photo-[0-3]$/.test(component)){const [,brand,indexText]=component.match(/^(hoc|lacto)Photo-([0-3])$/)!;void uploadDesignImage(file,'introProductImages',Number(indexText)+(brand==='lacto'?4:0));}else if(component==='qr')void uploadDesignImage(file,'backQrUrl');else if(component==='mainPhoto'||component==='mainImage')void uploadCatalogueImage(file,'main');else if(/^extraPhoto-[12]$/.test(component)||/^additionalImage-[12]$/.test(component))void uploadCatalogueImage(file,'additional',Number(component.slice(-1))-1);}}/></label>}
           </>}
           <button type="button" className="cs-btn cs-btn-primary cs-dock-save" onClick={saveActivePage}><Save size={16}/><span>Save</span></button>
         </div>}
+        <div className={'cs-editor-settings'+(designMode?' is-design':'')+(settingsOpen?' is-open':'')} onClick={event=>{if(event.target===event.currentTarget)setSettingsOpen(false);}}>
+          {designMode && <header className="cs-settings-dialog-head"><strong>{selectedComponent ? 'Selected item settings' : 'Catalogue settings'}</strong><button type="button" className="cs-icon-btn" aria-label="Close settings" onClick={()=>setSettingsOpen(false)}><X size={18}/></button></header>}
+          <div className="cs-editor-settings-content">
         <div className="cs-picker"><Search size={16}/><input aria-label="Search pages and products" placeholder="Search pages or products" value={query} onChange={event => setQuery(event.target.value)}/></div>
         <div className="cs-master-canvas-upload"><b>Master canvas · 3000 × 4000</b><button className="cs-btn" type="button" onClick={()=>{setSelectedComponents(['canvas']);setDesignMode(true);}}>Select canvas</button><small>Canvas edits apply consistently to every page.</small></div>
-        <button className="cs-btn cs-btn-primary" type="button" onClick={addCustomPage}>+ Add Another Page</button>
         {designMode && <section className="cs-off-canvas-list" aria-label="Off-page catalogue elements">
           <b>Off-page elements</b>
           <small>{offCanvasElements.length ? 'These selected-page elements extend beyond the canvas. Reset placement to bring one back inside.' : 'No editable elements are outside this page.'}</small>
@@ -920,6 +937,8 @@ function prepareCataloguePageForExport(source: HTMLElement): HTMLElement {
         {(!data?.mainImage || data.additionalImages.length < 2) && <p className="cs-warning">This product has fewer than three distinct photos. Empty frames are shown; no images are fabricated or duplicated.</p>}
         <p style={{fontSize:11,color:'#718398'}}>Inherited values update from Product Settings until overridden. Catalogue Studio never writes to Product Settings.</p>
         </>}
+          </div>
+        </div>
       </aside>
       <section ref={previewRef} className={'cs-preview'+(designMode?' cs-editing':'')} data-theme-surface-level="3" onPointerDown={handleDesignPointerDown} onPointerMove={handleDesignPointerMove} onPointerUp={handleDesignPointerUp} onPointerCancel={handleDesignPointerUp} onClick={handleDesignSelect} onBlurCapture={handleEditableTextBlur}>
         <CataloguePreview pages={[renderPage(activePageKey,activePageIndex)].filter(Boolean)} pageSetKey={activePageKey+'|'+activePageIndex} designMode={designMode} zoomPercent={previewZoomPercent} onOffCanvasElementsChange={reportOffCanvasElements}/>
