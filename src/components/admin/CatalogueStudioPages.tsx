@@ -23,13 +23,18 @@ function colorWithOpacity(hexColor: string, opacity: number): string {
 
 export function CatalogueLayoutStyles({ pageType, design, productId, productLayouts = {} }: { pageType: 'cover'|'introduction'|'product'|'back'|'custom'|'contents'; design: CatalogueDesignSettings; productId?: string; productLayouts?: Record<string, CatalogueComponentLayout> }) {
   const styleRule = (selector: string, layout: CatalogueComponentLayout, useLayoutColor = true) => {
+    const shadowRgb = /^#?([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(layout.textShadowColor || '#173c5c');
+    const shadowColor = shadowRgb ? `rgba(${parseInt(shadowRgb[1],16)},${parseInt(shadowRgb[2],16)},${parseInt(shadowRgb[3],16)},${layout.textShadowOpacity ?? 0.6})` : 'rgba(23,60,92,.6)';
     const typography = [
       layout.fontFamily ? `font-family:${layout.fontFamily}!important;` : '',
       typeof layout.bold === 'boolean' ? `font-weight:${layout.bold ? 700 : 400}!important;` : '',
       typeof layout.italic === 'boolean' ? `font-style:${layout.italic ? 'italic' : 'normal'}!important;` : '',
       typeof layout.underline === 'boolean' ? `text-decoration:${layout.underline ? 'underline' : 'none'}!important;` : '',
       layout.textAlign ? `text-align:${layout.textAlign}!important;` : '',
-      useLayoutColor && layout.color ? `color:${layout.color}!important;-webkit-text-fill-color:${layout.color}!important;` : ''
+      useLayoutColor && layout.color ? `color:${layout.color}!important;-webkit-text-fill-color:${layout.color}!important;` : '',
+      layout.backgroundColor ? `background-color:${layout.backgroundColor}!important;` : '',
+      layout.textOutlineColor && layout.textOutlineWidth ? `-webkit-text-stroke:${layout.textOutlineWidth}px ${layout.textOutlineColor}!important;` : '',
+      layout.textShadowColor && layout.textShadowBlur ? `text-shadow:${layout.textShadowOffsetX ?? 0}px ${layout.textShadowOffsetY ?? 2}px ${layout.textShadowBlur}px ${shadowColor}!important;` : ''
     ].join('');
     // Keep scaling out of flow so resizing one section never moves adjacent content.
     return `${selector}{transform:translate(${layout.x}mm,${layout.y}mm) rotate(${Number(layout.rotation || 0)}deg) scale(${layout.scale})!important;transform-origin:top left!important;opacity:${Number.isFinite(layout.opacity) ? layout.opacity : 1}!important;${layout.fontSize > 0 ? `font-size:${layout.fontSize}px!important;` : ''}${typography}}`;
