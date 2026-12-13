@@ -27,10 +27,11 @@ export const CataloguePreview: React.FC<{
     if (!element) return;
     const measure = () => {
       const { width, height } = element.getBoundingClientRect();
-      const widthScale = Math.min((width - 20) / PAGE_WIDTH_PX, 1);
-      const isMobileDesignPreview = designMode && window.matchMedia('(max-width: 900px)').matches;
-      const nextScale = isMobileDesignPreview ? widthScale : Math.min(widthScale, (height - 20) / PAGE_HEIGHT_PX);
-      setFitScale(Math.max(0.2, nextScale));
+      const widthScale = (width - 36) / PAGE_WIDTH_PX;
+      const heightScale = (height - 36) / PAGE_HEIGHT_PX;
+      // Fit the complete page in the available preview frame in every mode.
+      // The explicit page zoom controls can then enlarge it beyond this fit.
+      setFitScale(Math.max(0.05, Math.min(widthScale, heightScale, 1)));
     };
     const observer = new ResizeObserver(measure);
     const mobileQuery = window.matchMedia('(max-width: 900px)');
