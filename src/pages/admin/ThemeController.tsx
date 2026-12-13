@@ -100,7 +100,7 @@ function hsvToHex({h,s,v}:HSV):string {
   const parts=h<60?[chroma,x,0]:h<120?[x,chroma,0]:h<180?[0,chroma,x]:h<240?[0,x,chroma]:h<300?[x,0,chroma]:[chroma,0,x];
   return '#'+parts.map(channel=>Math.round((channel+match)*255).toString(16).padStart(2,'0')).join('').toUpperCase();
 }
-const ColorControl:React.FC<{label:string;value:string;onChange:(value:string)=>void;disabled?:boolean}> = ({label,value,onChange,disabled=false}) => {
+export const ThemeColorControl:React.FC<{label:string;value:string;onChange:(value:string)=>void;disabled?:boolean}> = ({label,value,onChange,disabled=false}) => {
   const [pickerOpen,setPickerOpen]=useState(false);
   const [hsv,setHsv]=useState<HSV>(()=>hexToHsv(value));
   const [hexDraft,setHexDraft]=useState(value.toUpperCase());
@@ -412,23 +412,23 @@ export const ThemeController: React.FC = () => {
               </label>}
             </div>
             <div className="mt-2 grid gap-2">{draft.canvas.mode==='gradient'?<>
-              <ColorControl label="Gradient start color" value={draft.canvas.color} onChange={value=>{setDraft(current=>setColor(current,'canvas-start',value));setDirty(true);setError('');}}/>
-              <ColorControl label="Gradient end color" value={draft.canvas.gradientTo} onChange={value=>{setDraft(current=>setColor(current,'canvas-end',value));setDirty(true);setError('');}}/>
-            </>:<ColorControl label="Canvas background" value={draft.canvas.color} onChange={value=>{setDraft(current=>setColor(current,'canvas-start',value));setDirty(true);setError('');}}/>}
-              <ColorControl label="Ambient glow" value={draft.canvas.ambienceColor} onChange={value=>{setDraft(current=>setColor(current,'ambient',value));setDirty(true);setError('');}}/>
+              <ThemeColorControl label="Gradient start color" value={draft.canvas.color} onChange={value=>{setDraft(current=>setColor(current,'canvas-start',value));setDirty(true);setError('');}}/>
+              <ThemeColorControl label="Gradient end color" value={draft.canvas.gradientTo} onChange={value=>{setDraft(current=>setColor(current,'canvas-end',value));setDirty(true);setError('');}}/>
+            </>:<ThemeColorControl label="Canvas background" value={draft.canvas.color} onChange={value=>{setDraft(current=>setColor(current,'canvas-start',value));setDirty(true);setError('');}}/>}
+              <ThemeColorControl label="Ambient glow" value={draft.canvas.ambienceColor} onChange={value=>{setDraft(current=>setColor(current,'ambient',value));setDirty(true);setError('');}}/>
             </div>
           </div>
           <div className="min-w-0 space-y-2 border-b border-slate-200 py-2">
             <h4 className="text-xs font-black text-slate-800">Five card and panel surfaces</h4>
             <p className="text-xs text-slate-600">Hide a surface to remove only that layer. Its content stays in place and deeper cards move up one level.</p>
             <div className="grid gap-2">{draft.surfaces.map((surface,index)=><div key={index} className="grid min-w-0 gap-2 rounded-lg border border-slate-200 bg-white p-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-              <ColorControl label={'Surface '+(index+1)+' background'} value={surface.background} onChange={value=>{setDraft(current=>setColor(current,'surface-'+index,value));setDirty(true);setError('');}}/>
+              <ThemeColorControl label={'Surface '+(index+1)+' background'} value={surface.background} onChange={value=>{setDraft(current=>setColor(current,'surface-'+index,value));setDirty(true);setError('');}}/>
               <label className="inline-flex min-h-10 items-center gap-2 rounded-md border border-slate-200 px-3 text-xs font-semibold text-slate-700"><input type="checkbox" checked={draft.surfaceVisibility[index]} onChange={event=>{setDraft(current=>({...current,surfaceVisibility:current.surfaceVisibility.map((visible,level)=>level===index?event.target.checked:visible) as ThemeConfig['surfaceVisibility']}));setDirty(true);setError('');}}/>Keep surface {index+1}</label>
             </div>)}</div>
           </div>
           {COLOR_TOKEN_GROUPS.map(group=><details key={group.title} open={group.title!=='Text colors (automatic contrast)'} className="border-b border-slate-200 py-2">
             <summary className="cursor-pointer text-xs font-black text-slate-800">{group.title}</summary>
-            <div className="mt-2 grid gap-2">{group.items.map(([key,label])=><ColorControl key={key} label={label} value={draft.colors[key]} disabled={AUTO_TEXT_KEYS.has(key)} onChange={value=>{setDraft(current=>setColor(current,'token-'+key,value));setDirty(true);setError('');}}/>)}</div>
+            <div className="mt-2 grid gap-2">{group.items.map(([key,label])=><ThemeColorControl key={key} label={label} value={draft.colors[key]} disabled={AUTO_TEXT_KEYS.has(key)} onChange={value=>{setDraft(current=>setColor(current,'token-'+key,value));setDirty(true);setError('');}}/>)}</div>
           </details>)}
         </div>
         <div className="min-w-0 space-y-2 border-t border-slate-200 py-3">

@@ -32,6 +32,17 @@ export interface CatalogueComponentLayout {
   textAlign?: 'left'|'center'|'right'|'justify'; color?: string;
 }
 
+export interface CatalogueUserElement {
+  id: string;
+  pageKey: string;
+  kind: 'text'|'image'|'ribbon'|'table';
+  content: string;
+  src?: string;
+  cells?: string[][];
+  x: number; y: number; width: number; height: number;
+  color: string; backgroundColor: string;
+}
+
 export const CATALOGUE_PRODUCT_LOCAL_COMPONENTS = new Set([
   'specificationsPanel', 'specificationsTitle', 'specificationsTable',
   'featuresPanel', 'featuresTitle', 'featuresTable',
@@ -44,6 +55,7 @@ export interface CatalogueDesignSettings {
   cataloguePageOrder: string[];
   hiddenCataloguePages: string[];
   customPages: { id: string; title: string; body: string; images: string[] }[];
+  customElements: CatalogueUserElement[];
   componentLayouts: Record<string, CatalogueComponentLayout>;
   coverProductImageCrops: { x: number; y: number; zoom: number }[];
   hocLogoUrl: string; secondaryLogoUrl: string; secondaryLogoLabel: string;
@@ -145,7 +157,7 @@ export function isCatalogueComponentLayoutKey(key: string): boolean {
 
 export const DEFAULT_CATALOGUE_DESIGN: CatalogueDesignSettings = {
   designSchemaVersion: 2,
-  cataloguePageOrder: [], hiddenCataloguePages: [], customPages: [],
+  cataloguePageOrder: [], hiddenCataloguePages: [], customPages: [], customElements: [],
   componentLayouts: {}, coverProductImageCrops: Array.from({length:5},()=>({x:0,y:0,zoom:1})),
   canvasBackgroundUrl: '/catalogue/master-canvas.jpg', coverHeroImageUrl: '/catalogue/office-scene.jpg', coverProductImages: ['', '', '', '', ''], introTitle: 'COMPANY INTRODUCTION', introSummary: 'Two complementary businesses delivering LED lighting solutions — from SKD housings and components to ready-to-install luminaires.', hocIntroduction: 'Finished LED luminaires for residential, commercial, retail and hospitality spaces. Our range includes COB downlights, recessed and surface lights, LED panels, battens and strip lighting.', lactoIntroduction: 'Established 2016 · Surat, Gujarat, India\nSKD and housing solutions for LED assemblers and OEM manufacturers, including aluminium die-cast housings, heat sinks, bezels, reflector trims and component kits.', approachText: 'Custom OEM support  |  Dependable component supply  |  Finished lighting solutions', introProductImages: ['', '', '', '', '', '', '', ''], backThankYou: 'Thank You', backMessage: 'Thank you for viewing our product catalogue.\nWe look forward to illuminating your spaces.',
   hocLogoUrl: '/logos/hoc-light.jpg', secondaryLogoUrl: '/logos/lacto-enterprise.jpg', secondaryLogoLabel: 'LACTO Lighting Solution',
