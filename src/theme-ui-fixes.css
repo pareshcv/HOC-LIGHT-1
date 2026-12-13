@@ -2088,3 +2088,45 @@ html[data-theme-preset] body #root#root [data-order-edit-actor="admin"]:not([dat
   background-image: none !important;
   border-color: #d6debc !important;
 }
+
+/* Central, theme-independent colors for edited and terminal order cards. */
+html[data-theme-preset] body #root#root :is([data-theme-order-card="true"], [id^="order-card-"])[data-order-cancelled="true"],
+html[data-theme-preset] body #root#root :is([data-theme-order-card="true"], [id^="order-card-"])[data-order-rejected="true"] {
+  --theme-surface-text-3: #ffffff;
+  --theme-surface-link-3: #ffffff;
+  --theme-surface-body-3: #ffffff;
+  --theme-surface-heading-3: #ffffff;
+  --theme-heading: #ffffff;
+  --theme-page-text: #ffffff;
+  background: #A85E75 !important;
+  background-color: #A85E75 !important;
+  background-image: none !important;
+  color: #ffffff !important;
+  border-color: #D991A2 !important;
+}
+html[data-theme-preset] body #root#root :is([data-theme-order-card="true"], [id^="order-card-"])[data-order-edit-actor="sales"]:not([data-order-cancelled="true"]):not([data-order-rejected="true"]) {
+  --theme-surface-text-3: #ffffff;
+  --theme-surface-link-3: #ffffff;
+  --theme-surface-body-3: #ffffff;
+  --theme-surface-heading-3: #ffffff;
+  --theme-heading: #ffffff;
+  --theme-page-text: #ffffff;
+  background: #487AA3 !important;
+  background-color: #487AA3 !important;
+  background-image: none !important;
+  color: #ffffff !important;
+  border-color: #8BAEC9 !important;
+}
+html[data-theme-preset] body #root#root :is([data-theme-order-card="true"], [id^="order-card-"])[data-order-edit-actor="admin"]:not([data-order-cancelled="true"]):not([data-order-rejected="true"]) {
+  --theme-surface-text-3: #ffffff;
+  --theme-surface-link-3: #ffffff;
+  --theme-surface-body-3: #ffffff;
+  --theme-surface-heading-3: #ffffff;
+  --theme-heading: #ffffff;
+  --theme-page-text: #ffffff;
+  background: #4B815B !important;
+  background-color: #4B815B !important;
+  background-image: none !important;
+  color: #ffffff !important;
+  border-color: #91B69C !important;
+}

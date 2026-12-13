@@ -30,7 +30,7 @@ import { playIncomingChime } from '../utils/incomingChime';
 import { OrderRecord, PIRevision, DeliveryPart, StockJvRecord, EnquiryRecord } from '../types';
 import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
 import { getYearMonth, sortByOldestFirst, sortByNewestFirst } from '../utils/pipelineDateUtils';
-import { formatOrderItemLine, getCleanOrderInstructionEntries, getCleanOrderInstructions, getAlternatingOrderCardClass, isOrderCancelled } from '../utils/universalOrderItemUtils';
+import { formatOrderItemLine, getCleanOrderInstructionEntries, getCleanOrderInstructions, getAlternatingOrderCardClass, isOrderCancelled, getOrderCardStateAttributes } from '../utils/universalOrderItemUtils';
 import { 
   FileText, 
   Receipt, 
@@ -1893,7 +1893,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                         : (order.totalOrderedQty || 0);
 
                       return (
-                        <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" data-order-cancelled={isOrderCancelled(order) || order.approvalPendingStatus === 'PENDING_CANCELLATION' ? 'true' : undefined} data-order-edit-actor={!isOrderCancelled(order) && order.approvalPendingStatus !== 'PENDING_CANCELLATION' && order.isModifiedBySalesRep ? 'sales' : !isOrderCancelled(order) && order.approvalPendingStatus !== 'PENDING_CANCELLATION' && order.isModifiedByAdmin ? 'admin' : undefined} className={`${isOrderCancelled(order) ? '!bg-rose-100 !border-rose-400' : order.isModifiedBySalesRep ? '!bg-sky-100' : order.isModifiedByAdmin ? '!bg-emerald-100' : getAlternatingOrderCardClass(orderIndex)} accounting-card-neutral py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
+                        <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className={`${isOrderCancelled(order) ? '!bg-rose-100 !border-rose-400' : order.isModifiedBySalesRep ? '!bg-sky-100' : order.isModifiedByAdmin ? '!bg-emerald-100' : getAlternatingOrderCardClass(orderIndex)} accounting-card-neutral py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
                           <div className="space-y-2 flex-1">
                             {/* Primary Card Title: Shop Logo + Big Shop Name */}
                             <div className="pb-1.5 border-b border-slate-100">
@@ -2024,7 +2024,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                       const issuedQty = stockJvItems(order).reduce((sum, item) => sum + (item.isRejected ? 0 : item.actualIssuedQty), 0);
 
                       return (
-                        <article key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" data-order-cancelled={isOrderCancelled(order) || order.approvalPendingStatus === 'PENDING_CANCELLATION' ? 'true' : undefined} data-order-edit-actor={!isOrderCancelled(order) && order.approvalPendingStatus !== 'PENDING_CANCELLATION' && order.isModifiedBySalesRep ? 'sales' : !isOrderCancelled(order) && order.approvalPendingStatus !== 'PENDING_CANCELLATION' && order.isModifiedByAdmin ? 'admin' : undefined} aria-label={`Stock journal pending order ${order.masterOrderId || order.id}`} className="w-full min-w-0 rounded-2xl border-2 border-cyan-300 accounting-card-neutral p-3 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <article key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} aria-label={`Stock journal pending order ${order.masterOrderId || order.id}`} className="w-full min-w-0 rounded-2xl border-2 border-cyan-300 accounting-card-neutral p-3 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                           <div className="space-y-1.5 min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className={`text-xs font-bold font-mono text-cyan-800 bg-cyan-50 border border-cyan-200/80 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>
@@ -2087,7 +2087,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                     const request = order.finishedStockChangeRequest!;
                     const changedQty = Number(request.changeQuantity ?? request.items?.reduce((sum, item) => sum + (Number(item.changeQuantity ?? item.quantity) || 0), 0) ?? request.readyStockQty) || 0;
                     return (
-                      <article key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" data-order-cancelled={order.approvalPendingStatus === 'PENDING_CANCELLATION' ? 'true' : undefined} className="w-full min-w-0 rounded-2xl border-2 border-amber-300 accounting-card-neutral p-3 sm:p-4 text-slate-900 flex flex-col lg:flex-row lg:items-center justify-between gap-3 lg:gap-4">
+                      <article key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className="w-full min-w-0 rounded-2xl border-2 border-amber-300 accounting-card-neutral p-3 sm:p-4 text-slate-900 flex flex-col lg:flex-row lg:items-center justify-between gap-3 lg:gap-4">
                         <div className="space-y-2 min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className={`text-xs font-bold font-mono text-amber-900 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>#{order.masterOrderId || order.id}</span>
@@ -2160,7 +2160,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                       const mixedBillingBlocked = Boolean((order as any).mixedPartOrderIds && (order as any).mixedBillingReady !== true);
 
                       return (
-                        <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" data-order-cancelled={isOrderCancelled(order) || order.approvalPendingStatus === 'PENDING_CANCELLATION' ? 'true' : undefined} data-order-edit-actor={!isOrderCancelled(order) && order.approvalPendingStatus !== 'PENDING_CANCELLATION' && order.isModifiedBySalesRep ? 'sales' : !isOrderCancelled(order) && order.approvalPendingStatus !== 'PENDING_CANCELLATION' && order.isModifiedByAdmin ? 'admin' : undefined} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} accounting-card-neutral py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
+                        <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} accounting-card-neutral py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
                           <div className="space-y-1.5 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className={`text-xs font-bold font-mono text-blue-800 bg-blue-50 border border-blue-200/80 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>
@@ -2361,7 +2361,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                         .map((order, orderIndex) => {
                           const isApproved = order.piStatus === 'PI_APPROVED';
                           return (
-                            <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" data-order-cancelled={isOrderCancelled(order) || order.approvalPendingStatus === 'PENDING_CANCELLATION' ? 'true' : undefined} data-order-edit-actor={!isOrderCancelled(order) && order.approvalPendingStatus !== 'PENDING_CANCELLATION' && order.isModifiedBySalesRep ? 'sales' : !isOrderCancelled(order) && order.approvalPendingStatus !== 'PENDING_CANCELLATION' && order.isModifiedByAdmin ? 'admin' : undefined} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} accounting-card-neutral px-2.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl`}>
+                            <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} accounting-card-neutral px-2.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl`}>
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-x-2 gap-y-1 flex-wrap sm:flex-nowrap min-w-0">
                                   <span className={`text-xs font-bold font-mono text-indigo-800 bg-indigo-50 border border-indigo-200/80 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>
@@ -2577,7 +2577,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                             const hasPdf = Boolean(order.invoicePdfUrl);
 
                             return (
-                              <tr key={order.id} id={`order-card-${order.id}`} data-order-edit-actor={order.isModifiedBySalesRep ? 'sales' : order.isModifiedByAdmin ? 'admin' : undefined} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} accounting-card-neutral hover:bg-slate-100 transition-colors`}>
+                              <tr key={order.id} id={`order-card-${order.id}`} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} accounting-card-neutral hover:bg-slate-100 transition-colors`}>
                                 <td className="p-3 font-mono font-bold">
                                   <button
                                     type="button"
@@ -2695,7 +2695,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   {visibleDeliveryOrders
                     .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.invoiceNumber))
                     .map((order, orderIndex) => (
-                      <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" data-order-cancelled={isOrderCancelled(order) || order.approvalPendingStatus === 'PENDING_CANCELLATION' ? 'true' : undefined} data-order-edit-actor={!isOrderCancelled(order) && order.approvalPendingStatus !== 'PENDING_CANCELLATION' && order.isModifiedBySalesRep ? 'sales' : !isOrderCancelled(order) && order.approvalPendingStatus !== 'PENDING_CANCELLATION' && order.isModifiedByAdmin ? 'admin' : undefined} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} accounting-card-neutral py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
+                      <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} accounting-card-neutral py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
                         <div className="space-y-1.5 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className={`text-xs font-bold font-mono text-rose-800 bg-rose-50 border border-rose-200/80 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>

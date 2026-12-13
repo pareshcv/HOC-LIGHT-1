@@ -643,6 +643,32 @@ export function isOrderCancelled(order?: any): boolean {
     order.isCancelled === true || order.cancelled === true || order.canceled === true;
 }
 
+/** True for fully rejected orders, including orders whose rows were all rejected. */
+export function isOrderRejected(order?: any): boolean {
+  if (!order || isOrderCancelled(order)) return false;
+  const status = String(order.orderStatus || order.status || '').trim().toLowerCase();
+  return status === 'rejected' || String(order.rejectionStatus || '').trim().toUpperCase() === 'APPROVED' ||
+    (Array.isArray(order.items) && order.items.length > 0 && order.items.every((item: any) =>
+      Boolean(item.isRejected || item.status === 'rejected' || item.rejected)
+    ));
+}
+
+/** Shared status attributes keep the order-card appearance consistent on every dashboard. */
+export function getOrderCardStateAttributes(order?: any): {
+  'data-order-cancelled': 'true' | undefined;
+  'data-order-rejected': 'true' | undefined;
+  'data-order-edit-actor': 'sales' | 'admin' | undefined;
+} {
+  const cancelled = Boolean(order && (isOrderCancelled(order) || String(order.approvalPendingStatus || '').trim().toUpperCase() === 'PENDING_CANCELLATION'));
+  const rejected = !cancelled && isOrderRejected(order);
+  const actor = cancelled || rejected ? undefined : order?.isModifiedBySalesRep ? 'sales' : order?.isModifiedByAdmin ? 'admin' : undefined;
+  return {
+    'data-order-cancelled': cancelled ? 'true' : undefined,
+    'data-order-rejected': rejected ? 'true' : undefined,
+    'data-order-edit-actor': actor
+  };
+}
+
 /** Shared white surface class for order and inquiry cards across dashboard stages. */
 export function getAlternatingOrderCardClass(_index: number, cancelled = false): string {
   const statusClass = cancelled ? 'cancelled-order-row ' : '';

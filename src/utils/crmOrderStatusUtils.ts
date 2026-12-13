@@ -1,5 +1,5 @@
 import type { OrderRecord } from '../types';
-import { isOrderCancelled } from './universalOrderItemUtils';
+import { isOrderCancelled, isOrderRejected } from './universalOrderItemUtils';
 
 export interface OrderStatusPresentation {
   /** Canonical value used by order-status filters and badges. */
@@ -181,11 +181,7 @@ export function classifyFactoryOrderTab(ord: OrderRecord | any): FactoryOrderTab
   if (!ord) return 'running';
   const cancelled = isOrderCancelled(ord);
   const statusStr = String(ord.orderStatus || ord.status || '').toLowerCase();
-  const fullyRejected = Boolean(
-    statusStr === 'rejected' ||
-    ord.rejectionStatus === 'APPROVED' ||
-    (Array.isArray(ord.items) && ord.items.length > 0 && ord.items.every((it: any) => it.isRejected || it.status === 'rejected' || it.rejected))
-  );
+  const fullyRejected = isOrderRejected(ord);
   if (cancelled || fullyRejected) {
     return 'cancelled_rejected';
   }

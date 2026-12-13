@@ -26,7 +26,7 @@ import { OrderRecord } from '../types';
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { QrCodeScannerModal } from '../components/common/QrCodeScannerModal';
-import { getAlternatingOrderCardClass, isOrderCancelled } from '../utils/universalOrderItemUtils';
+import { getAlternatingOrderCardClass, isOrderCancelled, getOrderCardStateAttributes } from '../utils/universalOrderItemUtils';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 
 export interface UniversalOrderSearchPageProps {
@@ -537,8 +537,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
                   id={`order-card-${ord.id}`}
                   data-theme-order-card="true"
                   data-order-id={ord.masterOrderId || ord.id}
-                  data-order-cancelled={isOrderCancelled(ord) || ord.approvalPendingStatus === 'PENDING_CANCELLATION' ? 'true' : undefined}
-                  data-order-edit-actor={(ord as any).isModifiedBySalesRep ? 'sales' : (ord as any).isModifiedByAdmin ? 'admin' : undefined}
+                  {...getOrderCardStateAttributes(ord)}
                   className={`rounded-2xl border hover:border-amber-400 shadow-sm hover:shadow-md transition-all p-2.5 sm:p-5 space-y-0.5 sm:space-y-3.5 ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}
                 >
                   {/* Compact mobile header: order ID, current status, and small timestamp. */}
