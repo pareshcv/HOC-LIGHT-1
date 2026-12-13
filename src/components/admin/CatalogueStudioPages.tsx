@@ -1,6 +1,10 @@
 import React, { useId } from 'react';
 import { createPortal } from 'react-dom';
-import { getCatalogueCoverPhotoTransform, normalizeCatalogueCoverPhotoFit, normalizeCatalogueWebsite, type CatalogueComponentLayout, type CatalogueDesignSettings, type CatalogueProductData } from '../../utils/catalogueStudio';
+import { getCatalogueCoverPhotoTransform, normalizeCatalogueCoverPhotoFit, normalizeCatalogueWebsite, type CatalogueComponentLayout, type CatalogueDesignSettings, type CatalogueProductData, type CatalogueUserElement } from '../../utils/catalogueStudio';
+
+export function CatalogueUserLayers({pageKey,design}:{pageKey:string;design:CatalogueDesignSettings}) {
+  return <>{design.customElements.filter(item=>item.pageKey===pageKey).map(item=><div key={item.id} data-catalogue-edit={`layer_${item.id}`} data-catalogue-text={item.kind==='text'||item.kind==='ribbon'?'true':undefined} className={`cs-user-layer cs-user-layer-${item.kind}`} style={{left:`${item.x}mm`,top:`${item.y}mm`,width:`${item.width}mm`,height:`${item.height}mm`,color:item.color,backgroundColor:item.kind==='ribbon'?item.backgroundColor:'transparent'}}>{item.kind==='image'&&item.src?<img src={item.src} alt="Duplicated catalogue image"/>:item.kind==='table'&&item.cells?<table><tbody>{item.cells.map((row,index)=><tr key={index}>{row.map((cell,column)=><td key={column}>{cell}</td>)}</tr>)}</tbody></table>:item.content}</div>)}</>;
+}
 
 export function cataloguePageStyle(design: CatalogueDesignSettings): React.CSSProperties {
   return {
@@ -148,7 +152,7 @@ export const CatalogueCover: React.FC<{ productCount: number; pageNumber?: numbe
   return (
   <article className="cs-page cs-cover" data-catalogue-page="cover" style={cataloguePageStyle(design)}>
     <CatalogueLayoutStyles pageType="cover" design={design}/>
-    <div data-catalogue-edit="canvas" className="cs-canvas-layer" aria-label="Master catalogue canvas"/>
+    <div data-catalogue-edit="canvas" className="cs-canvas-layer" aria-label="Master catalogue canvas"/><CatalogueUserLayers pageKey="front-cover" design={design}/>
     <div className="cs-top-wave" style={{opacity:design.backgroundWaveOpacity}}/>
     <CatalogueBrandHeader label="" selection={design.coverLogoSelection} opacity={design.coverLogoOpacity} position={design.coverLogoPosition} design={design}/>
     <div className="cs-cover-content">
@@ -189,7 +193,7 @@ export const CatalogueCover: React.FC<{ productCount: number; pageNumber?: numbe
 
 export const CatalogueIntroduction: React.FC<{ pageNumber: number | null; design: CatalogueDesignSettings; hocImages?: string[]; lactoImages?: string[] }> = ({ pageNumber, design, hocImages = [], lactoImages = [] }) => (
   <article className="cs-page cs-introduction" data-catalogue-page="introduction" style={cataloguePageStyle(design)}>
-    <CatalogueLayoutStyles pageType="introduction" design={design}/><div data-catalogue-edit="canvas" className="cs-canvas-layer" aria-label="Master catalogue canvas"/><div className="cs-top-wave"/><CatalogueBrandHeader label="" selection="both" opacity={1} position="left" design={design}/>
+    <CatalogueLayoutStyles pageType="introduction" design={design}/><div data-catalogue-edit="canvas" className="cs-canvas-layer" aria-label="Master catalogue canvas"/><CatalogueUserLayers pageKey="introduction" design={design}/><div className="cs-top-wave"/><CatalogueBrandHeader label="" selection="both" opacity={1} position="left" design={design}/>
     <main className="cs-intro-content"><h1 data-catalogue-edit="title" data-catalogue-text="true">{design.introTitle}</h1><p data-catalogue-edit="summary" data-catalogue-text="true" className="cs-intro-summary">{design.introSummary}</p>
       <section data-catalogue-edit="hocPanel"><h2 data-catalogue-edit="hocTitle">HOC LIGHT</h2><p data-catalogue-edit="hocText" data-catalogue-text="true">{design.hocIntroduction}</p><div className="cs-intro-images">{design.introProductImages.slice(0,4).map((src,i)=>{const image=src||hocImages[i]||'';return <div data-catalogue-edit={`hocPhoto-${i}`} key={i}>{image&&<img src={image} alt={`HOC Light product ${i+1}`}/>}</div>;})}</div></section>
       <section data-catalogue-edit="lactoPanel"><h2 data-catalogue-edit="lactoTitle">LACTO ENTERPRISE</h2><p data-catalogue-edit="lactoText" data-catalogue-text="true">{design.lactoIntroduction}</p><div className="cs-intro-images">{design.introProductImages.slice(4,8).map((src,i)=>{const image=src||lactoImages[i]||'';return <div data-catalogue-edit={`lactoPhoto-${i}`} key={i}>{image&&<img src={image} alt={`Lacto Enterprise product ${i+1}`}/>}</div>;})}</div></section>
@@ -207,7 +211,7 @@ export const CatalogueContents: React.FC<{
 }> = ({ products, startIndex, pageNumber, productStartPage, design }) => (
   <article className="cs-page cs-contents" data-catalogue-page="contents" style={cataloguePageStyle(design)}>
     <CatalogueLayoutStyles pageType="contents" design={design}/>
-    <div data-catalogue-edit="canvas" className="cs-canvas-layer" aria-label="Master catalogue canvas"/>
+    <div data-catalogue-edit="canvas" className="cs-canvas-layer" aria-label="Master catalogue canvas"/><CatalogueUserLayers pageKey="contents" design={design}/>
     <div className="cs-top-wave"/>
     <CatalogueBrandHeader label="CONTENTS" selection={design.productLogoSelection} opacity={design.productLogoOpacity} position={design.productLogoPosition} design={design}/>
     <h1 className="cs-title">Table of Contents</h1>
@@ -223,7 +227,7 @@ export const CatalogueContents: React.FC<{
 
 export const CatalogueBackCover: React.FC<{ pageNumber: number | null; design: CatalogueDesignSettings }> = ({ pageNumber, design }) => (
   <article className="cs-page cs-back-cover" data-catalogue-page="back" style={cataloguePageStyle(design)}>
-    <CatalogueLayoutStyles pageType="back" design={design}/><div data-catalogue-edit="canvas" className="cs-canvas-layer" aria-label="Master catalogue canvas"/><div className="cs-top-wave"/>
+    <CatalogueLayoutStyles pageType="back" design={design}/><div data-catalogue-edit="canvas" className="cs-canvas-layer" aria-label="Master catalogue canvas"/><CatalogueUserLayers pageKey="back-cover" design={design}/><div className="cs-top-wave"/>
     <CatalogueBrandHeader label="" selection={design.backLogoSelection} opacity={design.backLogoOpacity} position={design.backLogoPosition} design={design}/>
     <main className="cs-back-content">
       <h1 data-catalogue-edit="title" data-catalogue-text="true">{design.backThankYou || 'Thank You'}</h1><p data-catalogue-edit="message" data-catalogue-text="true" className="cs-back-thanks">{design.backMessage}</p>
@@ -241,9 +245,9 @@ export const CatalogueBackCover: React.FC<{ pageNumber: number | null; design: C
   </article>
 );
 
-export const CatalogueCustomPage: React.FC<{ pageNumber: number | null; design: CatalogueDesignSettings; title: string; body: string; images: string[] }> = ({ pageNumber, design, title, body, images }) => (
+export const CatalogueCustomPage: React.FC<{ pageKey:string; pageNumber: number | null; design: CatalogueDesignSettings; title: string; body: string; images: string[] }> = ({ pageKey, pageNumber, design, title, body, images }) => (
   <article className="cs-page cs-custom-page" data-catalogue-page="custom" style={cataloguePageStyle(design)}>
-    <CatalogueLayoutStyles pageType="custom" design={design}/><div data-catalogue-edit="canvas" className="cs-canvas-layer" aria-label="Master catalogue canvas"/><div className="cs-top-wave"/><CatalogueBrandHeader label="" selection="both" opacity={1} position="left" design={design}/>
+    <CatalogueLayoutStyles pageType="custom" design={design}/><div data-catalogue-edit="canvas" className="cs-canvas-layer" aria-label="Master catalogue canvas"/><CatalogueUserLayers pageKey={pageKey} design={design}/><div className="cs-top-wave"/><CatalogueBrandHeader label="" selection="both" opacity={1} position="left" design={design}/>
     <main className="cs-custom-content"><h1 data-catalogue-edit="title" data-catalogue-text="true">{title || 'Catalogue Page'}</h1>{body && <p data-catalogue-edit="body" data-catalogue-text="true">{body}</p>}<div data-catalogue-edit="images" className="cs-custom-images">{images.slice(0,4).map((url,index)=><div key={index}>{url && <img src={url} alt={`Catalogue image ${index+1}`}/>}</div>)}</div></main>
     <PageFooter pageNumber={pageNumber} website={design.companyWebsite}/>
   </article>

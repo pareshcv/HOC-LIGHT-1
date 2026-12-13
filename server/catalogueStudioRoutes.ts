@@ -70,6 +70,15 @@ export function cleanDesignSettings(value: unknown): Record<string, unknown> {
       if (!id) return [];
       return [{ id, title: cleanText(page?.title, 160), body: cleanText(page?.body, 5000), images: Array.isArray(page?.images) ? page.images.slice(0, 4).map(cleanImage) : [] }];
     }) : [],
+    customElements: Array.isArray(source.customElements) ? source.customElements.slice(0, 200).flatMap((item: any) => {
+      const id = cleanText(item?.id, 80).replace(/[^a-zA-Z0-9_-]/g, '');
+      const pageKey = cleanText(item?.pageKey, 100);
+      const kind = ['text','image','ribbon','table'].includes(item?.kind) ? item.kind : null;
+      if (!id || !kind || !/^(front-cover|introduction|back-cover|product:[\w.-]+|custom:[\w-]+|contents)$/.test(pageKey)) return [];
+      const finite = (value: unknown, fallback: number, min: number, max: number) => Number.isFinite(Number(value)) ? Math.min(max, Math.max(min, Number(value))) : fallback;
+      const cells = Array.isArray(item.cells) ? item.cells.slice(0, 20).map((row: unknown) => Array.isArray(row) ? row.slice(0, 12).map(cell => cleanText(cell, 160)) : []) : undefined;
+      return [{ id, pageKey, kind, content: cleanText(item.content, 3000), ...(kind === 'image' ? {src:cleanImage(item.src)} : {}), ...(kind === 'table' ? {cells:cells || []} : {}), x:finite(item.x, 10, -500, 710), y:finite(item.y, 10, -500, 780), width:finite(item.width, 40, 2, 210), height:finite(item.height, 20, 2, 280), color:/^#[0-9a-f]{6}$/i.test(String(item.color || '')) ? String(item.color).toUpperCase() : '#173C5C', backgroundColor:/^#[0-9a-f]{6}$/i.test(String(item.backgroundColor || '')) ? String(item.backgroundColor).toUpperCase() : '#DCEBFA' }];
+    }) : [],
     componentLayouts: source.componentLayouts && typeof source.componentLayouts === 'object' && !Array.isArray(source.componentLayouts)
       ? Object.fromEntries(Object.entries(source.componentLayouts).slice(0, 150).flatMap(([key, raw]: [string, any]) => {
         if (!isCatalogueComponentLayoutKey(key) || !raw || typeof raw !== 'object') return [];

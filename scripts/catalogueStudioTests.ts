@@ -52,6 +52,7 @@ assert.equal(isCatalogueComponentLayoutKey('unsupported:footerWebsite'), false);
 
 const savedDesign = cleanOverride({ designSettings: {
   ...DEFAULT_CATALOGUE_DESIGN,
+  customElements: [{id:'copied-logo',pageKey:'front-cover',kind:'image',content:'',src:'/media/copied-logo.png',x:211,y:-12,width:45,height:32,color:'#abcdef',backgroundColor:'#123456'}],
   coverTitleColor: '#123456',
   coverTitleUseGradient: false,
   coverTitleGradientStart: '#234567',
@@ -96,6 +97,7 @@ assert.equal(savedDesign.coverTitleShadowOpacity, 0.63);
 assert.equal(savedDesign.coverTitleShadowBlur, 8);
 assert.equal(savedDesign.coverTitleShadowOffsetX, -5);
 assert.equal(savedDesign.coverTitleShadowOffsetY, 6);
+assert.deepEqual(savedDesign.customElements, [{id:'copied-logo',pageKey:'front-cover',kind:'image',content:'',src:'/media/copied-logo.png',x:211,y:-12,width:45,height:32,color:'#ABCDEF',backgroundColor:'#123456'}]);
 assert.deepEqual(savedDesign.componentLayouts['introduction:hocPhoto-3'], { x: 155, y: -109, scale: 0.9, fontSize: 0 });
 assert.deepEqual(savedDesign.componentLayouts['introduction:lactoPhoto-0'], { x: 2000, y: -2000, scale: 1, fontSize: 0 });
 assert.deepEqual(savedDesign.componentLayouts['back:contactTitle'], { x: 0, y: 5, scale: 1, fontSize: 22, rotation: 17, opacity: 0.65, color: '#654321' });
