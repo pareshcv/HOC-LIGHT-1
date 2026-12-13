@@ -149,7 +149,8 @@ export const AdminEnquiriesPage: React.FC = () => {
         <button
           onClick={handleExportCSV}
           data-theme-button="primary"
-          className="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl shadow-xs flex items-center gap-2 cursor-pointer transition-colors"
+          className="px-4 py-2.5 font-bold text-xs rounded-xl shadow-xs flex items-center gap-2 cursor-pointer transition-colors"
+          style={{ background: 'var(--theme-button, #1f2937)', color: 'var(--theme-button-text, #ffffff)', border: '1px solid var(--theme-button, #1f2937)' }}
         >
           <Download className="w-4 h-4 text-amber-400" />
           <span>Export CSV for Sales Team</span>
@@ -271,10 +272,17 @@ export const AdminEnquiriesPage: React.FC = () => {
                     variant: enq.selectedVariant,
                     quantity: enq.quantity || 1,
                     unit: (enq as any).unit || 'Pcs',
-                    quotedPrice: (enq as any).quotedPrice || (enq as any).quotePrice
+                    quotedPrice: (enq as any).quotedPrice ?? (enq as any).quotePrice
                   }]}
                   compact
+                  showQuotedPrice
                 />
+                {!enq.inquiryItems?.some(item => item.quotedPrice !== undefined && item.quotedPrice !== null && item.quotedPrice !== '') &&
+                  Number((enq as any).quotedAmount) > 0 && (
+                    <div className="mt-1 flex items-center justify-end gap-1 text-xs font-bold" style={{ color: 'var(--theme-surface-heading-4, var(--theme-surface-text-4, #172033))' }}>
+                      <span>Quoted total</span><span>₹{Number((enq as any).quotedAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span>
+                    </div>
+                  )}
                 {!enq.inquiryItems?.length && enq.message && (
                   <div
                     title={enq.message}

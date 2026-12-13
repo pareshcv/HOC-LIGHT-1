@@ -2100,7 +2100,7 @@ export const CrmManagementTab: React.FC = () => {
                       productName: inq.productName || inq.modelNumber || inq.productModel || 'Inquiry item',
                       quantity: Number.parseFloat(String(inq.quantity || '1')) || 1,
                       unit: (inq as any).unit || String(inq.quantity || '').match(/[A-Za-z]+$/)?.[0] || 'Pcs',
-                      quotedPrice: (inq as any).quotedAmount || (inq as any).quotePrice
+                      quotedPrice: (inq as any).quotedPrice ?? (inq as any).quotePrice
                     }];
                 const statusClass = inq.status === 'converted'
                   ? 'bg-emerald-100 text-emerald-800'
@@ -2136,7 +2136,13 @@ export const CrmManagementTab: React.FC = () => {
                       )}
                     </div>
 
-                    <OrderCardItemMatrix order={inq} items={inquiryItems} compact />
+                    <OrderCardItemMatrix order={inq} items={inquiryItems} compact showQuotedPrice />
+                    {!inq.inquiryItems?.some(item => item.quotedPrice !== undefined && item.quotedPrice !== null && item.quotedPrice !== '') &&
+                      Number((inq as any).quotedAmount) > 0 && (
+                        <div className="mt-1 flex items-center justify-end gap-1 text-xs font-bold" style={{ color: 'var(--theme-surface-heading-4, var(--theme-surface-text-4, #172033))' }}>
+                          <span>Quoted total</span><span>₹{Number((inq as any).quotedAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span>
+                        </div>
+                      )}
 
                     <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-2">
                       <div className="min-w-0 flex-1 text-xs">
@@ -2215,7 +2221,7 @@ export const CrmManagementTab: React.FC = () => {
                           variant: inq.selectedVariant,
                           quantity: inq.quantity ?? 1,
                           unit: (inq as any).unit || 'Pcs',
-                          quotedPrice: (inq as any).quotedPrice ?? (inq as any).quotedAmount
+                          quotedPrice: (inq as any).quotedPrice ?? (inq as any).quotePrice
                         }];
                     const itemsSummary = inquiryItems.map((item: any) => {
                       const modelNumber = String(item.modelNumber || '').trim();
@@ -2223,10 +2229,10 @@ export const CrmManagementTab: React.FC = () => {
                       if (isCustom) {
                         const itemType = item.itemType || (modelNumber.toUpperCase() === 'SKD' ? 'SKD' : 'Finish');
                         const description = (item.productName || item.description || modelNumber || 'Custom Item').replace(/^(?:Finish|SKD)\s*/i, '');
-                        return `[${itemType}] ${description} (${item.quantity ?? 0} ${item.unit || 'Pcs'})${item.quotedPrice ? ` — ₹${item.quotedPrice}` : ''}`;
+                        return `[${itemType}] ${description} (${item.quantity ?? 0} ${item.unit || 'Pcs'})${item.quotedPrice !== undefined && item.quotedPrice !== null && item.quotedPrice !== '' ? ` — ₹${item.quotedPrice}` : ''}`;
                       }
                       const description = modelNumber || item.productName || item.description || 'Inquiry item';
-                      return `Model ${description} (${item.quantity ?? 0} ${item.unit || 'Pcs'})`;
+                      return `Model ${description} (${item.quantity ?? 0} ${item.unit || 'Pcs'})${item.quotedPrice !== undefined && item.quotedPrice !== null && item.quotedPrice !== '' ? ` — ₹${item.quotedPrice}` : ''}`;
                     }).join(', ');
                     const statusClass = inq.status === 'converted'
                       ? 'bg-emerald-100 text-emerald-800'
@@ -2691,7 +2697,7 @@ export const CrmManagementTab: React.FC = () => {
                     data-theme-order-card="true"
                     data-order-id={ord.masterOrderId || ord.id}
                     {...getOrderCardStateAttributes(ord)}
-                    className={`rounded-xl border border-slate-200 p-2.5 shadow-sm ${isOrderCancelled(ord) ? '!bg-rose-100 !border-rose-400' : (ord as any).isModifiedBySalesRep ? '!bg-sky-100' : (ord as any).isModifiedByAdmin ? '!bg-emerald-100' : getAlternatingOrderCardClass(orderIndex)}`}
+                    className={`rounded-xl border border-slate-200 p-2.5 shadow-sm ${getAlternatingOrderCardClass(orderIndex)}`}
                   >
                     <div className="flex min-w-0 items-start justify-between gap-2">
                       <a
@@ -2825,7 +2831,7 @@ order-detail/${ord.id}`;
                     const statusPresentation = getOrderStatusPresentation(ord);
 
                     return (
-                      <tr key={ord.id} id={`order-card-${ord.id}`} data-order-id={ord.id} data-master-order-id={ord.masterOrderId || undefined} data-theme-order-card="true" {...getOrderCardStateAttributes(ord)} className={`${isOrderCancelled(ord) ? getAlternatingOrderCardClass(orderIndex, true) : (ord as any).isModifiedBySalesRep ? 'bg-sky-100' : (ord as any).isModifiedByAdmin ? 'bg-emerald-100' : getAlternatingOrderCardClass(orderIndex)} hover:bg-slate-100 transition-colors`}>
+                      <tr key={ord.id} id={`order-card-${ord.id}`} data-order-id={ord.id} data-master-order-id={ord.masterOrderId || undefined} data-theme-order-card="true" {...getOrderCardStateAttributes(ord)} className={`${getAlternatingOrderCardClass(orderIndex)} hover:bg-slate-100 transition-colors`}>
                         <td className="lg:min-w-0 lg:overflow-hidden lg:text-ellipsis lg:whitespace-nowrap p-3.5 lg:px-2 lg:py-2 font-mono font-bold text-slate-900 whitespace-nowrap lg:text-[13px]">
                           <a
                             href={`#order-detail/${ord.id}`}

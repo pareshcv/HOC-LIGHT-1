@@ -15,7 +15,7 @@ import { PDFDocument } from 'pdf-lib';
 import { activeSessions, appendOrderAudit, applyOrderEditsAndAudit, createCrmRouter } from '../server/crmServer';
 import { canAccessSalesRecord, sessionDisplayName } from '../server/crmScope';
 import { isValidFollowupDate, matchesFollowupView, indianDateKey } from '../src/utils/followupUtils';
-import { getApprovedPi, getApprovedPiLinePrice } from '../src/utils/accountingProvenance';
+import { getApprovedPi, getApprovedPiLinePrice, getApprovedPiPaymentBreakdown } from '../src/utils/accountingProvenance';
 import { stockJvItems, verifiedStockJvItems } from '../src/utils/stockJvUtils';
 import { getRecordedStorekeeperName } from '../src/utils/storekeeperName';
 import { formatOrderItemLine, formatUniversalItemLine, getCleanOrderInstructionEntries, isPhoneLikeModel, isStockPlanningActiveOrder, parseToUniversalItem } from '../src/utils/universalOrderItemUtils';
@@ -196,6 +196,7 @@ export const developmentTests = [
     const salesRep = readFileSync('src/pages/SalesRepDashboardPage.tsx', 'utf8');
     const orderWrites = readFileSync('src/utils/orderWriteIdempotency.ts', 'utf8');
     const server = readFileSync('server/crmServer.ts', 'utf8');
+    const themeFixes = readFileSync('src/theme-ui-fixes.css', 'utf8');
     assert.match(accounting, /filteredBillingHistoryOrders/);
     assert.match(accounting, /filteredBillingHistoryTotal/);
     assert.match(accounting, /Search results:/);
@@ -212,7 +213,9 @@ export const developmentTests = [
     assert.match(orderWrites, /response.status < 500/);
     assert.match(crm, /Filtered billed value:/);
     assert.match(salesRep, /Filtered billed value:/);
-    assert.match(salesRep, /!bg-sky-100/);
+    assert.match(salesRep, /getOrderCardStateAttributes\(ord\)/);
+    assert.match(themeFixes, /\[data-order-edit-actor="sales"\]/);
+    assert.match(themeFixes, /\[data-order-edit-actor="admin"\]/);
     assert.match(navigation, /duration: 2200, iterations: 1/);
   }},
   { name: 'Finish Driver text survives suggestion formatting, stage display, and order JSON round trips', run: () => {
@@ -537,6 +540,29 @@ export const developmentTests = [
     assert.equal(order.items[0].readyStockQty, 2);
     assert.equal(order.items[0].id, 'i');
     assert.equal(order.currentApprovedPi, pi);
+  }},
+  { name: 'approved Inquiry PI remains the billing reference after conversion until an Order PI is approved', run: () => {
+    const order: any = {
+      piRevisions: [{ revisionNumber: 2, verified: false, isCurrentApproved: false }],
+      sourceInquiryPiHistory: [
+        { id: 'old-approved', status: 'VERIFIED', issuedAt: '2026-01-01T00:00:00Z', paymentBreakdown: { billingComparableTotal: 900 } },
+        { id: 'current-approved', status: 'ACCEPTED', issuedAt: '2026-02-01T00:00:00Z', paymentBreakdown: { billingComparableTotal: 1200, cashAmount: 300, bankAmount: 900 } },
+        { id: 'newer-rejected', status: 'REJECTED', issuedAt: '2026-03-01T00:00:00Z', paymentBreakdown: { billingComparableTotal: 2500 } }
+      ]
+    };
+    assert.equal(getApprovedPiPaymentBreakdown(order)?.billingComparableTotal, 1200);
+    assert.equal(getApprovedPiPaymentBreakdown(order)?.cashAmount, 300);
+    assert.equal(getApprovedPiPaymentBreakdown({
+      inquiryPiStatus: 'ACCEPTED',
+      inquiryPiPaymentBreakdown: { billingComparableTotal: 1350, paymentMode: 'SPLIT' }
+    })?.billingComparableTotal, 1350, 'approved inquiry PI totals must survive compact order summaries');
+    assert.equal(getApprovedPiPaymentBreakdown({
+      inquiryPiStatus: 'REJECTED',
+      inquiryPiPaymentBreakdown: { billingComparableTotal: 9999 }
+    }), null, 'rejected inquiry PIs must not become billing references');
+    assert.equal(getApprovedPiPaymentBreakdown({ sourceInquiryPiHistory: [{ status: 'GENERATED', paymentBreakdown: { billingComparableTotal: 1200 } }] }), null);
+    const approvedOrderPi = { id: 'approved-order-pi', revisionNumber: 3, verified: true, isCurrentApproved: true, paymentBreakdown: { billingComparableTotal: 1350 } };
+    assert.equal(getApprovedPiPaymentBreakdown({ ...order, currentApprovedPi: approvedOrderPi })?.billingComparableTotal, 1350);
   }},
   { name: 'development: missing team mapping fails closed and shop name resolves without changing identity', run: () => {
     const db = { members: [], salesReps: [], customers: [{ id: 'CUST-1', fullName: 'Person', shopName: 'HOC Dealer' }] };

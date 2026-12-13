@@ -5503,6 +5503,32 @@ identifier, password } = req.body;
       // Snapshot the original inquiry context onto the order for its History view.
       newOrder.sourceInquiryItems = Array.isArray(enquiry.inquiryItems) ? JSON.parse(JSON.stringify(enquiry.inquiryItems)) : [];
       newOrder.sourceInquiryPiHistory = getInquiryPiHistory(enquiry);
+      const approvedInquiryPi = [...newOrder.sourceInquiryPiHistory]
+        .filter((revision: any) => ['VERIFIED', 'ACCEPTED'].includes(String(revision?.status || '').toUpperCase()))
+        .sort((a: any, b: any) => Date.parse(b?.verifiedAt || b?.issuedAt || '') - Date.parse(a?.verifiedAt || a?.issuedAt || ''))[0];
+      if (approvedInquiryPi) {
+        let snapshot: any = approvedInquiryPi.snapshot;
+        if (typeof snapshot === 'string') {
+          try { snapshot = JSON.parse(snapshot); } catch { snapshot = null; }
+        }
+        const payment = approvedInquiryPi.paymentBreakdown && typeof approvedInquiryPi.paymentBreakdown === 'object'
+          ? approvedInquiryPi.paymentBreakdown : {};
+        const totals = snapshot?.totals && typeof snapshot.totals === 'object' ? snapshot.totals : {};
+        const billingComparableTotal = payment.billingComparableTotal ?? totals.billingComparableTotal;
+        newOrder.inquiryPiStatus = approvedInquiryPi.status;
+        newOrder.inquiryPiFileUrl = approvedInquiryPi.fileUrl || newOrder.inquiryPiFileUrl;
+        newOrder.inquiryPiFileName = approvedInquiryPi.fileName || newOrder.inquiryPiFileName;
+        if (Number.isFinite(Number(billingComparableTotal))) {
+          newOrder.inquiryPiPaymentBreakdown = {
+            ...payment,
+            billingComparableTotal: Number(billingComparableTotal),
+            cashAmount: payment.cashAmount ?? totals.cashPayableTotal,
+            bankAmount: payment.bankAmount ?? totals.bankPayableTotal,
+            oldCashAmount: payment.oldCashAmount ?? snapshot?.oldCashAmount,
+            oldBankAmount: payment.oldBankAmount ?? snapshot?.oldBankAmount
+          };
+        }
+      }
       newOrder.sourceInquiryTimeline = Array.isArray(enquiry.timelineEvents) ? JSON.parse(JSON.stringify(enquiry.timelineEvents)) : [];
       db.orders.unshift(newOrder);
   

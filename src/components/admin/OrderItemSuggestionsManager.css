@@ -10,39 +10,69 @@
 }
 
 @media (min-width: 48rem) {
-  #root #admin-layout #order-item-suggestion-settings .suggestion-grid {
-    background: #fff;
-    color-scheme: light;
-  }
-
   #root #admin-layout #order-item-suggestion-settings .suggestion-grid :is(table, th, td) {
-    background: #fff !important;
-    color: #000 !important;
-    border-color: #000 !important;
+    color: var(--theme-table-text,var(--theme-surface-text-3,#172033)) !important;
+    border-color: var(--theme-surface-border-4,var(--theme-surface-border-3,#64748b)) !important;
   }
-
-  #root #admin-layout #order-item-suggestion-settings .suggestion-grid :is(th, td) {
-    border-width: 0 1px 1px 0;
+  #root #admin-layout #order-item-suggestion-settings .suggestion-grid {
+    color: var(--theme-table-text,var(--theme-surface-text-3,#172033));
+    background: var(--theme-surface-4,var(--theme-surface-3,#fff));
   }
-
-  #root #admin-layout #order-item-suggestion-settings .suggestion-grid tr > :first-child {
-    border-left-width: 1px;
+  #root #admin-layout #order-item-suggestion-settings .suggestion-grid td {
+    background: var(--theme-surface-4,var(--theme-surface-3,#fff)) !important;
   }
-
-  #root #admin-layout #order-item-suggestion-settings .suggestion-grid thead th {
-    border-top-width: 1px;
-  }
-
   #root #admin-layout #order-item-suggestion-settings .suggestion-grid :is(input:not([type="checkbox"]), select) {
-    background: transparent !important;
-    color: #000 !important;
-    border-color: transparent !important;
-  }
-
-  #root #admin-layout #order-item-suggestion-settings .suggestion-grid tr > :nth-child(n+2):nth-child(-n+4) {
-    background: #d1d5db !important;
+    background: var(--theme-input,var(--theme-surface-4,#fff)) !important;
+    color: var(--theme-input-text,var(--theme-surface-text-4,#172033)) !important;
+    border-color: var(--theme-input-border,var(--theme-surface-border-3,#64748b)) !important;
+    -webkit-text-fill-color: var(--theme-input-text,var(--theme-surface-text-4,#172033)) !important;
   }
 }
+
+#order-item-suggestion-settings[data-theme-surface-level="3"] {
+  color: var(--theme-surface-text-3,var(--theme-body,#172033));
+  background: var(--theme-surface-3,#fff);
+  border-color: var(--theme-surface-border-3,#cbd5e1);
+}
+#order-item-suggestion-settings .suggestion-grid-title {
+  background: var(--theme-button-menu,var(--theme-surface-5,#111827));
+  color: var(--theme-button-menu-text,var(--theme-surface-text-5,#fff));
+}
+#root #admin-layout #order-item-suggestion-settings .suggestion-grid :is(th,td) {
+  color: var(--theme-table-text,var(--theme-surface-text-3,#172033)) !important;
+  border-color: var(--theme-surface-border-4,var(--theme-surface-border-3,#64748b)) !important;
+}
+#root #admin-layout #order-item-suggestion-settings .suggestion-grid th {
+  background: var(--theme-surface-5,var(--theme-button-menu,#1f2937)) !important;
+  color: var(--theme-surface-text-5,var(--theme-button-menu-text,#fff)) !important;
+}
+#root #admin-layout #order-item-suggestion-settings .suggestion-grid td {
+  background: var(--theme-surface-4,var(--theme-surface-3,#fff)) !important;
+}
+#root #admin-layout #order-item-suggestion-settings .suggestion-grid :is(input:not([type="checkbox"]),select) {
+  background: var(--theme-input,var(--theme-surface-4,#fff)) !important;
+  color: var(--theme-input-text,var(--theme-surface-text-4,#172033)) !important;
+  border-color: var(--theme-input-border,var(--theme-surface-border-3,#64748b)) !important;
+  -webkit-text-fill-color: var(--theme-input-text,var(--theme-surface-text-4,#172033)) !important;
+}
+#root #admin-layout #order-item-suggestion-settings [data-theme-surface-level="3"] {
+  color: var(--theme-surface-text-3,var(--theme-body,#172033));
+  background: var(--theme-surface-3,#fff);
+  border-color: var(--theme-surface-border-3,#cbd5e1);
+}
+#root #admin-layout #order-item-suggestion-settings [role="combobox"] {
+  color: var(--theme-input-text,var(--theme-surface-text-4,#172033)) !important;
+  background: var(--theme-input,var(--theme-surface-4,#fff)) !important;
+  -webkit-text-fill-color: var(--theme-input-text,var(--theme-surface-text-4,#172033)) !important;
+}
+[role="listbox"][aria-label^="Suggestion "] {
+  color: var(--theme-surface-text-3,var(--theme-body,#172033));
+  background: var(--theme-surface-3,#fff);
+  border-color: var(--theme-surface-border-3,#cbd5e1);
+}
+[role="listbox"][aria-label^="Suggestion "] [role="option"] { color: var(--theme-surface-text-3,var(--theme-body,#172033)); }
+[role="listbox"][aria-label^="Suggestion "] [role="option"][aria-selected="true"] { color: var(--theme-button-text,#fff); background: var(--theme-button,#1f2937); }
+[role="listbox"][aria-label^="Suggestion "] [role="option"]:hover { background: var(--theme-surface-4,#e5e7eb); }
 
 @media (min-width: 80rem) {
   #order-item-suggestion-settings .suggestion-grid-tools {

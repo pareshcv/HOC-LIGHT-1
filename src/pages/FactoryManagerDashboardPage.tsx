@@ -947,7 +947,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                   key={order.id}
                   id={`order-card-${order.id}`}
                   data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)}
-                  className={`${isOrderCancelled(order) ? getAlternatingOrderCardClass(orderIndex, true) : order.isModifiedBySalesRep ? 'bg-sky-100' : order.isModifiedByAdmin ? 'bg-emerald-100' : getAlternatingOrderCardClass(orderIndex)} rounded-xl sm:rounded-2xl p-2 sm:p-3 hover:border-amber-400 hover:shadow-xs transition-all space-y-2 relative overflow-hidden`}
+                  className={`${getAlternatingOrderCardClass(orderIndex)} rounded-xl sm:rounded-2xl p-2 sm:p-3 hover:border-amber-400 hover:shadow-xs transition-all space-y-2 relative overflow-hidden`}
                 >
                   {(order as any).responsibleMemberName && <div className="absolute right-3 top-2 z-10 rounded-full border border-cyan-300 bg-cyan-50 px-2 py-1 text-[10px] font-bold text-cyan-900">Assigned: {(order as any).responsibleMemberName}</div>}
                   {/* Urgent Overlapping Stamp for active running orders */}

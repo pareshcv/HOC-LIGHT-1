@@ -976,6 +976,8 @@ export interface OrderRecord {
   piFileName?: string;
   inquiryPiFileUrl?: string;
   inquiryPiFileName?: string;
+  inquiryPiStatus?: 'NONE' | 'PENDING' | 'GENERATED' | 'VERIFIED' | 'ACCEPTED' | 'REJECTED';
+  inquiryPiPaymentBreakdown?: Record<string, any>;
   factoryStage?: 'new_order' | 'order_confirmed' | 'material_skd' | 'material_requested' | 'material_issued' | 'in_production' | 'qc' | 'qc_inspection' | 'packing' | 'packed' | 'parcel_packed' | 'billing' | 'dispatch' | 'completed' | 'cancelled' | 'mixed_line' | 'merged';
   factoryPhotos?: FactoryPhoto[];
   billingStatus?: 'NOT_TRIGGERED' | 'BILLING_PENDING' | 'BILLING_IN_PROGRESS' | 'BILLING_COMPLETED';
