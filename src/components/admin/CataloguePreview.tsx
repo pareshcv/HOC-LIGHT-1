@@ -30,8 +30,8 @@ export const CataloguePreview: React.FC<{
     if (!element) return;
     const measure = () => {
       const { width, height } = element.getBoundingClientRect();
-      const widthScale = (width - 36) / PAGE_WIDTH_PX;
-      const heightScale = (height - 36) / PAGE_HEIGHT_PX;
+      const widthScale = (width - 20) / PAGE_WIDTH_PX;
+      const heightScale = (height - 20) / PAGE_HEIGHT_PX;
       // Fit the complete page in the available preview frame in every mode.
       // The explicit page zoom controls can then enlarge it beyond this fit.
       setFitScale(Math.max(0.05, Math.min(widthScale, heightScale, 1)));
@@ -51,7 +51,9 @@ export const CataloguePreview: React.FC<{
     if (event.button !== 0) return;
     const target = event.target as HTMLElement;
     const editable = target.closest<HTMLElement>('[data-catalogue-edit]');
-    if (editable && !editable.classList.contains('cs-canvas-layer')) return;
+    // Let every editable layer, including the full-page canvas, reach the
+    // studio selection handler. Panning starts only on the surrounding stage.
+    if (editable) return;
     event.stopPropagation();
     panDragRef.current = {pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,originX:panOffset.x,originY:panOffset.y};
     setIsPanning(true);
@@ -66,10 +68,10 @@ export const CataloguePreview: React.FC<{
     const frameHeight = PAGE_HEIGHT_PX * scale;
     const centeredLeft = (bounds.width - frameWidth) / 2;
     const centeredTop = (bounds.height - frameHeight) / 2;
-    const minX = 36 - centeredLeft - frameWidth;
-    const maxX = bounds.width - 36 - centeredLeft;
-    const minY = 36 - centeredTop - frameHeight;
-    const maxY = bounds.height - 36 - centeredTop;
+    const minX = 10 - centeredLeft - frameWidth;
+    const maxX = bounds.width - 10 - centeredLeft;
+    const minY = 10 - centeredTop - frameHeight;
+    const maxY = bounds.height - 10 - centeredTop;
     setPanOffset({
       x:Math.max(minX,Math.min(maxX,drag.originX + event.clientX - drag.startX)),
       y:Math.max(minY,Math.min(maxY,drag.originY + event.clientY - drag.startY))

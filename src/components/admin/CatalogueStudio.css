@@ -581,3 +581,40 @@
   .cs-editor-settings.is-open { padding: max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom)); }
   .cs-editor-settings.is-open .cs-editor-settings-content { max-height:calc(100dvh - 96px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
 }
+
+/* Use the mobile viewport for the catalogue page; keep settings in the header. */
+.cs-studio { position:relative; overflow:visible; }
+.cs-head-actions { display:flex; align-items:center; justify-content:flex-end; gap:6px; flex:none; }
+.cs-settings-trigger { width:32px; height:32px; }
+.cs-workspace.is-viewing { grid-template-columns:minmax(0,1fr); }
+.cs-editor.is-idle { grid-column:1 / -1; height:0; min-height:0; flex:0 0 0; padding:0; overflow:visible; border:0; background:transparent; }
+.cs-editor-settings:not(.is-open) { display:none; }
+.cs-editor-settings.is-open { position:absolute; inset:auto 0 auto auto; top:42px; z-index:1200; display:flex; flex-direction:column; box-sizing:border-box; width:min(760px,calc(100vw - 20px)); max-height:calc(100dvh - 220px); padding:0; border:1px solid var(--theme-surface-border-3,#cbd5e1); border-radius:14px; background:var(--theme-surface-3,#dce7f0); box-shadow:0 14px 38px rgb(9 20 35 / 32%); }
+.cs-settings-dialog-head,.cs-editor-settings-content { width:100%; }
+.cs-settings-dialog-head { border:0; border-bottom:1px solid var(--theme-surface-border-3,#cbd5e1); border-radius:14px 14px 0 0; }
+.cs-editor-settings-content { flex:1; max-height:none!important; overflow:auto; overscroll-behavior:contain; border:0; border-radius:0 0 14px 14px; }
+.cs-editor:has(.cs-editor-settings.is-open) { overflow:visible; }
+.cs-direction-pad { box-sizing:border-box; width:100px; height:100px; grid-template-columns:repeat(3,28px); grid-template-rows:repeat(3,28px); gap:2px; place-content:center; padding:0; overflow:hidden; border:2px solid #203247; background:#162235; box-shadow:inset 0 0 0 2px #8293a8; }
+.cs-direction-pad button { box-sizing:border-box; width:28px!important; min-width:28px!important; max-width:28px!important; height:28px!important; min-height:28px!important; max-height:28px!important; padding:0!important; border:1px solid #9babbc; border-radius:7px; background:#f8fbff; color:#172a40; font-size:17px; line-height:1; }
+.cs-direction-pad-hub { grid-column:2; grid-row:2; align-self:center; justify-self:center; width:18px; height:18px; border:2px solid #8091a4; border-radius:50%; background:#34465d; box-shadow:inset 0 0 0 3px #162235; }
+.cs-preview-stage-design { padding:4px!important; }
+.cs-preview-stage-design .cs-preview-frame { margin:0!important; }
+.cs-preview-panning { touch-action:none; }
+
+@media (max-width:900px) {
+  .cs-studio { height:calc(100dvh - 184px - env(safe-area-inset-bottom)); min-height:0; padding:5px 8px 2px; }
+  .cs-head { gap:5px; margin-bottom:3px; }
+  .cs-head-actions { gap:5px; }
+  .cs-head .cs-command-menu>summary.cs-btn { min-height:32px; height:32px; padding:3px 8px; }
+  .cs-workspace { gap:3px; }
+  .cs-preview { flex:1 1 0; min-height:0; padding:5px; }
+  .cs-preview-stage-design { padding:2px!important; }
+  .cs-editor.is-idle { display:block; }
+  .cs-editor:not(.is-idle) { padding:0; border:0; background:transparent; }
+  .cs-editor .cs-mobile-edit-tools { margin:0; padding:3px; min-height:38px; }
+  .cs-direction-pad { width:84px; height:84px; grid-template-columns:repeat(3,23px); grid-template-rows:repeat(3,23px); gap:1px; }
+  .cs-direction-pad button { width:23px!important; min-width:23px!important; max-width:23px!important; height:23px!important; min-height:23px!important; max-height:23px!important; font-size:14px; }
+  .cs-direction-pad-hub { width:14px; height:14px; }
+  .cs-editor-settings.is-open { top:42px; right:0; width:min(560px,calc(100vw - 16px)); max-height:calc(100dvh - 220px - env(safe-area-inset-bottom)); }
+  .cs-editor-settings.is-open .cs-editor-settings-content { max-height:none!important; }
+}
