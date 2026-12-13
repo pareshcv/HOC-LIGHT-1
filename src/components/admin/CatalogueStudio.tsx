@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { toCanvas } from 'html-to-image';
 import html2canvas from 'html2canvas';
 import { PDFDocument } from 'pdf-lib';
@@ -161,6 +161,8 @@ export const CatalogueStudio: React.FC = () => {
   const [activePageKey, setActivePageKey] = useState('front-cover');
   const [designMode, setDesignMode] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsButtonRef = useRef<HTMLButtonElement>(null);
+  const settingsPanelRef = useRef<HTMLDivElement>(null);
   const [previewZoomPercent, setPreviewZoomPercent] = useState(100);
   const [multiSelectMode, setMultiSelectMode] = useState(false);
   const [selectedComponents, setSelectedComponents] = useState<string[]>([]);
@@ -227,6 +229,17 @@ export const CatalogueStudio: React.FC = () => {
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (!settingsOpen) return;
+    const closeSettings = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (settingsButtonRef.current?.contains(target) || settingsPanelRef.current?.contains(target)) return;
+      setSettingsOpen(false);
+    };
+    document.addEventListener('pointerdown', closeSettings);
+    return () => document.removeEventListener('pointerdown', closeSettings);
+  }, [settingsOpen]);
 
   const filtered = useMemo(() => products.filter(product =>
     (String(product.name + ' ' + product.modelNumber + ' ' + product.categoryName).toLowerCase().includes(query.toLowerCase()))
@@ -747,6 +760,8 @@ function prepareCataloguePageForExport(source: HTMLElement): HTMLElement {
   return <div className="cs-studio">
     {createPortal(<div className="cs-export-preview-root" aria-hidden="true">{cataloguePages.map((page,index)=><div className="cs-preview-export-frame" key={index}><div className="cs-preview-scaled-page">{page}</div></div>)}</div>, document.body)}
     <div className="cs-head"><div><h1>Catalogue Studio</h1><p>Build reference-based, price-free 3:4 product catalogue pages.</p></div>
+      <div className="cs-head-actions">
+      <button ref={settingsButtonRef} type="button" className="cs-icon-btn cs-settings-trigger" aria-label="Open catalogue settings" title="Catalogue settings" aria-haspopup="dialog" aria-expanded={settingsOpen} onClick={()=>setSettingsOpen(value=>!value)}><Settings2 size={18}/></button>
       <details className="cs-command-menu"><summary className="cs-btn" aria-label="Catalogue commands"><MoreHorizontal size={19}/><span>Menu</span></summary><div className="cs-command-list" role="menu">
         <button type="button" role="menuitem" onClick={event=>{event.currentTarget.closest('details')?.removeAttribute('open');setDesignMode(value=>!value);setSelectedComponents([]);}}>{designMode?'Exit design mode':'Edit design'}</button>
         <button type="button" role="menuitem" aria-label="Save current page" onClick={event=>{event.currentTarget.closest('details')?.removeAttribute('open');saveActivePage();}}><Save size={16}/>Save current page</button>
@@ -754,18 +769,17 @@ function prepareCataloguePageForExport(source: HTMLElement): HTMLElement {
         <button type="button" role="menuitem" onClick={event=>{event.currentTarget.closest('details')?.removeAttribute('open');exportFullCatalogue();}}><Download size={16}/>Download full catalogue PDF</button>
         <div className="cs-command-pages" aria-label="Catalogue pages">{pageKeys.map((key,index)=>{const p=key.startsWith('product:')?products.find(item=>item.id===key.slice(8)):undefined;const custom=key.startsWith('custom:')?designDraft.customPages.find(item=>`custom:${item.id}`===key):undefined;const label=key==='front-cover'?'Front cover':key==='introduction'?'Introduction page':key==='back-cover'?'Back cover':p?`${p.modelNumber} · ${p.name}`:custom?.title||'Custom page';const isHidden=designDraft.hiddenCataloguePages.includes(key);return <div key={key} className={key===activePageKey?'active':''}><button type="button" className="cs-command-page-select" onClick={event=>{event.currentTarget.closest('details')?.removeAttribute('open');setSelectedComponents([]);setActivePageKey(key);setFullCatalogueMode(false);if(p)setCurrentId(p.id);}}><span>{String(index+1).padStart(2,'0')} · {label}</span></button><input aria-label={`Page number for ${label}`} type="number" min="1" max={pageKeys.length} value={index+1} onChange={event=>movePage(key,Number(event.target.value))}/><button type="button" className="cs-page-visibility" aria-label={`${isHidden?'Include':'Exclude'} ${label} ${isHidden?'in':'from'} full catalogue`} aria-pressed={!isHidden} onClick={event=>{event.currentTarget.closest('details')?.removeAttribute('open');updateDesign({hiddenCataloguePages:isHidden?designDraft.hiddenCataloguePages.filter(item=>item!==key):[...designDraft.hiddenCataloguePages,key]});}}>{isHidden?<EyeOff size={16}/>:<Eye size={16}/>}</button></div>;})}<button type="button" className="cs-command-add-page" onClick={event=>{event.currentTarget.closest('details')?.removeAttribute('open');addCustomPage();}}><span aria-hidden="true">＋</span>Add another page</button></div>
       </div></details>
+      </div>
     </div>
-    <div className="cs-workspace">
-      <aside className="cs-editor" data-theme-surface-level="3" onFocusCapture={beginEditorControlChange} onBlurCapture={endEditorControlChange} onPointerDownCapture={beginEditorControlChange} onPointerUpCapture={endEditorControlChange} onPointerCancelCapture={endEditorControlChange}>
-        <div className="cs-mobile-edit-tools" aria-label="Catalogue controls">
-          <button type="button" className="cs-icon-btn" aria-label="Open catalogue settings" title="Catalogue settings" aria-haspopup="dialog" aria-expanded={settingsOpen} onClick={()=>setSettingsOpen(true)}><Settings2 size={18}/></button>
-          {designMode && <>
+    <div className={'cs-workspace'+(designMode?' is-designing':' is-viewing')}>
+      <aside className={'cs-editor'+(designMode?'':' is-idle')} data-theme-surface-level="3" onFocusCapture={beginEditorControlChange} onBlurCapture={endEditorControlChange} onPointerDownCapture={beginEditorControlChange} onPointerUpCapture={endEditorControlChange} onPointerCancelCapture={endEditorControlChange}>
+        {designMode && <div className="cs-mobile-edit-tools" aria-label="Catalogue controls">
           <button type="button" className="cs-icon-btn" aria-label="Undo last change" title="Undo" disabled={!historyAvailability.canUndo} onClick={undoLastChange}><Undo2 size={18}/></button>
           <button type="button" className="cs-icon-btn" aria-label="Redo last undone change" title="Redo" disabled={!historyAvailability.canRedo} onClick={redoLastChange}><Redo2 size={18}/></button>
           <button type="button" className={multiSelectMode?'cs-icon-btn active':'cs-icon-btn'} aria-label="Toggle multi-select" aria-pressed={multiSelectMode} title="Multi-select" onClick={()=>setMultiSelectMode(value=>!value)}><Layers size={18}/></button>
           {selectedComponent && <>
             <div className="cs-direction-pad" role="group" aria-label="Move selected component">
-              <button type="button" aria-label="Move up" onClick={()=>adjustSelectedLayout('y',-1)}>↑</button><button type="button" aria-label="Move left" onClick={()=>adjustSelectedLayout('x',-1)}>←</button><span/><button type="button" aria-label="Move right" onClick={()=>adjustSelectedLayout('x',1)}>→</button><button type="button" aria-label="Move down" onClick={()=>adjustSelectedLayout('y',1)}>↓</button>
+              <button type="button" aria-label="Move up" onClick={()=>adjustSelectedLayout('y',-1)}>↑</button><button type="button" aria-label="Move left" onClick={()=>adjustSelectedLayout('x',-1)}>←</button><span className="cs-direction-pad-hub" aria-hidden="true"/><button type="button" aria-label="Move right" onClick={()=>adjustSelectedLayout('x',1)}>→</button><button type="button" aria-label="Move down" onClick={()=>adjustSelectedLayout('y',1)}>↓</button>
             </div>
             <div className="cs-compact-adjust" role="group" aria-label="Resize selected component">
               <button type="button" aria-label="Zoom out selected component" onClick={()=>adjustSelectedLayout('scale',-0.05)}><ZoomOut size={17}/></button><button type="button" aria-label="Zoom in selected component" onClick={()=>adjustSelectedLayout('scale',0.05)}><ZoomIn size={17}/></button>
@@ -778,9 +792,8 @@ function prepareCataloguePageForExport(source: HTMLElement): HTMLElement {
             {canReplaceSelected && <label className="cs-icon-btn cs-replace-trigger" title="Replace selected image" aria-label="Replace selected image"><Image size={16}/><input className="cs-replace-input" type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value='';if(!file)return;const component=selectedComponent;if(selectedUserElement)void replaceCopiedImage(file,selectedUserElement.id);else if(selectedLogoField)void uploadDesignImage(file,selectedLogoField);else if(component==='canvas')void uploadDesignImage(file,'canvasBackgroundUrl');else if(component==='scene')void uploadDesignImage(file,'coverHeroImageUrl');else if(/^coverProduct(?:Image)?-[0-4]$/.test(component))void uploadDesignImage(file,'coverProductImages',Number(component.slice(-1)));else if(/^(hoc|lacto)Photo-[0-3]$/.test(component)){const [,brand,indexText]=component.match(/^(hoc|lacto)Photo-([0-3])$/)!;void uploadDesignImage(file,'introProductImages',Number(indexText)+(brand==='lacto'?4:0));}else if(component==='qr')void uploadDesignImage(file,'backQrUrl');else if(component==='mainPhoto'||component==='mainImage')void uploadCatalogueImage(file,'main');else if(/^extraPhoto-[12]$/.test(component)||/^additionalImage-[12]$/.test(component))void uploadCatalogueImage(file,'additional',Number(component.slice(-1))-1);}}/></label>}
           </>}
           <button type="button" className="cs-btn cs-btn-primary cs-dock-save" onClick={saveActivePage}><Save size={16}/><span>Save</span></button>
-          </>}
-        </div>
-        <div className={'cs-editor-settings'+(settingsOpen?' is-open':'')} role="dialog" aria-modal="true" aria-label="Catalogue settings" onClick={event=>{if(event.target===event.currentTarget)setSettingsOpen(false);}}>
+        </div>}
+        <div ref={settingsPanelRef} className={'cs-editor-settings'+(settingsOpen?' is-open':'')} role="dialog" aria-label="Catalogue settings">
           <header className="cs-settings-dialog-head"><strong>{designMode && selectedComponent ? 'Selected item settings' : 'Catalogue settings'}</strong><button type="button" className="cs-icon-btn" aria-label="Close settings" onClick={()=>setSettingsOpen(false)}><X size={18}/></button></header>
           <div className="cs-editor-settings-content">
         <div className="cs-picker"><Search size={16}/><input aria-label="Search pages and products" placeholder="Search pages or products" value={query} onChange={event => setQuery(event.target.value)}/></div>
