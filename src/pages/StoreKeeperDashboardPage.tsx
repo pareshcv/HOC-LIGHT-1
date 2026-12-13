@@ -16,7 +16,7 @@ import { playIncomingChime } from '../utils/incomingChime';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { OrderRecord } from '../types';
 import { calculatePipelineItemQuantities, hasRecordedMaterialIssue } from '../utils/orderQuantityUtils';
-import { formatOrderItemLine, getAlternatingOrderCardClass, getCleanOrderInstructionEntries, isOrderCancelled, getSupplyTypeBadgeKey, tryNormalizeSupplyType, isProductionLineManufacturedItem } from '../utils/universalOrderItemUtils';
+import { formatOrderItemLine, getAlternatingOrderCardClass, getCleanOrderInstructionEntries, isOrderCancelled, getSupplyTypeBadgeKey, tryNormalizeSupplyType, isProductionLineManufacturedItem, getOrderCardStateAttributes } from '../utils/universalOrderItemUtils';
 import { getInstructionAuthor } from '../utils/instructionHistoryUtils';
 import { sortByOldestFirst } from '../utils/pipelineDateUtils';
 import { 
@@ -870,7 +870,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                 <div
                   key={order.id}
                   id={`order-card-${order.id}`}
-                  data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" data-order-cancelled={isOrderCancelled(order) || order.approvalPendingStatus === 'PENDING_CANCELLATION' ? 'true' : undefined} data-order-edit-actor={!isOrderCancelled(order) && order.isModifiedBySalesRep ? 'sales' : !isOrderCancelled(order) && order.isModifiedByAdmin ? 'admin' : undefined}
+                  data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)}
                   className={`${isOrderCancelled(order) ? getAlternatingOrderCardClass(orderIndex, true) : order.isModifiedBySalesRep ? 'bg-sky-100' : order.isModifiedByAdmin ? 'bg-emerald-100' : getAlternatingOrderCardClass(orderIndex)} rounded-xl sm:rounded-2xl p-2 sm:p-4 hover:border-amber-400 hover:shadow-xs transition-all space-y-2.5 sm:space-y-3 relative overflow-hidden`}
                 >
                   {/* Urgency Overlapping Stamp (Only for active running orders) */}
