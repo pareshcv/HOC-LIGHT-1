@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 25419)
+Total output lines: 1723
+
 import { classifyFactoryOrderTab } from '../utils/crmOrderStatusUtils';
 import { currentReportMonth } from '../utils/reportMonth';
 import { getYearMonth } from '../utils/pipelineDateUtils';
@@ -918,36 +921,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
           </div>
         ) : displayedOrders.length === 0 ? (
           <div data-theme-surface-level="2" className="border-2 border-dashed border-slate-200 rounded-2xl p-10 text-center space-y-2 bg-slate-50/50">
-            <div className="w-12 h-12 mx-auto rounded-2xl bg-slate-100 flex items-center justify-center text-slate-400">
-              <Package className="w-6 h-6" />
-            </div>
-            <p className="text-sm font-bold text-slate-700">No orders found in this view</p>
-            <p className="text-xs text-slate-400">
-              {activeNavTab === 'new_orders'
-                ? 'All incoming sales orders have been routed to their respective factory lines.'
-                : 'Orders will appear here as they advance through factory operations.'}
-            </p>
-            {ordersFetchStatus && (
-              <p role="status" className="text-xs font-medium text-slate-500">
-                {ordersFetchStatus} Loaded {orders.length}; visible in this tab {displayedOrders.length}.
-              </p>
-            )}
-          </div>
-        ) : (
-          <div className="space-y-3 pt-1">
-            {displayedOrders.map((order, orderIndex) => {
-              const masterId = order.id;
-              const isNew = !order.factoryDivision || activeNavTab === 'new_orders';
-              const uInfo = getOrderUrgencyInfo(order);
-              const perfInfo = getCompletedOrderPerformanceInfo(order);
-              const isOrderCompleted = perfInfo.isCompleted;
-
-              return (
-                <div
-                  key={order.id}
-                  id={`order-card-${order.id}`}
-                  data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)}
-                  className={`${isOrderCancelled(order) ? getAlternatingOrderCardClass(orderIndex, true) : order.isModifiedBySalesRep ? 'bg-sky-100' : order.isModifiedByAdmin ? 'bg-emerald-100' : getAlternatingOrderCardClass(orderIndex)} rounded-xl sm:rounded-2xl p-2 sm:p-3 hover:border-amber-400 hover:shadow-xs transition-all space-y-2 relative overflow-hidden`}
+       …419 tokens truncated…shadow-xs transition-all space-y-2 relative overflow-hidden`}
                 >
                   {(order as any).responsibleMemberName && <div className="absolute right-3 top-2 z-10 rounded-full border border-cyan-300 bg-cyan-50 px-2 py-1 text-[10px] font-bold text-cyan-900">Assigned: {(order as any).responsibleMemberName}</div>}
                   {/* Urgent Overlapping Stamp for active running orders */}
