@@ -8185,3 +8185,44 @@ html[data-theme-preset] #root button[data-month-picker-trigger] {
   pointer-events: none;
   caret-color: transparent;
 }
+
+/* Match the Admin desktop dual-brand panel to the operational dashboards. */
+#root #admin-layout aside[data-theme-navigation] [data-brand-logo-panel].brand-header-logo-panel.brand-header-logo-panel--sidebar {
+  box-sizing:border-box!important;
+  width:calc(100% - 1rem)!important;
+  max-width:none!important;
+  height:auto!important;
+  min-height:58px!important;
+  margin:0 auto!important;
+  padding:10px 12px!important;
+  gap:8px!important;
+}
+#root #admin-layout aside[data-theme-navigation] [data-brand-logo-panel].brand-header-logo-panel.brand-header-logo-panel--sidebar :is(img,svg) {
+  box-sizing:border-box!important;
+  flex:1 1 0!important;
+  width:auto!important;
+  height:42px!important;
+  max-width:135px!important;
+  max-height:42px!important;
+  object-fit:contain!important;
+}
+#root #admin-layout aside[data-theme-navigation] .brand-header-logo-divider {
+  height:38px!important;
+}
+@media (max-width:767px) {
+  #root #admin-layout [data-brand-header-row] [data-brand-logo-panel].brand-header-logo-panel {
+    width:clamp(126px,38vw,176px)!important;
+    height:38px!important;
+    min-height:38px!important;
+    padding:3px 6px!important;
+    gap:5px!important;
+  }
+  #root #admin-layout [data-brand-header-row] [data-brand-logo-panel].brand-header-logo-panel :is(img,svg) {
+    height:26px!important;
+    max-height:26px!important;
+    max-width:118px!important;
+  }
+  #root #admin-layout [data-brand-header-row] .brand-header-logo-divider {
+    height:32px!important;
+  }
+}
