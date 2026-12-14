@@ -1132,5 +1132,21 @@ export const developmentTests = [
     assert.match(accounting, /pendingInquiryPiCursor/);
     assert.match(accounting, /Load more pending inquiries/,
       'Accounting must keep access to the remaining pending inquiry pages');
+  }},
+  { name: 'large report and document exporters load only when users request them', run: () => {
+    const salesCrm = readFileSync('src/components/crm/SalesCrmMasterHub.tsx', 'utf8');
+    const adminCrm = readFileSync('src/components/admin/CrmManagementTab.tsx', 'utf8');
+    const invoice = readFileSync('src/components/dashboard/InternalProformaInvoiceGenerator.tsx', 'utf8');
+    const thermal = readFileSync('src/utils/thermalPdfGenerator.ts', 'utf8');
+    assert.doesNotMatch(salesCrm, /import \{ buildXlsxWorkbook \} from/);
+    assert.match(salesCrm, /await import\('\.\.\/\.\.\/utils\/xlsxExport'\)/);
+    assert.doesNotMatch(adminCrm, /import \{ buildXlsxWorkbook \} from/);
+    assert.match(adminCrm, /await import\('\.\.\/\.\.\/utils\/xlsxExport'\)/);
+    assert.doesNotMatch(invoice, /import .* from ['"](?:html2canvas|html-to-image)['"]/);
+    assert.match(invoice, /await import\('html2canvas'\)/);
+    assert.match(invoice, /await import\('html-to-image'\)/);
+    assert.doesNotMatch(thermal, /import .* from ['"](?:pdf-lib|html-to-image)['"]/);
+    assert.match(thermal, /await import\('pdf-lib'\)/);
+    assert.match(thermal, /await import\('html-to-image'\)/);
   }}
 ];
