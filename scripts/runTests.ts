@@ -4580,6 +4580,13 @@ tests.push({
     assert.match(piThemeRules, /data-pi-document-canvas="true"[\s\S]*background-color:\s*#ffffff\s*!important/);
     assert.match(piThemeRules, /data-pi-document-canvas="true"[\s\S]*-webkit-text-fill-color:\s*#000000\s*!important/);
     assert.match(piThemeRules, /data-pi-document-canvas="true"[\s\S]*border-color:\s*#000000\s*!important/);
+    const independentPiRules = themeFixes.slice(themeFixes.indexOf('/* The PI is a fixed-format business document'));
+    assert.match(independentPiRules, /html body #root \[data-pi-document-canvas="true"\]\[data-pi-document-canvas="true"\]/,
+      'the PI palette selector must match the single React root without requiring theme state');
+    assert.doesNotMatch(independentPiRules, /html\[data-theme-preset\]/,
+      'the PI document palette must apply even when the dashboard theme attribute is absent');
+    assert.match(independentPiRules, /background-image:\s*none\s*!important/);
+    assert.match(independentPiRules, /thead th[\s\S]*background-color:\s*#dedede\s*!important/);
   }
 });
 
