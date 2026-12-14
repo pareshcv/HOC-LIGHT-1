@@ -1856,6 +1856,32 @@ html[data-theme-preset] body #root#root [data-camera-zoom] > span {
 }
 
 
+/* Generated Proforma Invoice artwork is a fixed business document, independent of the dashboard theme. */
+html[data-theme-preset] body #root#root [data-pi-document-canvas="true"] {
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  border-color: #000000 !important;
+  color-scheme: light !important;
+}
+html[data-theme-preset] body #root#root [data-pi-document-canvas="true"] * {
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  border-color: #000000 !important;
+}
+html[data-theme-preset] body #root#root [data-pi-document-canvas="true"] :is(table, tbody, tr, td) {
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+}
+html[data-theme-preset] body #root#root [data-pi-document-canvas="true"] thead th {
+  background: #dedede !important;
+  background-color: #dedede !important;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  border-color: #000000 !important;
+}
+
 /* PI generation and post-save share dialog: theme-aware full-width title strip. */
 [data-theme-generate-here-pi="true"] {
   --theme-generate-pi-title-background: color-mix(in srgb, var(--theme-button-menu, #1e3a5f) 38%, #020617);
