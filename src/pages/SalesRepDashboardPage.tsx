@@ -3108,6 +3108,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                         subtitle: `Model: ${inq.modelNumber} • Created: ${new Date(inq.createdAt).toLocaleDateString()}`,
                                         customerName: inq.shopName || inq.customerShopName || inq.name,
                                         shareMessage: formatPiSplitShareMessage((inq as any).inquiryPiPaymentBreakdown),
+                                        paymentBreakdown: (inq as any).inquiryPiPaymentBreakdown,
+                                        readOnly: !['VERIFIED', 'ACCEPTED'].includes(String(inq.inquiryPiStatus || '').toUpperCase()),
                                         documentType: 'PI'
                                       })}
                                       className="px-2.5 py-1 bg-white hover:bg-blue-50 text-blue-700 border border-blue-300 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors shadow-2xs shrink-0 ml-auto"
