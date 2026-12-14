@@ -3071,7 +3071,7 @@ export async function loadOrderByIdFromRelational(id: string): Promise<{ order: 
 }
 
 /** Load the two operational child records used by Mixed Line order history. */
-export async function loadMixedChildOrdersFromRelational(parentId: string): Promise<{ orders: any[]; available: boolean }> {
+export async function loadMixedChildOrdersFromRelational(parentId: string, parentMasterOrderId?: string): Promise<{ orders: any[]; available: boolean }> {
   if (!isOrdersSqlCutoverEnabled()) return { orders: [], available: false };
   const currentPool = await initMySQLPool();
   if (!currentPool) return { orders: [], available: false };
@@ -3079,9 +3079,12 @@ export async function loadMixedChildOrdersFromRelational(parentId: string): Prom
     const [rows]: any = await retryTransientOrderSqlRead(
       () => currentPool.execute(
         `SELECT id, data_json, version FROM orders
-         WHERE JSON_VALID(data_json) AND JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.mixedParentOrderId')) = ?
+         WHERE JSON_VALID(data_json) AND (
+           JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.mixedParentOrderId')) = ?
+           OR (? <> '' AND JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.mixedParentOrderId')) = ?)
+         )
          ORDER BY JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.mixedPartCode')) ASC, created_at ASC, id ASC`,
-        [String(parentId)]
+        [String(parentId), String(parentMasterOrderId || ''), String(parentMasterOrderId || '')]
       ),
       'mixed order child history'
     );

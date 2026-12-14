@@ -387,13 +387,10 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
 
   // Delivery / Dispatch (Only Direct SKD)
   const isStoreDispatch = (o: OrderRecord) => {
-    if (isOrderCancelled(o)) return false;
+    if (isOrderCancelled(o) || (o as any).dispatchSubmittedAt || (o as any).dispatchCompletedAt) return false;
     const isDirectSkd = o.orderSource === 'DIRECT_SKD' || o.factoryDivision === 'RAW_MATERIAL';
     if (o.mixedPartCode === 'A') {
-      return isDirectSkd && o.factoryStage === 'dispatch' && o.mixedBothPacked === true &&
-        (!o.piRequired || ['PI_APPROVED', 'PI_NOT_REQUIRED'].includes(String(o.piStatus || '').toUpperCase())) &&
-        o.mixedParentBillingStatus === 'BILLING_COMPLETED' &&
-        ['POSTED', 'NOT_APPLICABLE'].includes(String(o.mixedParentStockJournalStatus || '').toUpperCase());
+      return isDirectSkd && o.factoryStage === 'dispatch' && o.mixedBothPacked === true;
     }
     return isDirectSkd && o.factoryStage === 'dispatch';
   };
@@ -867,7 +864,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
               const isDirectSkd = order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL';
               const canIssue = !isOrderCancelled(order) && (order.materialStatus === 'PENDING' || order.materialStatus === 'REQUESTED' || !order.materialStatus) && order.factoryStage !== 'packing' && order.factoryStage !== 'dispatch' && order.factoryStage !== 'completed';
               const canPack = !isOrderCancelled(order) && isDirectSkd && order.factoryStage === 'packing';
-              const canDispatch = !isOrderCancelled(order) && isDirectSkd && order.factoryStage === 'dispatch';
+      const canDispatch = !isOrderCancelled(order) && !((order as any).dispatchSubmittedAt || (order as any).dispatchCompletedAt) && isDirectSkd && order.factoryStage === 'dispatch';
               const uInfo = getOrderUrgencyInfo(order);
               const perfInfo = getCompletedOrderPerformanceInfo(order);
               const isOrderCompleted = isOrderCancelled(order) || perfInfo.isCompleted;
@@ -1087,7 +1084,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                         <span className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">Part A packed · Waiting for Part B packing confirmation from Production</span>
                       )}
                       {order.mixedPartCode === 'A' && order.mixedBothPacked && !canDispatch && (
-                        <span className="rounded-xl border border-blue-300 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-900">Both parts packed · Accounting clearance required before shared dispatch</span>
+                        <span className="rounded-xl border border-blue-300 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-900">Both parts packed · Submit the shared dispatch; Accounting can clear billing afterward</span>
                       )}
 
                       {/* Action 3: Dispatch & Bilty Photo (Direct SKD only) */}
@@ -1106,10 +1103,10 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                         </button>
                       )}
 
-                      {isDirectSkd && (order.factoryStage === 'completed' || order.orderStatus === 'completed' || order.orderStatus === 'dispatched') && (
+                      {isDirectSkd && ((order as any).dispatchSubmittedAt || order.factoryStage === 'completed' || order.orderStatus === 'completed' || order.orderStatus === 'dispatched') && (
                         <span className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-xl text-xs font-bold flex items-center gap-1 shadow-2xs">
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                          <span>✓ Dispatched & Completed</span>
+                          <span>{order.orderStatus === 'completed' || order.factoryStage === 'completed' ? '✓ Dispatched & Completed' : '✓ Dispatched · Accounting clearance pending'}</span>
                         </span>
                       )}
                     </div>

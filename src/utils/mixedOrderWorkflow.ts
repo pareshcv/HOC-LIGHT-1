@@ -38,6 +38,10 @@ export const isMixedLinePart = (order: MixedOrderRecord | null | undefined): boo
 export const isMixedLineParent = (order: MixedOrderRecord | null | undefined): boolean =>
   Boolean(order?.mixedPartOrderIds?.A && order?.mixedPartOrderIds?.B);
 
+/** A dispatched order is operationally archived while accounting may remain open. */
+export const isDispatchSubmittedOrder = (order: MixedOrderRecord | null | undefined): boolean =>
+  Boolean(order?.dispatchCompletedAt || order?.dispatchSubmittedAt);
+
 const partArrivedForBilling = (order: MixedOrderRecord | undefined): boolean => Boolean(order && (
   order.mixedPartStatus === 'MERGED' ||
   ['BILLING_PENDING', 'BILLING_IN_PROGRESS', 'BILLING_COMPLETED'].includes(normalized(order.billingStatus)) ||
@@ -147,9 +151,7 @@ export function projectMixedOrderWorkflow<T extends MixedOrderRecord>(orders: T[
 }
 
 export function canDispatchMixedOrder(parent: MixedOrderRecord | undefined, partA: MixedOrderRecord | undefined, partB: MixedOrderRecord | undefined): boolean {
-  if (!parent || !partA || !partB || !partA.mixedPackingReady || !partB.mixedPackingReady) return false;
-  if (Boolean(parent.piRequired) && !['PI_APPROVED', 'PI_NOT_REQUIRED'].includes(normalized(parent.piStatus))) return false;
-  if (normalized(parent.billingStatus) !== 'BILLING_COMPLETED') return false;
-  const stockStatus = normalized(partB.stockJournalStatus || parent.stockJournalStatus);
-  return stockStatus === 'POSTED' || stockStatus === 'NOT_APPLICABLE';
+  // Accounting clearance is tracked independently. It must not block the
+  // operational handoff once both line owners have confirmed packing.
+  return Boolean(parent && partA && partB && partA.mixedPackingReady && partB.mixedPackingReady);
 }

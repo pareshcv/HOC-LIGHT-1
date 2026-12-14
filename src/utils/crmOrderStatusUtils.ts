@@ -1,5 +1,6 @@
 import type { OrderRecord } from '../types';
 import { isOrderCancelled, isOrderRejected } from './universalOrderItemUtils';
+import { isDispatchSubmittedOrder } from './mixedOrderWorkflow';
 
 export interface OrderStatusPresentation {
   /** Canonical value used by order-status filters and badges. */
@@ -56,6 +57,18 @@ export function getOrderStatusPresentation(order: OrderRecord): OrderStatusPrese
 
   if (orderStatus === 'completed' || factoryStage === 'completed') {
     return { key: 'completed', label: 'COMPLETED', className: STATUS_STYLES.completed };
+  }
+
+  if ((order as any).dispatchSubmittedAt || (order as any).dispatchCompletedAt) {
+    const accountingPending: string[] = [];
+    if (order.piRequired && !['PI_APPROVED', 'PI_NOT_REQUIRED'].includes(String(order.piStatus || '').toUpperCase())) accountingPending.push('PI');
+    if (String(order.stockJournalStatus || '').toUpperCase() === 'PENDING') accountingPending.push('STOCK JV');
+    if (String((order as any).accountingQueue?.billingStatus || order.billingStatus || '').toUpperCase() !== 'BILLING_COMPLETED' && !String((order as any).invoiceNumber || '').trim()) accountingPending.push('BILLING');
+    return {
+      key: 'dispatched',
+      label: accountingPending.length ? `DISPATCHED · ${accountingPending.join(' / ')} PENDING` : 'DISPATCHED · ACCOUNTING CLEAR',
+      className: accountingPending.length ? STATUS_STYLES.billing_pending : STATUS_STYLES.dispatched
+    };
   }
 
   if (orderStatus === 'dispatched' || factoryStage === 'dispatch') {
@@ -189,6 +202,7 @@ export function classifyFactoryOrderTab(ord: OrderRecord | any): FactoryOrderTab
   if (completed) {
     return 'completed';
   }
+  if (isDispatchSubmittedOrder(ord)) return 'completed';
   return 'running';
 }
 

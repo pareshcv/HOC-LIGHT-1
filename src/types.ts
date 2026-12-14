@@ -956,6 +956,9 @@ export interface OrderRecord {
   createdAt: string;
   updatedAt?: string;
   completedAt?: string;
+  /** Operational dispatch has been submitted; accounting may still be pending. */
+  dispatchSubmittedAt?: string;
+  dispatchCompletedAt?: string;
 
   // Enterprise Workflow Extensions
   masterOrderId?: string;
