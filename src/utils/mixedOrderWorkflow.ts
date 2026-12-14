@@ -105,9 +105,27 @@ export function projectMixedOrderWorkflow<T extends MixedOrderRecord>(orders: T[
       : `Part ${readyA ? 'B' : readyB ? 'A' : 'A and B'} is still required before final billing.`;
     parent.mixedPackingReady = bothPacked;
 
-    const partBStockStatus = normalized(partB.stockJournalStatus);
-    parent.stockJournalStatus = partBStockStatus || (partB.materialIssuedQty || partB.materialStatus === 'FULL_ISSUED' ? 'PENDING' : 'NOT_APPLICABLE');
-    parent.stockJournalQuantity = Number(partB.stockJournalQuantity ?? partB.materialIssuedQty) || 0;
+    // Part A is raw SKD material and never creates a finished Stock Journal.
+    // Part B does: backfill the part row's status/quantity from the saved
+    // Store Keeper issue when legacy/split rows did not persist the JV fields.
+    const partBItemIssuedQty = (Array.isArray(partB.items) ? partB.items : []).reduce((sum: number, item: any) => {
+      if (item.isRejected || item.rejected || item.status === 'rejected') return sum;
+      return sum + Math.max(0, Number(item.issuedQuantity ?? item.actualIssuedQty ?? item.producedQuantity) || 0);
+    }, 0);
+    const partBIssuedQty = Math.max(0,
+      Number(partB.materialIssuedQty) || partBItemIssuedQty || Number(partB.stockJournalQuantity) || 0
+    );
+    const storedPartBStockStatus = normalized(partB.stockJournalStatus);
+    partA.stockJournalStatus = 'NOT_APPLICABLE';
+    partA.stockJournalQuantity = 0;
+    partB.stockJournalQuantity = partBIssuedQty;
+    partB.stockJournalStatus = storedPartBStockStatus === 'POSTED'
+      ? 'POSTED'
+      : storedPartBStockStatus === 'PENDING' || partBIssuedQty > 0
+        ? 'PENDING'
+        : 'NOT_APPLICABLE';
+    parent.stockJournalStatus = partB.stockJournalStatus;
+    parent.stockJournalQuantity = partBIssuedQty;
 
     const hasAnyBillablePart = readyA || readyB;
     if (hasAnyBillablePart && !['BILLING_COMPLETED', 'BILLING_IN_PROGRESS'].includes(normalized(parent.billingStatus)) && !parent.invoiceNumber) {
