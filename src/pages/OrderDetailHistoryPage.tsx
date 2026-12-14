@@ -1621,9 +1621,25 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               </p>
             </div>
             <span className="text-xs font-mono text-slate-700 bg-slate-100 px-3 py-1 rounded-lg border border-slate-200 self-start sm:self-auto">
-              {(order.orderAuditTrail?.length || 0) + (order.sourceInquiryTimeline?.length || 0)} Audited Events
+              {(order.orderAuditTrail?.length || 0) + (order.sourceInquiryTimeline?.length || 0) + (order.mixedChildren || []).reduce((sum, part) => sum + (part.orderAuditTrail?.length || 0), 0)} Audited Events
             </span>
           </div>
+
+          {!!order.mixedChildren?.length && (
+            <section className="grid grid-cols-1 sm:grid-cols-2 gap-3" aria-label="Mixed Line part progress">
+              {order.mixedChildren.slice().sort((a, b) => String(a.mixedPartCode).localeCompare(String(b.mixedPartCode))).map((part) => (
+                <div key={part.id} className="rounded-xl border border-slate-300 bg-slate-50 p-3">
+                  <div className="font-black text-slate-900">Part {part.mixedPartCode} · {part.factoryDivision === 'RAW_MATERIAL' ? 'SKD' : 'Production'}</div>
+                  <div className="mt-1 text-xs text-slate-700">Stage: {String(part.factoryStage || '—').replace(/_/g, ' ')}</div>
+                  <div className="text-xs text-slate-700">Packing: {part.mixedPackingReady ? `Confirmed${part.mixedPackingConfirmedAt ? ` · ${formatAuditTimestamp(part.mixedPackingConfirmedAt)}` : ''}` : 'Waiting for this part’s owner'}</div>
+                  {part.mixedPartCode === 'B' && <div className="text-xs text-slate-700">Stock journal: {part.stockJournalStatus || 'Pending / not recorded'}</div>}
+                </div>
+              ))}
+              <div className="sm:col-span-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-bold text-amber-950">
+                Shared dispatch: {order.mixedPackingReady ? 'Both packing confirmations received; the Store Keeper completes one dispatch.' : 'Waiting for Part A and Part B packing confirmations.'} · Final billing: {order.mixedBillingReady ? 'Both parts are ready for one parent invoice.' : order.mixedBillingGateMessage || 'Waiting for both parts.'}
+              </div>
+            </section>
+          )}
 
           {/* Central order instruction history */}
           {(() => {
@@ -1699,6 +1715,12 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
           {/* Timeline Events List */}
           {(() => {
             const displayAuditTrail = [...(order.orderAuditTrail || [])];
+            (order.mixedChildren || []).forEach((part) => (part.orderAuditTrail || []).forEach((event) => displayAuditTrail.push({
+              ...event,
+              id: `mixed-${part.mixedPartCode || part.id}-${event.id}`,
+              title: `Part ${part.mixedPartCode || '?'} · ${event.title}`,
+              description: event.description
+            })));
             (order.sourceInquiryTimeline || []).forEach((event) => displayAuditTrail.push({
               id: `source-${event.id}`,
               stage: `INQUIRY_${event.stage}`,

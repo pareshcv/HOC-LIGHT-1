@@ -3058,6 +3058,34 @@ export async function loadOrderByIdFromRelational(id: string): Promise<{ order: 
   }
 }
 
+/** Load the two operational child records used by Mixed Line order history. */
+export async function loadMixedChildOrdersFromRelational(parentId: string): Promise<{ orders: any[]; available: boolean }> {
+  if (!isOrdersSqlCutoverEnabled()) return { orders: [], available: false };
+  const currentPool = await initMySQLPool();
+  if (!currentPool) return { orders: [], available: false };
+  try {
+    const [rows]: any = await retryTransientOrderSqlRead(
+      () => currentPool.execute(
+        `SELECT id, data_json, version FROM orders
+         WHERE JSON_VALID(data_json) AND JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.mixedParentOrderId')) = ?
+         ORDER BY JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.mixedPartCode')) ASC, created_at ASC, id ASC`,
+        [String(parentId)]
+      ),
+      'mixed order child history'
+    );
+    if (!Array.isArray(rows)) return { orders: [], available: false };
+    const orders = rows.map((row: any) => {
+      const parsed = JSON.parse(String(row.data_json || 'null'));
+      return parsed && typeof parsed === 'object' ? applySqlOrderVersion(parsed, row) : null;
+    }).filter(Boolean);
+    await retryTransientOrderSqlRead(() => hydrateOrderItems(currentPool, orders), 'mixed order child items');
+    return { orders, available: true };
+  } catch (error) {
+    console.error('[Hostinger MySQL] Mixed Line child history read failed.', error);
+    return { orders: [], available: false };
+  }
+}
+
 export async function loadOrderSideEffectRecordsFromMySQL(
   collection: OrderSideEffectCollection
 ): Promise<any[] | null> {

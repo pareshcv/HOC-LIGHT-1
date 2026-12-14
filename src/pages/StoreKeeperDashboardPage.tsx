@@ -389,6 +389,12 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
   const isStoreDispatch = (o: OrderRecord) => {
     if (isOrderCancelled(o)) return false;
     const isDirectSkd = o.orderSource === 'DIRECT_SKD' || o.factoryDivision === 'RAW_MATERIAL';
+    if (o.mixedPartCode === 'A') {
+      return isDirectSkd && o.factoryStage === 'dispatch' && o.mixedBothPacked === true &&
+        (!o.piRequired || ['PI_APPROVED', 'PI_NOT_REQUIRED'].includes(String(o.piStatus || '').toUpperCase())) &&
+        o.mixedParentBillingStatus === 'BILLING_COMPLETED' &&
+        ['POSTED', 'NOT_APPLICABLE'].includes(String(o.mixedParentStockJournalStatus || '').toUpperCase());
+    }
     return isDirectSkd && o.factoryStage === 'dispatch';
   };
 
@@ -1076,6 +1082,12 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                           <Camera className="w-3.5 h-3.5" />
                           <span>Upload Packing Photo</span>
                         </button>
+                      )}
+                      {order.mixedPartCode === 'A' && order.mixedPackingReady && !order.mixedBothPacked && (
+                        <span className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">Part A packed · Waiting for Part B packing confirmation from Production</span>
+                      )}
+                      {order.mixedPartCode === 'A' && order.mixedBothPacked && !canDispatch && (
+                        <span className="rounded-xl border border-blue-300 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-900">Both parts packed · Accounting clearance required before shared dispatch</span>
                       )}
 
                       {/* Action 3: Dispatch & Bilty Photo (Direct SKD only) */}
