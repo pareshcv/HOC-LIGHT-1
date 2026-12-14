@@ -1104,5 +1104,33 @@ export const developmentTests = [
     assert(history.some(entry => entry.instruction === 'Issue only the approved material batch.'));
     assert(history.some(entry => entry.instruction === 'QC confirmed the batch for billing.'));
     assert(history.some(entry => entry.instruction === 'Keep the factory label visible.'));
+  }},
+  { name: 'dashboard polling and cache persistence avoid unnecessary work across roles', run: () => {
+    const cache = readFileSync('src/utils/dashboardApiCache.ts', 'utf8');
+    const admin = readFileSync('src/pages/admin/AdminDashboardPage.tsx', 'utf8');
+    const customer = readFileSync('src/pages/CustomerDashboardPage.tsx', 'utf8');
+    const salesHead = readFileSync('src/pages/SalesHeadTeamOverview.tsx', 'utf8');
+    assert.match(cache, /window\.setInterval\(\(\) => refreshActiveEntries\(\), 30000\)/,
+      'the shared dashboard cache should scan no more often than the 30-second refresh cadence');
+    assert.match(cache, /function persistApiCache\(\)[\s\S]*?window\.setTimeout\([\s\S]*?writePersistentApiCache\(\)/,
+      'cache snapshot serialization and storage writes must be debounced off API response handling');
+    assert.match(admin, /registerBackgroundRefresh\([\s\S]*?\}, 30000\)/,
+      'Admin polling should use the shared visible-tab-aware 30-second scheduler');
+    assert.match(customer, /registerBackgroundRefresh\(\(\) => fetchUserData\(true\), 30000\)/,
+      'Customer polling should match the shared 30-second scheduler');
+    assert.doesNotMatch(customer, /setInterval\(\(\) => \{ void fetchUserData\(true\); \}, 8000\)/,
+      'Customer dashboard must not poll every eight seconds');
+    assert.match(salesHead, /registerBackgroundRefresh\(\(\) => loadData\(true\), 30000\)/,
+      'Sales Head dashboard should retain event refreshes with a visible-tab-aware fallback');
+  }},
+  { name: 'Accounting pending inquiry startup fetches one page and preserves load-more access', run: () => {
+    const accounting = readFileSync('src/pages/AccountingDashboardPage.tsx', 'utf8');
+    assert.match(accounting, /new URLSearchParams\(\{ status: 'pending', limit: '50', q: search \}\)/,
+      'Accounting should fetch only the first pending inquiry page during startup');
+    assert.doesNotMatch(accounting, /for \(let pageIndex = 0; pageIndex < 20; pageIndex\+\+\)/,
+      'Accounting startup must not serially fetch up to twenty inquiry pages');
+    assert.match(accounting, /pendingInquiryPiCursor/);
+    assert.match(accounting, /Load more pending inquiries/,
+      'Accounting must keep access to the remaining pending inquiry pages');
   }}
 ];
