@@ -9,7 +9,7 @@ export { activeSessions } from './sessionStore';
 export type { AuthSession } from './sessionStore';
 import { orderAuditContext, resolveOrderAuditIdentity } from './orderAuditContext';
 import { createMixedPartOrderItems } from './persistenceUtils';
-import { canDispatchMixedOrder, isMixedLineParent, isMixedLinePart, projectMixedOrderWorkflow } from '../src/utils/mixedOrderWorkflow';
+import { canDispatchMixedOrder, getMixedLineParentId, getMixedLinePartCode, isMixedLineParent, isMixedLinePart, projectMixedOrderWorkflow } from '../src/utils/mixedOrderWorkflow';
 import { auditDateTime, auditDepartment } from '../src/utils/orderAuditUtils';
 import { getYearMonth, isItemInSelectedMonth } from '../src/utils/pipelineDateUtils';
 import { getOrderPartyDisplayName } from '../src/utils/orderNotificationUtils';
@@ -8363,38 +8363,43 @@ identifier, password } = req.body;
     // Mixed-line dashboards link to the operational Part A/Part B record, but
     // history is a master-order view. Resolve a child link to its parent before
     // building the response so every role sees the same complete history.
-    const childIdMatch = String(requestedOrder.id || id).match(/^(.*)__PART_([AB])$/i);
-    if (!requestedOrder.mixedParentOrderId && childIdMatch) {
-      requestedOrder = { ...requestedOrder, mixedParentOrderId: childIdMatch[1], mixedPartCode: String(requestedOrder.mixedPartCode || childIdMatch[2]).toUpperCase() };
-    }
     order = requestedOrder;
-    if (requestedOrder.mixedParentOrderId) {
+    const inferredPartCode = getMixedLinePartCode(requestedOrder);
+    const inferredParentId = getMixedLineParentId(requestedOrder);
+    if (inferredParentId) {
       if (isOrdersSqlCutoverRequested()) {
-        const parentResult = await loadOrderByIdFromRelational(String(requestedOrder.mixedParentOrderId));
+        const parentResult = await loadOrderByIdFromRelational(inferredParentId);
         if (!parentResult.available) return res.status(503).json({ error: 'Mixed Line parent history read failed; refresh and retry.' });
         if (!parentResult.order) return res.status(503).json({ error: 'Mixed Line parent record is missing; refresh after the order link is repaired.' });
         order = parentResult.order;
       } else {
-        const parent = (db.orders || []).find(candidate => String(candidate.id || '') === String(requestedOrder.mixedParentOrderId));
+        const parent = (db.orders || []).find(candidate => String(candidate.id || '') === inferredParentId || String(candidate.masterOrderId || '') === inferredParentId);
         if (!parent) return res.status(503).json({ error: 'Mixed Line parent record is missing; refresh after the order link is repaired.' });
         order = parent;
       }
     }
-    const requestedIsMixed = Boolean(requestedOrder.mixedParentOrderId && requestedOrder.mixedPartCode);
-    const parentIsMixed = String(order.factoryDivision || '').toUpperCase() === 'MIXED' ||
-      isMixedLineParent(order) || requestedIsMixed;
-    if (parentIsMixed) {
-      if (isOrdersSqlCutoverRequested()) {
-        const childResult = await loadMixedChildOrdersFromRelational(String(order.id), String(order.masterOrderId || ''));
-        if (!childResult.available) return res.status(503).json({ error: 'Mixed Line order history read failed; refresh and retry.' });
-        mixedChildren = childResult.orders;
-      } else {
-        mixedChildren = (db.orders || []).filter(candidate =>
-          String(candidate.mixedParentOrderId || '') === String(order.id) ||
-          Boolean(order.masterOrderId && String(candidate.mixedParentOrderId || '') === String(order.masterOrderId))
-        );
-      }
+
+    // Probe child IDs for legacy parents too: early Mixed Line records did not
+    // persist factoryDivision=MIXED or mixedPartOrderIds on the master row.
+    if (isOrdersSqlCutoverRequested()) {
+      const childResult = await loadMixedChildOrdersFromRelational(String(order.id), String(order.masterOrderId || ''));
+      if (!childResult.available) return res.status(503).json({ error: 'Mixed Line order history read failed; refresh and retry.' });
+      mixedChildren = childResult.orders;
+    } else {
+      const parentIds = new Set([String(order.id || ''), String(order.masterOrderId || '')].filter(Boolean));
+      mixedChildren = (db.orders || []).filter(candidate =>
+        parentIds.has(String(candidate.mixedParentOrderId || '')) ||
+        parentIds.has(getMixedLineParentId(candidate) || '')
+      );
     }
+    mixedChildren = mixedChildren.map((child: any) => ({
+      ...child,
+      mixedParentOrderId: child.mixedParentOrderId || String(order.id || ''),
+      mixedPartCode: getMixedLinePartCode(child) || child.mixedPartCode
+    }));
+    const requestedIsMixed = Boolean(inferredParentId && inferredPartCode);
+    const parentIsMixed = String(order.factoryDivision || '').toUpperCase() === 'MIXED' ||
+      isMixedLineParent(order) || requestedIsMixed || mixedChildren.some((child: any) => getMixedLinePartCode(child));
 
     const authUser = (req as any).user;
     const authRole = String(authUser?.role || '').toUpperCase();
@@ -8424,7 +8429,8 @@ identifier, password } = req.body;
 
     const canViewFinancialDetails = hasOrderAccountingDataPermission(db, authUser);
     const canViewOrderHistory = hasOrderHistoryTimelinePermission(db, authUser);
-    if (['SALES_HEAD', 'SALES_REPRESENTATIVE'].includes(authRole) && !canViewOrderHistory && !canAccessSalesRecord(db, authUser, requestedOrder, ['salesRepId']) &&
+    if (['SALES_HEAD', 'SALES_REPRESENTATIVE'].includes(authRole) && !canViewOrderHistory &&
+        !canAccessSalesRecord(db, authUser, requestedOrder, ['salesRepId']) &&
         !canAccessSalesRecord(db, authUser, order, ['salesRepId'])) return res.status(404).json({ error: 'Order not found.' });
 
     if (!canViewOrderHistory && authRole === 'SALES_REPRESENTATIVE') {
@@ -8444,14 +8450,22 @@ identifier, password } = req.body;
     const isMixedParentRecord = parentIsMixed;
     if (isMixedParentRecord) {
       mixedChildren = mixedChildren || [];
+      order.factoryDivision = 'MIXED';
+      visibleOrder.factoryDivision = 'MIXED';
       const childA = mixedChildren.find((part: any) => String(part.mixedPartCode || '').toUpperCase() === 'A');
       const childB = mixedChildren.find((part: any) => String(part.mixedPartCode || '').toUpperCase() === 'B');
+      if (childA || childB) {
+        order.mixedPartOrderIds = {
+          ...(order.mixedPartOrderIds || {}),
+          ...(childA ? { A: String(childA.id) } : {}),
+          ...(childB ? { B: String(childB.id) } : {})
+        };
+        visibleOrder.mixedPartOrderIds = order.mixedPartOrderIds;
+      }
       if (childA && childB) {
         // Recover older master rows whose split identifiers were not retained.
-        order.factoryDivision = 'MIXED';
         order.mixedPartOrderIds = { A: String(childA.id), B: String(childB.id) };
-        visibleOrder.factoryDivision = 'MIXED';
-        visibleOrder.mixedPartOrderIds = { A: String(childA.id), B: String(childB.id) };
+        visibleOrder.mixedPartOrderIds = order.mixedPartOrderIds;
       }
       projectMixedOrderWorkflow([order, ...mixedChildren]);
       visibleOrder.factoryAcceptanceStatus = order.factoryAcceptanceStatus;
