@@ -2898,7 +2898,8 @@ export async function readOrderListWithoutBackfillGate(
 const monthlySummaryFields = [
   'createdAt', 'date', 'orderDate', 'archivedAt', 'responsibleMemberId',
   'materialStoreKeeperId', 'factoryDivision', 'orderSource', 'factoryStage',
-  'materialStatus', 'toManufactureQty', 'readyStockQty', 'materialAcceptedByFactory',
+  'materialStatus', 'materialIssuedQty', 'stockJournalStatus', 'mixedParentOrderId',
+  'mixedPartCode', 'orderType', 'toManufactureQty', 'readyStockQty', 'materialAcceptedByFactory',
   'storeCompleted', 'billingReviewRequired', 'accountingQueue', 'billingStatus',
   'invoiceNumber', 'invoiceAmount', 'finalInvoiceAmount', 'billedAmount',
   'deliveryParts', 'orderStatus', 'cancellationStatus', 'approvalPendingStatus',
@@ -2967,6 +2968,17 @@ async function loadMonthlyOrderSummaryRowsUncached(scope = 'all'): Promise<Month
             OR UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.billingStatus')))) = 'BILLING_COMPLETED'
             OR JSON_EXTRACT(data_json, '$.accountingQueue.hasInvoiceNumber') IS NOT NULL
             OR NULLIF(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.invoiceNumber'))), '') IS NOT NULL
+            OR (
+              COALESCE(UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.stockJournalStatus')))), '') NOT IN ('POSTED', 'NOT_APPLICABLE')
+              AND COALESCE(UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.factoryDivision')))), '') <> 'RAW_MATERIAL'
+              AND COALESCE(UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.orderSource')))), '') <> 'DIRECT_SKD'
+              AND COALESCE(UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.orderType')))), '') <> 'SKD'
+              AND (
+                UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.stockJournalStatus')))) = 'PENDING'
+                OR UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.materialStatus')))) IN ('PARTIAL_ISSUED', 'FULL_ISSUED', 'ISSUED')
+                OR COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.materialIssuedQty')) AS DECIMAL(18, 4)), 0) > 0
+              )
+            )
           )`
         : normalizedScope === 'store'
           ? `AND (
