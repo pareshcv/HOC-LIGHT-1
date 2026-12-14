@@ -94,6 +94,19 @@ const tests: Test[] = [
     }
   },
   {
+    name: 'catalog SQL read caches are shared and invalidated only after a write commit',
+    run: () => {
+      const adapter = fs.readFileSync(path.join(process.cwd(), 'server/mysqlAdapter.ts'), 'utf8');
+      assert.match(adapter, /productsCatalogReadCache\.getOrLoad\('all'/,
+        'product catalogue reads should reuse and coalesce the shared SQL projection');
+      assert.match(adapter, /categoriesCatalogReadCache\.getOrLoad\('all'/,
+        'category catalogue reads should reuse and coalesce the shared SQL projection');
+      assert.match(adapter, /await connection\.commit\(\);\s*invalidateCatalogReadCaches\(\);/,
+        'catalogue cache invalidation must follow a successful write commit');
+      assert.match(adapter, /export function invalidateCatalogReadCaches\(\)[\s\S]*?productsCatalogReadCache\.clear\(\)[\s\S]*?categoriesCatalogReadCache\.clear\(\)/);
+    }
+  },
+  {
     name: 'Orders SQL persistence targets only the order records changed by the current request',
     run: () => {
       const before = [
