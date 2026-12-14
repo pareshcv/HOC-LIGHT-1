@@ -323,6 +323,20 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
 
   // Calculate items summary (Active non-rejected items only)
   const activeItems = (order.items || []).filter(it => !it.isRejected && it.status !== 'rejected' && !(it as any).rejected);
+  const mixedParts = (order.mixedChildren || [])
+    .filter(part => part.mixedPartCode === 'A' || part.mixedPartCode === 'B')
+    .slice()
+    .sort((a, b) => String(a.mixedPartCode).localeCompare(String(b.mixedPartCode)));
+  const isMixedLineOrder = Boolean(order.factoryDivision === 'MIXED' || order.mixedPartOrderIds?.A || order.mixedPartOrderIds?.B || mixedParts.length);
+  const childMatrixRows = mixedParts.flatMap(part => (part.items || []).map(item => ({ item, part })));
+  const matrixRows = childMatrixRows.length
+    ? childMatrixRows
+    : isMixedLineOrder
+      ? (order.items || []).map(item => ({
+          item,
+          part: mixedParts.find(candidate => candidate.factoryDivision === (item as any).workflowDivision)
+        }))
+      : (order.items || []).map(item => ({ item, part: undefined as OrderRecord | undefined }));
   // Determine if SKD / Housing or Finished
   const isSkd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD' || order.orderType === 'SKD' || (order.items && order.items.some(i => i.itemType === 'SKD' || i.modelNumber === 'SKD'));
   const hasOnlySkdOrHousingItems = activeItems.length > 0 && activeItems.every(it => {
@@ -333,7 +347,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
     isSkd ||
     String((order as any).orderType || '').toUpperCase() === 'HOUSING' ||
     hasOnlySkdOrHousingItems;
-  const orderTypeLabel = isSkd ? 'SKD ORDER' : 'FINISHED ORDER';
+  const orderTypeLabel = isMixedLineOrder ? 'MIXED LINE ORDER' : isSkd ? 'SKD ORDER' : 'FINISHED ORDER';
 
   const totalOrderedQty = activeItems.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0);
   
@@ -1448,7 +1462,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
             </h3>
             <div className="flex items-center gap-2">
               <span className="text-xs text-slate-500 font-mono">
-                {(order.items || []).length} Item Types
+                {matrixRows.length} Item Types{mixedParts.length ? ' · Part A / Part B' : ''}
               </span>
             </div>
           </div>
@@ -1467,8 +1481,11 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
-                {(order.items || []).map((it, idx) => {
-                  const { ordQty, readyQty, issuedQty, deliverableQty: itemDeliverableQty, isRej } = calculateItemQuantities(it, isSkd);
+                {matrixRows.map(({ item: it, part }, idx) => {
+                  const partIsSkd = part
+                    ? part.factoryDivision === 'RAW_MATERIAL' || part.orderSource === 'DIRECT_SKD' || part.orderType === 'SKD'
+                    : isSkd;
+                  const { ordQty, readyQty, issuedQty, deliverableQty: itemDeliverableQty, isRej } = calculateItemQuantities(it, partIsSkd);
                   const parsedItem = parseToUniversalItem(it);
                   const supplyTypeTag = parsedItem.supplyType === 'SKD' ? 'Strip' : parsedItem.supplyType || 'Finish';
 
@@ -1483,7 +1500,10 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                       <td className="p-2.5 pr-3 min-w-[180px] sm:min-w-[220px] text-slate-700 whitespace-nowrap">
                         <div className="flex min-w-0 items-center gap-1.5">
                           <span data-order-supply-type={getSupplyTypeBadgeKey(supplyTypeTag)} data-theme-foreground="fixed" className="order-supply-badge inline-flex shrink-0 items-center rounded-full align-middle text-[9px] font-black uppercase tracking-wide">{supplyTypeTag}</span>
-                          <span data-order-specification className="min-w-0">{stripMatchingSupplyTypePrefix(formatOrderItemLine(it, { includeSupplyType: false }), parsedItem.supplyType)}</span>
+                          <span className="min-w-0">
+                            {part && <span className="mr-1.5 rounded bg-slate-200 px-1.5 py-0.5 text-[9px] font-black text-slate-700">PART {part.mixedPartCode} · {part.factoryDivision === 'RAW_MATERIAL' ? 'SKD' : 'PRODUCTION'}</span>}
+                            <span data-order-specification>{stripMatchingSupplyTypePrefix(formatOrderItemLine(it, { includeSupplyType: false }), parsedItem.supplyType)}</span>
+                          </span>
                         </div>
                         {it.notes && <span className="text-[10px] text-slate-500 block mt-0.5 italic">Note: {it.notes}</span>}
                       </td>
@@ -1494,7 +1514,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                           </span>
                         ) : (
                           <span className="px-2 py-0.5 bg-slate-100 text-slate-700 border border-slate-200 rounded text-[10px] font-semibold inline-block">
-                            {order.factoryStage ? order.factoryStage.replace('_', ' ') : 'Processing'}
+                            {part?.factoryStage ? part.factoryStage.replace(/_/g, ' ') : order.factoryStage ? order.factoryStage.replace('_', ' ') : 'Processing'}
                           </span>
                         )}
                       </td>
@@ -1516,11 +1536,14 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               </tbody>
               <tfoot className="bg-slate-50 font-bold border-t border-slate-200 text-xs text-slate-800">
                 {(() => {
-                  const nonRejectedItems = (order.items || []).filter(it => !it.isRejected && it.status !== 'rejected' && !it.rejected);
-                  const sumOrdered = nonRejectedItems.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0);
-                  const sumReady = nonRejectedItems.reduce((acc, it) => acc + calculateItemQuantities(it, isSkd).readyQty, 0);
-                  const sumProduced = nonRejectedItems.reduce((acc, it) => acc + calculateItemQuantities(it, isSkd).issuedQty, 0);
-                  const sumDeliverable = nonRejectedItems.reduce((acc, it) => acc + calculateItemQuantities(it, isSkd).deliverableQty, 0);
+                  const nonRejectedRows = matrixRows.filter(({ item: it }) => !it.isRejected && it.status !== 'rejected' && !it.rejected);
+                  const rowIsSkd = (part?: OrderRecord) => part
+                    ? part.factoryDivision === 'RAW_MATERIAL' || part.orderSource === 'DIRECT_SKD' || part.orderType === 'SKD'
+                    : isSkd;
+                  const sumOrdered = nonRejectedRows.reduce((acc, { item: it }) => acc + (Number(it.quantity) || 0), 0);
+                  const sumReady = nonRejectedRows.reduce((acc, { item: it, part }) => acc + calculateItemQuantities(it, rowIsSkd(part)).readyQty, 0);
+                  const sumProduced = nonRejectedRows.reduce((acc, { item: it, part }) => acc + calculateItemQuantities(it, rowIsSkd(part)).issuedQty, 0);
+                  const sumDeliverable = nonRejectedRows.reduce((acc, { item: it, part }) => acc + calculateItemQuantities(it, rowIsSkd(part)).deliverableQty, 0);
 
                   return (
                     <tr data-theme-order-total-row data-theme-foreground="fixed">
@@ -1571,11 +1594,26 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
             </div>
 
             {/* Unified Stage Photos Grid Overview with Badges & Swipeable Multi-Photo Viewer */}
-            <OrderStagePhotosGrid 
-              order={order} 
-              showTitle={true} 
-              className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl"
-            />
+            {mixedParts.length ? (
+              <div className="space-y-4">
+                <section className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                  <h4 className="mb-2 text-xs font-black uppercase tracking-wide text-slate-700">Shared dispatch documents · Order {order.masterOrderId || order.id}</h4>
+                  <OrderStagePhotosGrid order={order} showTitle={false} className="rounded-xl" emptyMessage="No shared parcel or bilty photos recorded." />
+                </section>
+                {mixedParts.map(part => (
+                  <section key={`photos-${part.id}`} className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                    <h4 className="mb-2 text-xs font-black uppercase tracking-wide text-slate-700">Part {part.mixedPartCode} · {part.factoryDivision === 'RAW_MATERIAL' ? 'SKD line' : 'Production line'} photos</h4>
+                    <OrderStagePhotosGrid order={part} showTitle={false} className="rounded-xl" emptyMessage={`No photos recorded for Part ${part.mixedPartCode}.`} />
+                  </section>
+                ))}
+              </div>
+            ) : (
+              <OrderStagePhotosGrid
+                order={order}
+                showTitle={true}
+                className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl"
+              />
+            )}
 
 
           </div>
@@ -1641,6 +1679,21 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                   <div className="mt-1 text-xs text-slate-700">Stage: {String(part.factoryStage || '—').replace(/_/g, ' ')}</div>
                   <div className="text-xs text-slate-700">Packing: {part.mixedPackingReady ? `Confirmed${part.mixedPackingConfirmedAt ? ` · ${formatAuditTimestamp(part.mixedPackingConfirmedAt)}` : ''}` : 'Waiting for this part’s owner'}</div>
                   {part.mixedPartCode === 'B' && <div className="text-xs text-slate-700">Stock journal: {part.stockJournalStatus || 'Pending / not recorded'}</div>}
+                  <div className="mt-3 border-t border-slate-200 pt-2">
+                    <div className="text-[10px] font-black uppercase tracking-wide text-slate-600">Part {part.mixedPartCode} audit timeline</div>
+                    <div className="mt-2 max-h-64 space-y-2 overflow-y-auto">
+                      {(part.orderAuditTrail || []).length ? part.orderAuditTrail!.map((event, index) => (
+                        <article key={`${part.id}-event-${event.id || index}`} className="rounded-lg border border-slate-200 bg-white p-2">
+                          <div className="flex flex-wrap items-center justify-between gap-x-2 text-[10px]">
+                            <strong className="text-slate-800">{event.title || event.stage || 'Stage update'}</strong>
+                            <time className="text-slate-500">{formatAuditTimestamp(event.timestamp, event.formattedDate)}</time>
+                          </div>
+                          {event.description && <p className="mt-1 whitespace-pre-wrap text-[10px] text-slate-700">{event.description}</p>}
+                          <p className="mt-1 text-[9px] text-slate-500">{event.actorName || 'Not recorded'} · {event.actorRole || 'Staff'}</p>
+                        </article>
+                      )) : <p className="text-[10px] text-slate-500">No separate audit events recorded for Part {part.mixedPartCode}.</p>}
+                    </div>
+                  </div>
                 </div>
               ))}
               <div className="sm:col-span-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-bold text-amber-950">
