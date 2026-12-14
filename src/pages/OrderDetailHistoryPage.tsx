@@ -11,7 +11,7 @@ import { OrderRecord, OrderAuditTrailItem, OrderApprovalRequest } from '../types
 import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
 import { getOrderUrgencyInfo, getOrderTimelineLabel, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge } from '../utils/urgencyUtils';
-import { formatOrderItemLine, getSupplyTypeBadgeKey, isOrderCancelled, parseToUniversalItem, stripSupplyTypePrefix } from '../utils/universalOrderItemUtils';
+import { formatOrderItemLine, getSupplyTypeBadgeKey, isOrderCancelled, parseToUniversalItem, stripMatchingSupplyTypePrefix } from '../utils/universalOrderItemUtils';
 import { formatInstructionByline, getOrderInstructionHistory } from '../utils/instructionHistoryUtils';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
@@ -351,6 +351,14 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   const stockJvPending = isAccountingStockJvPendingOrder(order);
   const piApplicable = order.piStatus !== 'PI_NOT_REQUIRED' && Boolean(order.piRequired || order.piFileUrl || order.piRevisions?.length);
   const piPending = piApplicable && order.piStatus !== 'PI_APPROVED';
+  const factoryAcceptanceValue = String(order.factoryAcceptanceStatus || '').toUpperCase();
+  const factoryStageValue = String(order.factoryStage || '').toLowerCase();
+  const factoryAcceptanceDone = ['FULL_ACCEPTED', 'PARTIAL_ACCEPTED'].includes(factoryAcceptanceValue) ||
+    (!['REJECTED', 'NOT_APPLICABLE'].includes(factoryAcceptanceValue) && (
+      ['material_requested', 'material_issued', 'in_production', 'qc_inspection', 'qc', 'packing', 'packed', 'parcel_packed', 'dispatch', 'dispatched', 'bilty', 'bilty_generated', 'completed'].includes(factoryStageValue) ||
+      ['FULL_ISSUED', 'PARTIAL_ISSUED'].includes(String(order.materialStatus || '').toUpperCase()) ||
+      order.productionStatus === 'STARTED' || order.productionStatus === 'COMPLETED' || order.qcStatus === 'PASSED'
+    ));
 
   // Pipeline milestone steps (10 Progression Stages in exact sequence)
   // Note: For SKD & Housing orders, stages 5 (Stock JV), 6 (Production Line), and 7 (QC Inspection)
@@ -369,9 +377,9 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
     { 
       key: 'accepted', 
       label: '3. Factory Acceptance', 
-      done: order.factoryAcceptanceStatus === 'FULL_ACCEPTED' || order.factoryAcceptanceStatus === 'PARTIAL_ACCEPTED',
-      active: !order.factoryAcceptanceStatus || order.factoryAcceptanceStatus === 'PENDING',
-      notApplicable: String(order.factoryAcceptanceStatus || '') === 'NOT_APPLICABLE'
+      done: factoryAcceptanceDone,
+      active: !factoryAcceptanceDone && (!factoryAcceptanceValue || factoryAcceptanceValue === 'PENDING'),
+      notApplicable: factoryAcceptanceValue === 'NOT_APPLICABLE'
     },
     { 
       key: 'material', 
@@ -1475,7 +1483,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                       <td className="p-2.5 pr-3 min-w-[180px] sm:min-w-[220px] text-slate-700 whitespace-nowrap">
                         <div className="flex min-w-0 items-center gap-1.5">
                           <span data-order-supply-type={getSupplyTypeBadgeKey(supplyTypeTag)} data-theme-foreground="fixed" className="order-supply-badge inline-flex shrink-0 items-center rounded-full align-middle text-[9px] font-black uppercase tracking-wide">{supplyTypeTag}</span>
-                          <span data-order-specification className="min-w-0">{stripSupplyTypePrefix(formatOrderItemLine(it, { includeSupplyType: false }))}</span>
+                          <span data-order-specification className="min-w-0">{stripMatchingSupplyTypePrefix(formatOrderItemLine(it, { includeSupplyType: false }), parsedItem.supplyType)}</span>
                         </div>
                         {it.notes && <span className="text-[10px] text-slate-500 block mt-0.5 italic">Note: {it.notes}</span>}
                       </td>
