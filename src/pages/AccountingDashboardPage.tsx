@@ -708,13 +708,16 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
   const loadMorePendingInquiryPis = async () => {
     if (!pendingInquiryPiHasMore || !pendingInquiryPiCursor || loadingMorePendingInquiryPis) return;
+    const requestSearch = searchQueryRef.current.trim();
+    const requestCursor = pendingInquiryPiCursor;
     setLoadingMorePendingInquiryPis(true);
     setPendingInquiryPiLoadError('');
     try {
-      const params = new URLSearchParams({ status: 'pending', limit: '50', q: searchQueryRef.current.trim(), cursor: pendingInquiryPiCursor });
+      const params = new URLSearchParams({ status: 'pending', limit: '50', q: requestSearch, cursor: requestCursor });
       const response = await fetch(`/api/crm/inquiry-pis?${params.toString()}`);
       if (!response.ok) throw new Error(`Inquiry PI page could not be loaded (HTTP ${response.status}).`);
       const payload = await response.json();
+      if (requestSearch !== searchQueryRef.current.trim()) return;
       const page: EnquiryRecord[] = Array.isArray(payload) ? payload : payload.records || [];
       setPendingInquiryPiRecords(current => {
         const ids = new Set(current.map(record => record.id));
