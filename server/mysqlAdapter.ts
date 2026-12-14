@@ -3076,17 +3076,18 @@ export async function loadMixedChildOrdersFromRelational(parentId: string, paren
   const currentPool = await initMySQLPool();
   if (!currentPool) return { orders: [], available: false };
   try {
+    const parentReferences = Array.from(new Set([String(parentId || '').trim(), String(parentMasterOrderId || '').trim()].filter(Boolean)));
+    const childIdPredicates = parentReferences.flatMap(() => ["id = CONCAT(?, '__PART_A')", "id = CONCAT(?, '__PART_B')"]);
     const [rows]: any = await retryTransientOrderSqlRead(
       () => currentPool.execute(
         `SELECT id, data_json, version FROM orders
          WHERE JSON_VALID(data_json) AND (
            JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.mixedParentOrderId')) = ?
            OR (? <> '' AND JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.mixedParentOrderId')) = ?)
-           OR id = CONCAT(?, '__PART_A')
-           OR id = CONCAT(?, '__PART_B')
+           ${childIdPredicates.length ? `OR ${childIdPredicates.join(' OR ')}` : ''}
          )
          ORDER BY JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.mixedPartCode')) ASC, created_at ASC, id ASC`,
-        [String(parentId), String(parentMasterOrderId || ''), String(parentMasterOrderId || ''), String(parentId), String(parentId)]
+        [String(parentId), String(parentMasterOrderId || ''), String(parentMasterOrderId || ''), ...parentReferences.flatMap(reference => [reference, reference])]
       ),
       'mixed order child history'
     );
