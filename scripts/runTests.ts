@@ -4594,6 +4594,8 @@ tests.push({
       'billing should show the persistence or validation explanation returned by the server');
     assert.match(accountingSource, /setEditBillingErrorMessage\(data\.message \|\| data\.error/,
       'billing edits should also show the server explanation');
+    assert.equal((accountingSource.match(/if \(!signal\.aborted\) console\.warn\(/g) || []).length, 8,
+      'superseded accounting feed requests must not log expected AbortErrors as warnings');
   }
 });
 
