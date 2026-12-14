@@ -2913,9 +2913,17 @@ type MonthlyOrderSummaryResult = {
 
 const MONTHLY_ORDER_SUMMARY_CACHE_TTL_MS = 10_000;
 const monthlyOrderSummaryCache = new TtlSingleFlightCache<MonthlyOrderSummaryResult | null>(MONTHLY_ORDER_SUMMARY_CACHE_TTL_MS);
+const CATALOG_READ_CACHE_TTL_MS = 5_000;
+const productsCatalogReadCache = new TtlSingleFlightCache<any[]>(CATALOG_READ_CACHE_TTL_MS);
+const categoriesCatalogReadCache = new TtlSingleFlightCache<any[]>(CATALOG_READ_CACHE_TTL_MS);
 
 export function invalidateMonthlyOrderSummaryCache(): void {
   monthlyOrderSummaryCache.clear();
+}
+
+export function invalidateCatalogReadCaches(): void {
+  productsCatalogReadCache.clear();
+  categoriesCatalogReadCache.clear();
 }
 
 export async function loadMonthlyOrderSummaryRows(scope = 'all'): Promise<MonthlyOrderSummaryResult | null> {
@@ -3840,6 +3848,7 @@ async function withCatalogTransaction<T>(
     await connection.beginTransaction();
     const result = await operation(connection);
     await connection.commit();
+    invalidateCatalogReadCaches();
     return result;
   } catch (error) {
     try { await connection.rollback(); } catch {}
@@ -3896,10 +3905,19 @@ async function writeCatalogProduct(connection: mysql.PoolConnection, product: an
 }
 
 export async function loadProductsFromMySQL(): Promise<any[]> {
-  const currentPool = await initMySQLPool();
-  if (!currentPool) throw new Error('MySQL is unavailable for catalog reads.');
-  const [rows]: any = await currentPool.execute('SELECT id, data_json FROM products ORDER BY id ASC');
-  return rows.map(parseCatalogRow);
+  const started = performance.now();
+  const { value, cacheHit, shared } = await productsCatalogReadCache.getOrLoad('all', async () => {
+    const currentPool = await initMySQLPool();
+    if (!currentPool) throw new Error('MySQL is unavailable for catalog reads.');
+    const [rows]: any = await currentPool.execute('SELECT id, data_json FROM products ORDER BY id ASC');
+    return rows.map(parseCatalogRow);
+  });
+  if (cacheHit || shared) {
+    console.info('[Catalog Perf] Products SQL read cache reuse', JSON.stringify({
+      cacheHit, shared, rows: value.length, cacheMs: Math.round(performance.now() - started)
+    }));
+  }
+  return value;
 }
 
 export async function saveProductToMySQL(product: any, expectedUpdatedAt?: string): Promise<void> {
@@ -3955,10 +3973,19 @@ function categorySqlValues(category: any): any[] {
 }
 
 export async function loadCategoriesFromMySQL(): Promise<any[]> {
-  const currentPool = await initMySQLPool();
-  if (!currentPool) throw new Error('MySQL is unavailable for catalog reads.');
-  const [rows]: any = await currentPool.execute('SELECT id, data_json, updated_at FROM categories ORDER BY id ASC');
-  return rows.map((row: any) => ({ ...parseCatalogRow(row), sqlUpdatedAt: row.updated_at instanceof Date ? row.updated_at.toISOString() : String(row.updated_at || '') }));
+  const started = performance.now();
+  const { value, cacheHit, shared } = await categoriesCatalogReadCache.getOrLoad('all', async () => {
+    const currentPool = await initMySQLPool();
+    if (!currentPool) throw new Error('MySQL is unavailable for catalog reads.');
+    const [rows]: any = await currentPool.execute('SELECT id, data_json, updated_at FROM categories ORDER BY id ASC');
+    return rows.map((row: any) => ({ ...parseCatalogRow(row), sqlUpdatedAt: row.updated_at instanceof Date ? row.updated_at.toISOString() : String(row.updated_at || '') }));
+  });
+  if (cacheHit || shared) {
+    console.info('[Catalog Perf] Categories SQL read cache reuse', JSON.stringify({
+      cacheHit, shared, rows: value.length, cacheMs: Math.round(performance.now() - started)
+    }));
+  }
+  return value;
 }
 
 export async function saveCategoryToMySQL(category: any, expectedSqlUpdatedAt?: string, createOnly = false): Promise<any> {
