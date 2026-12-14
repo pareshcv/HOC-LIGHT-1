@@ -608,9 +608,9 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
             setInquiryPiDoneTotal(Number(payload.doneTotal ?? 0));
           }
-        } catch (err) { console.warn('Inquiry PIs response warning in accounting:', err); }
+        } catch (err) { if (!signal.aborted) console.warn('Inquiry PIs response warning in accounting:', err); }
       } else if (inquiriesResult.status === 'rejected') {
-        console.warn('Inquiry PIs fetch warning in accounting:', inquiriesResult.reason);
+        if (!signal.aborted) console.warn('Inquiry PIs fetch warning in accounting:', inquiriesResult.reason);
       }
     });
 
@@ -628,9 +628,9 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
             setStockJvHasMore(Boolean(payload.hasMore));
             setStockJvTotal(Number(payload.totalMatches ?? data.length));
           }
-        } catch (err) { console.warn('Stock JV history response warning in accounting:', err); }
+        } catch (err) { if (!signal.aborted) console.warn('Stock JV history response warning in accounting:', err); }
       } else if (stockJvResult.status === 'rejected') {
-        console.warn('Stock JV history fetch warning in accounting:', stockJvResult.reason);
+        if (!signal.aborted) console.warn('Stock JV history fetch warning in accounting:', stockJvResult.reason);
       }
     });
 
@@ -648,9 +648,9 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
             setFinishedStockJvHasMore(Boolean(payload.hasMore));
             setFinishedStockJvTotal(Number(payload.totalMatches ?? data.length));
           }
-        } catch (err) { console.warn('Finished stock JV history response warning in accounting:', err); }
+        } catch (err) { if (!signal.aborted) console.warn('Finished stock JV history response warning in accounting:', err); }
       } else if (finishedStockHistoryResult.status === 'rejected') {
-        console.warn('Finished stock JV history fetch warning in accounting:', finishedStockHistoryResult.reason);
+        if (!signal.aborted) console.warn('Finished stock JV history fetch warning in accounting:', finishedStockHistoryResult.reason);
       }
     });
 
@@ -686,9 +686,9 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           setMountPcbHistoryCursor(stockPage?.nextCursor || null);
           setMountPcbHistoryHasMore(Boolean(stockPage?.hasMore));
           setMountPcbHistoryTotal(Number(data.mountingPcbStockJournalHistoryTotal ?? stockPage?.totalMatches ?? 0));
-        } catch (err) { console.warn('PCB mounting response warning in accounting:', err); }
+        } catch (err) { if (!signal.aborted) console.warn('PCB mounting response warning in accounting:', err); }
       } else if (mountingResult.status === 'rejected') {
-        console.warn('PCB mounting fetch warning in accounting:', mountingResult.reason);
+        if (!signal.aborted) console.warn('PCB mounting fetch warning in accounting:', mountingResult.reason);
       }
     });
 
