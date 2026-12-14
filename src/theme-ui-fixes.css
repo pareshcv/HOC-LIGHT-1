@@ -2136,3 +2136,14 @@ html[data-theme-preset] body #root [data-theme-member-role-counts] button[aria-p
   -webkit-text-fill-color: #334155 !important;
   border: 1px solid #cbd5e1 !important;
 }
+
+/* Keep every printable PI table cell readable even when a dashboard theme is active. */
+html[data-theme-preset] body #root#root [data-pi-document-canvas="true"] :is(table,thead,tbody,tr,th,td) {
+  background-color:#ffffff!important;
+  color:#000000!important;
+  -webkit-text-fill-color:#000000!important;
+  border-color:#000000!important;
+}
+html[data-theme-preset] body #root#root [data-pi-document-canvas="true"] thead th {
+  background-color:#dedede!important;
+}
