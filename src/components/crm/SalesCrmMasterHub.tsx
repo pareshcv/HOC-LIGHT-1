@@ -31,7 +31,6 @@ import {
 import { Customer } from '../../types';
 import { IndiaStateCityFields } from '../common/IndiaStateCityFields';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { buildXlsxWorkbook } from '../../utils/xlsxExport';
 import { currentReportTheme, formatReportMonth, reportMonthOptions } from '../../utils/reportMonth';
 
 function VisitPhotoPreview({ original, thumbnail, party }: { original: string; thumbnail?: string; party: string }) {
@@ -546,6 +545,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
         const fields = (rows: any[]) => rows.map((row: any) => [row.timestamp || row.createdAt || row.date || '', row.shopName || row.customerName || row.partyName || '', row.mobileNumber || row.customerMobile || row.mobile || '', row.title || row.productName || row.purpose || row.status || '', row.outcome || row.response || row.stage || row.orderStatus || '', row.totalAmount || row.grandTotal || row.amount || '', row.partyType || '', [row.notes || row.description || '',row.photoUrl ? `Visit photo: ${String(row.photoUrl).startsWith('data:')?'attached':row.photoUrl}` : '',row.gpsLocation?.mapUrl || ''].filter(Boolean).join(' · ')]);
         const overview = (analytics?.targets || []).filter((rep: any) => reportRepId === 'all' || rep.id === reportRepId).flatMap((rep: any) => ['calls','visits','inquiries','orders','revenue'].map((key: string) => [rep.name,key,rep.targets?.[key] || 0,rep.achieved?.[key] || 0,rep.pending?.[key] || 0,rep.targets?.[key] ? Math.min(100,Math.round((rep.achieved?.[key] || 0) * 100 / rep.targets[key])) : 0]));
         const chartTargets = (analytics?.targets || []).filter((rep: any) => reportRepId === 'all' || rep.id === reportRepId).reduce((totals: any, rep: any) => { for (const key of ['calls','visits','inquiries','orders','revenue']) { totals[key].target += Number(rep.targets?.[key] || 0); totals[key].achieved += Number(rep.achieved?.[key] || 0); } return totals; }, { calls:{target:0,achieved:0},visits:{target:0,achieved:0},inquiries:{target:0,achieved:0},orders:{target:0,achieved:0},revenue:{target:0,achieved:0} });
+        const { buildXlsxWorkbook } = await import('../../utils/xlsxExport');
         const workbook = buildXlsxWorkbook([
           { name: 'Overview', rows: [['Representative','Metric','Target','Achieved','Remaining','Completion %'], ...overview] },
           { name: 'Chart Data', rows: [['Chart','Metric','Target','Achieved'], ['Calls & Visits','Calls',chartTargets.calls.target,chartTargets.calls.achieved], ['Calls & Visits','Visits',chartTargets.visits.target,chartTargets.visits.achieved], ['Inquiries & Orders','Inquiries',chartTargets.inquiries.target,chartTargets.inquiries.achieved], ['Inquiries & Orders','Orders',chartTargets.orders.target,chartTargets.orders.achieved], ['Revenue','Revenue',chartTargets.revenue.target,chartTargets.revenue.achieved]] },
