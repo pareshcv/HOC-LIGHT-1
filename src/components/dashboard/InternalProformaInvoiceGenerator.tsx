@@ -1,6 +1,4 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { toPng } from 'html-to-image';
-import html2canvas from 'html2canvas';
 import { calculatePi, calculatePiForDocument, type PiLineInput, type PiPaymentMode } from '../../utils/proformaInvoiceCalculator';
 import { parseSignedMoneyDraft, sanitizeSignedMoneyDraft } from '../../utils/signedMoneyInput';
 import { getDefaultItemTaxPercentage, parseItemTaxPercentage, type ItemTaxPercentage } from '../../utils/orderItemTax';
@@ -162,6 +160,7 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
         }
       }
       const renderWithCanvasFallback = async (scale: number) => {
+        const { default: html2canvas } = await import('html2canvas');
         const canvas = await html2canvas(previewRef.current!, {
           backgroundColor: '#ffffff',
           scale,
@@ -173,6 +172,7 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
       };
       let image: string;
       try {
+        const { toPng } = await import('html-to-image');
         image = await toPng(previewRef.current, { backgroundColor: '#ffffff', pixelRatio: 2, cacheBust: true });
       } catch {
         image = await renderWithCanvasFallback(1.6);
