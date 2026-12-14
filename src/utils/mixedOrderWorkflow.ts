@@ -16,6 +16,7 @@ export type MixedOrderRecord = Record<string, any> & {
   readyStockQty?: number;
   producedQty?: number;
   totalDeliverableQty?: number;
+  factoryDivision?: string;
   factoryAcceptanceStatus?: string;
   factoryStage?: string;
   billingStatus?: string;
@@ -33,10 +34,25 @@ const normalized = (value: unknown) => String(value || '').trim().toUpperCase();
 const stage = (order: MixedOrderRecord | undefined) => String(order?.factoryStage || '').trim().toLowerCase();
 
 export const isMixedLinePart = (order: MixedOrderRecord | null | undefined): boolean =>
-  Boolean(order?.mixedParentOrderId && (order.mixedPartCode === 'A' || order.mixedPartCode === 'B'));
+  Boolean(getMixedLinePartCode(order));
+
+export const getMixedLinePartCode = (order: MixedOrderRecord | null | undefined): 'A' | 'B' | undefined => {
+  const explicit = String(order?.mixedPartCode || '').trim().toUpperCase();
+  if (explicit === 'A' || explicit === 'B') return explicit;
+  const match = String(order?.id || '').match(/__PART_([AB])$/i);
+  return match ? match[1].toUpperCase() as 'A' | 'B' : undefined;
+};
+
+export const getMixedLineParentId = (order: MixedOrderRecord | null | undefined): string | undefined => {
+  const explicit = String(order?.mixedParentOrderId || '').trim();
+  if (explicit) return explicit;
+  const match = String(order?.id || '').match(/^(.*)__PART_[AB]$/i);
+  return match?.[1] || undefined;
+};
 
 export const isMixedLineParent = (order: MixedOrderRecord | null | undefined): boolean =>
-  Boolean(order?.mixedPartOrderIds?.A && order?.mixedPartOrderIds?.B);
+  Boolean(order?.mixedPartOrderIds?.A && order?.mixedPartOrderIds?.B) ||
+  String(order?.factoryDivision || '').trim().toUpperCase() === 'MIXED';
 
 /** A dispatched order is operationally archived while accounting may remain open. */
 export const isDispatchSubmittedOrder = (order: MixedOrderRecord | null | undefined): boolean =>
@@ -55,10 +71,37 @@ const partArrivedForBilling = (order: MixedOrderRecord | undefined): boolean => 
  */
 export function projectMixedOrderWorkflow<T extends MixedOrderRecord>(orders: T[]): T[] {
   const byId = new Map(orders.map(order => [String(order.id || ''), order]));
+  const byParent = new Map<string, Partial<Record<'A' | 'B', T>>>();
+  for (const part of orders) {
+    const partCode = getMixedLinePartCode(part);
+    const parentId = getMixedLineParentId(part);
+    if (!partCode || !parentId) continue;
+    part.mixedPartCode = partCode;
+    part.mixedParentOrderId = parentId;
+    const parent = byId.get(parentId) || orders.find(candidate => String(candidate.masterOrderId || '') === parentId);
+    if (!parent) continue;
+    parent.factoryDivision = 'MIXED';
+    parent.mixedPartOrderIds = {
+      ...(parent.mixedPartOrderIds || {}),
+      [partCode]: String(part.id || '')
+    };
+    const parts = byParent.get(String(parent.id || parentId)) || {};
+    parts[partCode] = part;
+    byParent.set(String(parent.id || parentId), parts);
+  }
   for (const parent of orders) {
+    const linkedParts = byParent.get(String(parent.id || ''));
+    if (linkedParts?.A && linkedParts?.B) {
+      parent.factoryDivision = 'MIXED';
+      parent.mixedPartOrderIds = {
+        ...(parent.mixedPartOrderIds || {}),
+        A: String(linkedParts.A.id || ''),
+        B: String(linkedParts.B.id || '')
+      };
+    }
     if (!isMixedLineParent(parent)) continue;
-    const partA = byId.get(String(parent.mixedPartOrderIds?.A || ''));
-    const partB = byId.get(String(parent.mixedPartOrderIds?.B || ''));
+    const partA = byId.get(String(parent.mixedPartOrderIds?.A || '')) || linkedParts?.A;
+    const partB = byId.get(String(parent.mixedPartOrderIds?.B || '')) || linkedParts?.B;
     if (!partA || !partB) continue;
 
     // The parent is the single accounting/billing record, so project the

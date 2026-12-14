@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { canDispatchMixedOrder, projectMixedOrderWorkflow } from '../src/utils/mixedOrderWorkflow';
+import { canDispatchMixedOrder, getMixedLineParentId, getMixedLinePartCode, isMixedLineParent, projectMixedOrderWorkflow } from '../src/utils/mixedOrderWorkflow';
 import {
   isAccountingBillingPending,
   isAccountingOrderPiPending,
@@ -63,5 +63,28 @@ projectMixedOrderWorkflow([parent, partA, partB]);
 assert.equal(parent.mixedPackingReady, true);
 assert.equal(canDispatchMixedOrder(parent, partA, partB), true, 'shared dispatch opens after both packing confirmations even when accounting is pending');
 assert.equal(isAccountingStockJournalPending(partB), true, 'pending Stock JV remains in Accounting after operational dispatch becomes available');
+
+const legacyParent: any = {
+  id: 'OD-LEGACY-611', factoryDivision: 'PRODUCTION_LINE', orderStatus: 'processing',
+  items: [{ id: 'legacy-a', quantity: 10 }, { id: 'legacy-b', quantity: 10 }]
+};
+const legacyPartA: any = {
+  id: 'OD-LEGACY-611__PART_A', factoryDivision: 'RAW_MATERIAL', factoryStage: 'dispatch',
+  items: [{ id: 'legacy-child-a', quantity: 10, issuedQuantity: 10 }]
+};
+const legacyPartB: any = {
+  id: 'OD-LEGACY-611__PART_B', factoryDivision: 'PRODUCTION_LINE', factoryStage: 'dispatch',
+  stockJournalStatus: 'PENDING', materialIssuedQty: 10,
+  items: [{ id: 'legacy-child-b', quantity: 10, issuedQuantity: 10 }]
+};
+assert.equal(getMixedLinePartCode(legacyPartA), 'A', 'legacy child suffix identifies Part A when explicit metadata was not saved');
+assert.equal(getMixedLineParentId(legacyPartB), 'OD-LEGACY-611', 'legacy child suffix resolves its master order id');
+projectMixedOrderWorkflow([legacyParent, legacyPartA, legacyPartB]);
+assert.equal(isMixedLineParent(legacyParent), true, 'legacy parent is recovered from Part A/Part B child IDs');
+assert.equal(legacyParent.factoryDivision, 'MIXED', 'legacy master history receives the Mixed Line route');
+assert.equal(legacyParent.mixedPartOrderIds.A, legacyPartA.id);
+assert.equal(legacyParent.mixedPartOrderIds.B, legacyPartB.id);
+assert.equal(isAccountingStockJournalPending(legacyPartB), true, 'legacy Part B remains eligible for Accounting Stock Journal');
+assert.equal(isAccountingStockJournalPending(legacyPartA), false, 'legacy Part A remains excluded from finished Stock Journal');
 
 console.log('Mixed Line workflow regression checks passed.');
