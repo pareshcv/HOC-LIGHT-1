@@ -4588,11 +4588,11 @@ tests.push({
   name: 'billing form pre-fills approved PI payment split and shows actionable server error messages',
   run: () => {
     const accountingSource = fs.readFileSync(path.join(process.cwd(), 'src/pages/AccountingDashboardPage.tsx'), 'utf8');
-    assert.match(accountingSource, /const expectedPayments = getPiBillingPaymentExpectation\\(getApprovedPiPaymentBreakdown\\(order\\)\\);\\s*setBillingPaymentInput\\(expectedPayments\\s*\\?\\s*\\{ cashAmount: String\\(expectedPayments\\.cashAmount\\), bankAmount: String\\(expectedPayments\\.bankAmount\\) \\}/,
+    assert.match(accountingSource, /const expectedPayments = getPiBillingPaymentExpectation\(getApprovedPiPaymentBreakdown\(order\)\);\s*setBillingPaymentInput\(expectedPayments\s*\?\s*\{ cashAmount: String\(expectedPayments\.cashAmount\), bankAmount: String\(expectedPayments\.bankAmount\) \}/,
       'billing should start with the already-approved net cash/bank split so required inputs do not block recording a matching invoice');
-    assert.match(accountingSource, /setBillingErrorMessage\\(data\\.message \\|\\| data\\.error/,
+    assert.match(accountingSource, /setBillingErrorMessage\(data\.message \|\| data\.error/,
       'billing should show the persistence or validation explanation returned by the server');
-    assert.match(accountingSource, /setEditBillingErrorMessage\\(data\\.message \\|\\| data\\.error/,
+    assert.match(accountingSource, /setEditBillingErrorMessage\(data\.message \|\| data\.error/,
       'billing edits should also show the server explanation');
   }
 });
