@@ -4583,6 +4583,24 @@ tests.push({
   }
 });
 
+tests.push({
+  name: 'Admin branding, PI line contrast, and Catalogue Studio workspace layout stay consistent',
+  run: () => {
+    const adminStyles = fs.readFileSync(path.join(process.cwd(), 'src/index.css'), 'utf8');
+    const catalogueStyles = fs.readFileSync(path.join(process.cwd(), 'src/components/admin/CatalogueStudio.css'), 'utf8');
+    const generatorSource = fs.readFileSync(path.join(process.cwd(), 'src/components/dashboard/InternalProformaInvoiceGenerator.tsx'), 'utf8');
+    assert.match(adminStyles, /#admin-layout aside\\[data-theme-navigation\\].*brand-header-logo-panel--sidebar[\\s\\S]*min-height:58px/);
+    assert.match(adminStyles, /@media \\(max-width:767px\\)[\\s\\S]*#admin-layout \\[data-brand-header-row\\].*brand-header-logo-panel/);
+    assert.match(catalogueStyles, /height:calc\\(100dvh - 145px\\)/);
+    assert.match(catalogueStyles, /cs-preview \\{ padding:6px 6px 34px/);
+    assert.match(catalogueStyles, /@media \\(min-width:901px\\)[\\s\\S]*flex-wrap:wrap!important[\\s\\S]*cs-direction-pad \\{ order:-1/);
+    assert.match(catalogueStyles, /@media \\(max-width:900px\\)[\\s\\S]*cs-preview \\{ padding:5px 5px 32px/);
+    assert.match(generatorSource, /description: String\\(item\\.productName \\|\\| item\\.itemName \\|\\| item\\.description \\|\\| item\\.modelNumber/);
+    assert.match(generatorSource, /WebkitTextFillColor: '#000000'/);
+  }
+});
+
+
 
 tests.push({
   name: 'billing form pre-fills approved PI payment split and shows actionable server error messages',
