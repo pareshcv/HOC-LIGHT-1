@@ -54,6 +54,40 @@ export function projectMixedOrderWorkflow<T extends MixedOrderRecord>(orders: T[
     const partB = byId.get(String(parent.mixedPartOrderIds?.B || ''));
     if (!partA || !partB) continue;
 
+    // The parent is the single accounting/billing record, so project the
+    // operational facts back onto its original item lines. A and B retain
+    // their own material/ready-stock quantities and are matched by the stable
+    // source item ID created when the split was made.
+    const operationalFacts = new Map<string, { part: 'A' | 'B'; item: any }>();
+    for (const [partCode, part] of [['A', partA], ['B', partB]] as const) {
+      for (const item of Array.isArray(part.items) ? part.items : []) {
+        const sourceId = String(item.mixedSourceItemId || '');
+        if (sourceId) operationalFacts.set(sourceId, { part: partCode, item });
+      }
+    }
+    for (const item of Array.isArray(parent.items) ? parent.items : []) {
+      const facts = operationalFacts.get(String(item.id || ''));
+      if (!facts) continue;
+      const rejected = Boolean(item.isRejected || item.rejected || item.status === 'rejected' ||
+        facts.item.isRejected || facts.item.rejected || facts.item.status === 'rejected');
+      const ready = facts.part === 'B' && !rejected ? Math.max(0, Number(facts.item.readyStockQty) || 0) : 0;
+      const issued = rejected ? 0 : Math.max(0, Number(facts.item.issuedQuantity ?? facts.item.actualIssuedQty ?? facts.item.producedQuantity) || 0);
+      item.readyStockQty = ready;
+      item.issuedQuantity = issued;
+      item.actualIssuedQty = issued;
+      item.producedQuantity = issued;
+      item.mixedPartCode = facts.part;
+    }
+    const activeParentItems = (parent.items || []).filter((item: any) => !(item.isRejected || item.rejected || item.status === 'rejected'));
+    parent.readyStockQty = activeParentItems.reduce((sum: number, item: any) => sum + (Number(item.readyStockQty) || 0), 0);
+    parent.materialIssuedQty = activeParentItems.reduce((sum: number, item: any) => sum + (Number(item.issuedQuantity) || 0), 0);
+    parent.producedQty = parent.materialIssuedQty;
+    parent.totalDeliverableQty = activeParentItems.reduce((sum: number, item: any) => {
+      const ready = Number(item.readyStockQty) || 0;
+      const issued = Number(item.issuedQuantity) || 0;
+      return sum + (item.mixedPartCode === 'A' ? issued : ready + issued);
+    }, 0);
+
     const readyA = partArrivedForBilling(partA);
     const readyB = partArrivedForBilling(partB);
     const bothPacked = Boolean(partA.mixedPackingReady && partB.mixedPackingReady);
