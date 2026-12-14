@@ -1284,7 +1284,7 @@ if (mainAdminMember) canonicalizeCredential(mainAdminMember);
     }
     if (!o.orderType) o.orderType = 'FINISHED';
     if (o.piRequired === undefined) o.piRequired = false;
-    if (!o.piStatus) o.piStatus = 'PI_NOT_REQUIRED';
+    if (!o.piStatus) o.piStatus = o.piRequired ? 'PI_PENDING' : 'PI_NOT_REQUIRED';
     if (!o.billingStatus) {
       o.billingStatus = (o.factoryStage === 'qc_inspection' || o.factoryStage === 'dispatch' || o.factoryStage === 'completed') 
         ? 'BILLING_PENDING' 
@@ -10235,7 +10235,11 @@ identifier, password } = req.body;
 
       // Add to db.stockGeneral for Accounting Stock Journal Pending with actual issued quantity
       if (!db.stockGeneral) db.stockGeneral = [];
-      const existingSg = db.stockGeneral.find((sg: any) => sg.masterOrderId === (order.masterOrderId || order.id) && sg.recordType !== 'FINISHED_STOCK_CHANGE');
+      const existingSg = db.stockGeneral.find((sg: any) => sg.recordType !== 'FINISHED_STOCK_CHANGE' && (
+        order.mixedPartCode
+          ? String(sg.orderId || '') === String(order.id)
+          : sg.masterOrderId === (order.masterOrderId || order.id)
+      ));
       if (existingSg) {
         existingSg.quantity = actualIssued;
         existingSg.status = 'PENDING';
@@ -10244,7 +10248,9 @@ identifier, password } = req.body;
       } else {
         db.stockGeneral.unshift({
           id: `sg-${Date.now()}`,
+          orderId: order.id,
           masterOrderId: order.masterOrderId || order.id,
+          mixedPartCode: order.mixedPartCode,
           productModel: activeItems[0]?.productName || activeItems[0]?.modelNumber || 'HOC Finished Product',
           materialType: 'RAW_MATERIAL',
           recordType: 'MATERIAL_ISSUE',
@@ -10272,7 +10278,9 @@ identifier, password } = req.body;
 
       // Ensure no stock general record exists for SKD
       if (db.stockGeneral) {
-        db.stockGeneral = db.stockGeneral.filter(sg => sg.masterOrderId !== (order.masterOrderId || order.id));
+        db.stockGeneral = db.stockGeneral.filter(sg => order.mixedPartCode
+          ? !(String(sg.orderId || '') === String(order.id) || (sg.mixedPartCode === 'A' && String(sg.masterOrderId || '') === String(order.masterOrderId || order.id)))
+          : sg.masterOrderId !== (order.masterOrderId || order.id));
       }
     }
 
@@ -10632,6 +10640,14 @@ identifier, password } = req.body;
               : 'Accounting must post Part B stock journal before dispatch.';
         return res.status(409).json({ error: 'MIXED_DISPATCH_CLEARANCE_PENDING', message: reason, mixedPartBilling: mixedParent?.mixedPartBilling, billingStatus: mixedParent?.billingStatus, stockJournalStatus: mixedParent?.stockJournalStatus });
       }
+    }
+
+    const billingAuthority = mixedParent || order;
+    if (String(billingAuthority.billingStatus || '').toUpperCase() !== 'BILLING_COMPLETED') {
+      return res.status(409).json({
+        error: 'BILLING_CLEARANCE_PENDING',
+        message: 'Accounting must complete and record billing before the order can be marked completed. The order will remain in Delivery & Dispatch without bill.'
+      });
     }
 
     // At least 1 Parcel Photo is ALWAYS mandatory
@@ -11336,6 +11352,9 @@ identifier, password } = req.body;
     }
     if (isTerminalCancelledOrder(order)) {
       return res.status(409).json({ error: 'Cancelled orders cannot post stock journals.' });
+    }
+    if (isMixedLineParent(order) || (isMixedLinePart(order) && order.mixedPartCode !== 'B')) {
+      return res.status(409).json({ error: 'MIXED_STOCK_JOURNAL_PART_B_ONLY', message: 'Mixed Line Stock Journal is recorded only for Part B (finished production). Part A is raw SKD material.' });
     }
     if (String(order.stockJournalStatus || '').toUpperCase() === 'NOT_APPLICABLE') {
       return res.status(409).json({ error: 'This order has no material issue to journal.' });

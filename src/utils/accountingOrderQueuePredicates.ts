@@ -2,7 +2,7 @@ import { getYearMonth } from './pipelineDateUtils';
 import { isAccountingBillingPendingOrder } from './accountingBillingQueue';
 import { isAccountingStockJvPendingOrder } from './accountingStockJvQueue';
 import { isOrderCancelled } from './universalOrderItemUtils';
-import { isMixedLinePart } from './mixedOrderWorkflow';
+import { isMixedLineParent, isMixedLinePart } from './mixedOrderWorkflow';
 
 export type AccountingOrderQueueRecord = Record<string, any>;
 
@@ -35,6 +35,7 @@ export const isAccountingOrderPiRevision = (order: AccountingOrderQueueRecord): 
   );
 
 export const isAccountingStockJournalPending = (order: AccountingOrderQueueRecord): boolean =>
+  !isMixedLineParent(order) && (!isMixedLinePart(order) || normalizedCode(order.mixedPartCode) === 'B') &&
   !isOrderCancelled(order) && normalizedCode(order.factoryDivision) !== 'RAW_MATERIAL' && normalizedCode(order.orderSource) !== 'DIRECT_SKD' &&
   normalizedCode(order.orderType) !== 'SKD' &&
   !['POSTED', 'NOT_APPLICABLE'].includes(normalizedCode(order.stockJournalStatus)) &&
