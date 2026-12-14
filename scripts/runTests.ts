@@ -4255,6 +4255,8 @@ tests.push(
     run: () => {
       const rows: any[] = [
         { id: 'pi-pending', piRequired: true, piStatus: 'PI_PENDING' },
+        { id: 'pi-generated-awaiting-verification', piRequired: true, piStatus: 'PI_VERIFICATION_PENDING', piFileUrl: '/pi/generated.pdf' },
+        { id: 'pi-created-awaiting-verification', piRequired: true, piStatus: 'PI_CREATED', piRevisionCount: 1 },
         { id: 'pi-revision', piRequired: true, piStatus: 'PI_REVISION_REQUIRED', piRevisionCount: 1 },
         { id: 'stock', stockJournalStatus: 'PENDING' },
         { id: 'finished-stock', finishedStockChangeRequest: { status: 'PENDING' } },
@@ -4264,6 +4266,7 @@ tests.push(
         { id: 'billing-history', billingStatus: 'BILLING_COMPLETED' },
         { id: 'dispatch-no-bill', factoryStage: 'dispatch' },
         { id: 'dispatch-bill', factoryStage: 'completed', invoiceNumber: 'private-invoice-ref' },
+        { id: 'dispatch-partial-billing', factoryStage: 'dispatch', billingStatus: 'BILLING_IN_PROGRESS', invoiceNumber: 'partial-invoice-ref' },
         { id: 'dispatch-split-partial', factoryStage: 'dispatch', deliveryParts: [{ invoiceNumber: 'part-ref' }] },
         { id: 'cancelled', orderStatus: 'CANCELLED', piRequired: true, piStatus: 'PI_PENDING' }
       ];
@@ -4276,7 +4279,7 @@ tests.push(
         assert.equal(count, visible.length, 'summary and loaded-list predicates must be identical');
         assert.equal(new Set(visible).size, visible.length, 'queue IDs must be unique');
       }
-      assert.deepEqual(rows.filter(isAccountingDispatchWithoutBill).map(row => row.id), ['dispatch-no-bill', 'dispatch-split-partial']);
+      assert.deepEqual(rows.filter(isAccountingDispatchWithoutBill).map(row => row.id), ['dispatch-no-bill', 'dispatch-partial-billing', 'dispatch-split-partial']);
       assert.deepEqual(rows.filter(isAccountingDispatchWithBill).map(row => row.id), ['dispatch-bill']);
       assert.equal(isAccountingBillingHistory(rows.find(row => row.id === 'billing-review')), false, 'PR #474 review keeps old invoice out of completed history');
       const reopened = rows.find(row => row.id === 'billing-review');
@@ -4285,6 +4288,11 @@ tests.push(
       assert.equal(reopened.lastJvNumber, 'prior-voucher-kept');
       assert.equal(reopened.piRevisions[0].id, 'prior-revision-kept');
       assert.equal(isAccountingOrderPiPending({ piRequired: true, piStatus: ' pi_pending ' }), true, 'legacy status values are normalized without mutation');
+      assert.equal(isAccountingOrderPiPending(rows.find(row => row.id === 'pi-generated-awaiting-verification')!), true, 'a generated PI awaiting verification remains visible in Accounting PI Pending');
+      assert.equal(isAccountingOrderPiPending(rows.find(row => row.id === 'pi-created-awaiting-verification')!), true, 'an uploaded PI awaiting verification remains visible in Accounting PI Pending');
+      assert.equal(isAccountingOrderPiPending({ piRequired: true, piStatus: 'PI_APPROVED', piFileUrl: '/pi/approved.pdf' }), false, 'approved PI is not left in the pending queue');
+      assert.equal(isAccountingBillingPending({ billingStatus: 'BILLING_IN_PROGRESS', invoiceNumber: 'partial-invoice-ref', factoryStage: 'dispatch' }), true, 'partial invoice number must not hide outstanding billing');
+      assert.equal(isAccountingBillingHistory({ billingStatus: 'BILLING_IN_PROGRESS', invoiceNumber: 'partial-invoice-ref' }), false, 'partial invoice is not completed billing history');
       const legacy = { piRequired: true, piStatus: ' pi_pending ', billingStatus: 'billing_pending', factoryStage: 'BILLING' };
       isAccountingOrderPiPending(legacy);
       assert.equal(legacy.piStatus, ' pi_pending ', 'queue normalization must not mutate stored values');

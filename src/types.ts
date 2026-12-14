@@ -1205,6 +1205,8 @@ export interface MaterialRequest {
 export interface StockGeneralItem {
   id: string;
   masterOrderId: string;
+  orderId?: string;
+  mixedPartCode?: 'A' | 'B';
   materialName: string;
   materialType: string;
   requiredQuantity: number;

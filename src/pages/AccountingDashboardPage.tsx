@@ -3679,7 +3679,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
           MODAL 4: PI Revision History Chain Drawer
           ======================================================== */}
       {viewingRevisionOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
+        <div data-theme-pi-revision-history="true" className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
           <div data-theme-surface-level="2" className="bg-white w-full max-w-xl max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
             <div data-theme-navigation className="p-4 flex items-center justify-between border-b shrink-0">
               <div className="flex items-center gap-2">
@@ -3696,15 +3696,15 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
 
             <div className="p-5 space-y-3 overflow-y-auto flex-1 touch-auto">
               {(viewingRevisionOrder.piRevisions || []).map((rev, idx) => (
-                <div key={idx} className="p-4 accounting-card-neutral rounded-2xl border border-slate-200/80 space-y-2">
+                <div key={idx} data-theme-surface-level="3" className="p-4 accounting-card-neutral rounded-2xl border border-slate-200/80 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-indigo-900 bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 rounded-full">
+                    <span data-theme-pi-revision-badge="true" className="text-xs font-bold px-2.5 py-0.5 rounded-full border">
                       Revision #{rev.revisionNumber} {idx === (viewingRevisionOrder.piRevisions?.length || 1) - 1 ? '(Current Active)' : '(Superseded)'}
                     </span>
                     <span className="text-[10px] text-slate-400 font-mono">{rev.createdAt?.slice(0, 10)}</span>
                   </div>
 
-                  <p className="text-xs text-slate-700"><strong>Terms:</strong> {rev.accountingMessage || ''}</p>
+                  <p data-theme-pi-revision-copy="true" className="text-xs"><strong>Terms:</strong> {rev.accountingMessage || ''}</p>
                   {rev.snapshot && (
                     <button type="button" onClick={() => {
                       setPiInitialSnapshot({ ...rev.snapshot, revisionSourceId: rev.id });
@@ -3714,7 +3714,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                       setPiFileUrl('');
                       setPiFileName('');
                       setViewingRevisionOrder(null);
-                    }} className="text-xs font-bold text-indigo-700 hover:text-indigo-900 underline">
+                    }} data-theme-pi-revision-link="true" className="text-xs font-bold underline">
                       Edit as new revision
                     </button>
                   )}
@@ -3734,7 +3734,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                           shareMessage: formatPiSplitShareMessage(rev.paymentBreakdown, getPiShareMessageContext(viewingRevisionOrder)),
                           documentType: 'PI'
                         })}
-                        className="text-indigo-600 hover:text-indigo-800 font-bold flex items-center gap-1 cursor-pointer transition-colors text-xs"
+                        data-theme-pi-revision-link="true" className="font-bold flex items-center gap-1 cursor-pointer transition-colors text-xs"
                       >
                         <Eye className="w-3.5 h-3.5" />
                         <span>View PI Document</span>

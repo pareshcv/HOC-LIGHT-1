@@ -21,11 +21,9 @@ export const isAccountingOrderPiPending = (order: AccountingOrderQueueRecord): b
   if (isMixedLinePart(order) || isOrderCancelled(order) || !order.piRequired || order.billingReviewRequired) return false;
   const piStatus = normalizedCode(order.piStatus);
   if (piStatus === 'PI_APPROVED' || piStatus === 'PI_NOT_REQUIRED') return false;
-  const hasPi = Boolean(order.piFileUrl) || Boolean(order.hasPiRevisions) ||
-    Number(order.piRevisionCount) > 0 || (Array.isArray(order.piRevisions) && order.piRevisions.length > 0);
-  return hasPi
-    ? piStatus === 'PI_REVISION_REQUIRED' || piStatus === 'PI_REJECTED'
-    : piStatus === 'PI_PENDING' || piStatus === 'PENDING' || !piStatus;
+  // An uploaded/generated PI still needs Accounting verification unless the
+  // approved state is explicit. File presence must not hide it from the queue.
+  return ['PI_PENDING', 'PENDING', 'PI_CREATED', 'PI_VERIFICATION_PENDING', 'PI_REVISION_REQUIRED', 'PI_REJECTED', ''].includes(piStatus);
 };
 
 export const isAccountingOrderPiRevision = (order: AccountingOrderQueueRecord): boolean =>
@@ -50,7 +48,9 @@ export const isAccountingBillingPending = (order: AccountingOrderQueueRecord): b
   !isMixedLinePart(order) && !isOrderCancelled(order) && isAccountingBillingPendingOrder(normalizedBillingOrder(order));
 
 export const isAccountingBillingHistory = (order: AccountingOrderQueueRecord): boolean =>
-  !isMixedLinePart(order) && !order.billingReviewRequired && (normalizedCode(order.accountingQueue?.billingStatus ?? order.billingStatus) === 'BILLING_COMPLETED' || Boolean(order.accountingQueue?.hasInvoiceNumber || String(order.invoiceNumber || '').trim()));
+  !isMixedLinePart(order) && !order.billingReviewRequired &&
+  !['BILLING_PENDING', 'BILLING_IN_PROGRESS'].includes(normalizedCode(order.accountingQueue?.billingStatus ?? order.billingStatus)) &&
+  (normalizedCode(order.accountingQueue?.billingStatus ?? order.billingStatus) === 'BILLING_COMPLETED' || Boolean(order.accountingQueue?.hasInvoiceNumber || String(order.invoiceNumber || '').trim()));
 
 export const isAccountingDispatch = (order: AccountingOrderQueueRecord): boolean => {
   const factoryStage = normalizedCode(order.factoryStage);
@@ -61,13 +61,14 @@ export const isAccountingDispatch = (order: AccountingOrderQueueRecord): boolean
   );
 };
 
-// Keep the legacy order-level invoice classification: split delivery fields and
-// partial invoice records are retained in history and do not reclassify this queue.
+// A partial split invoice does not complete billing. Keep dispatched orders in
+// the no-bill/outstanding queue until the master order is fully billed.
 export const isAccountingDispatchWithoutBill = (order: AccountingOrderQueueRecord): boolean =>
-  isAccountingDispatch(order) && !order.accountingQueue?.hasInvoiceNumber && !String(order.invoiceNumber || '').trim();
+  isAccountingDispatch(order) && !isAccountingDispatchWithBill(order);
 
 export const isAccountingDispatchWithBill = (order: AccountingOrderQueueRecord): boolean =>
-  isAccountingDispatch(order) && Boolean(order.accountingQueue?.hasInvoiceNumber || String(order.invoiceNumber || '').trim());
+  isAccountingDispatch(order) && !['BILLING_PENDING', 'BILLING_IN_PROGRESS'].includes(normalizedCode(order.accountingQueue?.billingStatus ?? order.billingStatus)) &&
+  (normalizedCode(order.accountingQueue?.billingStatus ?? order.billingStatus) === 'BILLING_COMPLETED' || Boolean(order.accountingQueue?.hasInvoiceNumber || String(order.invoiceNumber || '').trim()));
 
 export const isAccountingDispatchWithBillInMonth = (order: AccountingOrderQueueRecord, month: string): boolean =>
   isAccountingDispatchWithBill(order) && (month === 'ALL' || getYearMonth(order) === month);
