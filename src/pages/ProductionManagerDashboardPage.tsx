@@ -408,7 +408,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     !isProductionTerminal(o) && normalizeOrderStage(o.factoryStage) === 'packing'
   );
   const dispatchQueue = productionOrders.filter(o => 
-    !isProductionTerminal(o) && normalizeOrderStage(o.factoryStage) === 'dispatch'
+    !isProductionTerminal(o) && normalizeOrderStage(o.factoryStage) === 'dispatch' && !(o as any).dispatchSubmittedAt && !(o as any).dispatchCompletedAt
   );
   const completedQueue = productionOrders.filter(isProductionTerminal);
 

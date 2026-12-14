@@ -59,11 +59,9 @@ assert.equal(stripMatchingSupplyTypePrefix('Finish Driver 8-12W 300MA LPF', 'Dri
 assert.equal(stripMatchingSupplyTypePrefix('Bare Driver 8-12W 300MA LPF', 'Driver'), 'Bare Driver 8-12W 300MA LPF', 'History keeps Bare Driver when Driver is the actual supply type');
 
 partB.mixedPackingReady = true;
-partB.stockJournalStatus = 'POSTED';
-parent.billingStatus = 'BILLING_COMPLETED';
-parent.invoiceNumber = 'INV-1';
 projectMixedOrderWorkflow([parent, partA, partB]);
 assert.equal(parent.mixedPackingReady, true);
-assert.equal(canDispatchMixedOrder(parent, partA, partB), true, 'dispatch opens only after both packing confirmations, PI, billing and stock JV clearances');
+assert.equal(canDispatchMixedOrder(parent, partA, partB), true, 'shared dispatch opens after both packing confirmations even when accounting is pending');
+assert.equal(isAccountingStockJournalPending(partB), true, 'pending Stock JV remains in Accounting after operational dispatch becomes available');
 
 console.log('Mixed Line workflow regression checks passed.');

@@ -442,8 +442,8 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
     { 
       key: 'dispatch', 
       label: '10. Dispatch and Bilty', 
-      done: order.orderStatus === 'dispatched' || order.orderStatus === 'completed' || order.factoryStage === 'completed',
-      active: order.factoryStage === 'dispatch',
+      done: Boolean((order as any).dispatchSubmittedAt || (order as any).dispatchCompletedAt) || order.orderStatus === 'completed' || order.factoryStage === 'completed',
+      active: order.factoryStage === 'dispatch' && !(order as any).dispatchSubmittedAt && !(order as any).dispatchCompletedAt,
       notApplicable: false
     }
   ];

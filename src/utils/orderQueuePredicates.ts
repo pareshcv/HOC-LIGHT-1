@@ -22,10 +22,11 @@ export function isFactoryRunningQueueOrder(order: any): boolean {
   const hasDivision = Boolean(order?.factoryDivision || order?.division);
   const stage = normalizeOrderStage(order?.factoryStage);
   const status = normalizeOrderStage(order?.orderStatus || order?.status);
-  return hasDivision && stage !== 'completed' && status !== 'completed' && status !== 'cancelled';
+  return hasDivision && !order?.dispatchSubmittedAt && !order?.dispatchCompletedAt && stage !== 'completed' && status !== 'completed' && status !== 'cancelled';
 }
 
 export function isFactoryCompletedQueueOrder(order: any): boolean {
-  return normalizeOrderStage(order?.factoryStage) === 'completed' ||
+  return Boolean(order?.dispatchSubmittedAt || order?.dispatchCompletedAt) ||
+    normalizeOrderStage(order?.factoryStage) === 'completed' ||
     normalizeOrderStage(order?.orderStatus || order?.status) === 'completed';
 }

@@ -18,5 +18,9 @@ export function isAccountingStockJvPendingOrder(order: StockJvQueueOrder): boole
     String(order.orderType || '').toUpperCase() !== 'SKD' &&
     (order.stockJournalStatus === 'PENDING' ||
       ['PARTIAL_ISSUED', 'FULL_ISSUED', 'ISSUED'].includes(order.materialStatus || '') ||
-      Boolean(order.materialIssuedQty));
+      Boolean(Number(order.materialIssuedQty) > 0) ||
+      (Array.isArray((order as any).items) && (order as any).items.some((item: any) =>
+        !item?.isRejected && item?.status !== 'rejected' && !item?.rejected &&
+        Number(item?.issuedQuantity ?? item?.actualIssuedQty ?? item?.producedQuantity) > 0
+      )));
 }

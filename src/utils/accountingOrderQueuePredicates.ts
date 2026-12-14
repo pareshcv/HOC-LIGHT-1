@@ -39,7 +39,11 @@ export const isAccountingStockJournalPending = (order: AccountingOrderQueueRecor
   !['POSTED', 'NOT_APPLICABLE'].includes(normalizedCode(order.stockJournalStatus)) &&
   (normalizedCode(order.stockJournalStatus) === 'PENDING' ||
     ['PARTIAL_ISSUED', 'FULL_ISSUED', 'ISSUED'].includes(normalizedCode(order.materialStatus)) ||
-    Boolean(order.materialIssuedQty));
+    Boolean(Number(order.materialIssuedQty) > 0) ||
+    (Array.isArray(order.items) && order.items.some((item: any) =>
+      !item?.isRejected && item?.status !== 'rejected' && !item?.rejected &&
+      Number(item?.issuedQuantity ?? item?.actualIssuedQty ?? item?.producedQuantity) > 0
+    )));
 
 export const isAccountingFinishedStockChangePending = (order: AccountingOrderQueueRecord): boolean =>
   !isOrderCancelled(order) && normalizedCode(order.finishedStockChangeRequest?.status) === 'PENDING';

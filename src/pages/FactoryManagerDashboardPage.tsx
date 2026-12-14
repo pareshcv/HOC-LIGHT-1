@@ -453,8 +453,8 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     { id: 'in_production', label: '4. In Production', count: dashboardStageCounts['factory_production_stage:in_production'] ?? productionLineOrders.filter(o => o.factoryStage === 'in_production').length },
     { id: 'qc_inspection', label: '5. QC Check', count: dashboardStageCounts['factory_production_stage:qc_inspection'] ?? productionLineOrders.filter(o => o.factoryStage === 'qc_inspection').length },
     { id: 'packing', label: '6. Packing', count: dashboardStageCounts['factory_production_stage:packing'] ?? productionLineOrders.filter(o => o.factoryStage === 'packing').length },
-    { id: 'dispatch', label: '7. Delivery / Dispatch', count: dashboardStageCounts['factory_production_stage:dispatch'] ?? productionLineOrders.filter(o => o.factoryStage === 'dispatch').length },
-    { id: 'completed', label: '8. Completed ✓', count: dashboardStageCounts['factory_production_stage:completed'] ?? productionLineOrders.filter(o => o.factoryStage === 'completed').length },
+    { id: 'dispatch', label: '7. Delivery / Dispatch', count: dashboardStageCounts['factory_production_stage:dispatch'] ?? productionLineOrders.filter(o => o.factoryStage === 'dispatch' && !(o as any).dispatchSubmittedAt).length },
+    { id: 'completed', label: '8. Completed / Dispatched', count: dashboardStageCounts['factory_production_stage:completed'] ?? productionLineOrders.filter(isFactoryCompletedQueueOrder).length },
     { id: 'all', label: 'All Orders', count: dashboardStageCounts.factory_production_total ?? productionLineOrders.length }
   ];
 
@@ -463,8 +463,8 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     { id: 'material_skd', label: '1. Accepted', count: dashboardStageCounts['factory_skd_stage:material_skd'] ?? skdLineOrders.filter(o => o.factoryStage === 'material_skd').length },
     { id: 'store_issue', label: '2. Material Issue', count: dashboardStageCounts.factory_skd_store_issue ?? skdLineOrders.filter(o => o.materialStatus === 'PENDING' || o.factoryStage === 'material_skd').length },
     { id: 'packing', label: '3. Packing', count: dashboardStageCounts['factory_skd_stage:packing'] ?? skdLineOrders.filter(o => o.factoryStage === 'packing').length },
-    { id: 'dispatch', label: '4. Delivery / Dispatch', count: dashboardStageCounts['factory_skd_stage:dispatch'] ?? skdLineOrders.filter(o => o.factoryStage === 'dispatch').length },
-    { id: 'completed', label: '5. Completed ✓', count: dashboardStageCounts['factory_skd_stage:completed'] ?? skdLineOrders.filter(o => o.factoryStage === 'completed').length },
+    { id: 'dispatch', label: '4. Delivery / Dispatch', count: dashboardStageCounts['factory_skd_stage:dispatch'] ?? skdLineOrders.filter(o => o.factoryStage === 'dispatch' && !(o as any).dispatchSubmittedAt).length },
+    { id: 'completed', label: '5. Completed / Dispatched', count: dashboardStageCounts['factory_skd_stage:completed'] ?? skdLineOrders.filter(isFactoryCompletedQueueOrder).length },
     { id: 'all', label: 'All SKD', count: dashboardStageCounts.factory_skd_total ?? skdLineOrders.length }
   ];
 
