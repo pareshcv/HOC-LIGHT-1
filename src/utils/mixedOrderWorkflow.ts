@@ -13,6 +13,9 @@ export type MixedOrderRecord = Record<string, any> & {
   mixedParentBillingReady?: boolean;
   mixedParentBillingStatus?: string;
   mixedParentStockJournalStatus?: string;
+  readyStockQty?: number;
+  producedQty?: number;
+  totalDeliverableQty?: number;
   factoryAcceptanceStatus?: string;
   factoryStage?: string;
   billingStatus?: string;

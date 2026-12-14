@@ -624,12 +624,17 @@ export const AdminMemberManagementTab: React.FC = () => {
                 borderColor: 'var(--theme-accent, #d99019)',
                 boxShadow: '0 0 0 2px var(--theme-accent, #d99019)',
                 minHeight: 52
-              } : { minHeight: 52 }}
+              } : {
+                backgroundColor: 'var(--theme-surface-3, #ffffff)',
+                color: 'var(--theme-surface-text-3, #172033)',
+                borderColor: 'var(--theme-surface-border-3, #cbd5e1)',
+                minHeight: 52
+              }}
               className={`w-full p-2 rounded-xl border transition-all cursor-pointer select-none text-left flex items-center gap-2 ${
-                isSelected ? 'shadow-xs' : 'bg-white border-slate-200 hover:border-slate-300'
+                isSelected ? 'shadow-xs' : 'bg-white text-slate-800 border-slate-200 hover:border-slate-300'
               }`}
             >
-              <Icon className={`w-4 h-4 shrink-0 ${isSelected ? 'text-current' : 'text-slate-500'}`} />
+              <Icon className={`w-4 h-4 shrink-0 ${isSelected ? 'text-current' : 'text-[var(--theme-surface-muted-3,#64748b)]'}`} />
               <h4 className="min-w-0 flex-1 text-[15px] font-bold leading-tight whitespace-normal break-words">
                 {info.label}
               </h4>
