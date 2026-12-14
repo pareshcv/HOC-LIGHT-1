@@ -582,12 +582,13 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 
   if (searchQuery.trim()) {
     const q = searchQuery.toLowerCase();
-    displayedOrders = displayedOrders.filter(o => 
-      (o.masterOrderId && o.masterOrderId.toLowerCase().includes(q)) ||
-      (o.customerShopName && o.customerShopName.toLowerCase().includes(q)) ||
-      (o.customerName && o.customerName.toLowerCase().includes(q)) ||
-      (o.customerCity && o.customerCity.toLowerCase().includes(q)) ||
-      (o.items && o.items.some(i => i.modelNumber.toLowerCase().includes(q) || i.productName.toLowerCase().includes(q)))
+    const includesQuery = (value: unknown) => String(value ?? '').toLowerCase().includes(q);
+    displayedOrders = displayedOrders.filter(o =>
+      includesQuery(o.masterOrderId || o.id) ||
+      includesQuery(o.customerShopName) ||
+      includesQuery(o.customerName) ||
+      includesQuery(o.customerCity) ||
+      (o.items || []).some(i => includesQuery(i?.modelNumber) || includesQuery(i?.productName) || includesQuery(i?.description))
     );
   }
 
