@@ -4599,6 +4599,17 @@ tests.push({
   }
 });
 
+tests.push({
+  name: 'Member Management role count badges remain readable on active and inactive filters across themes',
+  run: () => {
+    const themeFixes = fs.readFileSync(path.join(process.cwd(), 'src/theme-ui-fixes.css'), 'utf8');
+    assert.match(themeFixes, /\\[data-theme-member-role-counts\\] button\\[aria-pressed="true"\\] \\[data-theme-member-role-count\\][\\s\\S]*?background:\\s*#fff\\s*!important;[\\s\\S]*?color:\\s*#1f2937\\s*!important;[\\s\\S]*?-webkit-text-fill-color:\\s*#1f2937\\s*!important;/,
+      'active role counts must keep a light surface and dark text against the gold-selected card');
+    assert.match(themeFixes, /\\[data-theme-member-role-counts\\] button\\[aria-pressed="false"\\] \\[data-theme-member-role-count\\][\\s\\S]*?background:\\s*#f1f5f9\\s*!important;[\\s\\S]*?color:\\s*#334155\\s*!important;/,
+      'inactive role counts must keep a distinct neutral surface and readable dark text');
+  }
+});
+
 async function runAllTests() {
   console.log('\nHOC Lighting isolated regression suite\n');
   let passed = 0;
