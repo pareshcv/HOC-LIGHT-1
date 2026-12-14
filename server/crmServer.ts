@@ -9,6 +9,7 @@ export { activeSessions } from './sessionStore';
 export type { AuthSession } from './sessionStore';
 import { orderAuditContext, resolveOrderAuditIdentity } from './orderAuditContext';
 import { createMixedPartOrderItems } from './persistenceUtils';
+import { canDispatchMixedOrder, isMixedLineParent, isMixedLinePart, projectMixedOrderWorkflow } from '../src/utils/mixedOrderWorkflow';
 import { auditDateTime, auditDepartment } from '../src/utils/orderAuditUtils';
 import { getYearMonth, isItemInSelectedMonth } from '../src/utils/pipelineDateUtils';
 import { getOrderPartyDisplayName } from '../src/utils/orderNotificationUtils';
@@ -122,6 +123,7 @@ import {
   isOrdersSqlCutoverEnabled,
   isOrdersSqlCutoverRequested,
   loadOrderByIdFromRelational,
+  loadMixedChildOrdersFromRelational,
   loadOrderSideEffectRecordsFromMySQL,
   mergeSqlRowsOverSnapshot,
   evaluateConversionGateState,
@@ -1714,36 +1716,7 @@ export function createCrmRouter(
   const pendingOrderEditReviewEventIds = new Set<string>();
   const persistDatabaseSnapshot = saveDatabase;
   saveDatabase = async (database: ExtendedDatabase) => {
-    for (const master of database.orders || []) {
-      if (!master || !master.mixedPartOrderIds) continue;
-      const parts = (['A', 'B'] as const).map(code => ({
-        code,
-        order: (database.orders || []).find((candidate: any) => String(candidate.id) === String(master.mixedPartOrderIds?.[code]))
-      }));
-      const activeParts = parts.filter(part => part.order && part.order.mixedPartStatus !== 'MERGED');
-      const arrived = (part: any) => Boolean(part && (
-        part.mixedPartStatus === 'MERGED' ||
-        ['BILLING_PENDING', 'BILLING_IN_PROGRESS', 'BILLING_COMPLETED'].includes(String(part.billingStatus || '').toUpperCase()) ||
-        ['dispatch', 'completed'].includes(String(part.factoryStage || '').toLowerCase())
-      ));
-      const partBilling = { A: arrived(parts.find(part => part.code === 'A')?.order), B: arrived(parts.find(part => part.code === 'B')?.order) };
-      const bothReadyForBilling = Boolean(partBilling.A && partBilling.B);
-      master.mixedPartBilling = partBilling;
-      master.mixedBillingReady = bothReadyForBilling;
-      master.mixedBillingGateMessage = bothReadyForBilling
-        ? 'Part A and Part B are ready. The master order can now be billed once.'
-        : `Waiting for Part ${partBilling.A ? 'B' : partBilling.B ? 'A' : 'A and B'} before final billing.`;
-      const bothPacked = activeParts.length > 0 && activeParts.every(part => Boolean(part.order?.mixedPackingReady || ['dispatch', 'completed'].includes(String(part.order?.factoryStage || '').toLowerCase())));
-      master.mixedPackingReady = bothPacked;
-      const anyPartReady = Object.values(partBilling).some(Boolean);
-      if (anyPartReady && !['BILLING_COMPLETED', 'BILLING_IN_PROGRESS'].includes(String(master.billingStatus || '').toUpperCase())) {
-        master.billingStatus = 'BILLING_PENDING';
-      }
-      if (bothReadyForBilling && !['BILLING_COMPLETED', 'BILLING_IN_PROGRESS'].includes(String(master.billingStatus || '').toUpperCase())) {
-        master.factoryStage = 'billing';
-      }
-      if (bothPacked && !isOrderCancelled(master) && String(master.orderStatus || '').toLowerCase() !== 'completed') master.factoryStage = 'dispatch';
-    }
+    projectMixedOrderWorkflow(database.orders || []);
     const persisted = await persistDatabaseSnapshot(database);
     return persisted === false ? false : true;
   };
@@ -7613,6 +7586,8 @@ identifier, password } = req.body;
       }
     }
 
+    projectMixedOrderWorkflow(db.orders || []);
+    if (scopedOrders) projectMixedOrderWorkflow(scopedOrders as any[]);
     let filtered = [...(scopedOrders ?? (db.orders || []))];
     if (authRole === 'CUSTOMER') {
       // Archived orders remain visible in a customer's own history.
@@ -7635,8 +7610,12 @@ identifier, password } = req.body;
 
     filtered = filtered.filter((order: any) => {
       const isMixedPart = Boolean(order?.mixedParentOrderId && order?.mixedPartCode);
-      if (!isMixedPart) return true;
-      if (['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'SALES_HEAD', 'SALES_REPRESENTATIVE', 'CUSTOMER', 'ACCOUNTING'].includes(authRole)) return false;
+      if (!isMixedPart) {
+        if (isMixedLineParent(order) && ['FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)) return false;
+        return true;
+      }
+      if (['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'SALES_HEAD', 'SALES_REPRESENTATIVE', 'CUSTOMER'].includes(authRole)) return false;
+      if (authRole === 'ACCOUNTING') return order.mixedPartCode === 'B' && isAccountingStockJournalPending(order);
       if (authRole === 'PRODUCTION_TEAM') return order.factoryDivision === 'PRODUCTION_LINE';
       if (authRole === 'STORE_KEEPER_WAREHOUSE') {
         const stage = String(order.factoryStage || '').toLowerCase();
@@ -8407,7 +8386,23 @@ identifier, password } = req.body;
       }
     }
 
-    return res.json(presentStaffOrder(db, authUser, order, authRole));
+    const visibleOrder = presentStaffOrder(db, authUser, order, authRole);
+    if (isMixedLineParent(order)) {
+      let mixedChildren = (db.orders || []).filter((candidate: any) => String(candidate.mixedParentOrderId || '') === String(order.id));
+      if (isOrdersSqlCutoverRequested()) {
+        const childResult = await loadMixedChildOrdersFromRelational(String(order.id));
+        if (!childResult.available) return res.status(503).json({ error: 'Mixed Line order history read failed; refresh and retry.' });
+        mixedChildren = childResult.orders;
+      }
+      projectMixedOrderWorkflow([order, ...mixedChildren]);
+      visibleOrder.factoryAcceptanceStatus = order.factoryAcceptanceStatus;
+      visibleOrder.mixedPackingReady = order.mixedPackingReady;
+      visibleOrder.mixedBillingReady = order.mixedBillingReady;
+      visibleOrder.mixedBillingGateMessage = order.mixedBillingGateMessage;
+      visibleOrder.stockJournalStatus = order.stockJournalStatus;
+      visibleOrder.mixedChildren = mixedChildren.map((child: any) => presentStaffOrder(db, authUser, child, authRole));
+    }
+    return res.json(visibleOrder);
   });
 
   // Update Order Status
@@ -9453,6 +9448,7 @@ identifier, password } = req.body;
           factoryStage: divisionForPart === 'RAW_MATERIAL' ? 'material_skd' : 'order_confirmed',
           orderStatus: 'processing', totalOrderedQty: quantity,
           totalDeliverableQty: quantity, acceptedQuantity: quantity, totalQuantity: `${quantity} Units`,
+          factoryAcceptanceStatus: 'FULL_ACCEPTED',
           responsibleMemberId: String(member.id), responsibleMemberName: String(member.name || member.memberId || member.id),
           responsibleDepartment: String(member.role), materialStatus: 'PENDING',
           mixedPartOrderIds: undefined, mixedPartBilling: undefined, mixedBillingReady: undefined,
@@ -9464,6 +9460,11 @@ identifier, password } = req.body;
       };
       const partA = makePart('A', 'RAW_MATERIAL', skdItems, storeMember);
       const partB = makePart('B', 'PRODUCTION_LINE', productionItems, productionMember);
+      for (const part of [partA, partB]) {
+        appendOrderAudit(part, 'FACTORY_ACCEPTED', `Factory accepted Part ${part.mixedPartCode}`,
+          `Factory Head accepted Part ${part.mixedPartCode} (${part.mixedPartCode === 'A' ? 'SKD' : 'Production'}) as part of Mixed Line Order #${orderNumber}.`,
+          updatedBy || 'Factory Head', 'FACTORY_MANAGER', { division: part.factoryDivision, acceptedQuantity: part.acceptedQuantity, mixedParentOrderId: order.id });
+      }
       order.factoryDivision = 'MIXED';
       order.factoryAcceptanceStatus = 'FULL_ACCEPTED';
       order.factoryStage = 'mixed_line';
@@ -9482,6 +9483,9 @@ identifier, password } = req.body;
       order.totalOrderedQty = activeQuantity(assignedItems);
       order.totalDeliverableQty = activeQuantity(assignedItems);
       order.updatedAt = new Date().toISOString();
+      appendOrderAudit(order, 'FACTORY_ACCEPTED', 'Factory accepted Mixed Line order',
+        `Factory Head accepted Order #${orderNumber} and assigned Part A to SKD and Part B to Production.`,
+        updatedBy || 'Factory Head', 'FACTORY_MANAGER', { acceptedQuantity: order.acceptedQuantity, partAOrderId: partA.id, partBOrderId: partB.id });
       db.orders = [...(db.orders || []), partA, partB];
       if (!db.materialRequests) db.materialRequests = [];
       db.materialRequests.unshift({
@@ -10490,6 +10494,7 @@ identifier, password } = req.body;
       if (actorRole !== expectedRole && actorRole !== 'FACTORY_MANAGER') {
         return res.status(403).json({ error: 'Only the assigned line owner can confirm packing for this Mixed Line part.' });
       }
+      if (order.mixedPackingReady) return res.status(409).json({ error: 'MIXED_PART_ALREADY_PACKED', message: `Part ${order.mixedPartCode} packing was already confirmed. Waiting for the other part.` });
     }
     if (allPackingPhotos.length === 0) {
       return res.status(400).json({ error: 'Mandatory Packing Photo Missing: Please attach at least one photo of the packed parcel.' });
@@ -10498,7 +10503,7 @@ identifier, password } = req.body;
     if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     order.packingPhotoUrl = allPackingPhotos[0];
     order.packingPhotoUrls = allPackingPhotos;
-    order.factoryStage = 'dispatch';
+    order.factoryStage = order.mixedPartCode ? 'packing' : 'dispatch';
     if (order.mixedPartCode) {
       order.mixedPackingReady = true;
       order.mixedPackingConfirmedByRole = String((req as any).user?.role || 'FACTORY_MANAGER').toUpperCase();
@@ -10508,15 +10513,27 @@ identifier, password } = req.body;
         const otherCode = order.mixedPartCode === 'A' ? 'B' : 'A';
         const otherId = parent.mixedPartOrderIds?.[otherCode];
         const other = (db.orders || []).find((candidate: any) => String(candidate.id) === String(otherId));
+        const bothPacked = Boolean(other?.mixedPackingReady || other?.mixedPartStatus === 'MERGED');
+        parent.mixedPackingReady = bothPacked;
+        if (bothPacked) {
+          for (const packedPart of [order, other]) if (packedPart && packedPart.mixedPartStatus !== 'MERGED') packedPart.factoryStage = 'dispatch';
+          parent.factoryStage = 'dispatch';
+          appendOrderAudit(parent, 'MIXED_PACKING_CONFIRMED', 'Part A and Part B packing confirmed', 'Both line owners confirmed their packing photos. The Store Keeper can now complete the single shared dispatch.', updatedBy || 'Store Keeper / Production Manager', String((req as any).user?.role || 'FACTORY_MANAGER'), { partAOrderId: parent.mixedPartOrderIds?.A, partBOrderId: parent.mixedPartOrderIds?.B });
+        }
         if (other && other.mixedPartStatus !== 'MERGED') {
           const counterpartRole = otherCode === 'A' ? 'STORE_KEEPER_WAREHOUSE' : 'PRODUCTION_TEAM';
           const counterpart = (db.members || []).find((member: any) => member.status !== 'inactive' && member.role === counterpartRole && (!other.responsibleMemberId || String(member.id) === String(other.responsibleMemberId)));
-          if (counterpart) addUserNotification(db, String(counterpart.id), counterpartRole, 'Mixed order awaiting shared packing', `Part ${order.mixedPartCode} is packed for Order #${order.masterOrderId || parent.id}. Confirm Part ${otherCode} packing so both parts can ship in one parcel.`, { type: 'factory', orderId: other.id, masterOrderId: parent.masterOrderId || parent.id, eventKey: `mixed-pack-ready:${parent.id}:${order.mixedPartCode}:${counterpart.id}` });
+          if (!bothPacked && counterpart) addUserNotification(db, String(counterpart.id), counterpartRole, 'Your packing confirmation is required', `Part ${order.mixedPartCode} is packed for Mixed Line Order #${order.masterOrderId || parent.id}. Open Part ${otherCode} in your ${otherCode === 'A' ? 'Store Keeper' : 'Production'} dashboard, upload its packing photo, and confirm packing. The Store Keeper dispatches the combined order after both confirmations.`, { type: 'factory', orderId: other.id, masterOrderId: parent.masterOrderId || parent.id, eventKey: `mixed-pack-ready:${parent.id}:${order.mixedPartCode}:${counterpart.id}` });
+          if (bothPacked) {
+            for (const recipient of (db.members || []).filter((member: any) => member.status !== 'inactive' && ['STORE_KEEPER_WAREHOUSE', 'PRODUCTION_TEAM'].includes(String(member.role || '').toUpperCase()))) {
+              addUserNotification(db, String(recipient.id), String(recipient.role), 'Both Mixed Line parts are packed', `Part A and Part B for Order #${parent.masterOrderId || parent.id} are confirmed packed. The Store Keeper can open Part A and complete the single shared dispatch with parcel/LR details.`, { type: 'factory', orderId: parent.mixedPartOrderIds?.A, masterOrderId: parent.masterOrderId || parent.id, eventKey: `mixed-both-packed:${parent.id}:${recipient.id}` });
+            }
+          }
         }
       }
     }
 
-    queueOrderForAccountingBilling(db, order, 'entered dispatch after packing');
+    if (!order.mixedPartCode) queueOrderForAccountingBilling(db, order, 'entered dispatch after packing');
 
     if (!order.factoryPhotos) order.factoryPhotos = [];
     allPackingPhotos.forEach((pUrl, idx) => {
@@ -10601,6 +10618,19 @@ identifier, password } = req.body;
       }
       if (parts.every((part: any) => part.orderStatus === 'completed' || part.factoryStage === 'completed')) {
         return res.status(409).json({ error: 'MIXED_ORDER_ALREADY_DISPATCHED', message: 'This Mixed Line order has already been dispatched.' });
+      }
+      const partA = parts.find((part: any) => part.mixedPartCode === 'A');
+      const partB = parts.find((part: any) => part.mixedPartCode === 'B');
+      projectMixedOrderWorkflow(db.orders || []);
+      if (!canDispatchMixedOrder(mixedParent, partA, partB)) {
+        const reason = !partA?.mixedPackingReady || !partB?.mixedPackingReady
+          ? 'Both Part A (SKD) and Part B (Production) owners must confirm packing first.'
+          : (mixedParent?.piRequired && !['PI_APPROVED', 'PI_NOT_REQUIRED'].includes(String(mixedParent?.piStatus || '').toUpperCase()))
+            ? 'Accounting must approve the required PI before dispatch.'
+            : mixedParent?.billingStatus !== 'BILLING_COMPLETED' && !mixedParent?.invoiceNumber
+              ? 'Accounting must complete the final bill for the whole Mixed Line order before dispatch.'
+              : 'Accounting must post Part B stock journal before dispatch.';
+        return res.status(409).json({ error: 'MIXED_DISPATCH_CLEARANCE_PENDING', message: reason, mixedPartBilling: mixedParent?.mixedPartBilling, billingStatus: mixedParent?.billingStatus, stockJournalStatus: mixedParent?.stockJournalStatus });
       }
     }
 
@@ -13026,6 +13056,7 @@ identifier, password } = req.body;
     if (order.mixedPartOrderIds && order.mixedBillingReady !== true) {
       return res.status(409).json({ error: 'MIXED_PART_PENDING', message: order.mixedBillingGateMessage || 'Waiting for the other Mixed Line part before final billing.', mixedPartBilling: order.mixedPartBilling || { A: false, B: false } });
     }
+    if (isMixedLinePart(order)) return res.status(409).json({ error: 'MIXED_PART_INVOICE_BLOCKED', message: 'Record one final invoice on the parent Mixed Line order after both Part A and Part B are ready.' });
 
     // Strict validation: Invoice Number and Invoice Amount are mandatory
     if (!invoiceNumber || typeof invoiceNumber !== 'string' || !invoiceNumber.trim()) {
@@ -13203,6 +13234,7 @@ identifier, password } = req.body;
     if ((order as any).mixedPartOrderIds && (order as any).mixedBillingReady !== true) {
       return res.status(409).json({ error: 'MIXED_PART_PENDING', message: (order as any).mixedBillingGateMessage || 'Waiting for the other Mixed Line part before final billing.', mixedPartBilling: (order as any).mixedPartBilling || { A: false, B: false } });
     }
+    if (isMixedLinePart(order)) return res.status(409).json({ error: 'MIXED_PART_INVOICE_BLOCKED', message: 'Record one final invoice on the parent Mixed Line order after both Part A and Part B are ready.' });
 
     if (!invoiceNumber || typeof invoiceNumber !== 'string' || !invoiceNumber.trim()) {
       return res.status(400).json({ error: 'Invoice Number is required.' });

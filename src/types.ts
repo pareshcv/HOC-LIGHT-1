@@ -1026,8 +1026,14 @@ export interface OrderRecord {
   mixedPartCode?: 'A' | 'B';
   mixedPartStatus?: 'ACTIVE' | 'MERGED' | 'COMPLETED';
   mixedPartOrderIds?: { A?: string; B?: string };
+  mixedChildren?: OrderRecord[];
   mixedPartBilling?: { A?: boolean; B?: boolean };
   mixedPackingReady?: boolean;
+  mixedBothPacked?: boolean;
+  mixedCounterpartPackingReady?: boolean;
+  mixedParentBillingReady?: boolean;
+  mixedParentBillingStatus?: string;
+  mixedParentStockJournalStatus?: string;
   mixedPackingConfirmedByRole?: string;
   mixedPackingConfirmedAt?: string;
   mixedBillingReady?: boolean;

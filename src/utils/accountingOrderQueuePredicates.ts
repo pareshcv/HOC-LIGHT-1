@@ -2,6 +2,7 @@ import { getYearMonth } from './pipelineDateUtils';
 import { isAccountingBillingPendingOrder } from './accountingBillingQueue';
 import { isAccountingStockJvPendingOrder } from './accountingStockJvQueue';
 import { isOrderCancelled } from './universalOrderItemUtils';
+import { isMixedLinePart } from './mixedOrderWorkflow';
 
 export type AccountingOrderQueueRecord = Record<string, any>;
 
@@ -17,7 +18,7 @@ const normalizedBillingOrder = (order: AccountingOrderQueueRecord): AccountingOr
 });
 
 export const isAccountingOrderPiPending = (order: AccountingOrderQueueRecord): boolean => {
-  if (isOrderCancelled(order) || !order.piRequired || order.billingReviewRequired) return false;
+  if (isMixedLinePart(order) || isOrderCancelled(order) || !order.piRequired || order.billingReviewRequired) return false;
   const piStatus = normalizedCode(order.piStatus);
   if (piStatus === 'PI_APPROVED' || piStatus === 'PI_NOT_REQUIRED') return false;
   const hasPi = Boolean(order.piFileUrl) || Boolean(order.hasPiRevisions) ||
@@ -28,7 +29,7 @@ export const isAccountingOrderPiPending = (order: AccountingOrderQueueRecord): b
 };
 
 export const isAccountingOrderPiRevision = (order: AccountingOrderQueueRecord): boolean =>
-  !isOrderCancelled(order) && Boolean(order.piRequired) && (
+  !isMixedLinePart(order) && !isOrderCancelled(order) && Boolean(order.piRequired) && (
     Boolean(order.piFileUrl) || Boolean(order.hasPiRevisions) || Number(order.piRevisionCount) > 0 ||
     (Array.isArray(order.piRevisions) && order.piRevisions.length > 0)
   );
@@ -45,15 +46,15 @@ export const isAccountingFinishedStockChangePending = (order: AccountingOrderQue
   !isOrderCancelled(order) && normalizedCode(order.finishedStockChangeRequest?.status) === 'PENDING';
 
 export const isAccountingBillingPending = (order: AccountingOrderQueueRecord): boolean =>
-  !isOrderCancelled(order) && isAccountingBillingPendingOrder(normalizedBillingOrder(order));
+  !isMixedLinePart(order) && !isOrderCancelled(order) && isAccountingBillingPendingOrder(normalizedBillingOrder(order));
 
 export const isAccountingBillingHistory = (order: AccountingOrderQueueRecord): boolean =>
-  !order.billingReviewRequired && (normalizedCode(order.accountingQueue?.billingStatus ?? order.billingStatus) === 'BILLING_COMPLETED' || Boolean(order.accountingQueue?.hasInvoiceNumber || String(order.invoiceNumber || '').trim()));
+  !isMixedLinePart(order) && !order.billingReviewRequired && (normalizedCode(order.accountingQueue?.billingStatus ?? order.billingStatus) === 'BILLING_COMPLETED' || Boolean(order.accountingQueue?.hasInvoiceNumber || String(order.invoiceNumber || '').trim()));
 
 export const isAccountingDispatch = (order: AccountingOrderQueueRecord): boolean => {
   const factoryStage = normalizedCode(order.factoryStage);
   const orderStatus = normalizedCode(order.orderStatus);
-  return !isOrderCancelled(order) && (
+  return !isMixedLinePart(order) && !isOrderCancelled(order) && (
     factoryStage === 'DISPATCH' || factoryStage === 'COMPLETED' ||
     orderStatus === 'DISPATCHED' || orderStatus === 'COMPLETED'
   );

@@ -1216,7 +1216,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                           )}
 
                           {/* 6. If Packing */}
-                          {!cancelled && order.factoryStage === 'packing' && (
+                          {!cancelled && order.factoryStage === 'packing' && !order.mixedPackingReady && (
                             <button
                               onClick={() => setPackingOrder(order)}
                               className="px-3 sm:px-3.5 py-2 text-xs font-bold bg-pink-600 hover:bg-pink-500 text-white rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
@@ -1225,9 +1225,15 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                               <span>Upload Packing Photo</span>
                             </button>
                           )}
+                          {!cancelled && order.mixedPartCode === 'B' && order.mixedPackingReady && !order.mixedBothPacked && (
+                            <span className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">Part B packed · Waiting for Part A packing confirmation from Store Keeper</span>
+                          )}
+                          {!cancelled && order.mixedPartCode === 'B' && order.mixedBothPacked && (
+                            <span className="rounded-xl border border-blue-300 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-900">Both parts packed · Store Keeper completes the shared dispatch</span>
+                          )}
 
                           {/* 7. If Dispatch */}
-                          {!cancelled && order.factoryStage === 'dispatch' && (
+                          {!cancelled && order.factoryStage === 'dispatch' && order.mixedPartCode !== 'B' && (
                             <button
                               onClick={() => {
                                 setDispatchOrder(order);
