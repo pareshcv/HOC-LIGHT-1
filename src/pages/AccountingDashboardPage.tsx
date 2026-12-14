@@ -1454,7 +1454,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           setForceBillingSave(false);
           setBillingMismatchPrompt(data.billingReconciliation);
         }
-        setBillingErrorMessage(data.error || 'Failed to record invoice.');
+        setBillingErrorMessage(data.message || data.error || 'Failed to record invoice.');
       } else {
         setBillingSuccessMessage(data.billingReconciliationProgress?.pending
           ? `Split invoice #${invoiceNumber} saved. Cumulative billed quantity: ${data.billingReconciliationProgress.billedQuantity}/${data.billingReconciliationProgress.totalQuantity}. PI comparison will run after the final delivery.`
@@ -1571,9 +1571,9 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
         if (res.status === 409 && data.requiresForceSave && data.billingReconciliation) {
           setForceEditBillingSave(false);
           setEditBillingMismatchPrompt(data.billingReconciliation);
-          setEditBillingErrorMessage(data.error || 'PI Amount and Billing Amount do not match.');
+          setEditBillingErrorMessage(data.message || data.error || 'PI Amount and Billing Amount do not match.');
         } else {
-          setEditBillingErrorMessage(data.error || 'Failed to update billing details.');
+          setEditBillingErrorMessage(data.message || data.error || 'Failed to update billing details.');
         }
         return;
       }
@@ -2259,7 +2259,10 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                               setSelectedOrderForBilling(order);
                               setInvoiceNumber('');
                               setInvoiceAmount('');
-                              setBillingPaymentInput({ cashAmount: '', bankAmount: '' });
+                              const expectedPayments = getPiBillingPaymentExpectation(getApprovedPiPaymentBreakdown(order));
+                              setBillingPaymentInput(expectedPayments
+                                ? { cashAmount: String(expectedPayments.cashAmount), bankAmount: String(expectedPayments.bankAmount) }
+                                : { cashAmount: '', bankAmount: '' });
                               setOrderReferenceAmount(deliverableQty * 450);
                               setInvoicePdfUrl('');
                               setInvoiceFileName('');
