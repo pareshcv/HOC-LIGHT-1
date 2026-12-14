@@ -3082,16 +3082,27 @@ export async function loadMixedChildOrdersFromRelational(parentId: string, paren
          WHERE JSON_VALID(data_json) AND (
            JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.mixedParentOrderId')) = ?
            OR (? <> '' AND JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.mixedParentOrderId')) = ?)
+           OR id = CONCAT(?, '__PART_A')
+           OR id = CONCAT(?, '__PART_B')
          )
          ORDER BY JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.mixedPartCode')) ASC, created_at ASC, id ASC`,
-        [String(parentId), String(parentMasterOrderId || ''), String(parentMasterOrderId || '')]
+        [String(parentId), String(parentMasterOrderId || ''), String(parentMasterOrderId || ''), String(parentId), String(parentId)]
       ),
       'mixed order child history'
     );
     if (!Array.isArray(rows)) return { orders: [], available: false };
     const orders = rows.map((row: any) => {
       const parsed = JSON.parse(String(row.data_json || 'null'));
-      return parsed && typeof parsed === 'object' ? applySqlOrderVersion(parsed, row) : null;
+      if (!parsed || typeof parsed !== 'object') return null;
+      const rowId = String(row.id || parsed.id || '');
+      const inferredPartCode = /__PART_A$/i.test(rowId) ? 'A' : /__PART_B$/i.test(rowId) ? 'B' : '';
+      const partCode = String(parsed.mixedPartCode || inferredPartCode).toUpperCase();
+      return applySqlOrderVersion({
+        ...parsed,
+        id: rowId,
+        mixedParentOrderId: parsed.mixedParentOrderId || String(parentId),
+        ...(partCode === 'A' || partCode === 'B' ? { mixedPartCode: partCode } : {})
+      }, row);
     }).filter(Boolean);
     await retryTransientOrderSqlRead(() => hydrateOrderItems(currentPool, orders), 'mixed order child items');
     return { orders, available: true };

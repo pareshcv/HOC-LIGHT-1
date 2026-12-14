@@ -328,6 +328,9 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
     .slice()
     .sort((a, b) => String(a.mixedPartCode).localeCompare(String(b.mixedPartCode)));
   const isMixedLineOrder = Boolean(order.factoryDivision === 'MIXED' || order.mixedPartOrderIds?.A || order.mixedPartOrderIds?.B || mixedParts.length);
+  const divisionLabel = isMixedLineOrder
+    ? 'MIXED LINE'
+    : String(order.factoryDivision || 'Warehouse & Line').replace(/_/g, ' ');
   const childMatrixRows = mixedParts.flatMap(part => (part.items || []).map(item => ({ item, part })));
   const matrixRows = childMatrixRows.length
     ? childMatrixRows
@@ -1093,7 +1096,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               </p>
             )}
             <p className="text-xs text-slate-500">
-              Division: <strong className="text-slate-800">{order.factoryDivision || 'Warehouse & Line'}</strong>
+              Division: <strong className="text-slate-800">{divisionLabel}</strong>
             </p>
           </div>
 

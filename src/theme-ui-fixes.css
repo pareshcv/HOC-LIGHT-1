@@ -2164,14 +2164,20 @@ html[data-theme-preset] body #root [data-theme-member-role-counts] button[aria-p
 }
 
 html[data-theme-preset] body #root [data-theme-member-role-counts] button[aria-pressed="false"] {
-  background: var(--theme-surface-3, #ffffff) !important;
-  color: var(--theme-surface-text-3, #172033) !important;
-  -webkit-text-fill-color: var(--theme-surface-text-3, #172033) !important;
-  border-color: var(--theme-surface-border-3, #cbd5e1) !important;
+  background: var(--theme-surface-4, #f8fafc) !important;
+  color: var(--theme-surface-text-4, #172033) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-4, #172033) !important;
+  border-color: var(--theme-surface-border-4, #cbd5e1) !important;
 }
 html[data-theme-preset] body #root [data-theme-member-role-counts] button[aria-pressed="false"] :is(h4, svg) {
-  color: var(--theme-surface-text-3, #172033) !important;
-  -webkit-text-fill-color: var(--theme-surface-text-3, #172033) !important;
+  color: var(--theme-surface-text-4, #172033) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-4, #172033) !important;
+}
+html[data-theme-preset] body #root#root [data-theme-member-role-badge="true"] {
+  background: var(--theme-surface-4, #f8fafc) !important;
+  color: var(--theme-surface-text-4, #172033) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-4, #172033) !important;
+  border-color: var(--theme-surface-border-4, #cbd5e1) !important;
 }
 
 /* Keep every printable PI table cell readable even when a dashboard theme is active. */

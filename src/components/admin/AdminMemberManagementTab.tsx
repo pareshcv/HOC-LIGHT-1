@@ -625,9 +625,9 @@ export const AdminMemberManagementTab: React.FC = () => {
                 boxShadow: '0 0 0 2px var(--theme-accent, #d99019)',
                 minHeight: 52
               } : {
-                backgroundColor: 'var(--theme-surface-3, #ffffff)',
-                color: 'var(--theme-surface-text-3, #172033)',
-                borderColor: 'var(--theme-surface-border-3, #cbd5e1)',
+                backgroundColor: 'var(--theme-surface-4, #f8fafc)',
+                color: 'var(--theme-surface-text-4, #172033)',
+                borderColor: 'var(--theme-surface-border-4, #cbd5e1)',
                 minHeight: 52
               }}
               className={`w-full p-2 rounded-xl border transition-all cursor-pointer select-none text-left flex items-center gap-2 ${
@@ -738,7 +738,7 @@ export const AdminMemberManagementTab: React.FC = () => {
                       </td>
 
                       <td className="py-3.5 px-4">
-                        <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border ${info.bg} ${info.color}`}>
+                        <span data-theme-member-role-badge="true" data-theme-surface-level="4" className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border ${info.bg} ${info.color}`}>
                           <Icon className="w-3.5 h-3.5" />
                           <span>{info.label}</span>
                         </span>
