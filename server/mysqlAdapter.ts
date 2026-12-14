@@ -1,5 +1,6 @@
 import mysql from 'mysql2/promise';
 import { createHash } from 'node:crypto';
+import { TtlSingleFlightCache } from './ttlSingleFlightCache';
 import {
   isEditableOrderSuggestionCategory,
   normalizeOrderSuggestionType,
@@ -48,6 +49,7 @@ export interface MySQLConfig {
 }
 
 let pool: mysql.Pool | null = null;
+const orderSummaryTransactions = new WeakSet<object>();
 let ordersSqlSchemaReady = false;
 let ordersSnapshotBackfillReady = false;
 let lastOrderIdempotencyCleanupAt = 0;
@@ -2903,11 +2905,38 @@ const monthlySummaryFields = [
   'isCancelled', 'cancelled', 'canceled'
 ] as const;
 
-export async function loadMonthlyOrderSummaryRows(scope = 'all'): Promise<{
+type MonthlyOrderSummaryResult = {
   orders: any[];
-  timing: { pool: number; acquire: number; sql: number; decode: number };
+  timing: { pool: number; acquire: number; sql: number; decode: number; cache?: number };
   metrics: { rows: number; projectedBytes: number };
-} | null> {
+};
+
+const MONTHLY_ORDER_SUMMARY_CACHE_TTL_MS = 10_000;
+const monthlyOrderSummaryCache = new TtlSingleFlightCache<MonthlyOrderSummaryResult | null>(MONTHLY_ORDER_SUMMARY_CACHE_TTL_MS);
+
+export function invalidateMonthlyOrderSummaryCache(): void {
+  monthlyOrderSummaryCache.clear();
+}
+
+export async function loadMonthlyOrderSummaryRows(scope = 'all'): Promise<MonthlyOrderSummaryResult | null> {
+  const normalizedScope = String(scope || 'all').toLowerCase();
+  const started = performance.now();
+  const { value, cacheHit, shared } = await monthlyOrderSummaryCache.getOrLoad(
+    normalizedScope,
+    () => loadMonthlyOrderSummaryRowsUncached(normalizedScope)
+  );
+  if (!value) return null;
+  if (cacheHit || shared) {
+    const cacheMs = performance.now() - started;
+    console.info('[Orders Perf] Monthly summary cache reuse', JSON.stringify({
+      scope: normalizedScope, cacheHit, shared, rows: value.metrics.rows, cacheMs: Math.round(cacheMs)
+    }));
+    return { ...value, timing: { pool: 0, acquire: 0, sql: 0, decode: 0, cache: cacheMs } };
+  }
+  return value;
+}
+
+async function loadMonthlyOrderSummaryRowsUncached(scope = 'all'): Promise<MonthlyOrderSummaryResult | null> {
   const started = performance.now();
   const pool = await initMySQLPool();
   if (!pool) return null;
@@ -3284,6 +3313,9 @@ export function saveToMySQL(
       }));
     }
     return saved;
+  }).then(saved => {
+    if (saved && Array.isArray(stableOrders)) invalidateMonthlyOrderSummaryCache();
+    return saved;
   });
 }
 
@@ -3435,6 +3467,7 @@ export async function persistOrdersWithinTransaction(
     { connection, orderIds }
   );
   if (!persisted) throw new Error('Orders SQL write failed inside the caller-owned transaction.');
+  orderSummaryTransactions.add(connection);
 }
 
 /** Records successfully committed conversion rows in the in-memory sync signatures. */
@@ -3979,8 +4012,10 @@ export async function withCrmTransaction<T>(
     await connection.beginTransaction();
     const result = await operation(connection);
     await connection.commit();
+    if (orderSummaryTransactions.delete(connection)) invalidateMonthlyOrderSummaryCache();
     return result;
   } catch (error) {
+    orderSummaryTransactions.delete(connection);
     try { await connection.rollback(); } catch {}
     throw error;
   } finally {
