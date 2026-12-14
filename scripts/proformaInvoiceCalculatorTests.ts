@@ -4,6 +4,7 @@ import { searchSuggestionCandidates } from '../server/orderItemSuggestionUtils';
 import { getDefaultItemTaxPercentage, parseItemTaxPercentage } from '../src/utils/orderItemTax';
 import { calculateSplitBillingProgress, compareFinalInvoiceToPi, getPiBillingPaymentExpectation } from '../src/utils/billingReconciliation';
 import { parseSignedMoneyDraft, sanitizeSignedMoneyDraft } from '../src/utils/signedMoneyInput';
+import { sanitizePiRateDraft } from '../src/utils/piRateInput';
 import { formatPiSplitShareMessage } from '../src/utils/piShareMessage';
 
 assert.deepEqual(
@@ -55,6 +56,12 @@ assert.equal(parseSignedMoneyDraft('0.01'), 0.01);
 assert.equal(parseSignedMoneyDraft('0.06'), 0.06);
 assert.equal(parseSignedMoneyDraft('-0.05'), -0.05);
 assert.equal(parseSignedMoneyDraft('-0.06'), -0.06);
+assert.equal(sanitizePiRateDraft('6.'), '6.');
+assert.equal(sanitizePiRateDraft('6.5'), '6.5');
+assert.equal(sanitizePiRateDraft('.5'), '.5');
+assert.equal(sanitizePiRateDraft('1.2.3'), '1.23');
+assert.equal(sanitizePiRateDraft('12345.678'), '1234.67');
+assert.equal(sanitizePiRateDraft(''), '');
 
 const shareContext = { partyName: 'RADMEV LIGHTING', salesRepName: 'Dishant' };
 const approvalMessage = 'Please find attached PI for your review and approval.';
