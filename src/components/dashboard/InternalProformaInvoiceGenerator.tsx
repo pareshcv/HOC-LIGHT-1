@@ -32,7 +32,7 @@ const initialLines = (items: any[]): PiLineInput[] => items
   .filter(i => !isRejectedPiItem(i))
   .map((item, index) => ({
     id: String(item.id || index),
-    description: String(item.productName || item.modelNumber || item.description || item.itemName || 'Item'),
+    description: String(item.productName || item.itemName || item.description || item.modelNumber || 'Item'),
     quantity: Number(item.quantity || 0),
     unitRate: Number(item.quotedPrice ?? item.rate ?? item.unitRate ?? item.price ?? 0) || 0,
     gstRate: parseItemTaxPercentage(item.taxPercentage ?? item.gstRate ?? item.taxPercent) ?? getDefaultItemTaxPercentage(item.productName || item.modelNumber || item.description),
@@ -46,7 +46,7 @@ const initialPiLines = (items: any[], snapshot?: Record<string, any> | null): Pi
   const rejectedIds = new Set(rejected.flatMap((item: any) => item?.id ? [String(item.id)] : []));
   const rejectedSignatures = new Map<string, number>();
   for (const item of rejected) {
-    const description = String(item.productName || item.modelNumber || item.description || item.itemName || '').trim().toLowerCase();
+    const description = String(item.productName || item.itemName || item.description || item.modelNumber || '').trim().toLowerCase();
     const quantity = Number(item.quantity) || 0;
     const unitRate = Number(item.quotedPrice ?? item.rate ?? item.unitRate ?? item.price ?? 0) || 0;
     const signature = `${description}|${quantity}|${unitRate}`;
@@ -317,13 +317,13 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
         <table className="w-full border-collapse border border-black text-left table-fixed" style={{ backgroundColor: '#ffffff', color: '#000000' }}>
           <colgroup><col style={{ width: '5%' }}/><col style={{ width: '42%' }}/><col style={{ width: '9%' }}/><col style={{ width: '15%' }}/><col style={{ width: '9%' }}/><col style={{ width: '20%' }}/></colgroup>
           <thead><tr>{['Sr.', 'Item Description', 'Qty', 'Rate', 'Tax', 'Amount'].map(title => <th key={title} className="border border-black px-1 py-0.5" style={{ backgroundColor: '#dedede', color: '#000000', fontSize: '0.8rem', fontWeight: 800 }}>{title}</th>)}</tr></thead>
-          <tbody style={{ backgroundColor: '#ffffff' }}>{invoiceTotals?.lines.map((line, index) => <tr key={line.id + '-' + index}>
-            <td className="border border-black px-1 py-0.5" style={{ backgroundColor: '#ffffff' }}>{index + 1}</td>
-            <td className="border border-black px-1 py-0.5 whitespace-nowrap" style={{ backgroundColor: '#ffffff' }}>{line.description}</td>
-            <td className="border border-black px-1 py-0.5" style={{ backgroundColor: '#ffffff' }}>{line.quantity}</td>
-            <td className="border border-black px-1 py-0.5" style={{ backgroundColor: '#ffffff' }}>{asMoney(line.taxMode === 'inclusive' && line.quantity > 0 ? line.bankBaseAmount / line.quantity : line.bankUnitRate)}</td>
-            <td className="border border-black px-1 py-0.5" style={{ backgroundColor: '#ffffff' }}>{line.gstRate}%</td>
-            <td className="border border-black px-1 py-0.5" style={{ backgroundColor: '#ffffff' }}>{asMoney(line.bankBaseAmount)}</td>
+          <tbody style={{ backgroundColor: '#ffffff', color: '#000000', WebkitTextFillColor: '#000000', borderColor: '#000000' }}>{invoiceTotals?.lines.map((line, index) => <tr key={line.id + '-' + index}>
+            <td className="border border-black px-1 py-0.5" style={{ backgroundColor: '#ffffff', color: '#000000', WebkitTextFillColor: '#000000', borderColor: '#000000' }}>{index + 1}</td>
+            <td className="border border-black px-1 py-0.5 whitespace-nowrap" style={{ backgroundColor: '#ffffff', color: '#000000', WebkitTextFillColor: '#000000', borderColor: '#000000' }}>{line.description}</td>
+            <td className="border border-black px-1 py-0.5" style={{ backgroundColor: '#ffffff', color: '#000000', WebkitTextFillColor: '#000000', borderColor: '#000000' }}>{line.quantity}</td>
+            <td className="border border-black px-1 py-0.5" style={{ backgroundColor: '#ffffff', color: '#000000', WebkitTextFillColor: '#000000', borderColor: '#000000' }}>{asMoney(line.taxMode === 'inclusive' && line.quantity > 0 ? line.bankBaseAmount / line.quantity : line.bankUnitRate)}</td>
+            <td className="border border-black px-1 py-0.5" style={{ backgroundColor: '#ffffff', color: '#000000', WebkitTextFillColor: '#000000', borderColor: '#000000' }}>{line.gstRate}%</td>
+            <td className="border border-black px-1 py-0.5" style={{ backgroundColor: '#ffffff', color: '#000000', WebkitTextFillColor: '#000000', borderColor: '#000000' }}>{asMoney(line.bankBaseAmount)}</td>
           </tr>)}</tbody>
         </table>
         <div className={`mt-2 pt-0 ${hasBankPayment && bankDetails ? 'grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2' : 'flex justify-end'}`}>
