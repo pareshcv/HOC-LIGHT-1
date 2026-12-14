@@ -2147,3 +2147,35 @@ html[data-theme-preset] body #root#root [data-pi-document-canvas="true"] :is(tab
 html[data-theme-preset] body #root#root [data-pi-document-canvas="true"] thead th {
   background-color:#dedede!important;
 }
+
+
+/* The PI is a fixed-format business document; its palette must not depend on dashboard theme state. */
+html body #root [data-pi-document-canvas="true"][data-pi-document-canvas="true"] {
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  background-image: none !important;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  border-color: #000000 !important;
+  color-scheme: light !important;
+}
+html body #root [data-pi-document-canvas="true"][data-pi-document-canvas="true"] * {
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  border-color: #000000 !important;
+}
+html body #root [data-pi-document-canvas="true"][data-pi-document-canvas="true"] :is(table, tbody, tr, td) {
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+}
+html body #root [data-pi-document-canvas="true"][data-pi-document-canvas="true"] thead th {
+  background: #dedede !important;
+  background-color: #dedede !important;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  border-color: #000000 !important;
+}
+html body #root [data-pi-document-canvas="true"][data-pi-document-canvas="true"] :is(input, textarea, select)::placeholder {
+  color: #333333 !important;
+  -webkit-text-fill-color: #333333 !important;
+}
