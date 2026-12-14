@@ -1,4 +1,4 @@
-import { onAppDataRefresh } from '../../utils/appDataRefresh';
+import { onAppDataRefresh, registerBackgroundRefresh } from '../../utils/appDataRefresh';
 import React, { useState, useEffect, useRef } from 'react';
 import { useDashboardSnapshotState } from '../../utils/dashboardSnapshotState';
 import { useCatalogue } from '../../context/CatalogueContext';
@@ -421,13 +421,13 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     fetchDbStatus();
     loadSavedConfig();
     const stopRefreshListener = onAppDataRefresh(() => { void loadOrders(true); }, ['orders', 'notifications']);
-    const interval = window.setInterval(() => {
+    const stopBackgroundRefresh = registerBackgroundRefresh(() => {
       void loadOrders(true);
       fetchDbStatus();
-    }, 20000);
+    }, 30000);
     return () => {
       stopRefreshListener();
-      window.clearInterval(interval);
+      stopBackgroundRefresh();
     };
   }, []);
 

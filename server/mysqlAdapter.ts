@@ -1,5 +1,6 @@
 import mysql from 'mysql2/promise';
 import { createHash } from 'node:crypto';
+import { TtlSingleFlightCache } from './ttlSingleFlightCache';
 import {
   isEditableOrderSuggestionCategory,
   normalizeOrderSuggestionType,
@@ -48,6 +49,7 @@ export interface MySQLConfig {
 }
 
 let pool: mysql.Pool | null = null;
+const orderSummaryTransactions = new WeakSet<object>();
 let ordersSqlSchemaReady = false;
 let ordersSnapshotBackfillReady = false;
 let lastOrderIdempotencyCleanupAt = 0;
@@ -2903,11 +2905,46 @@ const monthlySummaryFields = [
   'isCancelled', 'cancelled', 'canceled'
 ] as const;
 
-export async function loadMonthlyOrderSummaryRows(scope = 'all'): Promise<{
+type MonthlyOrderSummaryResult = {
   orders: any[];
-  timing: { pool: number; acquire: number; sql: number; decode: number };
+  timing: { pool: number; acquire: number; sql: number; decode: number; cache?: number };
   metrics: { rows: number; projectedBytes: number };
-} | null> {
+};
+
+const MONTHLY_ORDER_SUMMARY_CACHE_TTL_MS = 10_000;
+const monthlyOrderSummaryCache = new TtlSingleFlightCache<MonthlyOrderSummaryResult | null>(MONTHLY_ORDER_SUMMARY_CACHE_TTL_MS);
+const CATALOG_READ_CACHE_TTL_MS = 5_000;
+const productsCatalogReadCache = new TtlSingleFlightCache<any[]>(CATALOG_READ_CACHE_TTL_MS);
+const categoriesCatalogReadCache = new TtlSingleFlightCache<any[]>(CATALOG_READ_CACHE_TTL_MS);
+
+export function invalidateMonthlyOrderSummaryCache(): void {
+  monthlyOrderSummaryCache.clear();
+}
+
+export function invalidateCatalogReadCaches(): void {
+  productsCatalogReadCache.clear();
+  categoriesCatalogReadCache.clear();
+}
+
+export async function loadMonthlyOrderSummaryRows(scope = 'all'): Promise<MonthlyOrderSummaryResult | null> {
+  const normalizedScope = String(scope || 'all').toLowerCase();
+  const started = performance.now();
+  const { value, cacheHit, shared } = await monthlyOrderSummaryCache.getOrLoad(
+    normalizedScope,
+    () => loadMonthlyOrderSummaryRowsUncached(normalizedScope)
+  );
+  if (!value) return null;
+  if (cacheHit || shared) {
+    const cacheMs = performance.now() - started;
+    console.info('[Orders Perf] Monthly summary cache reuse', JSON.stringify({
+      scope: normalizedScope, cacheHit, shared, rows: value.metrics.rows, cacheMs: Math.round(cacheMs)
+    }));
+    return { ...value, timing: { pool: 0, acquire: 0, sql: 0, decode: 0, cache: cacheMs } };
+  }
+  return value;
+}
+
+async function loadMonthlyOrderSummaryRowsUncached(scope = 'all'): Promise<MonthlyOrderSummaryResult | null> {
   const started = performance.now();
   const pool = await initMySQLPool();
   if (!pool) return null;
@@ -3284,6 +3321,9 @@ export function saveToMySQL(
       }));
     }
     return saved;
+  }).then(saved => {
+    if (saved && Array.isArray(stableOrders)) invalidateMonthlyOrderSummaryCache();
+    return saved;
   });
 }
 
@@ -3435,6 +3475,7 @@ export async function persistOrdersWithinTransaction(
     { connection, orderIds }
   );
   if (!persisted) throw new Error('Orders SQL write failed inside the caller-owned transaction.');
+  orderSummaryTransactions.add(connection);
 }
 
 /** Records successfully committed conversion rows in the in-memory sync signatures. */
@@ -3807,6 +3848,7 @@ async function withCatalogTransaction<T>(
     await connection.beginTransaction();
     const result = await operation(connection);
     await connection.commit();
+    invalidateCatalogReadCaches();
     return result;
   } catch (error) {
     try { await connection.rollback(); } catch {}
@@ -3863,10 +3905,19 @@ async function writeCatalogProduct(connection: mysql.PoolConnection, product: an
 }
 
 export async function loadProductsFromMySQL(): Promise<any[]> {
-  const currentPool = await initMySQLPool();
-  if (!currentPool) throw new Error('MySQL is unavailable for catalog reads.');
-  const [rows]: any = await currentPool.execute('SELECT id, data_json FROM products ORDER BY id ASC');
-  return rows.map(parseCatalogRow);
+  const started = performance.now();
+  const { value, cacheHit, shared } = await productsCatalogReadCache.getOrLoad('all', async () => {
+    const currentPool = await initMySQLPool();
+    if (!currentPool) throw new Error('MySQL is unavailable for catalog reads.');
+    const [rows]: any = await currentPool.execute('SELECT id, data_json FROM products ORDER BY id ASC');
+    return rows.map(parseCatalogRow);
+  });
+  if (cacheHit || shared) {
+    console.info('[Catalog Perf] Products SQL read cache reuse', JSON.stringify({
+      cacheHit, shared, rows: value.length, cacheMs: Math.round(performance.now() - started)
+    }));
+  }
+  return value;
 }
 
 export async function saveProductToMySQL(product: any, expectedUpdatedAt?: string): Promise<void> {
@@ -3922,10 +3973,19 @@ function categorySqlValues(category: any): any[] {
 }
 
 export async function loadCategoriesFromMySQL(): Promise<any[]> {
-  const currentPool = await initMySQLPool();
-  if (!currentPool) throw new Error('MySQL is unavailable for catalog reads.');
-  const [rows]: any = await currentPool.execute('SELECT id, data_json, updated_at FROM categories ORDER BY id ASC');
-  return rows.map((row: any) => ({ ...parseCatalogRow(row), sqlUpdatedAt: row.updated_at instanceof Date ? row.updated_at.toISOString() : String(row.updated_at || '') }));
+  const started = performance.now();
+  const { value, cacheHit, shared } = await categoriesCatalogReadCache.getOrLoad('all', async () => {
+    const currentPool = await initMySQLPool();
+    if (!currentPool) throw new Error('MySQL is unavailable for catalog reads.');
+    const [rows]: any = await currentPool.execute('SELECT id, data_json, updated_at FROM categories ORDER BY id ASC');
+    return rows.map((row: any) => ({ ...parseCatalogRow(row), sqlUpdatedAt: row.updated_at instanceof Date ? row.updated_at.toISOString() : String(row.updated_at || '') }));
+  });
+  if (cacheHit || shared) {
+    console.info('[Catalog Perf] Categories SQL read cache reuse', JSON.stringify({
+      cacheHit, shared, rows: value.length, cacheMs: Math.round(performance.now() - started)
+    }));
+  }
+  return value;
 }
 
 export async function saveCategoryToMySQL(category: any, expectedSqlUpdatedAt?: string, createOnly = false): Promise<any> {
@@ -3979,8 +4039,10 @@ export async function withCrmTransaction<T>(
     await connection.beginTransaction();
     const result = await operation(connection);
     await connection.commit();
+    if (orderSummaryTransactions.delete(connection)) invalidateMonthlyOrderSummaryCache();
     return result;
   } catch (error) {
+    orderSummaryTransactions.delete(connection);
     try { await connection.rollback(); } catch {}
     throw error;
   } finally {

@@ -203,16 +203,13 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
             .catch(err => console.warn('Website settings unavailable; safe theme fallback will be used:', err))
             .finally(() => { setSettingsLoaded(true); setSettingsRemoteLoaded(true); });
 
-          const [prodRes, catRes, enqRes] = await Promise.allSettled([
+          const [prodRes, catRes] = await Promise.allSettled([
             fetch('/api/products', { headers: authHeaders }).then(r => r.ok ? r.json() : null),
             fetch('/api/categories').then(async r => {
               const data = r.ok ? await r.json() : null;
               try { categoryVersionsRef.current = JSON.parse(r.headers.get('X-Catalogue-Version-Map') || '{}'); } catch { categoryVersionsRef.current = {}; }
               return data;
-            }),
-            adminToken
-              ? fetch('/api/enquiries', { headers: authHeaders }).then(r => r.ok ? r.json() : [])
-              : Promise.resolve([]),
+            })
           ]);
 
           if (prodRes.status === 'fulfilled' && prodRes.value && prodRes.value.length > 0) {
@@ -223,11 +220,20 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
             setCategories(catRes.value);
             safeLocalStorage.setItem('hoc_categories', JSON.stringify(catRes.value));
           }
-          if (enqRes.status === 'fulfilled' && enqRes.value) {
-            setEnquiries(enqRes.value);
-            safeLocalStorage.setItem('hoc_enquiries', JSON.stringify(enqRes.value));
-          }
           setStartupDataReady(true);
+          // Enquiries are only needed by Admin summaries and the enquiry pages.
+          // Their full response can be large, so start that read after the
+          // catalogue has rendered instead of making it block app readiness.
+          window.setTimeout(() => {
+            const enquiriesRequest = adminToken
+              ? fetch('/api/enquiries', { headers: authHeaders }).then(r => r.ok ? r.json() : [])
+              : Promise.resolve([]);
+            void enquiriesRequest.then(remoteEnquiries => {
+              if (!remoteEnquiries) return;
+              setEnquiries(remoteEnquiries);
+              safeLocalStorage.setItem('hoc_enquiries', JSON.stringify(remoteEnquiries));
+            }).catch(err => console.warn('Enquiries are not available yet; the current screen remains usable:', err));
+          }, 0);
           // Keep the shared request in flight until settings also settles.
           await settingsPromise;
         } catch (err) {

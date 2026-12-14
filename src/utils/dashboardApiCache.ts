@@ -28,6 +28,7 @@ const pendingInitialFetches = new Map<string, Promise<Response>>();
 let cacheInstalled = false;
 let nativeFetch: typeof window.fetch;
 let refreshEventTimer: number | null = null;
+let persistTimer: number | null = null;
 
 function readStorage(key: string): string {
   try { return localStorage.getItem(key) || sessionStorage.getItem(key) || ''; } catch { return ''; }
@@ -116,7 +117,7 @@ function persistedHeaders(headers: Array<[string, string]>): Array<[string, stri
   return headers.filter(([name]) => ['content-type', 'etag', 'last-modified'].includes(name.toLowerCase()));
 }
 
-function persistApiCache(): void {
+function writePersistentApiCache(): void {
   try {
     const now = Date.now();
     const entries = Array.from(apiCache.entries())
@@ -137,6 +138,17 @@ function persistApiCache(): void {
   } catch {
     // Storage is optional; keep the in-memory dashboard cache available.
   }
+}
+
+// Cache persistence is optional. Debounce the whole-session serialization so
+// network response handling across every dashboard does not synchronously
+// stringify and write up to 1.7 MB to localStorage for each API response.
+function persistApiCache(): void {
+  if (persistTimer !== null || typeof window === 'undefined') return;
+  persistTimer = window.setTimeout(() => {
+    persistTimer = null;
+    writePersistentApiCache();
+  }, 300);
 }
 
 function restorePersistentCache(): void {
@@ -382,7 +394,9 @@ export function installDashboardApiCache(): void {
     const domains = Array.isArray(detail?.domains) ? detail.domains.filter((domain): domain is string => typeof domain === 'string') : ['global'];
     invalidateCurrentSessionCache(domains);
   });
-  window.setInterval(() => refreshActiveEntries(), 5000);
+  // The cache TTL and staff dashboard fallback refresh are both 30 seconds.
+  // Scanning the full cache every five seconds adds work without fresher data.
+  window.setInterval(() => refreshActiveEntries(), 30000);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') refreshActiveEntries();
   });

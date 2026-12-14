@@ -403,6 +403,10 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [pcbMountingJournals, setPcbMountingJournals] = useState<any[]>([]);
   const [pendingPcbMountingJournals, setPendingPcbMountingJournals] = useState<any[]>([]);
   const [pendingInquiryPiRecords, setPendingInquiryPiRecords] = useState<EnquiryRecord[]>([]);
+  const [pendingInquiryPiCursor, setPendingInquiryPiCursor] = useState<string | null>(null);
+  const [pendingInquiryPiHasMore, setPendingInquiryPiHasMore] = useState(false);
+  const [loadingMorePendingInquiryPis, setLoadingMorePendingInquiryPis] = useState(false);
+  const [pendingInquiryPiLoadError, setPendingInquiryPiLoadError] = useState('');
   const [pcbMountingItems, setPcbMountingItems] = useState<any[]>([]);
   const [pcbMountingSmdItems, setPcbMountingSmdItems] = useState<any[]>([]);
   const [pendingPcbReturnCount, setPendingPcbReturnCount] = useState(0);
@@ -523,21 +527,16 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     const pendingInquiryPisResultPromise = preservePendingInquiryPisForQuery
       ? Promise.resolve(null)
       : (async () => {
-          let cursor = '';
-          let records: EnquiryRecord[] = [];
-          let pendingTotal = 0;
-          for (let pageIndex = 0; pageIndex < 20; pageIndex += 1) {
-            const params = new URLSearchParams({ status: 'pending', limit: '50', q: search });
-            if (cursor) params.set('cursor', cursor);
-            const response = await fetch(`/api/crm/inquiry-pis?${params.toString()}`, { signal });
-            if (!response.ok) throw new Error(`Inquiry PI pending request failed (HTTP ${response.status}).`);
-            const payload = await response.json();
-            records = records.concat(Array.isArray(payload) ? payload : payload.records || []);
-            pendingTotal = Number(payload.pendingTotal ?? records.length);
-            if (!payload.hasMore || !payload.nextCursor) break;
-            cursor = String(payload.nextCursor);
-          }
-          return { records, pendingTotal };
+          const params = new URLSearchParams({ status: 'pending', limit: '50', q: search });
+          const response = await fetch(`/api/crm/inquiry-pis?${params.toString()}`, { signal });
+          if (!response.ok) throw new Error(`Inquiry PI pending request failed (HTTP ${response.status}).`);
+          const payload = await response.json();
+          return {
+            records: Array.isArray(payload) ? payload : payload.records || [],
+            pendingTotal: Number(payload.pendingTotal ?? payload.totalMatches ?? payload.records?.length ?? 0),
+            nextCursor: payload.nextCursor ? String(payload.nextCursor) : null,
+            hasMore: Boolean(payload.hasMore)
+          };
         })().then(payload => {
           if (!isCurrent()) return;
           setPendingInquiryPiRecords(payload.records.filter((entry: any) =>
@@ -545,6 +544,9 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
             ['PENDING', 'NONE', 'REJECTED', ''].includes(String(entry.inquiryPiStatus || '').toUpperCase())
           ));
           setInquiryPiPendingTotal(payload.pendingTotal);
+          setPendingInquiryPiCursor(payload.nextCursor);
+          setPendingInquiryPiHasMore(payload.hasMore);
+          setPendingInquiryPiLoadError('');
           inquiryPiLoadedQueryRef.current = search;
         }).catch(error => {
           if (isCurrent()) console.warn('Inquiry PI pending fetch warning in accounting:', error);
@@ -606,9 +608,9 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
             setInquiryPiDoneTotal(Number(payload.doneTotal ?? 0));
           }
-        } catch (err) { console.warn('Inquiry PIs response warning in accounting:', err); }
+        } catch (err) { if (!signal.aborted) console.warn('Inquiry PIs response warning in accounting:', err); }
       } else if (inquiriesResult.status === 'rejected') {
-        console.warn('Inquiry PIs fetch warning in accounting:', inquiriesResult.reason);
+        if (!signal.aborted) console.warn('Inquiry PIs fetch warning in accounting:', inquiriesResult.reason);
       }
     });
 
@@ -626,9 +628,9 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
             setStockJvHasMore(Boolean(payload.hasMore));
             setStockJvTotal(Number(payload.totalMatches ?? data.length));
           }
-        } catch (err) { console.warn('Stock JV history response warning in accounting:', err); }
+        } catch (err) { if (!signal.aborted) console.warn('Stock JV history response warning in accounting:', err); }
       } else if (stockJvResult.status === 'rejected') {
-        console.warn('Stock JV history fetch warning in accounting:', stockJvResult.reason);
+        if (!signal.aborted) console.warn('Stock JV history fetch warning in accounting:', stockJvResult.reason);
       }
     });
 
@@ -646,9 +648,9 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
             setFinishedStockJvHasMore(Boolean(payload.hasMore));
             setFinishedStockJvTotal(Number(payload.totalMatches ?? data.length));
           }
-        } catch (err) { console.warn('Finished stock JV history response warning in accounting:', err); }
+        } catch (err) { if (!signal.aborted) console.warn('Finished stock JV history response warning in accounting:', err); }
       } else if (finishedStockHistoryResult.status === 'rejected') {
-        console.warn('Finished stock JV history fetch warning in accounting:', finishedStockHistoryResult.reason);
+        if (!signal.aborted) console.warn('Finished stock JV history fetch warning in accounting:', finishedStockHistoryResult.reason);
       }
     });
 
@@ -684,9 +686,9 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           setMountPcbHistoryCursor(stockPage?.nextCursor || null);
           setMountPcbHistoryHasMore(Boolean(stockPage?.hasMore));
           setMountPcbHistoryTotal(Number(data.mountingPcbStockJournalHistoryTotal ?? stockPage?.totalMatches ?? 0));
-        } catch (err) { console.warn('PCB mounting response warning in accounting:', err); }
+        } catch (err) { if (!signal.aborted) console.warn('PCB mounting response warning in accounting:', err); }
       } else if (mountingResult.status === 'rejected') {
-        console.warn('PCB mounting fetch warning in accounting:', mountingResult.reason);
+        if (!signal.aborted) console.warn('PCB mounting fetch warning in accounting:', mountingResult.reason);
       }
     });
 
@@ -702,6 +704,36 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       hasInitializedRef.current = true;
     }
     await Promise.all([stockJvResultPromise, finishedStockHistoryResultPromise, mountingResultPromise]);
+  };
+
+  const loadMorePendingInquiryPis = async () => {
+    if (!pendingInquiryPiHasMore || !pendingInquiryPiCursor || loadingMorePendingInquiryPis) return;
+    const requestSearch = searchQueryRef.current.trim();
+    const requestCursor = pendingInquiryPiCursor;
+    setLoadingMorePendingInquiryPis(true);
+    setPendingInquiryPiLoadError('');
+    try {
+      const params = new URLSearchParams({ status: 'pending', limit: '50', q: requestSearch, cursor: requestCursor });
+      const response = await fetch(`/api/crm/inquiry-pis?${params.toString()}`);
+      if (!response.ok) throw new Error(`Inquiry PI page could not be loaded (HTTP ${response.status}).`);
+      const payload = await response.json();
+      if (requestSearch !== searchQueryRef.current.trim()) return;
+      const page: EnquiryRecord[] = Array.isArray(payload) ? payload : payload.records || [];
+      setPendingInquiryPiRecords(current => {
+        const ids = new Set(current.map(record => record.id));
+        return [...current, ...page.filter(record => !ids.has(record.id)).filter((entry: any) =>
+          entry.inquiryPiRequired && entry.status !== 'converted' && !entry.wonOrderId &&
+          ['PENDING', 'NONE', 'REJECTED', ''].includes(String(entry.inquiryPiStatus || '').toUpperCase())
+        )];
+      });
+      setInquiryPiPendingTotal(Number(payload.pendingTotal ?? inquiryPiPendingTotal));
+      setPendingInquiryPiCursor(payload.nextCursor ? String(payload.nextCursor) : null);
+      setPendingInquiryPiHasMore(Boolean(payload.hasMore));
+    } catch (error: any) {
+      setPendingInquiryPiLoadError(error?.message || 'Inquiry PI page could not be loaded.');
+    } finally {
+      setLoadingMorePendingInquiryPis(false);
+    }
   };
 
   const loadNextAccountingHistoryPage = async (): Promise<boolean> => {
@@ -1422,7 +1454,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           setForceBillingSave(false);
           setBillingMismatchPrompt(data.billingReconciliation);
         }
-        setBillingErrorMessage(data.error || 'Failed to record invoice.');
+        setBillingErrorMessage(data.message || data.error || 'Failed to record invoice.');
       } else {
         setBillingSuccessMessage(data.billingReconciliationProgress?.pending
           ? `Split invoice #${invoiceNumber} saved. Cumulative billed quantity: ${data.billingReconciliationProgress.billedQuantity}/${data.billingReconciliationProgress.totalQuantity}. PI comparison will run after the final delivery.`
@@ -1539,9 +1571,9 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
         if (res.status === 409 && data.requiresForceSave && data.billingReconciliation) {
           setForceEditBillingSave(false);
           setEditBillingMismatchPrompt(data.billingReconciliation);
-          setEditBillingErrorMessage(data.error || 'PI Amount and Billing Amount do not match.');
+          setEditBillingErrorMessage(data.message || data.error || 'PI Amount and Billing Amount do not match.');
         } else {
-          setEditBillingErrorMessage(data.error || 'Failed to update billing details.');
+          setEditBillingErrorMessage(data.message || data.error || 'Failed to update billing details.');
         }
         return;
       }
@@ -1858,6 +1890,14 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                         </div>
                       );
                     })}
+                  {pendingInquiryPiLoadError && <p role="alert" className="text-center text-xs font-semibold text-rose-700">{pendingInquiryPiLoadError}</p>}
+                  <InlineLoadMoreButton
+                    hasMore={pendingInquiryPiHasMore}
+                    loading={loadingMorePendingInquiryPis}
+                    onClick={() => { void loadMorePendingInquiryPis(); }}
+                    label="Load more pending inquiries"
+                    loadingLabel="Loading inquiries…"
+                  />
                 </div>
               )}
             </div>
@@ -2219,7 +2259,10 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                               setSelectedOrderForBilling(order);
                               setInvoiceNumber('');
                               setInvoiceAmount('');
-                              setBillingPaymentInput({ cashAmount: '', bankAmount: '' });
+                              const expectedPayments = getPiBillingPaymentExpectation(getApprovedPiPaymentBreakdown(order));
+                              setBillingPaymentInput(expectedPayments
+                                ? { cashAmount: String(expectedPayments.cashAmount), bankAmount: String(expectedPayments.bankAmount) }
+                                : { cashAmount: '', bankAmount: '' });
                               setOrderReferenceAmount(deliverableQty * 450);
                               setInvoicePdfUrl('');
                               setInvoiceFileName('');

@@ -95,6 +95,9 @@ assert.match(pullRefresh, /heldLongEnough/, 'the refresh must be gated by the ho
 assert.match(app, /<StartupExperience>/, 'the startup preview must wrap the application shell');
 assert.match(app, /hoc-app-ready/, 'the app must publish readiness after startup data and auth resolve');
 assert.match(catalogue, /setStartupDataReady\(true\)/, 'startup readiness must follow catalogue request completion or fallback');
+assert.match(catalogue, /const \[prodRes, catRes\] = await Promise\.allSettled\(/, 'the initial readiness gate must wait only for catalogue requests');
+assert.match(catalogue, /setStartupDataReady\(true\);[\s\S]*?window\.setTimeout\(\(\) => \{[\s\S]*?fetch\('\/api\/enquiries'/, 'the full enquiry read must start only after catalogue readiness');
+assert.doesNotMatch(catalogue, /const \[prodRes, catRes, enqRes\] = await Promise\.allSettled\(/, 'the full enquiry read must not block first usable app state');
 assert.match(settings, /StartupPreviewSettingsPanel/, 'Admin Settings must expose startup preview controls');
 assert.match(preview, /pullRefreshHoldMs: 1000/, 'saved startup settings must use the one-second pull-to-refresh hold');
 assert.match(types, /startupPreview\?: StartupPreviewConfig/, 'startup preview settings must be typed');

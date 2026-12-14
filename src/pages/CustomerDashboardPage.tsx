@@ -1,7 +1,7 @@
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
 import { IndiaLocationFields } from '../components/common/IndiaLocationFields';
 import { fetchOrderWrite } from '../utils/orderWriteIdempotency';
-import { onAppDataRefresh } from '../utils/appDataRefresh';
+import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect } from 'react';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
@@ -196,9 +196,10 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
       });
       fetchUserData(false);
 
-      // Silent background synchronization every 8 seconds & on window focus
+      // Keep customer orders current through database events and a 30-second
+      // visible-tab fallback, matching the staff dashboards.
       const stopRefreshListener = onAppDataRefresh(() => { void fetchUserData(true); });
-      const syncInterval = window.setInterval(() => { void fetchUserData(true); }, 8000);
+      const stopBackgroundRefresh = registerBackgroundRefresh(() => fetchUserData(true), 30000);
 
       const handleWindowFocus = () => {
         fetchUserData(true);
@@ -207,7 +208,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
 
       return () => {
         stopRefreshListener();
-        clearInterval(syncInterval);
+        stopBackgroundRefresh();
         window.removeEventListener('focus', handleWindowFocus);
       };
     }

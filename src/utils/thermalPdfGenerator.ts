@@ -1,7 +1,5 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { PDFDocument } from 'pdf-lib';
-import { toCanvas, toPng } from 'html-to-image';
 import { OrderRecord } from '../types';
 import { ThermalPackingSlip } from '../components/dashboard/ThermalPackingSlip';
 
@@ -77,6 +75,7 @@ async function captureSlipCanvas(slipEl: HTMLElement): Promise<HTMLCanvasElement
   const height = Math.max(slipEl.offsetHeight || 600, 300);
 
   try {
+    const { toCanvas } = await import('html-to-image');
     return await toCanvas(slipEl, {
       pixelRatio: 3,
       width,
@@ -87,6 +86,7 @@ async function captureSlipCanvas(slipEl: HTMLElement): Promise<HTMLCanvasElement
     });
   } catch (canvasErr) {
     console.warn('toCanvas initial attempt failed, falling back to toPng:', canvasErr);
+    const { toPng } = await import('html-to-image');
     const dataUrl = await toPng(slipEl, {
       pixelRatio: 3,
       width,
@@ -126,6 +126,7 @@ export async function generateThermalPackingSlipPdf(
   orders: OrderRecord[],
   options?: PrintSlipOptions
 ): Promise<Uint8Array> {
+  const { PDFDocument } = await import('pdf-lib');
   const pdfDoc = await PDFDocument.create();
   const PAGE_WIDTH = 226.8; // 80mm paper width in PDF points (72 points / inch)
   const SLIP_WIDTH = 209.8; // 74mm slip width, left aligned with no extra margin

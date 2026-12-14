@@ -3108,6 +3108,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                         subtitle: `Model: ${inq.modelNumber} • Created: ${new Date(inq.createdAt).toLocaleDateString()}`,
                                         customerName: inq.shopName || inq.customerShopName || inq.name,
                                         shareMessage: formatPiSplitShareMessage((inq as any).inquiryPiPaymentBreakdown),
+                                        paymentBreakdown: (inq as any).inquiryPiPaymentBreakdown,
+                                        readOnly: !['VERIFIED', 'ACCEPTED'].includes(String(inq.inquiryPiStatus || '').toUpperCase()),
                                         documentType: 'PI'
                                       })}
                                       className="px-2.5 py-1 bg-white hover:bg-blue-50 text-blue-700 border border-blue-300 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors shadow-2xs shrink-0 ml-auto"
@@ -3152,6 +3154,11 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                       )}
 
                                       <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
+                                        {inq.inquiryPiFileUrl && (inq as any).inquiryPiPaymentBreakdown && (
+                                          <p className="w-full rounded-lg border border-blue-100 bg-white px-2 py-1.5 text-[12px] font-semibold text-slate-800 whitespace-pre-line">
+                                            {formatPiSplitShareMessage((inq as any).inquiryPiPaymentBreakdown)}
+                                          </p>
+                                        )}
                                         {inq.inquiryPiFileUrl && (
                                           <button
                                             type="button"
@@ -3161,6 +3168,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                               subtitle: `Inquiry #${inq.id} • Created: ${new Date(inq.createdAt).toLocaleDateString()}`,
                                               customerName: inq.shopName || inq.customerShopName || inq.name,
                                               shareMessage: formatPiSplitShareMessage((inq as any).inquiryPiPaymentBreakdown),
+                                              paymentBreakdown: (inq as any).inquiryPiPaymentBreakdown,
+                                              readOnly: !['VERIFIED', 'ACCEPTED'].includes(String(inq.inquiryPiStatus || '').toUpperCase()),
                                               documentType: 'PI'
                                             })}
                                             className="px-3 py-1.5 bg-white hover:bg-blue-50 text-blue-700 border border-blue-300 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
@@ -3936,6 +3945,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                           orderNumber: ord.masterOrderId || ord.id,
                                           customerName: ord.customerShopName || ord.customerName,
                                           shareMessage: formatPiSplitShareMessage(latestRevision.paymentBreakdown),
+                                          paymentBreakdown: latestRevision.paymentBreakdown,
+                                          readOnly: true,
                                           documentType: 'PI'
                                         })}
                                         className="text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1 font-mono font-bold cursor-pointer"

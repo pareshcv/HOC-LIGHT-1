@@ -1,4 +1,4 @@
-import { onAppDataRefresh } from '../utils/appDataRefresh';
+import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { reportBackgroundAction } from '../components/BackgroundActionNotice';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
@@ -86,7 +86,12 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
 
   useEffect(() => {
     void loadData();
-    return onAppDataRefresh(() => { void loadData(true); });
+    const stopRefreshListener = onAppDataRefresh(() => { void loadData(true); }, ['orders', 'crm', 'notifications']);
+    const stopBackgroundRefresh = registerBackgroundRefresh(() => loadData(true), 30000);
+    return () => {
+      stopRefreshListener();
+      stopBackgroundRefresh();
+    };
   }, [loadData]);
 
   useEffect(() => {

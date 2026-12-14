@@ -41,9 +41,71 @@ import { getAvailableMountingPcbFinishVariants, summarizeMountingPcbJobWork, sum
 import { DEFAULT_THEME_CONFIG, contrastRatio, hasThemeAaContrast, isValidThemeConfig, normalizeThemeConfig, THEME_PRESETS } from '../src/theme/themeConfig';
 import { cssThemeValues } from '../src/theme/ThemeProvider';
 import { ARRAY_DOMAINS, READ_QUERIES, compareDomain, createReport } from './reconcileMasterDataSql';
+import { TtlSingleFlightCache } from '../server/ttlSingleFlightCache';
 
 type Test = { name: string; run: () => void | Promise<void> };
 const tests: Test[] = [
+  {
+    name: 'monthly summary cache coalesces concurrent reads and respects expiry and invalidation',
+    run: async () => {
+      let now = 100;
+      let loads = 0;
+      const cache = new TtlSingleFlightCache<string>(10, () => now);
+      let releaseOld: ((value: string) => void) | undefined;
+      const first = cache.getOrLoad('accounting', () => {
+        loads += 1;
+        return new Promise<string>(resolve => { releaseOld = resolve; });
+      });
+      await Promise.resolve();
+      const concurrent = await cache.getOrLoad('accounting', async () => {
+        loads += 1;
+        return 'duplicate';
+      });
+      assert.equal(concurrent.shared, true);
+      assert.equal(loads, 1);
+      releaseOld?.('old');
+      assert.equal((await first).value, 'old');
+
+      const hit = await cache.getOrLoad('accounting', async () => {
+        loads += 1;
+        return 'unexpected';
+      });
+      assert.equal(hit.cacheHit, true);
+      assert.equal(hit.value, 'old');
+      assert.equal(loads, 1);
+
+      now += 11;
+      assert.equal((await cache.getOrLoad('accounting', async () => {
+        loads += 1;
+        return 'fresh';
+      })).value, 'fresh');
+      assert.equal(loads, 2);
+
+      let releaseStale: ((value: string) => void) | undefined;
+      const stale = cache.getOrLoad('store', () => new Promise<string>(resolve => { releaseStale = resolve; }));
+      await Promise.resolve();
+      cache.clear();
+      assert.equal((await cache.getOrLoad('store', async () => 'committed')).value, 'committed');
+      releaseStale?.('stale');
+      await stale;
+      const afterInvalidation = await cache.getOrLoad('store', async () => 'unexpected');
+      assert.equal(afterInvalidation.cacheHit, true);
+      assert.equal(afterInvalidation.value, 'committed');
+    }
+  },
+  {
+    name: 'catalog SQL read caches are shared and invalidated only after a write commit',
+    run: () => {
+      const adapter = fs.readFileSync(path.join(process.cwd(), 'server/mysqlAdapter.ts'), 'utf8');
+      assert.match(adapter, /productsCatalogReadCache\.getOrLoad\('all'/,
+        'product catalogue reads should reuse and coalesce the shared SQL projection');
+      assert.match(adapter, /categoriesCatalogReadCache\.getOrLoad\('all'/,
+        'category catalogue reads should reuse and coalesce the shared SQL projection');
+      assert.match(adapter, /await connection\.commit\(\);\s*invalidateCatalogReadCaches\(\);/,
+        'catalogue cache invalidation must follow a successful write commit');
+      assert.match(adapter, /export function invalidateCatalogReadCaches\(\)[\s\S]*?productsCatalogReadCache\.clear\(\)[\s\S]*?categoriesCatalogReadCache\.clear\(\)/);
+    }
+  },
   {
     name: 'Orders SQL persistence targets only the order records changed by the current request',
     run: () => {
@@ -4507,6 +4569,65 @@ tests.push({
       'a conflict payload for another order must not replace the open draft');
   }
 });
+
+tests.push({
+  name: 'generated PI artwork keeps a fixed white canvas and black document text in every dashboard theme',
+  run: () => {
+    const generatorSource = fs.readFileSync(path.join(process.cwd(), 'src/components/dashboard/InternalProformaInvoiceGenerator.tsx'), 'utf8');
+    const themeFixes = fs.readFileSync(path.join(process.cwd(), 'src/theme-ui-fixes.css'), 'utf8');
+    const piThemeRules = themeFixes.slice(themeFixes.indexOf('/* Generated Proforma Invoice artwork'));
+    assert.match(generatorSource, /data-pi-document-canvas="true"/);
+    assert.match(piThemeRules, /data-pi-document-canvas="true"[\s\S]*background-color:\s*#ffffff\s*!important/);
+    assert.match(piThemeRules, /data-pi-document-canvas="true"[\s\S]*-webkit-text-fill-color:\s*#000000\s*!important/);
+    assert.match(piThemeRules, /data-pi-document-canvas="true"[\s\S]*border-color:\s*#000000\s*!important/);
+  }
+});
+
+tests.push({
+  name: 'Admin branding, PI line contrast, and Catalogue Studio workspace layout stay consistent',
+  run: () => {
+    const adminStyles = fs.readFileSync(path.join(process.cwd(), 'src/index.css'), 'utf8');
+    const catalogueStyles = fs.readFileSync(path.join(process.cwd(), 'src/components/admin/CatalogueStudio.css'), 'utf8');
+    const generatorSource = fs.readFileSync(path.join(process.cwd(), 'src/components/dashboard/InternalProformaInvoiceGenerator.tsx'), 'utf8');
+    assert.ok(adminStyles.includes('#root #admin-layout aside[data-theme-navigation] [data-brand-logo-panel].brand-header-logo-panel.brand-header-logo-panel--sidebar'));
+    assert.ok(adminStyles.includes('min-height:58px!important;'));
+    assert.ok(adminStyles.includes('@media (max-width:767px)'));
+    assert.ok(catalogueStyles.includes('.cs-studio { height:calc(100dvh - 145px); }'));
+    assert.ok(catalogueStyles.includes('.cs-preview { padding:6px 6px 34px; }'));
+    assert.ok(catalogueStyles.includes('flex-wrap:wrap!important;'));
+    assert.ok(catalogueStyles.includes('.cs-editor .cs-mobile-edit-tools .cs-direction-pad { order:-1; }'));
+    assert.ok(catalogueStyles.includes('.cs-preview { padding:5px 5px 32px; }'));
+    assert.ok(generatorSource.includes("description: String(item.productName || item.itemName || item.description || item.modelNumber || 'Item')"));
+    assert.ok(generatorSource.includes("WebkitTextFillColor: '#000000'"));
+  }
+});
+
+tests.push({
+  name: 'billing form pre-fills approved PI payment split and shows actionable server error messages',
+  run: () => {
+    const accountingSource = fs.readFileSync(path.join(process.cwd(), 'src/pages/AccountingDashboardPage.tsx'), 'utf8');
+    assert.match(accountingSource, /const expectedPayments = getPiBillingPaymentExpectation\(getApprovedPiPaymentBreakdown\(order\)\);\s*setBillingPaymentInput\(expectedPayments\s*\?\s*\{ cashAmount: String\(expectedPayments\.cashAmount\), bankAmount: String\(expectedPayments\.bankAmount\) \}/,
+      'billing should start with the already-approved net cash/bank split so required inputs do not block recording a matching invoice');
+    assert.match(accountingSource, /setBillingErrorMessage\(data\.message \|\| data\.error/,
+      'billing should show the persistence or validation explanation returned by the server');
+    assert.match(accountingSource, /setEditBillingErrorMessage\(data\.message \|\| data\.error/,
+      'billing edits should also show the server explanation');
+    assert.equal((accountingSource.match(/if \(!signal\.aborted\) console\.warn\(/g) || []).length, 8,
+      'superseded accounting feed requests must not log expected AbortErrors as warnings');
+  }
+});
+
+tests.push({
+  name: 'Member Management role count badges remain readable on active and inactive filters across themes',
+  run: () => {
+    const themeFixes = fs.readFileSync(path.join(process.cwd(), 'src/theme-ui-fixes.css'), 'utf8');
+    assert.match(themeFixes, /\[data-theme-member-role-counts\] button\[aria-pressed="true"\] \[data-theme-member-role-count\][\s\S]*?background:\s*#fff\s*!important;[\s\S]*?color:\s*#1f2937\s*!important;[\s\S]*?-webkit-text-fill-color:\s*#1f2937\s*!important;/,
+      'active role counts must keep a light surface and dark text against the gold-selected card');
+    assert.match(themeFixes, /\[data-theme-member-role-counts\] button\[aria-pressed="false"\] \[data-theme-member-role-count\][\s\S]*?background:\s*#f1f5f9\s*!important;[\s\S]*?color:\s*#334155\s*!important;/,
+      'inactive role counts must keep a distinct neutral surface and readable dark text');
+  }
+});
+
 
 async function runAllTests() {
   console.log('\nHOC Lighting isolated regression suite\n');

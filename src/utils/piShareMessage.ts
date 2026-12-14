@@ -81,7 +81,7 @@ export function formatPiSplitShareMessage(value: PiSharePaymentBreakdown | strin
 
   if (oldCashAmount > 0) lines.push(`Old Cash Amount: ${money(oldCashAmount)}`);
   if (oldBankAmount > 0) lines.push(`Old Bank Amount: ${money(oldBankAmount)}`);
-  if (isSplit || oldTotal > 0) lines.push(`Total Amount: ${money(totalAmount)}`);
+  if (lines.length > 0 || oldTotal > 0) lines.push(`Total Amount: ${money(totalAmount)}`);
 
   const blocks: string[] = [];
   if (lines.length) blocks.push(lines.join('\n'));

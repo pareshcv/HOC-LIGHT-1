@@ -61,11 +61,11 @@ const approvalMessage = 'Please find attached PI for your review and approval.';
 const expectedCaption = (...blocks: string[]) => blocks.join('\n\n');
 assert.equal(
   formatPiSplitShareMessage({ paymentMode: 'cash', bankAmount: 0, cashAmount: 417, totalAmount: 417, billingComparableTotal: 417 }, shareContext),
-  expectedCaption('Cash Amount: ₹417.00', approvalMessage),
+  expectedCaption('Cash Amount: ₹417.00\nTotal Amount: ₹417.00', approvalMessage),
 );
 assert.equal(
   formatPiSplitShareMessage({ paymentMode: 'bank', bankAmount: 1232, cashAmount: 0, totalAmount: 1232, billingComparableTotal: 1232 }, shareContext),
-  expectedCaption('Bank Amount: ₹1,232.00', approvalMessage),
+  expectedCaption('Bank Amount: ₹1,232.00\nTotal Amount: ₹1,232.00', approvalMessage),
 );
 assert.equal(
   formatPiSplitShareMessage({ paymentMode: 'split', bankAmount: 740, cashAmount: 417, totalAmount: 1157, billingComparableTotal: 1157 }, shareContext),

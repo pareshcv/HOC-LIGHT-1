@@ -667,3 +667,34 @@
   .cs-font-options { max-height:45dvh; }
   .cs-ribbon-style-controls .grid { grid-template-columns:minmax(0,1fr) 28px minmax(70px,1fr) auto!important; gap:5px!important; }
 }
+
+/* Expand the working canvas and keep zoom controls within its own preview pane. */
+.cs-studio { height:calc(100dvh - 145px); }
+.cs-preview { padding:6px 6px 34px; }
+.cs-preview-stage-design { padding:6px!important; }
+
+/* Desktop editing tools wrap into rows in the left panel instead of scrolling sideways. */
+@media (min-width:901px) {
+  .cs-editor .cs-mobile-edit-tools {
+    display:flex;
+    flex:0 0 auto;
+    flex-wrap:wrap!important;
+    align-content:flex-start;
+    justify-content:flex-start;
+    gap:6px;
+    width:100%;
+    box-sizing:border-box;
+    margin:0 0 10px;
+    padding:6px;
+    overflow:visible!important;
+    touch-action:auto;
+  }
+  .cs-editor .cs-mobile-edit-tools>* { flex:0 0 auto; }
+  .cs-editor .cs-mobile-edit-tools .cs-direction-pad { order:-1; }
+}
+
+/* Mobile keeps the existing edit-control layout; only give the preview more room. */
+@media (max-width:900px) {
+  .cs-studio { height:calc(100dvh - 140px - env(safe-area-inset-bottom)); }
+  .cs-preview { padding:5px 5px 32px; }
+}

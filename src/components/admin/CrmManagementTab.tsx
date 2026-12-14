@@ -55,7 +55,6 @@ import { PhotoUploadInput } from '../common/PhotoUploadInput';
 import { UserAvatar } from '../common/UserAvatar';
 import { OrderEditItemsEditor } from '../dashboard/OrderEditItemsEditor';
 import { GenerateHerePIFlow, type GenerateHerePiTarget } from '../dashboard/GenerateHerePIFlow';
-import { buildXlsxWorkbook } from '../../utils/xlsxExport';
 import { currentReportMonth, currentReportTheme, formatReportMonth, reportMonthOptions } from '../../utils/reportMonth';
 type CrmDataSnapshot = {
   stats: CrmStats | null;
@@ -1010,6 +1009,7 @@ export const CrmManagementTab: React.FC = () => {
       const blob = await response.blob(); const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = `${representativeName} - ${monthLabel} - CRM Sales Report.pdf`; link.click(); URL.revokeObjectURL(link.href); return;
     }
     const values = (rows: any[]) => rows.map((row: any) => [row.timestamp || row.createdAt || row.date || '', row.shopName || row.customerName || row.partyName || '', row.mobileNumber || row.customerMobile || row.mobile || '', row.title || row.productName || row.purpose || row.status || '', row.outcome || row.response || row.stage || row.orderStatus || '', row.totalAmount || row.grandTotal || row.amount || '', row.partyType || '', [row.notes || row.description || '',row.photoUrl ? `Visit photo: ${String(row.photoUrl).startsWith('data:')?'attached':row.photoUrl}` : '',row.gpsLocation?.mapUrl || ''].filter(Boolean).join(' · ')]);
+    const { buildXlsxWorkbook } = await import('../../utils/xlsxExport');
     const workbook = buildXlsxWorkbook([
       { name: 'Overview', rows: [['Representative','Metric','Target','Achieved','Remaining','Completion %'], ...['calls','visits','inquiries','orders','revenue'].filter(key=>Number(reportTargets?.targets?.[key]||0)>0).map(key=>[reportRep.name,key,Number(reportTargets?.targets?.[key]||0),Number(reportTargets?.achieved?.[key]||0),Number(reportTargets?.pending?.[key]||0),Math.min(100,Math.round(Number(reportTargets?.achieved?.[key]||0)*100/Number(reportTargets.targets[key])))])] },
       { name: 'Chart Data', rows: [['Chart','Metric','Target','Achieved'], ...([['Calls','calls',Number(reportTargets?.targets?.calls||0),Number(reportPayload?.calls?.length||0)],['Visits','visits',Number(reportTargets?.targets?.visits||0),Number(reportPayload?.visits?.length||0)],['Inquiries','inquiries',Number(reportTargets?.targets?.inquiries||0),Number(reportPayload?.inquiries?.length||0)],['Completed Orders','orders',Number(reportTargets?.targets?.orders||0),Number(reportPayload?.completedOrders?.length||0)],['Revenue','revenue',Number(reportTargets?.targets?.revenue||0),Number(reportTargets?.achieved?.revenue||0)]] as const).filter(([,key])=>Number(reportTargets?.targets?.[key]||0)>0).map(([label,,target,achieved])=>[label,label,target,achieved])] },

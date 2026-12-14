@@ -16,6 +16,7 @@ import { activeSessions, appendOrderAudit, applyOrderEditsAndAudit, createCrmRou
 import { canAccessSalesRecord, sessionDisplayName } from '../server/crmScope';
 import { isValidFollowupDate, matchesFollowupView, indianDateKey } from '../src/utils/followupUtils';
 import { getApprovedPi, getApprovedPiLinePrice, getApprovedPiPaymentBreakdown } from '../src/utils/accountingProvenance';
+import { formatPiSplitShareMessage } from '../src/utils/piShareMessage';
 import { stockJvItems, verifiedStockJvItems } from '../src/utils/stockJvUtils';
 import { getRecordedStorekeeperName } from '../src/utils/storekeeperName';
 import { formatOrderItemLine, formatUniversalItemLine, getCleanOrderInstructionEntries, isPhoneLikeModel, isStockPlanningActiveOrder, parseToUniversalItem } from '../src/utils/universalOrderItemUtils';
@@ -1104,5 +1105,77 @@ export const developmentTests = [
     assert(history.some(entry => entry.instruction === 'Issue only the approved material batch.'));
     assert(history.some(entry => entry.instruction === 'QC confirmed the batch for billing.'));
     assert(history.some(entry => entry.instruction === 'Keep the factory label visible.'));
+  }},
+  { name: 'dashboard polling and cache persistence avoid unnecessary work across roles', run: () => {
+    const cache = readFileSync('src/utils/dashboardApiCache.ts', 'utf8');
+    const admin = readFileSync('src/pages/admin/AdminDashboardPage.tsx', 'utf8');
+    const customer = readFileSync('src/pages/CustomerDashboardPage.tsx', 'utf8');
+    const salesHead = readFileSync('src/pages/SalesHeadTeamOverview.tsx', 'utf8');
+    assert.match(cache, /window\.setInterval\(\(\) => refreshActiveEntries\(\), 30000\)/,
+      'the shared dashboard cache should scan no more often than the 30-second refresh cadence');
+    assert.match(cache, /function persistApiCache\(\)[\s\S]*?window\.setTimeout\([\s\S]*?writePersistentApiCache\(\)/,
+      'cache snapshot serialization and storage writes must be debounced off API response handling');
+    assert.match(admin, /registerBackgroundRefresh\([\s\S]*?\}, 30000\)/,
+      'Admin polling should use the shared visible-tab-aware 30-second scheduler');
+    assert.match(customer, /registerBackgroundRefresh\(\(\) => fetchUserData\(true\), 30000\)/,
+      'Customer polling should match the shared 30-second scheduler');
+    assert.doesNotMatch(customer, /setInterval\(\(\) => \{ void fetchUserData\(true\); \}, 8000\)/,
+      'Customer dashboard must not poll every eight seconds');
+    assert.match(salesHead, /registerBackgroundRefresh\(\(\) => loadData\(true\), 30000\)/,
+      'Sales Head dashboard should retain event refreshes with a visible-tab-aware fallback');
+  }},
+  { name: 'Accounting pending inquiry startup fetches one page and preserves load-more access', run: () => {
+    const accounting = readFileSync('src/pages/AccountingDashboardPage.tsx', 'utf8');
+    assert.match(accounting, /new URLSearchParams\(\{ status: 'pending', limit: '50', q: search \}\)/,
+      'Accounting should fetch only the first pending inquiry page during startup');
+    assert.doesNotMatch(accounting, /for \(let pageIndex = 0; pageIndex < 20; pageIndex\+\+\)/,
+      'Accounting startup must not serially fetch up to twenty inquiry pages');
+    assert.match(accounting, /pendingInquiryPiCursor/);
+    assert.match(accounting, /Load more pending inquiries/,
+      'Accounting must keep access to the remaining pending inquiry pages');
+  }},
+  { name: 'pending PI is view-only until approval and desktop share carries payment details', run: () => {
+    const viewer = readFileSync('src/context/DocumentViewerContext.tsx', 'utf8');
+    const sales = readFileSync('src/pages/SalesRepDashboardPage.tsx', 'utf8');
+    assert.match(viewer, /readOnly\?: boolean/);
+    assert.match(viewer, /!currentDocument\.readOnly && <div className="flex items-center justify-between gap-2\.5 flex-wrap">/,
+      'read-only PI preview must hide download/share controls');
+    assert.match(viewer, /'image\/jpeg': file,[\s\S]*?'text\/plain': new Blob\(\[piCaption\]/,
+      'desktop clipboard copy must include the PI image and payment caption');
+    assert.match(sales, /readOnly: true,[\s\S]{0,100}documentType: 'PI'/,
+      'Sales must open pending order PI revisions in read-only mode');
+    assert.match(sales, /readOnly: !\['VERIFIED', 'ACCEPTED'\]\.includes/,
+      'Inquiry PI export actions must remain locked until accepted');
+    const bank = formatPiSplitShareMessage({
+      paymentMode: 'bank', bankAmount: 37800, cashAmount: 0, totalAmount: 37800, billingComparableTotal: 37800
+    });
+    assert.match(bank, /Bank Amount: ₹37,800\.00/);
+    assert.match(bank, /Total Amount: ₹37,800\.00/);
+    assert.doesNotMatch(bank, /Cash Amount:/);
+    const split = formatPiSplitShareMessage({
+      paymentMode: 'split', bankAmount: 20000, cashAmount: 10000, totalAmount: 33000,
+      billingComparableTotal: 30000, oldBankAmount: 2000, oldCashAmount: 1000
+    });
+    assert.match(split, /Cash Amount: ₹10,000\.00/);
+    assert.match(split, /Bank Amount: ₹20,000\.00/);
+    assert.match(split, /Old Cash Amount: ₹1,000\.00/);
+    assert.match(split, /Old Bank Amount: ₹2,000\.00/);
+    assert.match(split, /Total Amount: ₹33,000\.00/);
+  }},
+  { name: 'large report and document exporters load only when users request them', run: () => {
+    const salesCrm = readFileSync('src/components/crm/SalesCrmMasterHub.tsx', 'utf8');
+    const adminCrm = readFileSync('src/components/admin/CrmManagementTab.tsx', 'utf8');
+    const invoice = readFileSync('src/components/dashboard/InternalProformaInvoiceGenerator.tsx', 'utf8');
+    const thermal = readFileSync('src/utils/thermalPdfGenerator.ts', 'utf8');
+    assert.doesNotMatch(salesCrm, /import \{ buildXlsxWorkbook \} from/);
+    assert.match(salesCrm, /await import\('\.\.\/\.\.\/utils\/xlsxExport'\)/);
+    assert.doesNotMatch(adminCrm, /import \{ buildXlsxWorkbook \} from/);
+    assert.match(adminCrm, /await import\('\.\.\/\.\.\/utils\/xlsxExport'\)/);
+    assert.doesNotMatch(invoice, /import .* from ['"](?:html2canvas|html-to-image)['"]/);
+    assert.match(invoice, /await import\('html2canvas'\)/);
+    assert.match(invoice, /await import\('html-to-image'\)/);
+    assert.doesNotMatch(thermal, /import .* from ['"](?:pdf-lib|html-to-image)['"]/);
+    assert.match(thermal, /await import\('pdf-lib'\)/);
+    assert.match(thermal, /await import\('html-to-image'\)/);
   }}
 ];

@@ -50,6 +50,8 @@ export interface DocumentViewerPayload {
   shareMessage?: string;
   paymentBreakdown?: PiSharePaymentBreakdown | string;
   shareFile?: File;
+  /** Hides all export, print and share actions while an approval is pending. */
+  readOnly?: boolean;
 }
 
 interface DocumentViewerContextType {
@@ -527,7 +529,7 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
   }, [activeUrl, currentDocument?.documentType, currentDocument?.fileName, isPdf]);
 
   const handleDownload = async () => {
-    if (!activeUrl) return;
+    if (currentDocument?.readOnly || !activeUrl) return;
     let revokeMedia: (() => void) | undefined;
     let revokeDownload: (() => void) | undefined;
     try {
@@ -584,7 +586,7 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
 
   // Primary Action: Google Drive Style "Send as photocopy"
   const handleSendAsPhotocopy = async () => {
-    if (!currentDocument || !activeUrl) return;
+    if (!currentDocument || currentDocument.readOnly || !activeUrl) return;
     setIsPreparingCopy(true);
 
     try {
@@ -617,7 +619,7 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
 
   // Destination Action 1: Send directly via WhatsApp to specific destination / party
   const handleSendDestinationWhatsApp = async () => {
-    if (!currentDocument) return;
+    if (!currentDocument || currentDocument.readOnly) return;
     try {
       const file = await getPhotocopyFile();
       if (!file) throw new Error('Could not prepare the JPG photocopy.');
@@ -641,23 +643,51 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
 
   // Destination Action 2: Copy image photocopy directly to clipboard (for pasting in WhatsApp Web, Email, Slack, etc.)
   const handleCopyImagePhotocopy = async () => {
-    if (!activeUrl) return;
+    if (currentDocument?.readOnly || !activeUrl) return;
     setIsPreparingCopy(true);
     try {
       const file = await getPhotocopyFile();
       if (!file) throw new Error('Could not prepare the JPG photocopy.');
 
-      // PI captions must travel with the attached JPG through one native share action.
-      if (currentDocument?.shareMessage?.trim()) {
-        const payload = { files: [file], text: currentDocument.shareMessage.trim() };
+      // Keep the PI image and its payment caption together on mobile and desktop.
+      const piCaption = currentDocument?.documentType === 'PI' ? currentDocument.shareMessage?.trim() : '';
+      if (piCaption) {
+        const payload = { files: [file], text: piCaption };
         if (navigator.share && navigator.canShare?.({ files: [file] })) {
           await navigator.share(payload);
-          setCopyFeedback('JPG and PI payment details were sent together to the selected app.');
-        } else {
-          setCopyFeedback('This browser cannot send the JPG and PI payment details together. Use a browser share menu that supports photo captions.');
+          setCopyFeedback('PI image and payment details sent together.');
+          setIsPreparingCopy(false);
+          setTimeout(() => setCopyFeedback(null), 4000);
+          return;
+        }
+
+        // Desktop browsers often lack Web Share. ClipboardItem can carry image/jpeg
+        // and text/plain in the same clipboard write for pasting into supported apps.
+        const supports = typeof ClipboardItem !== 'undefined' ? (ClipboardItem as any).supports : undefined;
+        const jpegSupported = typeof supports !== 'function' || supports('image/jpeg');
+        if (!isPdf && navigator.clipboard?.write && typeof ClipboardItem !== 'undefined' && jpegSupported) {
+          try {
+            await navigator.clipboard.write([new ClipboardItem({
+              'image/jpeg': file,
+              'text/plain': new Blob([piCaption], { type: 'text/plain' })
+            })]);
+            setCopyFeedback('PI image and payment details copied together.');
+            setIsPreparingCopy(false);
+            setTimeout(() => setCopyFeedback(null), 4000);
+            return;
+          } catch { /* Fall through to separate image download and caption copy. */ }
+        }
+
+        const revoke = triggerStoredFileDownload(file, file.name);
+        setTimeout(revoke, 30_000);
+        try {
+          await navigator.clipboard?.writeText(piCaption);
+          setCopyFeedback('PI image downloaded and payment details copied. Attach the image and paste the caption.');
+        } catch {
+          setCopyFeedback('PI image downloaded. Copy the payment details from the viewer before sharing.');
         }
         setIsPreparingCopy(false);
-        setTimeout(() => setCopyFeedback(null), 4000);
+        setTimeout(() => setCopyFeedback(null), 5000);
         return;
       }
 
@@ -692,7 +722,7 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
 
   // Destination Action 3: Send via Email / Gmail
   const handleSendDestinationEmail = async () => {
-    if (!currentDocument) return;
+    if (!currentDocument || currentDocument.readOnly) return;
     setIsPreparingCopy(true);
     try {
       const file = await getPhotocopyFile();
@@ -728,7 +758,7 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
 
   // Destination Action 4: Print Physical Photocopy
   const handlePrintPhotocopy = () => {
-    if (!activeUrl) return;
+    if (currentDocument?.readOnly || !activeUrl) return;
     const printWindow = window.open('', '_blank');
     if (printWindow) {
       printWindow.document.write(`
@@ -1019,8 +1049,16 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
               </div>
             )}
 
+            {currentDocument.documentType === 'PI' && currentDocument.shareMessage && (
+              <div className="mx-auto w-full max-w-3xl rounded-xl border border-blue-300/40 bg-blue-950/70 px-3 py-2 text-left text-xs font-semibold text-blue-50 whitespace-pre-line">
+                <div className="mb-1 text-[10px] font-black uppercase tracking-wide text-blue-200">PI payment details</div>
+                {currentDocument.shareMessage}
+                {currentDocument.readOnly && <div className="mt-2 border-t border-white/15 pt-2 text-amber-200">Review and approve this PI before sharing or downloading.</div>}
+              </div>
+            )}
+
             {/* Bottom Actions */}
-            <div className="flex items-center justify-between gap-2.5 flex-wrap">
+            {!currentDocument.readOnly && <div className="flex items-center justify-between gap-2.5 flex-wrap">
               {/* Action Buttons: Download + Send as photocopy (Google Drive Style) */}
               <div className="flex items-center gap-2.5 flex-wrap ml-auto">
                 {/* Download Button */}
@@ -1050,11 +1088,11 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
                   <span>Send as photocopy</span>
                 </button>
               </div>
-            </div>
+            </div>}
           </div>
 
           {/* Send as Photocopy - Application & Destination Chooser Sheet (Google Drive Style) */}
-          {showSendCopyModal && (
+          {showSendCopyModal && !currentDocument.readOnly && (
             <div 
               className="fixed inset-0 z-60 bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150"
               onClick={() => setShowSendCopyModal(false)}
