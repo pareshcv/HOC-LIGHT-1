@@ -4570,6 +4570,19 @@ tests.push({
   }
 });
 
+tests.push({
+  name: 'generated PI artwork keeps a fixed white canvas and black document text in every dashboard theme',
+  run: () => {
+    const generatorSource = fs.readFileSync(path.join(process.cwd(), 'src/components/dashboard/InternalProformaInvoiceGenerator.tsx'), 'utf8');
+    const themeFixes = fs.readFileSync(path.join(process.cwd(), 'src/theme-ui-fixes.css'), 'utf8');
+    const piThemeRules = themeFixes.slice(themeFixes.indexOf('/* Generated Proforma Invoice artwork'));
+    assert.match(generatorSource, /data-pi-document-canvas="true"/);
+    assert.match(piThemeRules, /data-pi-document-canvas="true"[\s\S]*background-color:\s*#ffffff\s*!important/);
+    assert.match(piThemeRules, /data-pi-document-canvas="true"[\s\S]*-webkit-text-fill-color:\s*#000000\s*!important/);
+    assert.match(piThemeRules, /data-pi-document-canvas="true"[\s\S]*border-color:\s*#000000\s*!important/);
+  }
+});
+
 async function runAllTests() {
   console.log('\nHOC Lighting isolated regression suite\n');
   let passed = 0;
