@@ -16,6 +16,7 @@ import { activeSessions, appendOrderAudit, applyOrderEditsAndAudit, createCrmRou
 import { canAccessSalesRecord, sessionDisplayName } from '../server/crmScope';
 import { isValidFollowupDate, matchesFollowupView, indianDateKey } from '../src/utils/followupUtils';
 import { getApprovedPi, getApprovedPiLinePrice, getApprovedPiPaymentBreakdown } from '../src/utils/accountingProvenance';
+import { formatPiSplitShareMessage } from '../src/utils/piShareMessage';
 import { stockJvItems, verifiedStockJvItems } from '../src/utils/stockJvUtils';
 import { getRecordedStorekeeperName } from '../src/utils/storekeeperName';
 import { formatOrderItemLine, formatUniversalItemLine, getCleanOrderInstructionEntries, isPhoneLikeModel, isStockPlanningActiveOrder, parseToUniversalItem } from '../src/utils/universalOrderItemUtils';
@@ -1132,6 +1133,34 @@ export const developmentTests = [
     assert.match(accounting, /pendingInquiryPiCursor/);
     assert.match(accounting, /Load more pending inquiries/,
       'Accounting must keep access to the remaining pending inquiry pages');
+  }},
+  { name: 'pending PI is view-only until approval and desktop share carries payment details', run: () => {
+    const viewer = readFileSync('src/context/DocumentViewerContext.tsx', 'utf8');
+    const sales = readFileSync('src/pages/SalesRepDashboardPage.tsx', 'utf8');
+    assert.match(viewer, /readOnly\?: boolean/);
+    assert.match(viewer, /!currentDocument\.readOnly && <div className="flex items-center justify-between gap-2\.5 flex-wrap">/,
+      'read-only PI preview must hide download/share controls');
+    assert.match(viewer, /'image\/jpeg': file,[\s\S]*?'text\/plain': new Blob\(\[piCaption\]/,
+      'desktop clipboard copy must include the PI image and payment caption');
+    assert.match(sales, /readOnly: true,[\s\S]{0,100}documentType: 'PI'/,
+      'Sales must open pending order PI revisions in read-only mode');
+    assert.match(sales, /readOnly: !\['VERIFIED', 'ACCEPTED'\]\.includes/,
+      'Inquiry PI export actions must remain locked until accepted');
+    const bank = formatPiSplitShareMessage({
+      paymentMode: 'bank', bankAmount: 37800, cashAmount: 0, totalAmount: 37800, billingComparableTotal: 37800
+    });
+    assert.match(bank, /Bank Amount: ₹37,800\.00/);
+    assert.match(bank, /Total Amount: ₹37,800\.00/);
+    assert.doesNotMatch(bank, /Cash Amount:/);
+    const split = formatPiSplitShareMessage({
+      paymentMode: 'split', bankAmount: 20000, cashAmount: 10000, totalAmount: 33000,
+      billingComparableTotal: 30000, oldBankAmount: 2000, oldCashAmount: 1000
+    });
+    assert.match(split, /Cash Amount: ₹10,000\.00/);
+    assert.match(split, /Bank Amount: ₹20,000\.00/);
+    assert.match(split, /Old Cash Amount: ₹1,000\.00/);
+    assert.match(split, /Old Bank Amount: ₹2,000\.00/);
+    assert.match(split, /Total Amount: ₹33,000\.00/);
   }},
   { name: 'large report and document exporters load only when users request them', run: () => {
     const salesCrm = readFileSync('src/components/crm/SalesCrmMasterHub.tsx', 'utf8');
