@@ -94,7 +94,7 @@ export function projectMixedOrderWorkflow<T extends MixedOrderRecord>(orders: T[
 export function canDispatchMixedOrder(parent: MixedOrderRecord | undefined, partA: MixedOrderRecord | undefined, partB: MixedOrderRecord | undefined): boolean {
   if (!parent || !partA || !partB || !partA.mixedPackingReady || !partB.mixedPackingReady) return false;
   if (Boolean(parent.piRequired) && !['PI_APPROVED', 'PI_NOT_REQUIRED'].includes(normalized(parent.piStatus))) return false;
-  if (!['BILLING_COMPLETED'].includes(normalized(parent.billingStatus)) && !String(parent.invoiceNumber || '').trim()) return false;
+  if (normalized(parent.billingStatus) !== 'BILLING_COMPLETED') return false;
   const stockStatus = normalized(partB.stockJournalStatus || parent.stockJournalStatus);
   return stockStatus === 'POSTED' || stockStatus === 'NOT_APPLICABLE';
 }

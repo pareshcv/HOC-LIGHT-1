@@ -392,7 +392,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     if (o.mixedPartCode === 'A') {
       return isDirectSkd && o.factoryStage === 'dispatch' && o.mixedBothPacked === true &&
         (!o.piRequired || ['PI_APPROVED', 'PI_NOT_REQUIRED'].includes(String(o.piStatus || '').toUpperCase())) &&
-        (o.mixedParentBillingStatus === 'BILLING_COMPLETED' || Boolean((o as any).invoiceNumber)) &&
+        o.mixedParentBillingStatus === 'BILLING_COMPLETED' &&
         ['POSTED', 'NOT_APPLICABLE'].includes(String(o.mixedParentStockJournalStatus || '').toUpperCase());
     }
     return isDirectSkd && o.factoryStage === 'dispatch';

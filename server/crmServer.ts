@@ -10627,7 +10627,7 @@ identifier, password } = req.body;
           ? 'Both Part A (SKD) and Part B (Production) owners must confirm packing first.'
           : (mixedParent?.piRequired && !['PI_APPROVED', 'PI_NOT_REQUIRED'].includes(String(mixedParent?.piStatus || '').toUpperCase()))
             ? 'Accounting must approve the required PI before dispatch.'
-            : mixedParent?.billingStatus !== 'BILLING_COMPLETED' && !mixedParent?.invoiceNumber
+            : String(mixedParent?.billingStatus || '').toUpperCase() !== 'BILLING_COMPLETED'
               ? 'Accounting must complete the final bill for the whole Mixed Line order before dispatch.'
               : 'Accounting must post Part B stock journal before dispatch.';
         return res.status(409).json({ error: 'MIXED_DISPATCH_CLEARANCE_PENDING', message: reason, mixedPartBilling: mixedParent?.mixedPartBilling, billingStatus: mixedParent?.billingStatus, stockJournalStatus: mixedParent?.stockJournalStatus });
