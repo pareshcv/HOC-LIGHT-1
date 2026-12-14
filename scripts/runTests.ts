@@ -41,9 +41,58 @@ import { getAvailableMountingPcbFinishVariants, summarizeMountingPcbJobWork, sum
 import { DEFAULT_THEME_CONFIG, contrastRatio, hasThemeAaContrast, isValidThemeConfig, normalizeThemeConfig, THEME_PRESETS } from '../src/theme/themeConfig';
 import { cssThemeValues } from '../src/theme/ThemeProvider';
 import { ARRAY_DOMAINS, READ_QUERIES, compareDomain, createReport } from './reconcileMasterDataSql';
+import { TtlSingleFlightCache } from '../server/ttlSingleFlightCache';
 
 type Test = { name: string; run: () => void | Promise<void> };
 const tests: Test[] = [
+  {
+    name: 'monthly summary cache coalesces concurrent reads and respects expiry and invalidation',
+    run: async () => {
+      let now = 100;
+      let loads = 0;
+      const cache = new TtlSingleFlightCache<string>(10, () => now);
+      let releaseOld: ((value: string) => void) | undefined;
+      const first = cache.getOrLoad('accounting', () => {
+        loads += 1;
+        return new Promise<string>(resolve => { releaseOld = resolve; });
+      });
+      await Promise.resolve();
+      const concurrent = await cache.getOrLoad('accounting', async () => {
+        loads += 1;
+        return 'duplicate';
+      });
+      assert.equal(concurrent.shared, true);
+      assert.equal(loads, 1);
+      releaseOld?.('old');
+      assert.equal((await first).value, 'old');
+
+      const hit = await cache.getOrLoad('accounting', async () => {
+        loads += 1;
+        return 'unexpected';
+      });
+      assert.equal(hit.cacheHit, true);
+      assert.equal(hit.value, 'old');
+      assert.equal(loads, 1);
+
+      now += 11;
+      assert.equal((await cache.getOrLoad('accounting', async () => {
+        loads += 1;
+        return 'fresh';
+      })).value, 'fresh');
+      assert.equal(loads, 2);
+
+      let releaseStale: ((value: string) => void) | undefined;
+      const stale = cache.getOrLoad('store', () => new Promise<string>(resolve => { releaseStale = resolve; }));
+      await Promise.resolve();
+      cache.clear();
+      assert.equal((await cache.getOrLoad('store', async () => 'committed')).value, 'committed');
+      releaseStale?.('stale');
+      await stale;
+      const afterInvalidation = await cache.getOrLoad('store', async () => 'unexpected');
+      assert.equal(afterInvalidation.cacheHit, true);
+      assert.equal(afterInvalidation.value, 'committed');
+    }
+  },
   {
     name: 'Orders SQL persistence targets only the order records changed by the current request',
     run: () => {
