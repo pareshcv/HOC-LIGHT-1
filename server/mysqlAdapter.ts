@@ -3046,18 +3046,27 @@ export async function loadOrderByIdFromRelational(id: string): Promise<{ order: 
     const references = buildOrderReferenceCandidates(id);
     if (!references.length) return { order: null, available: true };
     const marks = references.map(() => '?').join(', ');
-    const lookup = `id IN (${marks})
-      OR (JSON_VALID(data_json) AND JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.masterOrderId')) IN (${marks}))
-      OR (JSON_VALID(data_json) AND JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.orderNumber')) IN (${marks}))
-      OR (JSON_VALID(data_json) AND JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.orderNo')) IN (${marks}))`;
-    const [rows]: any = await retryTransientOrderSqlRead(
+    // Resolve exact IDs first. A child may share the master's order number.
+    let [rows]: any = await retryTransientOrderSqlRead(
       () => currentPool.execute(
-        `SELECT id, data_json, version FROM orders WHERE ${lookup}
-         ORDER BY (id IN (${marks})) DESC, created_at DESC, id DESC LIMIT 1`,
-        [...references, ...references, ...references, ...references, ...references]
+        `SELECT id, data_json, version FROM orders WHERE id IN (${marks})
+         ORDER BY (id = ?) DESC LIMIT 1`,
+        [...references, String(id)]
       ),
-      'single order detail'
+      'exact order detail'
     );
+    if (!Array.isArray(rows) || !rows.length) {
+      const lookup = ['masterOrderId', 'orderNumber', 'orderNo']
+        .map(field => `(JSON_VALID(data_json) AND JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.${field}')) IN (${marks}))`).join(' OR ');
+      [rows] = await retryTransientOrderSqlRead(
+        () => currentPool.execute(
+          `SELECT id, data_json, version FROM orders WHERE ${lookup}
+           ORDER BY (RIGHT(id, 8) IN ('__PART_A', '__PART_B')) ASC, created_at DESC, id DESC LIMIT 1`,
+          [...references, ...references, ...references]
+        ),
+        'order reference detail'
+      );
+    }
     if (!Array.isArray(rows) || !rows.length) return { order: null, available: true };
     const order = JSON.parse(String(rows[0].data_json || 'null'));
     if (!order || typeof order !== 'object') return { order: null, available: false };
@@ -3071,26 +3080,41 @@ export async function loadOrderByIdFromRelational(id: string): Promise<{ order: 
 }
 
 /** Load the two operational child records used by Mixed Line order history. */
-export async function loadMixedChildOrdersFromRelational(parentId: string, parentMasterOrderId?: string): Promise<{ orders: any[]; available: boolean }> {
+export async function loadMixedChildOrdersFromRelational(parentId: string, parentMasterOrderId?: string, explicitChildIds?: { A?: string; B?: string }, searchLinkedChildren = false): Promise<{ orders: any[]; available: boolean }> {
   if (!isOrdersSqlCutoverEnabled()) return { orders: [], available: false };
   const currentPool = await initMySQLPool();
   if (!currentPool) return { orders: [], available: false };
   try {
     const parentReferences = Array.from(new Set([String(parentId || '').trim(), String(parentMasterOrderId || '').trim()].filter(Boolean)));
-    const childIdPredicates = parentReferences.flatMap(() => ["id = CONCAT(?, '__PART_A')", "id = CONCAT(?, '__PART_B')"]);
-    const [rows]: any = await retryTransientOrderSqlRead(
+    // Bind complete IDs. Comparing two bound strings in SQL can fail when
+    // connection and column collations differ on MariaDB.
+    const childIds = Array.from(new Set([...parentReferences.flatMap(reference => [`${reference}__PART_A`, `${reference}__PART_B`]), ...Object.values(explicitChildIds || {}).filter((value): value is string => Boolean(value))]));
+    if (!childIds.length) return { orders: [], available: true };
+    let [rows]: any = await retryTransientOrderSqlRead(
       () => currentPool.execute(
         `SELECT id, data_json, version FROM orders
-         WHERE JSON_VALID(data_json) AND (
-           JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.mixedParentOrderId')) = ?
-           OR (? <> '' AND JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.mixedParentOrderId')) = ?)
-           ${childIdPredicates.length ? `OR ${childIdPredicates.join(' OR ')}` : ''}
-         )
-         ORDER BY JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.mixedPartCode')) ASC, created_at ASC, id ASC`,
-        [String(parentId), String(parentMasterOrderId || ''), String(parentMasterOrderId || ''), ...parentReferences.flatMap(reference => [reference, reference])]
+         WHERE id IN (${childIds.map(() => '?').join(', ')})
+         ORDER BY id ASC`,
+        childIds
       ),
       'mixed order child history'
     );
+    if (searchLinkedChildren && rows.length < 2) {
+      // Older splits can have nonstandard child IDs. Only scan linked JSON
+      // for known Mixed Line masters, using binary comparison across collations.
+      const [linked]: any = await retryTransientOrderSqlRead(
+        () => currentPool.execute(
+          `SELECT id, data_json, version FROM orders WHERE JSON_VALID(data_json)
+           AND CAST(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.mixedParentOrderId')) AS BINARY)
+             IN (${parentReferences.map(() => 'CAST(? AS BINARY)').join(', ')})`,
+          parentReferences
+        ),
+        'legacy mixed order links'
+      );
+      const combined = new Map((Array.isArray(rows) ? rows : []).map((row: any) => [String(row.id), row]));
+      for (const row of Array.isArray(linked) ? linked : []) combined.set(String(row.id), row);
+      rows = Array.from(combined.values());
+    }
     if (!Array.isArray(rows)) return { orders: [], available: false };
     const orders = rows.map((row: any) => {
       const parsed = JSON.parse(String(row.data_json || 'null'));
@@ -3244,6 +3268,7 @@ export async function loadOrderListWindow(options: {
   limit?: number;
   cursor?: string | null;
   now?: Date;
+  masterOnly?: boolean;
 }): Promise<OrderListWindowResult | null> {
   if (!isOrdersSqlCutoverEnabled()) return null;
   const currentPool = await initMySQLPool();
@@ -3251,10 +3276,13 @@ export async function loadOrderListWindow(options: {
   const limit = Math.max(1, Math.min(50, Math.floor(options.limit || 50)));
 
   try {
+    const masterFilter = options.masterOnly
+      ? "AND RIGHT(id, 8) NOT IN ('__PART_A', '__PART_B') AND COALESCE(" + orderJsonFieldSql('mixedParentOrderId') + ", '') = ''"
+      : '';
     const terminalStatusSql = orderJsonTerminalStatusSql();
     const statusBucketSql = `COALESCE(${terminalStatusSql}, UPPER(TRIM(COALESCE(${orderJsonFieldSql('orderStatus')}, ${orderJsonFieldSql('status')}, ${orderJsonFieldSql('factoryStage')}, 'PENDING'))))`;
     const [summaryRows]: any = await currentPool.execute(
-      `SELECT ${statusBucketSql} AS order_status, COUNT(*) AS row_count FROM orders WHERE archived_at IS NULL GROUP BY order_status`
+      `SELECT ${statusBucketSql} AS order_status, COUNT(*) AS row_count FROM orders WHERE archived_at IS NULL ${masterFilter} GROUP BY order_status`
     );
     const statusCounts: Record<string, number> = {};
     let totalMatches = 0;
@@ -3285,23 +3313,24 @@ export async function loadOrderListWindow(options: {
         }
       } catch {}
     }
-    const limitSql = options.window === 'older'
+    const limitSql = options.masterOnly
       ? `SELECT id, data_json, version, created_at FROM orders
-         WHERE archived_at IS NULL AND (${terminalStatusSql}) IS NOT NULL
-         AND (created_at < ? OR (created_at = ? AND id < ?))
+         WHERE archived_at IS NULL ${masterFilter}
+         ${cursorAt ? 'AND (created_at < ? OR (created_at = ? AND id < ?))' : ''}
          ORDER BY created_at DESC, id DESC LIMIT ?`
-      : `SELECT id, data_json, version, created_at FROM orders
-         WHERE archived_at IS NULL AND (${terminalStatusSql}) IS NOT NULL
-         ORDER BY ${retentionCreatedAtSql} DESC, id DESC LIMIT ?`;
-    const [resultRows]: any = options.window === 'older' && cursorAt
-      ? await currentPool.execute(
-          limitSql,
-          [cursorAt, cursorAt, cursorId, limit + 1]
-        )
-      : await currentPool.execute(
-          limitSql,
-          [limit + 1]
-        );
+      : options.window === 'older'
+        ? `SELECT id, data_json, version, created_at FROM orders
+           WHERE archived_at IS NULL AND (${terminalStatusSql}) IS NOT NULL
+           AND (created_at < ? OR (created_at = ? AND id < ?))
+           ORDER BY created_at DESC, id DESC LIMIT ?`
+        : `SELECT id, data_json, version, created_at FROM orders
+           WHERE archived_at IS NULL AND (${terminalStatusSql}) IS NOT NULL
+           ORDER BY ${retentionCreatedAtSql} DESC, id DESC LIMIT ?`;
+    const [resultRows]: any = cursorAt
+      ? await currentPool.execute(limitSql, [cursorAt, cursorAt, cursorId, limit + 1])
+      : options.window === 'older' && !options.masterOnly
+        ? [[], []]
+        : await currentPool.execute(limitSql, [limit + 1]);
     const rows = Array.isArray(resultRows) ? resultRows : [];
     const hasMore = rows.length > limit;
     const pageRows = rows.slice(0, limit);
@@ -3314,7 +3343,7 @@ export async function loadOrderListWindow(options: {
       return applySqlOrderVersion(order, row);
     });
     let pendingOrders: any[] = [];
-    if (options.window === 'initial') {
+    if (options.window === 'initial' && !options.masterOnly) {
       const [pendingRows]: any = await currentPool.execute(
         `SELECT id, data_json, version FROM orders WHERE archived_at IS NULL
          AND (${terminalStatusSql}) IS NULL
@@ -3325,8 +3354,46 @@ export async function loadOrderListWindow(options: {
         return applySqlOrderVersion(order, row);
       });
     }
-    const visibleOrders = options.window === 'initial' ? [...pendingOrders, ...completedPage] : completedPage;
+    const visibleOrders = options.window === 'initial' && !options.masterOnly ? [...pendingOrders, ...completedPage] : completedPage;
     await hydrateOrderItems(currentPool, visibleOrders);
+    if (options.masterOnly && visibleOrders.length) {
+      // Legacy masters may lack the Mixed Line flag. Probe indexed child IDs
+      // in batches without scanning the orders JSON column.
+      const candidates = visibleOrders.flatMap((order: any) => [
+        `${order.id}__PART_A`, `${order.id}__PART_B`,
+        ...Object.values(order.mixedPartOrderIds || {}).filter((id): id is string => typeof id === 'string')
+      ]);
+      const found = new Map<string, any>();
+      const unique = Array.from(new Set(candidates));
+      for (let offset = 0; offset < unique.length; offset += 400) {
+        const ids = unique.slice(offset, offset + 400);
+        const [children]: any = await currentPool.execute(
+          `SELECT id, data_json FROM orders WHERE id IN (${ids.map(() => '?').join(', ')})`, ids
+        );
+        for (const row of Array.isArray(children) ? children : []) {
+          try { found.set(String(row.id), JSON.parse(String(row.data_json || '{}'))); } catch {}
+        }
+      }
+      for (const order of visibleOrders) {
+        const parts: Record<string, any> = {};
+        for (const code of ['A', 'B']) {
+          const id = order.mixedPartOrderIds?.[code] || `${order.id}__PART_${code}`;
+          const child = found.get(id);
+          if (child) parts[code] = { id, factoryDivision: child.factoryDivision, factoryStage: child.factoryStage, orderStatus: child.orderStatus };
+        }
+        if (parts.A && parts.B) {
+          order.factoryDivision = 'MIXED';
+          order.mixedPartOrderIds = { A: parts.A.id, B: parts.B.id };
+          order.mixedPartStatuses = parts;
+        }
+      }
+    }
+    if (options.masterOnly) {
+      // Detail and media are fetched when the timeline is opened.
+      for (const order of visibleOrders) {
+        for (const key of ['orderAuditTrail', 'sourceInquiryTimeline', 'factoryPhotos', 'piRevisions', 'mixedChildren', 'workflowInstructions']) delete order[key];
+      }
+    }
     return {
       orders: visibleOrders,
       totalMatches,
