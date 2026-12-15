@@ -45,6 +45,10 @@ export const isAccountingStockJournalPending = (order: AccountingOrderQueueRecor
       Number(item?.issuedQuantity ?? item?.actualIssuedQty ?? item?.producedQuantity) > 0
     )));
 
+// The master carries billing; only the issued production part carries the JV.
+export const isAccountingMixedStockQueuePart = (order: AccountingOrderQueueRecord): boolean =>
+  isMixedLinePart(order) && normalizedCode(order.mixedPartCode) === 'B' && isAccountingStockJournalPending(order);
+
 export const isAccountingFinishedStockChangePending = (order: AccountingOrderQueueRecord): boolean =>
   !isOrderCancelled(order) && normalizedCode(order.finishedStockChangeRequest?.status) === 'PENDING';
 

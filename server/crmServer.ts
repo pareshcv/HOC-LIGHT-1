@@ -18,7 +18,7 @@ import {
   isAccountingBillingHistory, isAccountingBillingPending, isAccountingDispatch,
   isAccountingDispatchWithBill, isAccountingDispatchWithBillInMonth, isAccountingDispatchWithoutBill,
   isAccountingFinishedStockChangePending, isAccountingOrderPiPending,
-  isAccountingOrderPiRevision, isAccountingStockJournalPending
+  isAccountingOrderPiRevision, isAccountingStockJournalPending, isAccountingMixedStockQueuePart
 } from '../src/utils/accountingOrderQueuePredicates';
 import { calculateSplitBillingProgress, compareFinalInvoiceToPi, compareBillingPaymentAmounts, getBillingPaymentAmounts, getPiBillingPaymentExpectation } from '../src/utils/billingReconciliation';
 import { hasDuplicateInquiryRecord } from '../src/utils/inquiryDuplicateUtils';
@@ -7627,8 +7627,14 @@ identifier, password } = req.body;
         if (isMixedLineParent(order) && ['FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)) return false;
         return true;
       }
+      // Accounting needs the production child's own issued quantities for JV
+      // posting. Admin's Accounting hub uses the same queue as Accounting;
+      // other admin/sales lists must continue to show only the master.
+      if (req.query.queueScope === 'accounting' && ['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'ACCOUNTING'].includes(authRole)) {
+        return isAccountingMixedStockQueuePart(order);
+      }
       if (['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'SALES_HEAD', 'SALES_REPRESENTATIVE', 'CUSTOMER'].includes(authRole)) return false;
-      if (authRole === 'ACCOUNTING') return order.mixedPartCode === 'B' && isAccountingStockJournalPending(order);
+      if (authRole === 'ACCOUNTING') return isAccountingMixedStockQueuePart(order);
       if (authRole === 'PRODUCTION_TEAM') return order.factoryDivision === 'PRODUCTION_LINE';
       if (authRole === 'STORE_KEEPER_WAREHOUSE') {
         const stage = String(order.factoryStage || '').toLowerCase();
