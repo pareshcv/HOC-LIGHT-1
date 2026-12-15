@@ -29,7 +29,7 @@ export const OrderRouteBadge: React.FC<{ order?: OrderRouteLike | null; classNam
   const kind = getOrderRouteBadgeKind(order);
   if (!kind) return null;
 
-  const label = kind === 'mixed' ? 'MIXED LINE' : kind === 'skd' ? 'SKD LINE' : 'PRODUCTION LINE';
+  const label = kind === 'mixed' ? 'MIXED LINE' : kind === 'skd' ? 'SKD LINE' : 'PRODUCTION';
   const routeColor = kind === 'mixed'
     ? 'border-rose-300 bg-rose-100 text-slate-900'
     : kind === 'skd'
@@ -82,7 +82,7 @@ export const OrderSupplyTypeBadges: React.FC<{ items?: unknown[] | null; classNa
   );
 };
 
-export const MixedPartStatuses: React.FC<{ order: { mixedPartStatuses?: Partial<Record<'A' | 'B', { factoryStage?: string; orderStatus?: string }>> } }> = ({ order }) => {
+export const MixedPartStatuses: React.FC<{ order: { mixedPartStatuses?: Partial<Record<'A' | 'B', { factoryStage?: string; orderStatus?: string; responsibleMemberName?: string }>> } }> = ({ order }) => {
   if (!order.mixedPartStatuses) return null;
   return (
     <span className="inline-flex flex-wrap gap-1 text-[10px] font-bold">
@@ -90,7 +90,7 @@ export const MixedPartStatuses: React.FC<{ order: { mixedPartStatuses?: Partial<
         const part = order.mixedPartStatuses?.[code];
         if (!part) return null;
         const status = String(part.factoryStage || part.orderStatus || 'PENDING').replace(/_/g, ' ').toUpperCase();
-        return <span key={code} className="rounded border border-slate-400 bg-slate-100 px-1.5 py-0.5 text-slate-800" data-theme-foreground="fixed">Part {code} · {status}</span>;
+        return <span key={code} className="rounded border border-slate-400 bg-slate-100 px-1.5 py-0.5 text-slate-800" data-theme-foreground="fixed">Part {code} · {status}{part.responsibleMemberName ? ` · ${part.responsibleMemberName}` : ''}</span>;
       })}
     </span>
   );
