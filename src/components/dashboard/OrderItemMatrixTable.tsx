@@ -14,6 +14,7 @@ export interface OrderItemMatrixTableProps {
   showTitleHeader?: boolean;
   maxHeightClass?: string;
   headerAction?: React.ReactNode;
+  mobileMiddleBadge?: React.ReactNode;
   hideMatrixTitle?: boolean;
   showTitleText?: boolean;
   showQuotedPrice?: boolean;
@@ -34,6 +35,7 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
   showTitleHeader = true,
   maxHeightClass = '',
   headerAction,
+  mobileMiddleBadge,
   hideMatrixTitle = false,
   showTitleText = true,
   showQuotedPrice = false,
@@ -93,11 +95,12 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
               </span>
             </div>
           ) : (
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               {headerAction}
             </div>
           )}
-          <div className="flex items-center gap-2 shrink-0 ml-auto">
+          <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+            {mobileMiddleBadge && <span className="sm:hidden">{mobileMiddleBadge}</span>}
             {shouldShowTitleText && headerAction}
             <div data-theme-metric="billed" data-theme-foreground="fixed" className="flex flex-col items-end justify-center px-2 sm:px-2.5 md:px-3 py-0.5 sm:py-1 rounded-lg border text-right shrink-0">
               <span data-theme-foreground="fixed" className="text-[8px] sm:text-[9px] md:text-[10px] uppercase font-bold tracking-wider leading-none mb-0.5">
