@@ -2823,7 +2823,7 @@ export async function hydrateOrderItems(currentPool: mysql.Pool, orders: any[]):
 }
 
 /** Read one customer's order history from relational headers and item rows. */
-export async function loadOrdersForCustomer(customerId: string): Promise<any[] | null> {
+async function readOrdersForCustomer(customerId: string): Promise<any[] | null> {
   const normalizedCustomerId = String(customerId || '').trim();
   if (!isOrdersSqlCutoverEnabled() || !normalizedCustomerId) return null;
   const currentPool = await initMySQLPool();
@@ -2849,6 +2849,16 @@ export async function loadOrdersForCustomer(customerId: string): Promise<any[] |
     console.error('[Hostinger MySQL] Customer-scoped order read failed; using the in-memory fallback:', error);
     return null;
   }
+}
+
+// Scope caches never share mutable order objects with request handlers.
+const scopedOrderReadCache = new TtlSingleFlightCache<any[] | null>(5_000);
+
+export async function loadOrdersForCustomer(customerId: string): Promise<any[] | null> {
+  const id = String(customerId || '').trim();
+  if (!id || !isOrdersSqlCutoverEnabled()) return null;
+  const { value } = await scopedOrderReadCache.getOrLoad(JSON.stringify(['customer', id]), () => readOrdersForCustomer(id));
+  return value === null ? null : structuredClone(value);
 }
 
 const TRANSIENT_ORDER_SQL_READ_CODES = new Set([
@@ -2948,6 +2958,7 @@ const categoriesCatalogReadCache = new TtlSingleFlightCache<any[]>(CATALOG_READ_
 export function invalidateMonthlyOrderSummaryCache(): void {
   monthlyOrderSummaryCache.clear();
   orderListReadCache.clear();
+  scopedOrderReadCache.clear();
 }
 
 export function invalidateCatalogReadCaches(): void {
@@ -3222,7 +3233,7 @@ export function createSalesOrderScopeMatcher(options: {
   ));
 }
 
-export async function loadOrdersForSalesScope(options: {
+async function readOrdersForSalesScope(options: {
   salesRepIds?: string[];
   customerIds?: string[];
   referenceMobiles?: string[];
@@ -3275,6 +3286,23 @@ export async function loadOrdersForSalesScope(options: {
     console.error('[Hostinger MySQL] Sales-scoped order read failed:', error);
     return null;
   }
+}
+
+export async function loadOrdersForSalesScope(options: {
+  salesRepIds?: string[];
+  customerIds?: string[];
+  referenceMobiles?: string[];
+}): Promise<any[] | null> {
+  if (!isOrdersSqlCutoverEnabled()) return null;
+  const normalizeIds = (ids: string[] = []) => Array.from(new Set(ids.map(id => String(id || '').trim()).filter(Boolean))).sort();
+  const scope = {
+    salesRepIds: normalizeIds(options.salesRepIds),
+    customerIds: normalizeIds(options.customerIds),
+    referenceMobiles: normalizeIds((options.referenceMobiles || []).map(normalizeOrderReferenceMobile))
+  };
+  const key = JSON.stringify(['sales', scope]);
+  const { value } = await scopedOrderReadCache.getOrLoad(key, () => readOrdersForSalesScope(scope));
+  return value === null ? null : structuredClone(value);
 }
 
 /** Load a small terminal-history window directly from the indexed relational table. */

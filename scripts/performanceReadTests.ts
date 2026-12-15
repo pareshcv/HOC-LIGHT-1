@@ -1,3 +1,4 @@
+import { TtlSingleFlightCache } from '../server/ttlSingleFlightCache';
 import assert from 'node:assert/strict';
 import express from 'express';
 import { once } from 'node:events';
@@ -82,3 +83,16 @@ assert.equal(sqlPeak, 2);
 assert.equal(legacy.items[0].quantity, 9);
 assert.equal(orders[801].items[0].id, 'line-O800');
 console.log('Revision cache and bounded order hydration tests passed.');
+
+const boundedCache = new TtlSingleFlightCache<number>(1000, () => 1, 2);
+let loads = 0;
+const load = (key: string) => boundedCache.getOrLoad(key, async () => ++loads);
+await Promise.all([load('A'), load('A')]);
+assert.equal(loads, 1, 'concurrent reads share a load');
+await load('B');
+await load('C');
+await load('A');
+assert.equal(loads, 4, 'old entries are evicted at the capacity limit');
+boundedCache.clear();
+await load('A');
+assert.equal(loads, 5, 'writes can invalidate cached reads');

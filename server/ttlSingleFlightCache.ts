@@ -12,7 +12,8 @@ export class TtlSingleFlightCache<T> {
 
   constructor(
     private readonly ttlMs: number,
-    private readonly now: () => number = Date.now
+    private readonly now: () => number = Date.now,
+    private readonly maxEntries = 128
   ) {}
 
   async getOrLoad(key: string, load: () => Promise<T>): Promise<CachedLoad<T>> {
@@ -28,7 +29,13 @@ export class TtlSingleFlightCache<T> {
     const generationAtStart = this.generation;
     const request = Promise.resolve().then(load).then(value => {
       if (generationAtStart === this.generation && value !== null && value !== undefined) {
+        this.values.delete(key);
         this.values.set(key, { value, expiresAt: this.now() + this.ttlMs });
+        while (this.values.size > Math.max(1, this.maxEntries)) {
+          const oldest = this.values.keys().next().value;
+          if (oldest === undefined) break;
+          this.values.delete(oldest);
+        }
       }
       return value;
     }).finally(() => {
