@@ -42,9 +42,21 @@ import { DEFAULT_THEME_CONFIG, contrastRatio, hasThemeAaContrast, isValidThemeCo
 import { cssThemeValues } from '../src/theme/ThemeProvider';
 import { ARRAY_DOMAINS, READ_QUERIES, compareDomain, createReport } from './reconcileMasterDataSql';
 import { TtlSingleFlightCache } from '../server/ttlSingleFlightCache';
+import { getOrderRouteBadgeKind } from '../src/utils/orderRouteBadge';
 
 type Test = { name: string; run: () => void | Promise<void> };
 const tests: Test[] = [
+  {
+    name: 'mixed children retain mixed line badges while keeping operational divisions',
+    run: () => {
+      assert.equal(getOrderRouteBadgeKind({ id: 'OD_1__PART_A', mixedPartCode: 'A', factoryDivision: 'RAW_MATERIAL' }), 'mixed');
+      assert.equal(getOrderRouteBadgeKind({ id: 'OD_1__PART_B', factoryDivision: 'PRODUCTION_LINE' }), 'mixed');
+      assert.equal(getOrderRouteBadgeKind({ mixedParentOrderId: 'OD_1', orderSource: 'PRODUCTION' }), 'mixed');
+      assert.equal(getOrderRouteBadgeKind({ factoryDivision: 'RAW_MATERIAL' }), 'skd');
+      assert.equal(getOrderRouteBadgeKind({ factoryDivision: 'PRODUCTION_LINE' }), 'production');
+      assert.equal(getOrderRouteBadgeKind(null), null);
+    }
+  },
   {
     name: 'monthly summary cache coalesces concurrent reads and respects expiry and invalidation',
     run: async () => {
