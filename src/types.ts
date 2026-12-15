@@ -1031,9 +1031,11 @@ export interface OrderRecord {
   mixedPartOrderIds?: { A?: string; B?: string };
   mixedChildren?: OrderRecord[];
   mixedPartBilling?: { A?: boolean; B?: boolean };
+  mixedPartStatuses?: Partial<Record<'A' | 'B', { factoryDivision?: string; factoryStage?: string; orderStatus?: string }>>;
   mixedPackingReady?: boolean;
   mixedBothPacked?: boolean;
   mixedCounterpartPackingReady?: boolean;
+  mixedCounterpartReadyForPacking?: boolean;
   mixedParentBillingReady?: boolean;
   mixedParentBillingStatus?: string;
   mixedParentStockJournalStatus?: string;
