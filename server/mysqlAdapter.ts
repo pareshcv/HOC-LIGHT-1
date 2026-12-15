@@ -1,3 +1,4 @@
+import { BoundedReadQueue } from './boundedReadQueue';
 import mysql from 'mysql2/promise';
 import { createHash } from 'node:crypto';
 import { TtlSingleFlightCache } from './ttlSingleFlightCache';
@@ -2768,29 +2769,44 @@ export interface OrderListWindowResult {
   nextCursor: string | null;
 }
 
-async function hydrateOrderItems(currentPool: mysql.Pool, orders: any[]): Promise<void> {
-  const orderIds = Array.from(new Set(orders.map(order => String(order?.id || '')).filter(Boolean)));
+// The production pool has five connections. Reserve capacity for writes and
+// other requests while reading large order lists in bounded batches.
+const orderItemReadQueue = new BoundedReadQueue(2);
+
+export async function hydrateOrderItems(currentPool: mysql.Pool, orders: any[]): Promise<void> {
+  // Legacy headers already carrying lines are authoritative in this read path.
+  // Avoid issuing item queries for those orders; the assignment below already
+  // leaves their items unchanged.
+  const orderIds = Array.from(new Set(orders
+    .filter(order => !Array.isArray(order?.items) || order.items.length === 0)
+    .map(order => String(order?.id || '')).filter(Boolean)));
   const itemsByOrder = new Map<string, any[]>();
-  for (let offset = 0; offset < orderIds.length; offset += 200) {
-    const batch = orderIds.slice(offset, offset + 200);
-    const [rows]: any = await currentPool.execute(
-      `SELECT id, order_id, product_id, model_number, item_name, quantity, unit_price, wattage, data_json
-         FROM order_items WHERE order_id IN (${batch.map(() => '?').join(', ')}) ORDER BY order_id, id`,
-      batch
-    );
-    for (const row of Array.isArray(rows) ? rows : []) {
-      let item: any = null;
-      try { item = row.data_json ? JSON.parse(String(row.data_json)) : null; } catch {}
-      if (!item || typeof item !== 'object') item = {
-        productId: row.product_id || '', modelNumber: row.model_number || '',
-        name: row.item_name || '', quantity: Number(row.quantity || 1),
-        unitPrice: Number(row.unit_price || 0), wattage: row.wattage || ''
-      };
-      item.id = String(row.id);
-      const orderId = String(row.order_id || '');
-      const entries = itemsByOrder.get(orderId) || [];
-      entries.push(item);
-      itemsByOrder.set(orderId, entries);
+  const batches: string[][] = [];
+  for (let offset = 0; offset < orderIds.length; offset += 400) batches.push(orderIds.slice(offset, offset + 400));
+  // Limit both queued work per request and active work across requests.
+  for (let offset = 0; offset < batches.length; offset += 2) {
+    const results = await Promise.all(batches.slice(offset, offset + 2).map(batch => orderItemReadQueue.run(() =>
+      currentPool.execute(
+        `SELECT id, order_id, product_id, model_number, item_name, quantity, unit_price, wattage, data_json
+           FROM order_items WHERE order_id IN (${batch.map(() => '?').join(', ')}) ORDER BY order_id, id`,
+        batch
+      )
+    )));
+    for (const [rows] of results as any[]) {
+      for (const row of Array.isArray(rows) ? rows : []) {
+        let item: any = null;
+        try { item = row.data_json ? JSON.parse(String(row.data_json)) : null; } catch {}
+        if (!item || typeof item !== 'object') item = {
+          productId: row.product_id || '', modelNumber: row.model_number || '',
+          name: row.item_name || '', quantity: Number(row.quantity || 1),
+          unitPrice: Number(row.unit_price || 0), wattage: row.wattage || ''
+        };
+        item.id = String(row.id);
+        const orderId = String(row.order_id || '');
+        const entries = itemsByOrder.get(orderId) || [];
+        entries.push(item);
+        itemsByOrder.set(orderId, entries);
+      }
     }
   }
   for (const order of orders) {

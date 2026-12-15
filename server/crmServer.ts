@@ -1,3 +1,5 @@
+import { sortOrdersUniversally } from '../src/utils/orderSortingUtils';
+import { createRevisionJsonCache } from './revisionJsonCache';
 import { copyMixedOrderHeader, reconcileMixedOrderEdits } from '../src/utils/mixedOrderEdits';
 import { accountingHistoryMonth, hasInquiryPiInMonth, hasOrderPiInMonth } from '../src/utils/accountingHistoryMonth';
 import { encodeVisitThumbnail } from './operationalThumbnail';
@@ -1578,12 +1580,22 @@ export function sanitizeUser<T extends Record<string, any>>(user: T): any {
   return safe;
 }
 
+// The API boundary and CRM router both invoke this middleware. A private
+// request-local marker avoids repeating account checks within one request.
+const verifiedRequestSession = Symbol('verifiedRequestSession');
+
 export async function authenticateToken(req: Request, res: Response, next: () => void) {
   try {
   const authHeader = req.headers.authorization;
   const token = authHeader && authHeader.startsWith('Bearer ') 
     ? authHeader.substring(7) 
     : ((req.headers['x-auth-token'] as string || req.query.token as string) || (req.baseUrl?.includes('uploads') ? String(req.headers.cookie || '').match(/(?:^|;\s*)hoc_media_token=([^;]+)/)?.[1] : undefined));
+
+  const verified = (req as any)[verifiedRequestSession];
+  if (token && verified?.token === token && verified.user === (req as any).user) {
+    res.setHeader('X-Session-Valid', '1');
+    return next();
+  }
 
   if ((req.path === '/reports/pdf' || req.path === '/crm/reports/pdf') && req.query.token) return res.status(400).json({ error: 'Use the Authorization header for report downloads.' });
 
@@ -1687,6 +1699,7 @@ export async function authenticateToken(req: Request, res: Response, next: () =>
     }
 
     (req as any).user = userPayload;
+    if (token) (req as any)[verifiedRequestSession] = { token, user: userPayload };
     res.setHeader('X-Session-Valid', '1');
     return next();
   }
@@ -1729,7 +1742,8 @@ export function createCrmRouter(
   ordersReadAdapter?: {
     loadAllOrders: () => Promise<any[] | null>;
     loadMonthlySummary?: typeof loadMonthlyOrderSummaryRows;
-  }
+  },
+  getReadRevision?: () => number
 ): Router {
   const pendingOrderEditReviewEventIds = new Set<string>();
   const persistDatabaseSnapshot = saveDatabase;
@@ -7436,7 +7450,13 @@ identifier, password } = req.body;
   );
 
   // Get Orders
-  router.get('/orders', async (req: Request, res: Response) => {
+  const orderResponseCache = createRevisionJsonCache({
+    revision: getReadRevision || (() => 0),
+    eligible: req => Boolean(getReadRevision && (req as any).user &&
+      ['initial', 'older', 'monthly-summary', 'monthly-report', 'summary', 'dashboard-recent'].includes(String(req.query.window || '').toLowerCase()) &&
+      !req.query.q)
+  });
+  router.get('/orders', orderResponseCache, async (req: Request, res: Response) => {
     const ordersReadStartedAt = performance.now();
     const authUser = (req as any).user;
     if (!authUser) {
@@ -7714,6 +7734,17 @@ identifier, password } = req.body;
 
     if (customerId) {
       filtered = filtered.filter(o => o.customerId === customerId);
+    }
+
+    // The admin home displays only five recent orders. Preserve the legacy
+    // default selection and sort rules while avoiding projection of every row.
+    if (orderWindowMode === 'dashboard-recent' && ['MAIN_ADMIN', 'ADMIN'].includes(authRole)) {
+      res.setHeader('X-Orders-Total-Matches', String(filtered.length));
+      const recent = sortOrdersUniversally(selectDefaultOrderListPage(filtered), 'NEWEST_FIRST').slice(0, 5);
+      return res.json(recent.map(order => projectOrderListSummary(
+        presentStaffOrder(db, authUser, hydrateApprovedInquiryPi(db, order), authRole),
+        hasOrderHistoryTimelinePermission(db, authUser)
+      )));
     }
 
     // Restore approved inquiry PI references before classifying accounting queues.

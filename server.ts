@@ -1,3 +1,4 @@
+import { createRevisionJsonCache } from './server/revisionJsonCache';
 import { getOperationalThumbnail, thumbnailFromDataUrl } from './server/operationalThumbnail';
 import { STAGE_PHOTO_ERROR } from './src/utils/stagePhotoDimensions';
 import { getStagePhotoDimensions, isValidStagePhotoUpload } from './server/stagePhotoUpload';
@@ -2305,8 +2306,14 @@ function isRequestAdmin(req: Request): boolean {
   return false;
 }
 
+// These reads are scoped to the current revision. Authentication middleware
+// runs before this cache; private enquiry reads additionally require admin auth.
+const settingsResponseCache = createRevisionJsonCache({ revision: () => dbRevision, eligible: () => true });
+const catalogueResponseCache = createRevisionJsonCache({ revision: () => dbRevision, eligible: () => true });
+const enquiryResponseCache = createRevisionJsonCache({ revision: () => dbRevision, eligible: () => true });
+
 // Products
-app.get('/api/products', async (req: Request, res: Response) => {
+app.get('/api/products', catalogueResponseCache, async (req: Request, res: Response) => {
   const db = getDatabase();
   const { category, search, status, featured } = req.query;
   const isAdmin = isRequestAdmin(req);
@@ -2921,7 +2928,7 @@ app.put('/api/products/reorder', requireAdminAuth, async (req: Request, res: Res
 });
 
 // Categories
-app.get('/api/categories', async (req: Request, res: Response) => {
+app.get('/api/categories', catalogueResponseCache, async (req: Request, res: Response) => {
   const db = getDatabase();
   const categoryRecords = isCategoriesSqlCutoverEnabled() ? await loadCategoriesFromMySQL() : db.categories;
   if (isCategoriesSqlCutoverEnabled()) {
@@ -3041,7 +3048,7 @@ function buildPwaManifest(db: DatabaseSchema) {
   };
 }
 
-app.get('/api/settings', (req: Request, res: Response) => {
+app.get('/api/settings', settingsResponseCache, (req: Request, res: Response) => {
   const db = getDatabase();
   const raw = { ...initialSettings, ...db.settings } as any;
   raw.themeConfig = normalizeThemeConfig(raw.themeConfig);
@@ -3501,7 +3508,7 @@ app.delete('/api/brochure', async (req: Request, res: Response) => {
 });
 
 // Enquiries (Secured: Private customer & enquiry data accessible only to authenticated Admin)
-app.get('/api/enquiries', requireAdminAuth, async (req: Request, res: Response) => {
+app.get('/api/enquiries', requireAdminAuth, enquiryResponseCache, async (req: Request, res: Response) => {
   if (isCrmSqlCutoverEnabled()) return handleApiEnquirySqlRoute(req, res, { getDatabase, onCommit: notifyCrmEnquirySqlCommit });
   const db = getDatabase();
   res.json(db.enquiries || []);
@@ -3640,7 +3647,9 @@ app.use('/api', createCrmRouter(
     dbLastModified = new Date().toISOString();
     broadcastDatabaseRevision(dbRevision, dbLastModified, domains);
   },
-  () => getDatabaseReadOnlyForConversion() as any
+  () => getDatabaseReadOnlyForConversion() as any,
+  undefined,
+  () => dbRevision
 ));
 
 // Normalize errors from async API routes so clients always receive JSON.
