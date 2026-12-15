@@ -1,4 +1,4 @@
-import { reconcileMixedOrderEdits } from '../src/utils/mixedOrderEdits';
+import { copyMixedOrderHeader, reconcileMixedOrderEdits } from '../src/utils/mixedOrderEdits';
 import { accountingHistoryMonth, hasInquiryPiInMonth, hasOrderPiInMonth } from '../src/utils/accountingHistoryMonth';
 import { encodeVisitThumbnail } from './operationalThumbnail';
 import { classifyFactoryOrderTab } from '../src/utils/crmOrderStatusUtils';
@@ -8583,6 +8583,20 @@ identifier, password } = req.body;
     const authUser = (req as any).user;
     const authRole = String(authUser?.role || '').toUpperCase();
     const orderBefore = structuredClone(order);
+    const originalOrders = db.orders;
+    let mixedParts: any[] = [];
+    if (isOrdersSqlCutoverRequested()) {
+      const result = await loadMixedChildOrdersFromRelational(String(order.id), String(order.masterOrderId || ''), order.mixedPartOrderIds, isMixedLineParent(order));
+      if (!result.available) return res.status(503).json({ error: 'Could not read current Mixed Line parts.' });
+      mixedParts = result.orders;
+    } else {
+      mixedParts = (db.orders || []).filter(candidate => getMixedLineParentId(candidate) === String(order.id));
+    }
+    mixedParts = mixedParts.map(part => ({ ...part, mixedPartCode: getMixedLinePartCode(part) }));
+    if ((isMixedLineParent(order) || mixedParts.length) &&
+        !['A', 'B'].every(code => mixedParts.some(part => part.mixedPartCode === code))) {
+      return res.status(409).json({ error: 'Both Mixed Line parts must be available before editing.' });
+    }
     const originalAlerts = [...(db.settings?.dashboardAlerts || [])];
     const originalNotifications = [...(db.notifications || [])];
     const versionCheck = assertAndBumpOrderVersion(order, req.body?.version ?? req.body?.expectedVersion);
@@ -8615,6 +8629,28 @@ identifier, password } = req.body;
       order.totalQuantity = `${totalQty} Units`;
       order.totalOrderedQty = totalQty;
       order.totalDeliverableQty = totalQty;
+    }
+
+    if (mixedParts.length) {
+      const result = reconcileMixedOrderEdits(order, mixedParts, orderBefore);
+      if (result.error) {
+        for (const key of Object.keys(order)) delete (order as any)[key];
+        Object.assign(order, orderBefore);
+        return res.status(409).json({ error: 'MIXED_LINE_EDIT_CONFLICT', message: result.error });
+      }
+      const changedIds = [String(order.id)];
+      for (const part of result.children) {
+        copyMixedOrderHeader(order, part);
+        const previous = mixedParts.find(candidate => candidate.id === part.id);
+        if (JSON.stringify(previous) === JSON.stringify(part)) continue;
+        part.version = (Number(part.version) || 1) + 1;
+        part.updatedAt = new Date().toISOString();
+        changedIds.push(String(part.id));
+      }
+      const replacements = new Map(result.children.map(part => [String(part.id), part]));
+      db.orders = (db.orders || []).map(candidate => replacements.get(String(candidate.id)) || candidate);
+      for (const part of result.children) if (!db.orders.some(candidate => candidate.id === part.id)) db.orders.push(part);
+      (req as any).hocOrderMutationIds = changedIds;
     }
 
     recommendPiReviewAfterChange(db, order, 'Main Admin', previousItemSnapshot);
@@ -8666,7 +8702,9 @@ identifier, password } = req.body;
       const persisted = await saveDatabase(db);
       if (persisted === false) throw new Error('saveDatabase returned false');
     } catch (error) {
+      for (const key of Object.keys(order)) delete (order as any)[key];
       Object.assign(order, orderBefore);
+      db.orders = originalOrders;
       db.settings.dashboardAlerts = originalAlerts;
       db.notifications = originalNotifications;
       console.error('[Order Edit] Legacy order edit could not be committed:', error);
@@ -17177,13 +17215,7 @@ identifier, password } = req.body;
     if (mixedEditParts.length) {
       const explicitIds = new Set<string>((req as any).hocOrderMutationIds || []);
       for (const part of (db.orders || []).filter(candidate => getMixedLineParentId(candidate) === String(order.id))) {
-        let changed = false;
-        for (const field of ['customerId', 'customerName', 'customerShopName', 'shopName', 'customerMobile', 'customerCity', 'city', 'customerAddress', 'factoryInstructions', 'deliveryTimeline', 'dueDate'] as const) {
-          if ((part as any)[field] !== (order as any)[field]) {
-            (part as any)[field] = (order as any)[field];
-            changed = true;
-          }
-        }
+        const changed = copyMixedOrderHeader(order, part);
         if (changed && !explicitIds.has(String(part.id))) {
           (part as any).version = (Number((part as any).version) || 1) + 1;
           (part as any).updatedAt = new Date().toISOString();
