@@ -117,6 +117,7 @@ import {
   ORDER_SUPPLY_TYPES,
   SupplyType,
   formatUniversalItemLine,
+  formatOrderItemLine,
   parseUniversalItemLine,
   parseToUniversalItem,
   isOrderCancelled,
@@ -573,6 +574,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
   // Inline Item Row Editing State (Phase Evolution)
   // Inline Item Row Editing State (Universal Single-String Editing)
+  const [expandedInquiryItems, setExpandedInquiryItems] = useState<Record<string, boolean>>({});
   const [editingItemKey, setEditingItemKey] = useState<string | null>(null);
   const [editItemFullString, setEditItemFullString] = useState<string>('');
   const [editInquirySupplyType, setEditInquirySupplyType] = useState('Finish');
@@ -2757,28 +2759,29 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
                           const orderInstructions = extractOrderInstructions(inq);
                           const estPi = extractEstimatePiInfo(inq);
+                          const isEditingInquiry = Boolean(editingItemKey?.startsWith(inq.id + '-'));
+                          const itemsExpanded = Boolean(expandedInquiryItems[inq.id] || isEditingInquiry);
                           const activeCount = rawItems.filter((i: any) => i.status !== 'rejected').length;
                           const totalActiveQty = rawItems.filter((i: any) => i.status !== 'rejected').reduce((sum: number, it: any) => sum + (Number(it.quantity) || 0), 0);
 
                           return (
                             <div className="space-y-2 pt-1">
                               {/* Item Rows Container - Full Width Single-Row Items */}
-                              <div className="bg-white rounded-xl border border-slate-300 overflow-hidden shadow-2xs">
-                                {/* Table Summary Bar */}
-                                <div className="bg-slate-100 px-3 py-1.5 border-b border-slate-200 flex items-center justify-between text-[11px] font-bold text-slate-700">
-                                  <span>
-                                    Requested Items ({rawItems.length} {rawItems.length === 1 ? 'Line' : 'Lines'})
-                                  </span>
-                                  <span className="font-mono text-amber-900 bg-amber-100 px-2.5 py-0.5 rounded-full text-[10px] font-bold border border-amber-200">
-                                    Active Qty: {totalActiveQty} {rawItems.length === 1 && rawItems[0]?.unit ? rawItems[0].unit : (rawItems.length > 0 && rawItems.every((it: any) => it.unit === rawItems[0]?.unit) && rawItems[0]?.unit ? rawItems[0].unit : 'Units')} {rawItems.length > activeCount && `(${rawItems.length - activeCount} rejected)`}
-                                  </span>
-                                </div>
-
+                              <div data-theme-inquiry-items="true" data-theme-surface-level="3" className="rounded-xl border overflow-hidden">
+                                <button type="button" data-theme-inquiry-toggle="true"
+                                  aria-expanded={itemsExpanded} aria-controls={'inquiry-items-' + inq.id}
+                                  disabled={isEditingInquiry}
+                                  onClick={() => setExpandedInquiryItems(previous => ({ ...previous, [inq.id]: !previous[inq.id] }))}
+                                  className="flex min-h-11 w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-semibold">
+                                  <span className="min-w-0">Requested Items · {rawItems.length} {rawItems.length === 1 ? 'Line' : 'Lines'}<span className="block text-[11px] font-normal">Active Qty: {totalActiveQty} {rawItems.length > 0 && rawItems.every((it: any) => it.unit === rawItems[0]?.unit) ? rawItems[0]?.unit || 'Units' : 'Units'}{rawItems.length > activeCount ? ' · ' + (rawItems.length - activeCount) + ' rejected' : ''}</span></span>
+                                  <span className="shrink-0" aria-hidden="true">{itemsExpanded ? 'Collapse −' : 'Expand +'}</span>
+                                </button>
+                                {itemsExpanded && <div id={'inquiry-items-' + inq.id}>
                                 {/* Internal Responsive Table Container */}
                                 <div className="overflow-x-auto min-w-full">
                                   <div className={editingItemKey?.startsWith(`${inq.id}-`) ? 'min-w-[440px]' : 'min-w-0 w-full'}>
                                     {/* Table Column Headers: # -> Description -> Qty -> Unit -> Action */}
-                                    <div className="bg-slate-50/90 px-2 sm:px-3 py-1.5 border-b border-slate-200 flex items-center gap-1.5 sm:gap-2 text-[10px] sm:text-[11px] font-black text-slate-600 uppercase tracking-wider">
+                                    <div data-theme-inquiry-header="true" className="bg-slate-50/90 px-2 sm:px-3 py-1.5 border-b border-slate-200 flex items-center gap-1.5 sm:gap-2 text-[10px] sm:text-[11px] font-black text-slate-600 uppercase tracking-wider">
                                       <div className="w-6 sm:w-8 shrink-0 text-center">#</div>
                                       <div className="flex-1 min-w-0 px-1 sm:px-2 truncate">Description (Model & Specs)</div>
                                       <div className="w-11 sm:w-16 shrink-0 text-center">Qty</div>
@@ -2915,7 +2918,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                             <div className="flex-1 min-w-0">
                                               <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
                                                 <span className={`text-[11px] sm:text-xs font-semibold text-slate-900 truncate ${isRejected ? 'line-through opacity-60' : ''}`}>
-                                                  {formatUniversalItemLine(item, { includeIndex: false, includeQuantity: false })}
+                                                  {formatOrderItemLine(item)}
                                                 </span>
                                               {item.quotedPrice && <span className="shrink-0 rounded-md bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold text-indigo-800 border border-indigo-200">₹{item.quotedPrice}</span>}
                                                 {isRejected && (
@@ -2985,7 +2988,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                             </div>
 
                             {/* Add Item Row Button inside container footer */}
-                            <div className="p-2 bg-slate-50/70 border-t border-slate-100 flex items-center justify-center">
+                            <div data-theme-inquiry-footer="true" className="p-2 bg-slate-50/70 border-t border-slate-100 flex items-center justify-center">
                               <button
                                 type="button"
                                 onClick={() => {
@@ -3001,7 +3004,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                 <span>Add Item / Row to Inquiry</span>
                               </button>
                             </div>
-                          </div>
+                                </div>}
+                              </div>
 
                               {/* Single-Row Order Instructions (With Add & Edit) */}
                               <div className="space-y-1">
@@ -3127,7 +3131,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                 <div className="space-y-2">
                                   {/* 1. PI Ready for Review: Shared by Accounts */}
                                   {inq.inquiryPiStatus === 'GENERATED' && (
-                                    <div className="p-3 bg-gradient-to-r from-blue-50 via-indigo-50 to-emerald-50 border-2 border-blue-400 rounded-xl space-y-2 text-xs shadow-xs">
+                                    <div data-theme-pi-review="pending" data-theme-surface-level="3" className="p-3 border rounded-xl space-y-2 text-xs">
                                       <div className="flex items-center justify-between flex-wrap gap-2">
                                         <div className="flex items-center gap-2">
                                           <span className="relative flex h-3 w-3">
@@ -3138,7 +3142,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                             Your inquiry PI is ready for review.
                                           </span>
                                         </div>
-                                        <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-blue-100 text-blue-800 border border-blue-300">
+                                        <span data-pi-surface="badge" className="px-2 py-0.5 rounded text-[10px] font-black uppercase border">
                                           Shared by Accounting Hub
                                         </span>
                                       </div>
@@ -3148,7 +3152,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                       </p>
 
                                       {inq.inquiryPiNotes && (
-                                        <div className="text-slate-700 italic bg-white p-2 rounded-lg border border-blue-200">
+                                        <div data-pi-surface="note" className="italic p-2 rounded-lg border">
                                           <strong className="text-slate-900 not-italic font-bold">Accounting Notice / Terms: </strong>
                                           "{inq.inquiryPiNotes}"
                                         </div>
@@ -3156,7 +3160,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
                                       <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
                                         {inq.inquiryPiFileUrl && (inq as any).inquiryPiPaymentBreakdown && (
-                                          <p className="w-full rounded-lg border border-blue-100 bg-white px-2 py-1.5 text-[12px] font-semibold text-slate-800 whitespace-pre-line">
+                                          <p data-pi-surface="note" className="w-full rounded-lg border px-2 py-1.5 text-[12px] font-semibold whitespace-pre-line">
                                             {formatPiSplitShareMessage((inq as any).inquiryPiPaymentBreakdown)}
                                           </p>
                                         )}
@@ -3173,7 +3177,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                               readOnly: !['VERIFIED', 'ACCEPTED'].includes(String(inq.inquiryPiStatus || '').toUpperCase()),
                                               documentType: 'PI'
                                             })}
-                                            className="px-3 py-1.5 bg-white hover:bg-blue-50 text-blue-700 border border-blue-300 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
+                                            data-theme-button="secondary" className="px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                                           >
                                             <Eye className="w-3.5 h-3.5" />
                                             <span>View Shared PI</span>
@@ -3189,7 +3193,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                               setInquiryPiRejectCustomNotes('');
                                               setInquiryPiRejectError('');
                                             }}
-                                            className="px-3.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 font-bold text-xs rounded-lg shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
+                                            data-theme-button="danger" className="px-3.5 py-1.5 font-bold text-xs rounded-lg flex items-center gap-1.5 cursor-pointer"
                                           >
                                             <X className="w-3.5 h-3.5 text-rose-600" />
                                             <span>Reject PI</span>
@@ -3198,7 +3202,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                           <button
                                             type="button"
                                             onClick={() => handleVerifyInquiryPi(inq)}
-                                            className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95 ring-2 ring-emerald-200"
+                                            data-theme-button="success" className="px-4 py-1.5 font-bold text-xs rounded-lg flex items-center gap-1.5 cursor-pointer"
                                           >
                                             <CheckCircle2 className="w-3.5 h-3.5 text-white" />
                                             <span>Verify & Accept PI</span>
@@ -3210,7 +3214,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
                                   {/* 2. PI Rejected State: Sent back to Accounting */}
                                   {inq.inquiryPiStatus === 'REJECTED' && (
-                                    <div className="p-2.5 bg-rose-50 border border-rose-300 rounded-xl space-y-1 text-xs text-rose-900 shadow-2xs">
+                                    <div data-theme-pi-review="rejected" data-theme-surface-level="3" className="p-2.5 border rounded-xl space-y-1 text-xs">
                                       <div className="flex items-center gap-2 font-bold">
                                         <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
                                         <span>Inquiry PI Rejected & Sent to Accounting Pending Queue</span>
@@ -3223,7 +3227,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
                                   {/* 4. PI Accepted & Verified: All Ahead Stages Unlocked */}
                                   {inq.inquiryPiStatus === 'VERIFIED' && (
-                                    <div className="p-2.5 bg-emerald-50 border border-emerald-300 rounded-xl flex items-center justify-between gap-2 text-xs text-emerald-900 shadow-2xs">
+                                    <div data-theme-pi-review="verified" data-theme-surface-level="3" className="p-2.5 border rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs">
                                       <div className="flex items-center gap-2 font-bold">
                                         <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                                         <span>✓ Inquiry PI Accepted & Verified — All Ahead Stages Unlocked</span>
