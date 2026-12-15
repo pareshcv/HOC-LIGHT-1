@@ -29,9 +29,9 @@ export const OrderRouteBadge: React.FC<{ order?: OrderRouteLike | null; classNam
   const kind = getOrderRouteBadgeKind(order);
   if (!kind) return null;
 
-  const label = kind === 'mixed' ? 'MIXED LINE' : kind === 'skd' ? 'SKD LINE' : 'PRODUCTION';
+  const label = kind === 'mixed' ? 'MIXED LINE' : kind === 'skd' ? 'SKD LINE' : 'PRODUCTION LINE';
   const routeColor = kind === 'mixed'
-    ? 'border-cyan-300 bg-cyan-100 text-cyan-900'
+    ? 'border-rose-300 bg-rose-100 text-slate-900'
     : kind === 'skd'
       ? 'border-blue-300 bg-blue-100 text-blue-900'
       : 'border-emerald-300 bg-emerald-100 text-emerald-900';
