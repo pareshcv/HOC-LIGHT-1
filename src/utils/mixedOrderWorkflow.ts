@@ -84,6 +84,13 @@ export function projectMixedOrderWorkflow<T extends MixedOrderRecord>(orders: T[
     if (!partCode || !parentId) continue;
     part.mixedPartCode = partCode;
     part.mixedParentOrderId = parentId;
+    // Legacy child rows may retain the master's MIXED division or source.
+    // The part code identifies the operational queue for each linked task.
+    part.factoryDivision = partCode === 'A' ? 'RAW_MATERIAL' : 'PRODUCTION_LINE';
+    (part as MixedOrderRecord).orderSource = partCode === 'A' ? 'DIRECT_SKD' : 'PRODUCTION';
+    if (!part.factoryStage || part.factoryStage === 'mixed_line') {
+      part.factoryStage = partCode === 'A' ? 'material_skd' : 'order_confirmed';
+    }
     const parent = byId.get(parentId) || byMasterId.get(parentId);
     if (!parent) continue;
     parent.factoryDivision = 'MIXED';
