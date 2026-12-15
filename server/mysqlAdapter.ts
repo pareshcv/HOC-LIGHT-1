@@ -2362,7 +2362,10 @@ async function syncRelationalTables(
             ['hoc_order_id_sequence', highestCommittedOrderSequence]
           );
         }
-        if (ownsOrderConnection) await orderConnection.commit();
+        if (ownsOrderConnection) {
+          await orderConnection.commit();
+          invalidateMonthlyOrderSummaryCache();
+        }
       } catch (error) {
         if (ownsOrderConnection) await orderConnection.rollback();
         throw error;
@@ -2914,12 +2917,14 @@ type MonthlyOrderSummaryResult = {
 
 const MONTHLY_ORDER_SUMMARY_CACHE_TTL_MS = 10_000;
 const monthlyOrderSummaryCache = new TtlSingleFlightCache<MonthlyOrderSummaryResult | null>(MONTHLY_ORDER_SUMMARY_CACHE_TTL_MS);
+const orderListReadCache = new TtlSingleFlightCache<any[] | null>(5_000);
 const CATALOG_READ_CACHE_TTL_MS = 5_000;
 const productsCatalogReadCache = new TtlSingleFlightCache<any[]>(CATALOG_READ_CACHE_TTL_MS);
 const categoriesCatalogReadCache = new TtlSingleFlightCache<any[]>(CATALOG_READ_CACHE_TTL_MS);
 
 export function invalidateMonthlyOrderSummaryCache(): void {
   monthlyOrderSummaryCache.clear();
+  orderListReadCache.clear();
 }
 
 export function invalidateCatalogReadCaches(): void {
@@ -3028,8 +3033,12 @@ async function loadMonthlyOrderSummaryRowsUncached(scope = 'all'): Promise<Month
 /** Read the staff order dashboard from relational order headers and entries after cutover. */
 export async function loadOrdersFromRelational(): Promise<any[] | null> {
   if (!isOrdersSqlCutoverEnabled()) return null;
-  const currentPool = await initMySQLPool();
-  return readOrderListWithoutBackfillGate(currentPool, isOrderListBackfillReady, startOrderListColumnBackfill);
+  const { value } = await orderListReadCache.getOrLoad('all', async () => {
+    const currentPool = await initMySQLPool();
+    return readOrderListWithoutBackfillGate(currentPool, isOrderListBackfillReady, startOrderListColumnBackfill);
+  });
+  // Request handlers project and normalize orders in place. Keep cached SQL rows private.
+  return value === null ? null : structuredClone(value);
 }
 
 /** Read sales-owned orders by indexed rep, customer, and normalized mobile keys. */
@@ -5206,6 +5215,7 @@ export async function markRecordAsDeleted(id: string, entityType: 'product' | 'e
     } else if (entityType === 'order') {
       await currentPool.execute(`DELETE FROM order_items WHERE order_id = ?`, [cleanId]);
       await currentPool.execute(`DELETE FROM orders WHERE id = ?`, [cleanId]);
+      invalidateMonthlyOrderSummaryCache();
     }
     await currentPool.execute(
       `INSERT INTO deleted_records (id, entity_type) VALUES (?, ?) ON DUPLICATE KEY UPDATE deleted_at = CURRENT_TIMESTAMP`,
@@ -5269,6 +5279,7 @@ export async function deleteOrderFromMySQL(id: string): Promise<boolean> {
   try {
     await currentPool.execute(`DELETE FROM order_items WHERE order_id = ?`, [String(id)]);
     await currentPool.execute(`DELETE FROM orders WHERE id = ?`, [String(id)]);
+    invalidateMonthlyOrderSummaryCache();
     await markRecordAsDeleted(String(id), 'order');
     console.log(`[Hostinger MySQL Real-Time] Deleted order ${id} from MySQL and added tombstone`);
     return true;
@@ -5310,6 +5321,7 @@ export async function syncSingleOrderToMySQL(o: any): Promise<boolean> {
         JSON.stringify(o)
       ]
     );
+    invalidateMonthlyOrderSummaryCache();
     console.log(`[Hostinger MySQL Real-Time] Synced order ${o.id} (${o.status})`);
     return true;
   } catch (e: any) {
