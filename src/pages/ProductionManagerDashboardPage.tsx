@@ -1056,7 +1056,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                           </div>
 
                           {/* DESKTOP VIEW (1 Single Row: Order ID -> SKD/Finish Badge -> Delivery Timeline / Performance Tag) */}
-                          <div className="hidden sm:flex sm:items-center gap-2.5 flex-wrap">
+                          <div className="hidden sm:flex sm:items-center gap-2.5 flex-nowrap overflow-x-auto scrollbar-none">
                             <button
                               type="button"
                               onClick={(e) => {
