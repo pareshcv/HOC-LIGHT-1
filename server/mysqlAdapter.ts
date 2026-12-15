@@ -1,3 +1,4 @@
+import { buildMonthlyOrderSummarySql, monthlySummaryFields } from './monthlyOrderSummarySql';
 import { BoundedReadQueue } from './boundedReadQueue';
 import mysql from 'mysql2/promise';
 import { createHash } from 'node:crypto';
@@ -2931,16 +2932,7 @@ export async function readOrderListWithoutBackfillGate(
 
 // Keep summary inputs in their original JSON types. SQL list columns can still
 // be missing for legacy rows and are not the authority for these predicates.
-const monthlySummaryFields = [
-  'createdAt', 'date', 'orderDate', 'archivedAt', 'responsibleMemberId',
-  'materialStoreKeeperId', 'factoryDivision', 'orderSource', 'factoryStage',
-  'materialStatus', 'materialIssuedQty', 'stockJournalStatus', 'mixedParentOrderId',
-  'mixedPartCode', 'orderType', 'toManufactureQty', 'readyStockQty', 'materialAcceptedByFactory',
-  'storeCompleted', 'billingReviewRequired', 'accountingQueue', 'billingStatus',
-  'invoiceNumber', 'invoiceAmount', 'finalInvoiceAmount', 'billedAmount',
-  'deliveryParts', 'orderStatus', 'cancellationStatus', 'approvalPendingStatus',
-  'isCancelled', 'cancelled', 'canceled'
-] as const;
+
 
 type MonthlyOrderSummaryResult = {
   orders: any[];
@@ -2992,48 +2984,10 @@ async function loadMonthlyOrderSummaryRowsUncached(scope = 'all'): Promise<Month
   try {
     const connection = await pool.getConnection();
     const acquired = performance.now();
-    const fields = monthlySummaryFields.map(field =>
-      `CAST(JSON_EXTRACT(data_json, '$.${field}') AS CHAR) AS \`${field}\``
-    ).join(', ');
     let rows: mysql.RowDataPacket[];
     try {
-      const normalizedScope = String(scope || 'all').toLowerCase();
-      // Push a conservative candidate filter into MySQL to avoid transferring
-      // and decoding every order for the two supported monthly summary queues.
-      // The route still applies the canonical TypeScript predicate to each row.
-      const scopePredicate = normalizedScope === 'accounting'
-        ? `AND (
-            UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.accountingQueue.billingStatus')))) = 'BILLING_COMPLETED'
-            OR UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.billingStatus')))) = 'BILLING_COMPLETED'
-            OR JSON_EXTRACT(data_json, '$.accountingQueue.hasInvoiceNumber') IS NOT NULL
-            OR NULLIF(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.invoiceNumber'))), '') IS NOT NULL
-            OR (
-              COALESCE(UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.stockJournalStatus')))), '') NOT IN ('POSTED', 'NOT_APPLICABLE')
-              AND COALESCE(UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.factoryDivision')))), '') <> 'RAW_MATERIAL'
-              AND COALESCE(UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.orderSource')))), '') <> 'DIRECT_SKD'
-              AND COALESCE(UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.orderType')))), '') <> 'SKD'
-              AND (
-                UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.stockJournalStatus')))) = 'PENDING'
-                OR UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.materialStatus')))) IN ('PARTIAL_ISSUED', 'FULL_ISSUED', 'ISSUED')
-                OR COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.materialIssuedQty')) AS DECIMAL(18, 4)), 0) > 0
-              )
-            )
-          )`
-        : normalizedScope === 'store'
-          ? `AND (
-              UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.factoryDivision')))) = 'RAW_MATERIAL'
-              OR UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.orderSource')))) = 'DIRECT_SKD'
-              OR LOWER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.factoryStage')))) IN ('material_requested', 'material_issued')
-              OR UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.materialStatus')))) IN ('REQUESTED', 'PARTIAL_ISSUED', 'PARTIALLY_ISSUED', 'FULL_ISSUED', 'ISSUED')
-              OR JSON_EXTRACT(data_json, '$.materialAcceptedByFactory') IS NOT NULL
-              OR JSON_EXTRACT(data_json, '$.storeCompleted') IS NOT NULL
-            )`
-          : '';
       [rows] = await connection.query<mysql.RowDataPacket[]>(
-        `SELECT id, ${fields} FROM orders
-         WHERE JSON_TYPE(IF(JSON_VALID(data_json), data_json, NULL)) = 'OBJECT'
-         ${scopePredicate}
-         ORDER BY created_at DESC, id DESC`
+        buildMonthlyOrderSummarySql(scope)
       );
     } finally {
       connection.release();
@@ -3468,6 +3422,10 @@ export async function loadOrderListWindow(options: {
   }
 }
 
+// Only identical adjacent queued snapshots may share a commit. Any other
+// persistence request breaks the chain, preserving write order.
+let pendingIdenticalSnapshot: { serialized: string; promise: Promise<boolean> } | null = null;
+
 export function saveToMySQL(
   key: string,
   value: any,
@@ -3477,6 +3435,12 @@ export function saveToMySQL(
   orderIds?: string[],
   requestId?: string
 ): Promise<boolean> {
+  const shareable = key === 'hoc_app_db' && serializedSnapshot !== undefined &&
+    ordersSnapshot === undefined && !relationalOnly && orderIds === undefined;
+  if (shareable && pendingIdenticalSnapshot?.serialized === serializedSnapshot) {
+    return pendingIdenticalSnapshot.promise;
+  }
+  pendingIdenticalSnapshot = null;
   let stableValue: any;
   let stableOrders: any[] | undefined;
   try {
@@ -3488,7 +3452,7 @@ export function saveToMySQL(
     return Promise.resolve(false);
   }
   const queuedAt = Date.now();
-  return enqueueMySQLWrite(async () => {
+  const write = enqueueMySQLWrite(async () => {
     const persistenceStartedAt = Date.now();
     const queueWaitMs = persistenceStartedAt - queuedAt;
     const saved = await saveToMySQLNow(key, stableValue, false, stableOrders, relationalOnly, orderIds);
@@ -3507,6 +3471,14 @@ export function saveToMySQL(
     if (saved && Array.isArray(stableOrders)) invalidateMonthlyOrderSummaryCache();
     return saved;
   });
+  if (shareable) {
+    pendingIdenticalSnapshot = { serialized: serializedSnapshot!, promise: write };
+    const clear = () => {
+      if (pendingIdenticalSnapshot?.promise === write) pendingIdenticalSnapshot = null;
+    };
+    void write.then(clear, clear);
+  }
+  return write;
 }
 
 const TOMBSTONE_BATCH_SIZE = 250;

@@ -217,8 +217,8 @@ async function listRecords(collection: ActivityCollection, request: Request, res
   const database = dependencies.getDatabase();
   const q: any = request.query || {};
   const suppliedCursor = String(q.cursor || '');
-  const paged = q.cursor !== undefined || q.limit !== undefined || String(q.slim || '').toLowerCase() === 'true';
-  const slim = String(q.slim || '').toLowerCase() !== 'false';
+  const paged = String(q.all || '').toLowerCase() !== 'true';
+  const slim = String(q.slim || '').toLowerCase() === 'true';
   if (suppliedCursor) {
     try { decodeCrmCursor(suppliedCursor); }
     catch { return statusError(response, 'Invalid CRM activity pagination cursor.'); }

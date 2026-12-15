@@ -131,7 +131,7 @@ async function listRoute(
 ): Promise<boolean> {
   const q: any = request.query || {};
   const cursor = String(q.cursor || '');
-  const paged = q.cursor !== undefined || q.limit !== undefined || String(q.slim || '').toLowerCase() === 'true';
+  const paged = String(q.all || '').toLowerCase() !== 'true';
   if (cursor) {
     try { decodeCrmCursor(cursor); }
     catch { return invalid(response, 'Invalid CRM pipeline pagination cursor.'); }
@@ -142,7 +142,7 @@ async function listRoute(
     const page = await repository.listCrmRecords({
       collection, actor: actorFor(request), scopeDatabase: database,
       limit: Math.max(1, Math.min(100, Number(q.limit) || 50)), cursor: cursor || null,
-      slim: String(q.slim || '').toLowerCase() !== 'false'
+      slim: String(q.slim || '').toLowerCase() === 'true'
     });
     records = page.records;
     const key = RESPONSE_KEY[collection];
@@ -247,7 +247,7 @@ export async function handleCrmPipelineSqlRoute(
         const page = await repository.listCrmRecords({
           collection, actor, scopeDatabase: database,
           limit: Math.max(1, Math.min(100, Number(q.limit) || 50)),
-          cursor: cursor || null, slim: String(q.slim || '').toLowerCase() !== 'false'
+          cursor: cursor || null, slim: String(q.slim || '').toLowerCase() === 'true'
         });
         return response.json({ targets: page.records, totalMatches: page.totalMatches, hasMore: page.hasMore, nextCursor: page.nextCursor });
       }

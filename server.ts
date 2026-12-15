@@ -1687,6 +1687,7 @@ function getDatabaseReadOnlyForConversion(): DatabaseSchema {
 let dbRevision = 1;
 let dbLastModified = new Date().toISOString();
 let localSnapshotWriteTail: Promise<void> = Promise.resolve();
+let pendingLocalSnapshot: { serialized: string; write: Promise<boolean> } | null = null;
 
 export function getDbRevisionInfo() {
   return {
@@ -1748,14 +1749,17 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
     const snapshotForPersistence = ordersCutover ? { ...db, orders: undefined } : db;
     const serializedSnapshot = JSON.stringify(snapshotForPersistence);
     const serializedAt = performance.now();
-    const localSnapshotWrite = localSnapshotWriteTail.then(async () => {
-      const queueStartedAt = performance.now();
+    // Reuse only the immediately preceding identical, still-pending disk
+    // write. Database commits and request confirmations remain independent.
+    const queuedAt = performance.now();
+    const reuseLocalWrite = pendingLocalSnapshot?.serialized === serializedSnapshot;
+    const localSnapshotWrite = reuseLocalWrite ? pendingLocalSnapshot!.write : localSnapshotWriteTail.then(async () => {
       const tempFile = path.join(DB_DIR, `.hoc_db_write_${Date.now()}_${Math.random().toString(36).slice(2)}.tmp`);
       try {
         await fs.promises.mkdir(DB_DIR, { recursive: true });
         await fs.promises.writeFile(tempFile, serializedSnapshot, 'utf-8');
         await fs.promises.rename(tempFile, DB_FILE);
-        const localWriteMs = performance.now() - queueStartedAt;
+        const localWriteMs = performance.now() - queuedAt;
         const serializeMs = serializedAt - startedAt;
         if (localWriteMs >= 100 || serializeMs >= 100) {
           console.info('[Database Perf] Local snapshot write', JSON.stringify({
@@ -1772,7 +1776,14 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
         return false;
       }
     });
-    localSnapshotWriteTail = localSnapshotWrite.then(() => undefined, () => undefined);
+    if (!reuseLocalWrite) {
+      pendingLocalSnapshot = { serialized: serializedSnapshot, write: localSnapshotWrite };
+      localSnapshotWriteTail = localSnapshotWrite.then(() => undefined, () => undefined);
+      const clearPending = () => {
+        if (pendingLocalSnapshot?.write === localSnapshotWrite) pendingLocalSnapshot = null;
+      };
+      void localSnapshotWrite.then(clearPending, clearPending);
+    }
     pendingWrite = localSnapshotWrite;
     // Increment real-time revision
     dbRevision++;
@@ -1785,7 +1796,14 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
     const context = persistenceRequestContext.getStore();
     if (context) context.writePromises.push(localSnapshotWrite);
     if (isMySQLConfigured()) {
+      const mysqlStartedAt = performance.now();
       const mysqlWrite = saveToMySQL('hoc_app_db', snapshotForPersistence, serializedSnapshot, ordersSnapshot, false, undefined, context?.requestId);
+      void mysqlWrite.then(() => {
+        const durationMs = Math.round(performance.now() - mysqlStartedAt);
+        if (durationMs >= 500) console.info('[Database Perf] Snapshot MySQL write', JSON.stringify({
+          durationMs, snapshotBytes: Buffer.byteLength(serializedSnapshot), requestId: context?.requestId
+        }));
+      }).catch(() => {});
       const mysqlConnected = getMySQLStatusInfo().connected;
       pendingWrite = Promise.all([localSnapshotWrite, mysqlWrite]).then(([localSaved, mysqlSaved]) => localSaved && mysqlSaved);
       if (context && mysqlConnected) context.writePromises.push(mysqlWrite);
@@ -3827,7 +3845,9 @@ async function start() {
   // app-service health check can then reach the process immediately, and the
   // API middleware above waits for persistence before serving data requests.
   persistenceStartup = (async () => {
+    const startupStartedAt = performance.now();
     const databaseReady = await initHostingerMySQLSync();
+    const databaseFinishedAt = performance.now();
     if (!databaseReady && isMySQLConfigured()) {
       console.error('[Database Startup] API endpoints will remain unavailable until persistent MySQL is ready.');
     }
@@ -3839,6 +3859,12 @@ async function start() {
     }
 
     mysqlStartupReady = databaseReady;
+    console.info('[Database Perf] Persistence startup', JSON.stringify({
+      databaseReady,
+      databaseMs: Math.round(databaseFinishedAt - startupStartedAt),
+      sessionMs: Math.round(performance.now() - databaseFinishedAt),
+      totalMs: Math.round(performance.now() - startupStartedAt)
+    }));
   })().catch((startupError) => {
     mysqlStartupReady = false;
     console.error('[Database Startup] Background initialization failed:', startupError);

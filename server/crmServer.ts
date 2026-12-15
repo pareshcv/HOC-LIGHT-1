@@ -1,3 +1,4 @@
+import { pageStockRecords } from './stockRecordPage';
 import { sortOrdersUniversally } from '../src/utils/orderSortingUtils';
 import { createRevisionJsonCache } from './revisionJsonCache';
 import { copyMixedOrderHeader, reconcileMixedOrderEdits } from '../src/utils/mixedOrderEdits';
@@ -16957,7 +16958,13 @@ identifier, password } = req.body;
     if (masterOrderId) {
       items = items.filter(s => s.masterOrderId === masterOrderId);
     }
-    return res.json(items);
+    // Explicit all=true preserves the historical array response for exports.
+    if (String(req.query.all || '').toLowerCase() === 'true') return res.json(items);
+    try {
+      return res.json(pageStockRecords(items, req.query.limit, req.query.cursor));
+    } catch {
+      return res.status(400).json({ error: 'Invalid stock cursor.' });
+    }
   });
 
 
