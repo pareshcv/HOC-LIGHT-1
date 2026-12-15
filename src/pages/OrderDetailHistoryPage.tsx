@@ -1,3 +1,5 @@
+import { getMixedHistoryRows } from '../utils/mixedOrderEdits';
+import { deduplicateTimelineEvents } from '../utils/orderTimeline';
 import { isAccountingBillingPendingOrder } from '../utils/accountingBillingQueue';
 import { isAccountingStockJvPendingOrder } from '../utils/accountingStockJvQueue';
 import { auditDepartment, formatAuditTimestamp } from '../utils/orderAuditUtils';
@@ -86,7 +88,7 @@ const collectOrderAuditEvents = (order: OrderRecord): OrderAuditTrailItem[] => {
   };
   (order.orderAuditTrail || []).forEach(event => add(event));
   (order.mixedChildren || []).forEach(part => (part.orderAuditTrail || []).forEach(event => add(event, part.mixedPartCode || '?')));
-  return result;
+  return deduplicateTimelineEvents(result);
 };
 
 const countRecordedOrderEvents = (order: OrderRecord) =>
@@ -367,15 +369,12 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   const divisionLabel = isMixedLineOrder
     ? 'MIXED LINE'
     : String(order.factoryDivision || 'Warehouse & Line').replace(/_/g, ' ');
-  const childMatrixRows = mixedParts.flatMap(part => (part.items || []).map(item => ({ item, part })));
-  const matrixRows = childMatrixRows.length
-    ? childMatrixRows
-    : isMixedLineOrder
-      ? (order.items || []).map(item => ({
-          item,
-          part: mixedParts.find(candidate => candidate.factoryDivision === (item as any).workflowDivision)
-        }))
-      : (order.items || []).map(item => ({ item, part: undefined as OrderRecord | undefined }));
+  const matrixRows: { item: OrderRecord['items'][number]; part?: OrderRecord }[] = isMixedLineOrder && mixedParts.length
+    ? getMixedHistoryRows(order, mixedParts)
+    : (order.items || []).map(item => ({
+        item,
+        part: isMixedLineOrder ? mixedParts.find(candidate => candidate.factoryDivision === (item as any).workflowDivision) : undefined
+      }));
   // Determine if SKD / Housing or Finished
   const isSkd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD' || order.orderType === 'SKD' || (order.items && order.items.some(i => i.itemType === 'SKD' || i.modelNumber === 'SKD'));
   const hasOnlySkdOrHousingItems = activeItems.length > 0 && activeItems.every(it => {
@@ -511,17 +510,24 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
     const a = partA ? buildMilestones(partA) : [];
     const b = partB ? buildMilestones(partB) : [];
     const node = (m: ReturnType<typeof buildMilestones>[number], column: number, row: string, shared = false, caption?: string) => {
-      const state = m.notApplicable ? 'na' : m.done ? 'done' : m.active ? 'active' : 'pending';
-      const color = state === 'done' ? 'bg-emerald-500 text-white' : state === 'active' ? 'bg-amber-400 text-slate-950' : state === 'na' ? 'bg-slate-400 text-white' : 'bg-slate-600 text-white';
+      const track = shared ? milestones : row === '1' ? a : b;
+      const lastDone = track.reduce((last, step, index) => step.done ? index : last, -1);
+      const explicit = track.findIndex((step, index) => index > lastDone && !step.done && !step.notApplicable && step.active);
+      const next = explicit >= 0 ? explicit : track.findIndex((step, index) => index > lastDone && !step.done && !step.notApplicable);
+      const active = !isCancelled && !isOrderCompleted && track[next]?.key === m.key;
+      const state = isCancelled ? 'cancelled' : m.done ? 'completed' : m.notApplicable ? 'bounced' : active ? 'active' : 'pending';
+      const color = state === 'cancelled' ? 'bg-rose-600 text-white' : state === 'completed' ? 'bg-[#2fb36c] text-white shadow-sm' : state === 'bounced' ? 'bg-[#14532d] text-white shadow-sm' : state === 'active' ? 'bg-[#f59e0b] text-white motion-safe:animate-pulse' : 'bg-[#7a7a7a] text-white';
       return <div key={column + '-' + row} style={{ gridColumn: column, gridRow: row }} className={`relative z-10 flex flex-col items-center px-1 text-center ${shared ? 'pt-[70px]' : 'pt-1'}`}>
-        <span className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-black ${color}`}>{state === 'done' ? '✓' : state === 'na' ? '–' : column}</span>
-        <span className="mt-1 text-[10px] font-semibold leading-tight">{m.label.replace(/^\d+\.\s*/, '')}</span>
+        <span data-timeline-stage={state} data-timeline-part="circle" className={`flex h-10 w-10 items-center justify-center rounded-full text-xs font-black ${color}`}>
+          {state === 'pending' ? <span className="h-2 w-2 rounded-full bg-white/70" /> : state === 'bounced' || state === 'cancelled' ? <X className="h-4 w-4" /> : <Check className="h-5 w-5 stroke-[3]" />}
+        </span>
+        <span data-timeline-stage={state} data-timeline-part="label" className={`mt-2 text-[11px] font-bold leading-tight ${state === 'cancelled' ? 'text-rose-700' : state === 'completed' || state === 'active' ? 'text-emerald-700' : state === 'bounced' ? 'text-emerald-900' : 'text-slate-500'}`}>{m.label.replace(/^\d+\.\s*/, '')}</span>
         {caption && <span className="mt-0.5 text-[10px] font-black text-rose-600 dark:text-rose-300">{caption}</span>}
       </div>;
     };
-    return <div className="relative grid min-w-[850px] grid-cols-10 grid-rows-[100px_100px]">
-      <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 1000 200" preserveAspectRatio="none">
-        <path d="M50 86 H250 L350 20 H650 L750 86 H950 M250 86 L350 120 H650 L750 86" fill="none" stroke="currentColor" strokeOpacity=".45" strokeWidth="3" vectorEffect="non-scaling-stroke" />
+    return <div className="relative grid min-w-[850px] grid-cols-10 grid-rows-[120px_120px]">
+      <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 1000 240" preserveAspectRatio="none">
+        <path d="M50 90 H250 L350 24 H650 L750 90 H950 M250 90 L350 144 H650 L750 90" fill="none" stroke="currentColor" strokeOpacity=".45" strokeWidth="3" vectorEffect="non-scaling-stroke" />
       </svg>
       {milestones.slice(0, 3).map((m, i) => node(m, i + 1, '1 / span 2', true))}
       {a.filter(m => m.key === 'material').map(m => node(m, 4, '1', false, 'Part A · SKD'))}
@@ -1603,6 +1609,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                         {ordQty}{it.unit ? ` ${it.unit}` : ' pcs'}
                       </td>
                       {canViewQuotedPrice && <td className="p-3 text-right font-mono font-bold">{quotedPrice !== undefined && quotedPrice !== null && quotedPrice !== '' ? `₹${quotedPrice}` : '—'}</td>}
+                      {canViewQuotedPrice && <td aria-label="Quoted Price has no quantity total" className="p-3 text-right text-slate-500">—</td>}
                       <td data-theme-metric="physical" data-theme-foreground="fixed" className="p-3 font-mono font-bold text-emerald-700 text-right">
                         {isRej ? '-' : `${readyQty} pcs`}
                       </td>
@@ -1638,6 +1645,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                       <td data-theme-metric="order" data-theme-foreground="fixed" className="p-3 font-mono font-bold text-right text-slate-900">
                         {sumOrdered} pcs
                       </td>
+                      {canViewQuotedPrice && <td aria-label="Quoted Price has no quantity total" className="p-3 text-right text-slate-500">—</td>}
                       <td data-theme-metric="physical" data-theme-foreground="fixed" className="p-3 font-mono font-bold text-emerald-700 text-right">
                         {sumReady} pcs
                       </td>
@@ -1880,9 +1888,10 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
 
             // Sort all timeline events strictly chronologically (oldest first) so they flow step-by-step
             const eventTime = (value: string) => Number.isFinite(Date.parse(value)) ? Date.parse(value) : Number.MAX_SAFE_INTEGER;
-            displayAuditTrail.sort((a, b) => eventTime(a.timestamp) - eventTime(b.timestamp));
+            const uniqueAuditTrail = deduplicateTimelineEvents(displayAuditTrail);
+            uniqueAuditTrail.sort((a, b) => eventTime(a.timestamp) - eventTime(b.timestamp));
 
-            if (displayAuditTrail.length === 0) {
+            if (uniqueAuditTrail.length === 0) {
               return (
                 <div className="py-8 text-center text-slate-500 text-sm italic">
                   Initial order placement: {formatAuditTimestamp(order.createdAt, order.date && order.time ? `${order.date} ${order.time}` : undefined)}.
@@ -1892,7 +1901,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
 
             return (
               <div className="relative pl-6 sm:pl-8 space-y-2 sm:space-y-6 before:content-[''] before:absolute before:left-2.5 sm:before:left-3 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
-                {displayAuditTrail.map((item, idx) => {
+                {uniqueAuditTrail.map((item, idx) => {
                   const isHoldEvent = item.stage === 'ORDER_ON_HOLD';
                   const isResumeEvent = item.stage === 'ORDER_RESUMED';
                   const isApprovalEvent = item.stage.includes('APPROVAL') || item.stage.includes('ADMIN');
