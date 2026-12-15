@@ -100,8 +100,8 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
             </div>
           )}
           <div className="flex items-center gap-1.5 shrink-0 ml-auto">
-            {mobileMiddleBadge && <span className="sm:hidden">{mobileMiddleBadge}</span>}
             {shouldShowTitleText && headerAction}
+            {mobileMiddleBadge && <span className="sm:hidden">{mobileMiddleBadge}</span>}
             <div data-theme-metric="billed" data-theme-foreground="fixed" className="flex flex-col items-end justify-center px-2 sm:px-2.5 md:px-3 py-0.5 sm:py-1 rounded-lg border text-right shrink-0">
               <span data-theme-foreground="fixed" className="text-[8px] sm:text-[9px] md:text-[10px] uppercase font-bold tracking-wider leading-none mb-0.5">
                 DELIVERABLE BILL QTY
