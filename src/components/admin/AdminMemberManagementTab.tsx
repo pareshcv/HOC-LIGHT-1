@@ -641,10 +641,14 @@ export const AdminMemberManagementTab: React.FC = () => {
               <span
                 data-theme-member-role-count
                 className={`shrink-0 text-xs font-black px-1.5 py-0.5 rounded ${isSelected ? '' : 'bg-slate-100 text-slate-700'}`}
-                style={isSelected ? {
-                  backgroundColor: 'var(--theme-button-text, #ffffff)',
-                  color: 'var(--theme-button, #245b86)'
-                } : undefined}
+                style={{
+                  backgroundColor: isSelected ? '#ffffff' : '#e2e8f0',
+                  color: '#1e293b',
+                  WebkitTextFillColor: '#1e293b',
+                  border: '1px solid #94a3b8',
+                  minWidth: '1.5rem',
+                  textAlign: 'center'
+                }}
               >
                 {count}
               </span>
