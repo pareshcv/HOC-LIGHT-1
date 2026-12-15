@@ -2944,6 +2944,7 @@ const MONTHLY_ORDER_SUMMARY_CACHE_TTL_MS = 10_000;
 const monthlyOrderSummaryCache = new TtlSingleFlightCache<MonthlyOrderSummaryResult | null>(MONTHLY_ORDER_SUMMARY_CACHE_TTL_MS);
 const orderListReadCache = new TtlSingleFlightCache<any[] | null>(5_000);
 const orderWindowReadCache = new TtlSingleFlightCache<OrderListWindowResult | null>(1_000, Date.now, 32);
+const sideEffectDisplayCache = new TtlSingleFlightCache<any[] | null>(1_000, Date.now, 3);
 const CATALOG_READ_CACHE_TTL_MS = 5_000;
 const productsCatalogReadCache = new TtlSingleFlightCache<any[]>(CATALOG_READ_CACHE_TTL_MS);
 const categoriesCatalogReadCache = new TtlSingleFlightCache<any[]>(CATALOG_READ_CACHE_TTL_MS);
@@ -2952,6 +2953,7 @@ export function invalidateMonthlyOrderSummaryCache(): void {
   monthlyOrderSummaryCache.clear();
   orderListReadCache.clear();
   orderWindowReadCache.clear();
+  sideEffectDisplayCache.clear();
   scopedOrderReadCache.clear();
 }
 
@@ -3166,6 +3168,19 @@ export async function loadOrderSideEffectRecordsFromMySQL(
     console.error(`[Hostinger MySQL] Failed loading ${collection} from relational storage.`, error);
     return null;
   }
+}
+
+/**
+ * Short-lived sharing for read-only dashboards. Mutation preflight must use
+ * loadOrderSideEffectRecordsFromMySQL directly to read current SQL state.
+ */
+export async function loadOrderSideEffectRecordsForDisplay(collection: OrderSideEffectCollection): Promise<any[] | null> {
+  const { value } = await sideEffectDisplayCache.getOrLoad(collection, () => loadOrderSideEffectRecordsFromMySQL(collection));
+  return value === null ? null : structuredClone(value);
+}
+
+export function invalidateOrderSideEffectDisplayCache(): void {
+  sideEffectDisplayCache.clear();
 }
 
 export function mergeSqlRowsOverSnapshot<T extends { id?: unknown }>(sqlRows: T[], snapshotRows: T[]): T[] {
@@ -3558,6 +3573,9 @@ function runRelationalSync(snapshot: any, pool: mysql.Pool, forceFull = false, o
     const previousSignatures = forceFull ? null : lastRelationalSnapshotSignatures;
     const synced = await syncRelationalTables(snapshot, pool, previousSignatures, onlyCollection, includeOrderSideEffects, { orderIds: targetOrderIds });
     if (synced) {
+      if (!onlyCollection || includeOrderSideEffects || ['stockGeneral', 'stockJvRecords', 'materialRequests'].includes(onlyCollection)) {
+        invalidateOrderSideEffectDisplayCache();
+      }
       const nextSignatures = buildRelationalSnapshotSignatures(snapshot, lastRelationalSnapshotSignatures);
       if (onlyCollection) {
         lastRelationalSnapshotSignatures ??= buildRelationalSnapshotSignatures({});
@@ -5156,6 +5174,7 @@ async function saveToMySQLNow(key: string, value: any, isRetry = false, ordersSn
       `INSERT INTO hoc_kv_store (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)`,
       [key, jsonStr]
     );
+    invalidateOrderSideEffectDisplayCache();
 
     // The hoc_app_db snapshot write above is the durable commit confirmed to
     // the requester. Relational tables are secondary indexes; refresh them in

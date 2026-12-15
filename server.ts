@@ -38,6 +38,7 @@ import {
   getMySQLConfig,
   isOrdersSqlCutoverEnabled,
   isOrdersSqlCutoverRequested,
+  invalidateMonthlyOrderSummaryCache,
   acquireOrderWorkflowWriteLock,
   loadOrderByIdFromRelational,
   loadOrderSideEffectRecordsFromMySQL,
@@ -314,6 +315,7 @@ function notifyCatalogSqlCommit(): void {
 }
 
 function notifyCrmEnquirySqlCommit(database: any, domains: string[]): void {
+  if (domains.includes('orders')) invalidateMonthlyOrderSummaryCache();
   if (isOrdersSqlCutoverEnabled()) refreshOrdersSqlCutoverCache(database);
   dbRevision++;
   dbLastModified = new Date().toISOString();
@@ -3647,6 +3649,7 @@ app.use('/api', createCrmRouter(
   () => getDatabase() as any,
   (db) => saveDatabase(db as any),
   (db, domains, changes) => {
+    if (domains.includes('orders')) invalidateMonthlyOrderSummaryCache();
     if (isOrdersSqlCutoverEnabled() && changes) {
       const next: Record<string, any> = { ...(ordersSqlCutoverCache || {}) };
       for (const [key, rows] of [

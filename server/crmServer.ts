@@ -130,6 +130,7 @@ import {
   loadOrderByIdFromRelational,
   loadMixedChildOrdersFromRelational,
   loadOrderSideEffectRecordsFromMySQL,
+  loadOrderSideEffectRecordsForDisplay,
   mergeSqlRowsOverSnapshot,
   evaluateConversionGateState,
   withCrmTransaction,
@@ -13355,7 +13356,7 @@ identifier, password } = req.body;
     let stockJvRecords = db.stockJvRecords || [];
     if (isOrdersSqlCutoverRequested()) {
       if (!isOrdersSqlCutoverEnabled()) return res.status(503).json({ error: 'Orders SQL is requested but its schema and snapshot readiness checks are not complete.' });
-      const sqlRecords = await loadOrderSideEffectRecordsFromMySQL('stockJvRecords');
+      const sqlRecords = await loadOrderSideEffectRecordsForDisplay('stockJvRecords');
       if (!sqlRecords) return res.status(503).json({ error: 'Stock JV SQL read failed; refusing to serve a stale snapshot fallback.' });
       stockJvRecords = mergeSqlRowsOverSnapshot(sqlRecords, stockJvRecords);
     }
@@ -16951,7 +16952,7 @@ identifier, password } = req.body;
     let items = [...(db.stockGeneral || [])];
     if (isOrdersSqlCutoverRequested()) {
       if (!isOrdersSqlCutoverEnabled()) return res.status(503).json({ error: 'Orders SQL is requested but its schema and snapshot readiness checks are not complete.' });
-      const sqlItems = await loadOrderSideEffectRecordsFromMySQL('stockGeneral');
+      const sqlItems = await loadOrderSideEffectRecordsForDisplay('stockGeneral');
       if (!sqlItems) return res.status(503).json({ error: 'Stock General SQL read failed; refusing to serve a stale snapshot fallback.' });
       items = mergeSqlRowsOverSnapshot(sqlItems, items);
     }
