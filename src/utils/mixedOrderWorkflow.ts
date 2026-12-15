@@ -1,3 +1,5 @@
+import { projectMixedItemSpecifications } from './mixedOrderEdits';
+
 export type MixedOrderRecord = Record<string, any> & {
   id?: string;
   mixedParentOrderId?: string;
@@ -116,6 +118,8 @@ export function projectMixedOrderWorkflow<T extends MixedOrderRecord>(orders: T[
     const partA = byId.get(String(parent.mixedPartOrderIds?.A || '')) || linkedParts?.A;
     const partB = byId.get(String(parent.mixedPartOrderIds?.B || '')) || linkedParts?.B;
     if (!partA || !partB) continue;
+
+    projectMixedItemSpecifications(parent, [partA, partB]);
 
     // The parent is the single accounting/billing record, so project the
     // operational facts back onto its original item lines. A and B retain
