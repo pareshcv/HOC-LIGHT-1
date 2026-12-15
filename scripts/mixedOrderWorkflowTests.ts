@@ -3,7 +3,7 @@ import { isReadyForMixedPacking, canDispatchMixedOrder, getMixedLineParentId, ge
 import {
   isAccountingBillingPending,
   isAccountingOrderPiPending,
-  isAccountingStockJournalPending
+  isAccountingStockJournalPending, isAccountingMixedStockQueuePart
 } from '../src/utils/accountingOrderQueuePredicates';
 import { stripMatchingSupplyTypePrefix } from '../src/utils/universalOrderItemUtils';
 
@@ -53,6 +53,9 @@ assert.equal(canDispatchMixedOrder(parent, partA, partB), false, 'shared dispatc
 assert.equal(isAccountingStockJournalPending(partB), true, 'Part B remains visible to the Accounting stock journal queue');
 assert.equal(isAccountingStockJournalPending(partA), false, 'Part A raw SKD never creates a Stock Journal queue row');
 assert.equal(isAccountingStockJournalPending(parent), false, 'the Mixed parent cannot duplicate Part B in Stock Journal');
+assert.equal(isAccountingMixedStockQueuePart(partB), true, 'Accounting receives the issued production child');
+assert.equal(isAccountingMixedStockQueuePart(partA), false, 'Accounting excludes the raw child');
+assert.equal(isAccountingMixedStockQueuePart(parent), false, 'Accounting excludes the master from the JV queue');
 assert.equal(isAccountingBillingPending(partB), false, 'part rows cannot create duplicate billing queue entries');
 assert.equal(isAccountingOrderPiPending(partB), false, 'part rows cannot create duplicate PI queue entries');
 assert.equal(stripMatchingSupplyTypePrefix('Finish Driver 8-12W 300MA LPF', 'Driver'), 'Finish Driver 8-12W 300MA LPF', 'History keeps Finish Driver when Driver is the actual supply type');
