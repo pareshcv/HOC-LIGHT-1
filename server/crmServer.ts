@@ -9,7 +9,7 @@ export { activeSessions } from './sessionStore';
 export type { AuthSession } from './sessionStore';
 import { orderAuditContext, resolveOrderAuditIdentity } from './orderAuditContext';
 import { createMixedPartOrderItems } from './persistenceUtils';
-import { canDispatchMixedOrder, getMixedLineParentId, getMixedLinePartCode, isMixedLineParent, isMixedLinePart, projectMixedOrderWorkflow } from '../src/utils/mixedOrderWorkflow';
+import { isReadyForMixedPacking, canDispatchMixedOrder, getMixedLineParentId, getMixedLinePartCode, isMixedLineParent, isMixedLinePart, projectMixedOrderWorkflow } from '../src/utils/mixedOrderWorkflow';
 import { auditDateTime, auditDepartment } from '../src/utils/orderAuditUtils';
 import { getYearMonth, isItemInSelectedMonth } from '../src/utils/pipelineDateUtils';
 import { getOrderPartyDisplayName } from '../src/utils/orderNotificationUtils';
@@ -8179,16 +8179,23 @@ identifier, password } = req.body;
       // write APIs and the dedicated CRM dashboards continue to enforce their existing role and ownership scopes.
       const windowMode = String(req.query.window || '').toLowerCase();
       const isWindowRequest = (windowMode === 'initial' || windowMode === 'older') && !query && req.query.paginate !== '1';
-      if (isWindowRequest && ['MAIN_ADMIN', 'ADMIN'].includes(actorRole) && statusFilter === 'ALL' && repFilter === 'ALL') {
+      if (isWindowRequest && statusFilter === 'ALL' && repFilter === 'ALL') {
         if (!isOrderListBackfillReady()) {
           void startOrderListColumnBackfill();
         } else {
           const sqlWindow = await loadOrderListWindow({
             window: windowMode as 'initial' | 'older',
+            masterOnly: true,
             limit: Number(req.query.limit) || 50,
             cursor: typeof req.query.cursor === 'string' ? req.query.cursor : null
           });
-          if (sqlWindow) return res.json(sqlWindow);
+          if (sqlWindow) {
+            const projectionDb = getDatabase();
+            return res.json({
+              ...sqlWindow,
+              orders: sqlWindow.orders.map((order: any) => presentStaffOrder(projectionDb, actor, order, actorRole, false))
+            });
+          }
         }
       }
       const db = ensureCrmDataInitialized(getDatabase());
@@ -8197,6 +8204,10 @@ identifier, password } = req.body;
         return res.status(503).json({ error: 'Orders SQL read failed; refusing to serve a stale snapshot fallback.' });
       }
       let allOrders = sqlOrders ?? (db.orders || []);
+      // Universal search represents the customer order once. Operational
+      // dashboards retain the individual child tasks.
+      projectMixedOrderWorkflow(allOrders as any[]);
+      allOrders = allOrders.filter((order: any) => !getMixedLineParentId(order));
 
       if (query) {
         allOrders = allOrders.filter((ord: any) => {
@@ -8382,7 +8393,7 @@ identifier, password } = req.body;
     // Probe child IDs for legacy parents too: early Mixed Line records did not
     // persist factoryDivision=MIXED or mixedPartOrderIds on the master row.
     if (isOrdersSqlCutoverRequested()) {
-      const childResult = await loadMixedChildOrdersFromRelational(String(order.id), String(order.masterOrderId || ''));
+      const childResult = await loadMixedChildOrdersFromRelational(String(order.id), String(order.masterOrderId || ''), order.mixedPartOrderIds, isMixedLineParent(order));
       if (!childResult.available) return res.status(503).json({ error: 'Mixed Line order history read failed; refresh and retry.' });
       mixedChildren = childResult.orders;
     } else {
@@ -10587,8 +10598,26 @@ identifier, password } = req.body;
 
     const orderResult = await loadOrderForWorkflowMutation(db, id);
     if (orderResult.unavailable) return res.status(503).json({ error: 'Order SQL read failed; refusing to save photos to a stale snapshot order.' });
-    const order = orderResult.order;
+    let order = orderResult.order;
     if (!order) return res.status(404).json({ error: 'Master Order not found.' });
+    // Load the current master and both tasks before accepting one shared parcel.
+    if (order.mixedPartCode && isOrdersSqlCutoverRequested()) {
+      const parentResult = await loadOrderByIdFromRelational(String(order.mixedParentOrderId || ''));
+      if (!parentResult.available) return res.status(503).json({ error: 'Mixed Line master read failed.' });
+      if (!parentResult.order) return res.status(409).json({ error: 'Mixed Line master is missing.' });
+      const children = await loadMixedChildOrdersFromRelational(String(parentResult.order.id), String(parentResult.order.masterOrderId || ''), parentResult.order.mixedPartOrderIds, true);
+      if (!children.available) return res.status(503).json({ error: 'Mixed Line parts read failed.' });
+      const partA = children.orders.find(part => getMixedLinePartCode(part) === 'A');
+      const partB = children.orders.find(part => getMixedLinePartCode(part) === 'B');
+      if (partA && partB) parentResult.order.mixedPartOrderIds = { A: partA.id, B: partB.id };
+      for (const fresh of [parentResult.order, ...children.orders]) {
+        const index = (db.orders || []).findIndex((entry: any) => String(entry.id) === String(fresh.id));
+        if (index >= 0) db.orders[index] = fresh;
+        else db.orders.push(fresh);
+      }
+      order = db.orders.find((entry: any) => String(entry.id) === String(orderResult.order?.id)) || order;
+    }
+    const originalOrders = structuredClone(db.orders || []);
     const originalOrder = JSON.parse(JSON.stringify(order));
 
     const allPackingPhotos: string[] = Array.isArray(photoUrls) && photoUrls.length > 0 
@@ -10596,13 +10625,21 @@ identifier, password } = req.body;
       : photoUrl ? [photoUrl] : [];
 
     if (!enforceWorkflowTransition(req, res, db, order, ['packing', 'packed', 'parcel_packed'], ['PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE', 'FACTORY_MANAGER'])) return;
+    let sharedParts: any[] = [];
+    let sharedParent: any;
     if (order.mixedPartCode) {
-      const expectedRole = order.mixedPartCode === 'A' ? 'STORE_KEEPER_WAREHOUSE' : 'PRODUCTION_TEAM';
+      if (order.mixedPartCode !== 'A') return res.status(403).json({ error: 'The Store Keeper confirms the shared parcel from Part A.' });
       const actorRole = String((req as any).user?.role || '').toUpperCase();
-      if (actorRole !== expectedRole && actorRole !== 'FACTORY_MANAGER') {
-        return res.status(403).json({ error: 'Only the assigned line owner can confirm packing for this Mixed Line part.' });
+      if (!['STORE_KEEPER_WAREHOUSE', 'FACTORY_MANAGER'].includes(actorRole)) {
+        return res.status(403).json({ error: 'Only the Store Keeper or Factory Head can confirm shared packing.' });
       }
-      if (order.mixedPackingReady) return res.status(409).json({ error: 'MIXED_PART_ALREADY_PACKED', message: `Part ${order.mixedPartCode} packing was already confirmed. Waiting for the other part.` });
+      sharedParent = (db.orders || []).find((entry: any) => String(entry.id) === String(order.mixedParentOrderId));
+      const ids = sharedParent?.mixedPartOrderIds;
+      sharedParts = ids ? [ids.A, ids.B].map((partId: string) => (db.orders || []).find((entry: any) => String(entry.id) === String(partId))) : [];
+      if (sharedParts.length !== 2 || sharedParts.some(part => !isReadyForMixedPacking(part))) {
+        return res.status(409).json({ error: 'MIXED_PART_PENDING', message: 'Both parts must reach packing before the shared parcel can be packed.' });
+      }
+      if (sharedParent?.mixedPackingReady) return res.status(409).json({ error: 'MIXED_ORDER_ALREADY_PACKED' });
     }
     if (allPackingPhotos.length === 0) {
       return res.status(400).json({ error: 'Mandatory Packing Photo Missing: Please attach at least one photo of the packed parcel.' });
@@ -10611,34 +10648,27 @@ identifier, password } = req.body;
     if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     order.packingPhotoUrl = allPackingPhotos[0];
     order.packingPhotoUrls = allPackingPhotos;
-    order.factoryStage = order.mixedPartCode ? 'packing' : 'dispatch';
-    if (order.mixedPartCode) {
-      order.mixedPackingReady = true;
-      order.mixedPackingConfirmedByRole = String((req as any).user?.role || 'FACTORY_MANAGER').toUpperCase();
-      order.mixedPackingConfirmedAt = new Date().toISOString();
-      const parent = (db.orders || []).find((candidate: any) => String(candidate.id) === String(order.mixedParentOrderId));
-      if (parent) {
-        const otherCode = order.mixedPartCode === 'A' ? 'B' : 'A';
-        const otherId = parent.mixedPartOrderIds?.[otherCode];
-        const other = (db.orders || []).find((candidate: any) => String(candidate.id) === String(otherId));
-        const bothPacked = Boolean(other?.mixedPackingReady || other?.mixedPartStatus === 'MERGED');
-        parent.mixedPackingReady = bothPacked;
-        if (bothPacked) {
-          for (const packedPart of [order, other]) if (packedPart && packedPart.mixedPartStatus !== 'MERGED') packedPart.factoryStage = 'dispatch';
-          parent.factoryStage = 'dispatch';
-          appendOrderAudit(parent, 'MIXED_PACKING_CONFIRMED', 'Part A and Part B packing confirmed', 'Both line owners confirmed their packing photos. The Store Keeper can now complete the single shared dispatch.', updatedBy || 'Store Keeper / Production Manager', String((req as any).user?.role || 'FACTORY_MANAGER'), { partAOrderId: parent.mixedPartOrderIds?.A, partBOrderId: parent.mixedPartOrderIds?.B });
-        }
-        if (other && other.mixedPartStatus !== 'MERGED') {
-          const counterpartRole = otherCode === 'A' ? 'STORE_KEEPER_WAREHOUSE' : 'PRODUCTION_TEAM';
-          const counterpart = (db.members || []).find((member: any) => member.status !== 'inactive' && member.role === counterpartRole && (!other.responsibleMemberId || String(member.id) === String(other.responsibleMemberId)));
-          if (!bothPacked && counterpart) addUserNotification(db, String(counterpart.id), counterpartRole, 'Your packing confirmation is required', `Part ${order.mixedPartCode} is packed for Mixed Line Order #${order.masterOrderId || parent.id}. Open Part ${otherCode} in your ${otherCode === 'A' ? 'Store Keeper' : 'Production'} dashboard, upload its packing photo, and confirm packing. The Store Keeper dispatches the combined order after both confirmations.`, { type: 'factory', orderId: other.id, masterOrderId: parent.masterOrderId || parent.id, eventKey: `mixed-pack-ready:${parent.id}:${order.mixedPartCode}:${counterpart.id}` });
-          if (bothPacked) {
-            for (const recipient of (db.members || []).filter((member: any) => member.status !== 'inactive' && ['STORE_KEEPER_WAREHOUSE', 'PRODUCTION_TEAM'].includes(String(member.role || '').toUpperCase()))) {
-              addUserNotification(db, String(recipient.id), String(recipient.role), 'Both Mixed Line parts are packed', `Part A and Part B for Order #${parent.masterOrderId || parent.id} are confirmed packed. The Store Keeper can open Part A and complete the single shared dispatch with parcel/LR details.`, { type: 'factory', orderId: parent.mixedPartOrderIds?.A, masterOrderId: parent.masterOrderId || parent.id, eventKey: `mixed-both-packed:${parent.id}:${recipient.id}` });
-            }
-          }
+    order.factoryStage = 'dispatch';
+    if (sharedParent && sharedParts.length === 2) {
+      const confirmedAt = new Date().toISOString();
+      const role = String((req as any).user?.role || 'STORE_KEEPER_WAREHOUSE').toUpperCase();
+      for (const part of sharedParts) {
+        if (part !== order) part.version = (Number(part.version) || 1) + 1;
+        part.mixedPackingReady = true;
+        part.mixedBothPacked = true;
+        part.mixedPackingConfirmedAt = confirmedAt;
+        part.mixedPackingConfirmedByRole = role;
+        part.factoryStage = 'dispatch';
+        part.packingPhotoUrl = allPackingPhotos[0];
+        part.packingPhotoUrls = allPackingPhotos;
+        if (part !== order) {
+          appendOrderAudit(part, 'MIXED_SHARED_PACKING', 'Shared parcel packed', 'Both parts packed in one parcel.', updatedBy || 'Store Keeper', role, { photoUrls: allPackingPhotos });
         }
       }
+      sharedParent.version = (Number(sharedParent.version) || 1) + 1;
+      sharedParent.mixedPackingReady = true;
+      sharedParent.factoryStage = 'dispatch';
+      appendOrderAudit(sharedParent, 'MIXED_PACKING_CONFIRMED', 'Shared parcel packed', 'Both parts packed together. Shared dispatch is ready.', updatedBy || 'Store Keeper', role, { photoUrls: allPackingPhotos });
     }
 
     if (!order.mixedPartCode) queueOrderForAccountingBilling(db, order, 'entered dispatch after packing');
@@ -10680,6 +10710,7 @@ identifier, password } = req.body;
       } catch (error) {
         const orderIndex = (db.orders || []).findIndex((entry: any) => entry.id === order.id);
         if (orderIndex >= 0) db.orders[orderIndex] = originalOrder;
+        if (sharedParent) db.orders = originalOrders;
         console.error('[Order Photo Workflow] Packing persistence failed:', error);
         return res.status(503).json({ error: 'Packing could not be saved. Refresh the order and retry.' });
       }
@@ -10707,7 +10738,7 @@ identifier, password } = req.body;
       if (!parentResult.available) return res.status(503).json({ error: 'Mixed Line parent read failed; refresh and retry.' });
       const sqlParent = parentResult.order;
       if (!sqlParent) return res.status(409).json({ error: 'Mixed Line master order is missing from SQL.' });
-      const childrenResult = await loadMixedChildOrdersFromRelational(String(sqlParent.id), String(sqlParent.masterOrderId || ''));
+      const childrenResult = await loadMixedChildOrdersFromRelational(String(sqlParent.id), String(sqlParent.masterOrderId || ''), sqlParent.mixedPartOrderIds, true);
       if (!childrenResult.available) return res.status(503).json({ error: 'Mixed Line parts read failed; refresh and retry.' });
       const sqlChildren = childrenResult.orders;
       const childA = sqlChildren.find((part: any) => String(part.mixedPartCode || '').toUpperCase() === 'A');
