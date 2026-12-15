@@ -1,3 +1,4 @@
+import { MixedPartStatuses, OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
 import { onAppDataRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect, useMemo, useLayoutEffect } from 'react';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
@@ -602,6 +603,10 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
 
                   </div>
 
+                  <div className="flex flex-wrap items-center gap-1">
+                    <OrderRouteBadge order={ord} />
+                    <MixedPartStatuses order={ord} />
+                  </div>
                   {/* Middle Line: Customer & Sales Rep Information */}
                   <div className="hidden sm:grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
                     
