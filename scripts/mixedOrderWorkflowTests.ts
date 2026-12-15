@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { isReadyForMixedPacking, canDispatchMixedOrder, getMixedLineParentId, getMixedLinePartCode, isMixedLineParent, projectMixedOrderWorkflow, selectMixedOrderMasters } from '../src/utils/mixedOrderWorkflow';
+import { isReadyForMixedPacking, canDispatchMixedOrder, getMixedLineParentId, getMixedLinePartCode, isMixedLineParent, projectMixedOrderWorkflow, selectMixedOrderMasters, matchesOrderAssignee } from '../src/utils/mixedOrderWorkflow';
 import {
   isAccountingBillingPending,
   isAccountingOrderPiPending,
@@ -108,3 +108,41 @@ assert.deepEqual(selectMixedOrderMasters([partA, partB, parent, parent]).map(ord
 assert.deepEqual(selectMixedOrderMasters([legacyPartA]).map(order => order.id), ['OD-LEGACY-611__PART_A'], 'orphan tasks remain visible');
 assert.equal(parent.mixedPartStatuses.A.factoryStage, partA.factoryStage);
 assert.equal(parent.mixedPartStatuses.B.factoryStage, partB.factoryStage);
+
+assert.equal(matchesOrderAssignee('member-123', { id: '123', memberId: 'EMP-1' }), true);
+assert.equal(matchesOrderAssignee('EMP-1', { id: '123', memberId: 'EMP-1' }), true);
+assert.equal(matchesOrderAssignee('member-456', { id: '123', memberId: 'EMP-1' }), false);
+assert.equal(matchesOrderAssignee('123', { id: '456' }, { userId: '456' }), false);
+
+import { withApprovedInquiryPi } from '../src/utils/inquiryPiHistory';
+import { sanitizeCustomerOrderNestedFinancials } from '../server/customerOrderSanitizer';
+import { getApprovedPi } from '../src/utils/accountingProvenance';
+
+const inquiryOrder = {
+  id: 'order-1', piStatus: 'PI_PENDING',
+  sourceInquiryPiHistory: [
+    { id: 'approved', status: 'VERIFIED', fileUrl: '/approved.pdf', issuedAt: '2026-12-01', verifiedAt: '2026-12-02', paymentBreakdown: { paymentMode: 'cash' } },
+    { id: 'draft', status: 'GENERATED', fileUrl: '/draft.pdf', issuedAt: '2026-12-03' }
+  ]
+};
+const carried = withApprovedInquiryPi(inquiryOrder);
+assert.equal(carried.piStatus, 'PI_APPROVED');
+assert.equal(getApprovedPi(carried)?.piFileUrl, '/approved.pdf');
+assert.equal((carried as any).currentApprovedPi.paymentBreakdown.paymentMode, 'cash');
+assert.equal(withApprovedInquiryPi({ ...inquiryOrder, piStatus: 'PI_VERIFICATION_PENDING' }).piStatus, 'PI_VERIFICATION_PENDING');
+const newer = { ...inquiryOrder, currentApprovedPi: { piFileUrl: '/newer.pdf' } };
+assert.equal(withApprovedInquiryPi(newer).currentApprovedPi.piFileUrl, '/newer.pdf');
+
+const privateOrder = {
+  items: [{ modelNumber: 'A', quotedPrice: '123' }],
+  currentApprovedPi: { piFileUrl: '/private.pdf', snapshot: { lines: [{ unitPrice: 123 }] } },
+  orderAuditTrail: [
+    { stage: 'PRICE_UPDATED', description: 'Quoted price changed from 123 to 456' },
+    { stage: 'MATERIAL_ISSUED', description: 'Material issued' }
+  ]
+};
+const operational = sanitizeCustomerOrderNestedFinancials(privateOrder);
+assert.equal('quotedPrice' in operational.items[0], false);
+assert.equal('currentApprovedPi' in operational, false);
+assert.equal(operational.orderAuditTrail.length, 1);
+assert.equal(sanitizeCustomerOrderNestedFinancials(privateOrder, { includeQuotedPrice: true }).items[0].quotedPrice, '123');

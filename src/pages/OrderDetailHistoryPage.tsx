@@ -6,6 +6,7 @@ import { fetchOrderWrite } from '../utils/orderWriteIdempotency';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useCatalogue } from '../context/CatalogueContext';
 import { useDocumentViewer } from '../context/DocumentViewerContext';
+import { getApprovedPi, getApprovedPiLinePrice } from '../utils/accountingProvenance';
 import { formatPiSplitShareMessage } from '../utils/piShareMessage';
 import { OrderRecord, OrderAuditTrailItem, OrderApprovalRequest } from '../types';
 import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
@@ -63,22 +64,33 @@ const isSharedPlacementEvent = (event: { stage?: string; title?: string }) =>
   ['ORDER_PLACED', 'ORDER_ENTRY_CONTEXT'].includes(String(event.stage || '').toUpperCase()) ||
   /^(direct factory order placed|order entry source recorded)$/i.test(String(event.title || '').trim());
 
-const countRecordedOrderEvents = (order: OrderRecord) => {
-  const shared = new Set<string>();
-  let count = order.sourceInquiryTimeline?.length || 0;
-  const countEvent = (event: OrderAuditTrailItem, child: boolean) => {
+const collectOrderAuditEvents = (order: OrderRecord): OrderAuditTrailItem[] => {
+  const result: OrderAuditTrailItem[] = [];
+  const ids = new Set<string>();
+  const fingerprints = new Set<string>();
+  const placement = new Set<string>();
+  const add = (event: OrderAuditTrailItem, part?: string) => {
     const stage = String(event.stage || '').toUpperCase();
-    if (child && stage === 'FACTORY_ACCEPTED') return;
-    if (isSharedPlacementEvent(event)) {
-      if (shared.has(stage)) return;
-      shared.add(stage);
-    }
-    count += 1;
+    if (part && stage === 'FACTORY_ACCEPTED') return;
+    if (event.id && ids.has(event.id)) return;
+    const shared = isSharedPlacementEvent(event);
+    const sharedKey = /entry source recorded/i.test(event.title) ? 'ORDER_ENTRY_CONTEXT' : stage;
+    if (shared && placement.has(sharedKey)) return;
+    const fingerprint = [stage, event.timestamp, event.title, event.description, event.actorName]
+      .map(value => String(value || '').trim().replace(/\s+/g, ' ').toLowerCase()).join('|');
+    if (fingerprints.has(fingerprint)) return;
+    if (event.id) ids.add(event.id);
+    fingerprints.add(fingerprint);
+    if (shared) placement.add(sharedKey);
+    result.push(part && !shared ? { ...event, id: `mixed-${part}-${event.id}`, title: `Part ${part} · ${event.title}` } : event);
   };
-  (order.orderAuditTrail || []).forEach(event => countEvent(event, false));
-  (order.mixedChildren || []).forEach(part => (part.orderAuditTrail || []).forEach(event => countEvent(event, true)));
-  return count;
+  (order.orderAuditTrail || []).forEach(event => add(event));
+  (order.mixedChildren || []).forEach(part => (part.orderAuditTrail || []).forEach(event => add(event, part.mixedPartCode || '?')));
+  return result;
 };
+
+const countRecordedOrderEvents = (order: OrderRecord) =>
+  collectOrderAuditEvents(order).length + (order.sourceInquiryTimeline?.length || 0);
 
 export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   orderId,
@@ -131,6 +143,9 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   // Full order history and financial details require the explicit Admin-granted member permission.
   const hasExplicitTimelineRight = memberUser?.canViewOrderHistoryTimeline ?? salesRepUser?.canViewOrderHistoryTimeline;
   const canViewFullHistoryAndFinancials = Boolean(isMainAdmin || hasExplicitTimelineRight);
+  const canViewQuotedPrice = ['MAIN_ADMIN', 'ADMIN', 'SALES_HEAD', 'SALES_REPRESENTATIVE', 'ACCOUNTING'].includes(
+    String(memberRole || (isMainAdmin ? 'MAIN_ADMIN' : salesRepUser ? 'SALES_REPRESENTATIVE' : '')).toUpperCase()
+  );
 
   const currentActorName = memberUser?.name || salesRepUser?.name || (isMainAdmin ? 'Main Admin' : 'Staff');
   const currentActorRole = memberRole || (isMainAdmin ? 'MAIN_ADMIN' : 'SALES_REPRESENTATIVE');
@@ -489,6 +504,31 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   if (isCancelled && cancelledStageIndex >= 0) {
     milestones[cancelledStageIndex].label = milestones[cancelledStageIndex].label.replace(/^(\d+\.)\s*/, '$1 CANCELLED · ');
   }
+
+  const renderMixedPipeline = () => {
+    const partA = mixedParts.find(part => part.mixedPartCode === 'A');
+    const partB = mixedParts.find(part => part.mixedPartCode === 'B');
+    const a = partA ? buildMilestones(partA) : [];
+    const b = partB ? buildMilestones(partB) : [];
+    const node = (m: ReturnType<typeof buildMilestones>[number], column: number, row: string, shared = false, caption?: string) => {
+      const state = m.notApplicable ? 'na' : m.done ? 'done' : m.active ? 'active' : 'pending';
+      const color = state === 'done' ? 'bg-emerald-500 text-white' : state === 'active' ? 'bg-amber-400 text-slate-950' : state === 'na' ? 'bg-slate-400 text-white' : 'bg-slate-600 text-white';
+      return <div key={column + '-' + row} style={{ gridColumn: column, gridRow: row }} className={`relative z-10 flex flex-col items-center px-1 text-center ${shared ? 'pt-[70px]' : 'pt-1'}`}>
+        <span className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-black ${color}`}>{state === 'done' ? '✓' : state === 'na' ? '–' : column}</span>
+        <span className="mt-1 text-[10px] font-semibold leading-tight">{m.label.replace(/^\d+\.\s*/, '')}</span>
+        {caption && <span className="mt-0.5 text-[10px] font-black text-rose-600 dark:text-rose-300">{caption}</span>}
+      </div>;
+    };
+    return <div className="relative grid min-w-[850px] grid-cols-10 grid-rows-[100px_100px]">
+      <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 1000 200" preserveAspectRatio="none">
+        <path d="M50 86 H250 L350 20 H650 L750 86 H950 M250 86 L350 120 H650 L750 86" fill="none" stroke="currentColor" strokeOpacity=".45" strokeWidth="3" vectorEffect="non-scaling-stroke" />
+      </svg>
+      {milestones.slice(0, 3).map((m, i) => node(m, i + 1, '1 / span 2', true))}
+      {a.filter(m => m.key === 'material').map(m => node(m, 4, '1', false, 'Part A · SKD'))}
+      {b.filter(m => ['material', 'jv', 'production', 'qc'].includes(m.key)).map(m => node(m, milestones.findIndex(x => x.key === m.key) + 1, '2', false, m.key === 'material' ? 'Part B · Production' : undefined))}
+      {milestones.slice(7).map((m, i) => node(m, i + 8, '1 / span 2', true))}
+    </div>;
+  };
 
   const renderMilestoneTrack = (track: ReturnType<typeof buildMilestones>) => {
     const trackLastDone = track.reduce((last, item, index) => item.done ? index : last, -1);
@@ -1485,16 +1525,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
           </h3>
           <div data-scroll-container className="overflow-x-auto pb-2 pt-1.5 scrollbar-thin lg:overflow-x-hidden lg:pb-0">
             {isMixedLineOrder && mixedParts.length ? (
-              <div className="space-y-3">
-                {renderMilestoneTrack(milestones.filter(m => ['placed', 'pi', 'accepted'].includes(m.key)))}
-                {mixedParts.map(part => (
-                  <div key={part.id} className="rounded-xl border border-slate-300 p-2">
-                    <h4 className="mb-1 text-xs font-black">Part {part.mixedPartCode} · {part.factoryDivision === 'RAW_MATERIAL' ? 'SKD Line' : 'Production'}</h4>
-                    {renderMilestoneTrack(buildMilestones(part).filter(m => ['material', 'jv', 'production', 'qc'].includes(m.key) && !m.notApplicable))}
-                  </div>
-                ))}
-                {renderMilestoneTrack(milestones.filter(m => ['billing', 'packing', 'dispatch'].includes(m.key)))}
-              </div>
+              renderMixedPipeline()
             ) : renderMilestoneTrack(milestones)}
           </div>
         </div>
@@ -1521,6 +1552,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                   <th className="p-2.5 pr-3 min-w-[180px] sm:min-w-[220px] font-semibold">Configuration / CCT</th>
                   <th className="p-2.5 min-w-[96px] font-semibold text-center">Status</th>
                   <th data-theme-metric="order" data-theme-foreground="fixed" className="p-2.5 min-w-[88px] font-semibold text-right">Ordered Qty</th>
+                  {canViewQuotedPrice && <th className="p-2.5 min-w-[90px] text-right font-semibold">Quoted Price</th>}
                   <th data-theme-metric="physical" data-theme-foreground="fixed" className="p-2.5 min-w-[110px] font-semibold text-right text-emerald-700">Total Finished Qty / Ready Stock</th>
                   <th data-theme-metric="produced" data-theme-foreground="fixed" className="p-2.5 min-w-[110px] font-semibold text-right text-blue-700">Material Issued by Storekeeper</th>
                   <th data-theme-metric="billed" data-theme-foreground="fixed" className="p-2.5 min-w-[110px] font-semibold text-right text-amber-800 font-extrabold">Total Acceptable Quantity</th>
@@ -1533,6 +1565,9 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                     : isSkd;
                   const { ordQty, readyQty, issuedQty, deliverableQty: itemDeliverableQty, isRej } = calculateItemQuantities(it, partIsSkd);
                   const parsedItem = parseToUniversalItem(it);
+                  const parentItem = (order.items || []).find(item => item.id === ((it as any).mixedSourceItemId || it.id));
+                  const approvedLine = getApprovedPiLinePrice(getApprovedPi(order), parentItem || it);
+                  const quotedPrice = it.quotedPrice ?? parentItem?.quotedPrice ?? approvedLine?.unitPrice;
                   const supplyTypeTag = parsedItem.supplyType === 'SKD' ? 'Strip' : parsedItem.supplyType || 'Finish';
 
                   return (
@@ -1567,6 +1602,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                       <td data-theme-metric="order" data-theme-foreground="fixed" className={`p-3 font-mono font-bold text-right ${isRej ? 'text-slate-400' : 'text-slate-900'}`}>
                         {ordQty}{it.unit ? ` ${it.unit}` : ' pcs'}
                       </td>
+                      {canViewQuotedPrice && <td className="p-3 text-right font-mono font-bold">{quotedPrice !== undefined && quotedPrice !== null && quotedPrice !== '' ? `₹${quotedPrice}` : '—'}</td>}
                       <td data-theme-metric="physical" data-theme-foreground="fixed" className="p-3 font-mono font-bold text-emerald-700 text-right">
                         {isRej ? '-' : `${readyQty} pcs`}
                       </td>
@@ -1796,30 +1832,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
 
           {/* Timeline Events List */}
           {(() => {
-            const sharedEvents = new Set<string>();
-            const displayAuditTrail = (order.orderAuditTrail || []).filter(event => {
-              if (!isSharedPlacementEvent(event)) return true;
-              const key = String(event.stage).toUpperCase();
-              if (sharedEvents.has(key)) return false;
-              sharedEvents.add(key);
-              return true;
-            });
-            (order.mixedChildren || []).forEach((part) => (part.orderAuditTrail || []).forEach((event) => {
-              if (isSharedPlacementEvent(event)) {
-                const key = String(event.stage).toUpperCase();
-                if (sharedEvents.has(key)) return;
-                sharedEvents.add(key);
-                displayAuditTrail.push(event);
-                return;
-              }
-              if (String(event.stage).toUpperCase() === 'FACTORY_ACCEPTED') return;
-              displayAuditTrail.push({
-              ...event,
-              id: `mixed-${part.mixedPartCode || part.id}-${event.id}`,
-              title: `Part ${part.mixedPartCode || '?'} · ${event.title}`,
-              description: event.description
-              });
-            }));
+            const displayAuditTrail = collectOrderAuditEvents(order);
             (order.sourceInquiryTimeline || []).forEach((event) => displayAuditTrail.push({
               id: `source-${event.id}`,
               stage: `INQUIRY_${event.stage}`,
@@ -1948,7 +1961,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                         </div>
 
                         <p className="text-[10px] sm:text-xs text-slate-700 leading-snug sm:leading-relaxed break-words whitespace-pre-wrap">
-                          {canViewFullHistoryAndFinancials
+                          {canViewQuotedPrice
                             ? item.description
                             : item.description
                                 .replace(/Tax Invoice No\.?\s*[\w-]+\s*/gi, '')

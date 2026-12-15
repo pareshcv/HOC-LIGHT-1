@@ -224,3 +224,12 @@ export function selectMixedOrderMasters<T extends MixedOrderRecord>(orders: T[])
     return true;
   });
 }
+
+/** Match stored assignment IDs to the authenticated member's canonical identifiers. */
+export function matchesOrderAssignee(assignment: unknown, member: Record<string, any> | undefined, user?: Record<string, any>): boolean {
+  const assigned = String(assignment || '').trim().toLowerCase().replace(/^member-/, '');
+  if (!assigned) return true;
+  const identities = [member?.id, member?.memberId, member?.employeeId, user?.userId, user?.id, user?.memberId, user?.identifier]
+    .map(value => String(value || '').trim().toLowerCase().replace(/^member-/, '')).filter(Boolean);
+  return identities.includes(assigned);
+}

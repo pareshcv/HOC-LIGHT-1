@@ -2,6 +2,7 @@ import React from 'react';
 import { getSupplyTypeBadgeKey, parseToUniversalItem } from '../../utils/universalOrderItemUtils';
 
 export interface OrderRouteLike {
+  mixedPartCode?: 'A' | 'B' | null;
   factoryDivision?: string | null;
   orderSource?: string | null;
   orderType?: string | null;
@@ -42,7 +43,7 @@ export const OrderRouteBadge: React.FC<{ order?: OrderRouteLike | null; classNam
       className={`inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[9px] sm:text-[10px] font-black uppercase leading-none tracking-wide shadow-2xs ${routeColor} ${className}`}
       aria-label={kind === 'mixed' ? 'Mixed line order' : kind === 'production' ? 'Production line' : label}
     >
-      {label}
+      {order?.mixedPartCode ? `PART ${order.mixedPartCode} · ` : ''}{label}
     </span>
   );
 };
