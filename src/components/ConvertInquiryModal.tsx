@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
+import { fetchOrderWrite } from '../utils/orderWriteIdempotency';
 import { useOrderSupplyTypes } from '../utils/useOrderSupplyTypes';
 import OrderItemSuggestionInput from './common/OrderItemSuggestionInput';
 import { GenerateHerePIFlow, type GenerateHerePiTarget } from './dashboard/GenerateHerePIFlow';
@@ -141,6 +142,7 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
   const [readyStockQty, setReadyStockQty] = useState<number>(0);
   const [deliveryTimeline, setDeliveryTimeline] = useState<number>(4);
   const [emergencyProduction, setEmergencyProduction] = useState<boolean>(false);
+  const submittingRef = useRef(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -212,6 +214,7 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittingRef.current || !enquiry) return;
     if (activeItems.length === 0) {
       setError('At least one active item is required to convert to order.');
       return;
@@ -226,6 +229,7 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
       return;
     }
 
+    submittingRef.current = true;
     setSubmitting(true);
     setError(null);
 
@@ -262,15 +266,15 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
         convertedRole: userRole === 'admin' || userRole === 'super_admin' ? 'admin' : 'sales_rep'
       };
 
-      const res = await fetch(`/api/crm/enquiries/${enquiry.id}/convert-to-order`, {
+      const res = await fetchOrderWrite(`/api/crm/enquiries/${encodeURIComponent(enquiry.id)}/convert-to-order`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
 
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Failed to convert inquiry to order');
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.order?.id) {
+        throw new Error(data.message || data.error || `Conversion failed (HTTP ${res.status}). Please retry or refresh the inquiry.`);
       }
 
       if (generatePiHere && data.order?.id) {
@@ -291,6 +295,7 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
     } catch (err: any) {
       setError(err.message || 'Error converting inquiry');
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
@@ -661,7 +666,9 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
         </form>
 
         {/* Footer Actions */}
-        <div className="px-6 py-4 bg-gray-50 border-t border-gray-200 flex items-center justify-between">
+        <div className="px-6 py-4 bg-gray-50 border-t border-gray-200">
+          {error && <div role="alert" className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-800">{error}</div>}
+          <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="text-xs text-gray-500">
             Order ID format: <span className="font-mono font-semibold text-gray-700">OD{'{Time}{Date}_{Seq}'}</span>
           </div>
@@ -683,6 +690,7 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
               <CheckCircle2 className="w-4 h-4" />
               {submitting ? 'Converting...' : 'Confirm & Place Factory Order'}
             </button>
+          </div>
           </div>
         </div>
       </div>
