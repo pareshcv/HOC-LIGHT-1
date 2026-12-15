@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
 import { hydrateOrderItems } from '../server/mysqlAdapter';
 import { TtlSingleFlightCache } from '../server/ttlSingleFlightCache';
+import { createIsolatedSnapshotView } from '../server/isolatedSnapshotView';
 
 // Isolated synthetic benchmark. SQL is simulated, with a fixed 2 ms delay.
 // This measures the hydration/cache path only, not network or production latency.
@@ -59,4 +60,24 @@ for (const sessions of [1, 10, 15]) {
     const { value } = await cache.getOrLoad('scope', optimized);
     return structuredClone(value);
   }, sessions);
+}
+
+// Model a request that reads only the lock and staff collections. The order
+// collection remains present in the snapshot and must stay isolated.
+const snapshot = {
+  orders: fixtures.map(order => ({ ...order, items: [{ quantity: 1, description: 'Fixture item' }] })),
+  members: [{ id: 'staff-1' }],
+  adminGlobalAccessLock: { until: 0 }
+};
+for (const sessions of [1, 10, 15]) {
+  for (const mode of ['full-clone', 'lazy-collections'] as const) {
+    const start = performance.now();
+    for (let i = 0; i < sessions; i++) {
+      const view = mode === 'full-clone' ? structuredClone(snapshot) : createIsolatedSnapshotView(snapshot);
+      assert.equal(view.members[0].id, 'staff-1');
+      assert.equal(view.adminGlobalAccessLock.until, 0);
+    }
+    console.log(JSON.stringify({ name: 'snapshot-metadata-read', mode, orders: count, sessions,
+      elapsedMs: Math.round((performance.now() - start) * 10) / 10 }));
+  }
 }

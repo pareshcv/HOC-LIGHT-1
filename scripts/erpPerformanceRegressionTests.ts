@@ -3,6 +3,7 @@ import { pageStockRecords } from '../server/stockRecordPage';
 import { buildMonthlyOrderSummarySql, monthlySummaryFields } from '../server/monthlyOrderSummarySql';
 import { handleCrmActivitySqlRoute } from '../server/crmActivityHandlers';
 import { handleCrmPipelineSqlRoute } from '../server/crmPipelineHandlers';
+import { createIsolatedSnapshotView } from '../server/isolatedSnapshotView';
 
 const stock = Array.from({ length: 257 }, (_, i) => ({
   id: String(i).padStart(4, '0'), createdAt: '2026-12-15T00:00:00Z'
@@ -39,6 +40,23 @@ for (const scope of ['all', 'accounting', 'store']) {
 }
 assert(buildMonthlyOrderSummarySql('accounting').includes('billingStatus'));
 assert(buildMonthlyOrderSummarySql('store').includes('factoryDivision'));
+
+const snapshot = { orders: [{ id: 'A', items: [{ quantity: 1 }] }], settings: { locked: false }, count: 1 };
+const firstView = createIsolatedSnapshotView(snapshot);
+const secondView = createIsolatedSnapshotView(snapshot);
+assert.equal(firstView.settings.locked, false);
+firstView.orders[0].items[0].quantity = 9;
+firstView.settings.locked = true;
+assert.equal(secondView.orders[0].items[0].quantity, 1);
+assert.equal(snapshot.settings.locked, false);
+firstView.count = 2;
+assert.equal(JSON.parse(JSON.stringify(firstView)).count, 2);
+assert.deepEqual(structuredClone(secondView), snapshot);
+delete (firstView as Partial<typeof snapshot>).settings;
+assert(!('settings' in firstView));
+assert.equal(snapshot.count, 1);
+firstView.orders = [{ id: 'B', items: [] }];
+assert.equal(snapshot.orders[0].id, 'A');
 
 for (const [handler, collection, path, key] of [
   [handleCrmActivitySqlRoute, 'crmCalls', '/crm/calls', 'calls'],

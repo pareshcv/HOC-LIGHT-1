@@ -1,4 +1,5 @@
 import { createRevisionJsonCache } from './server/revisionJsonCache';
+import { createIsolatedSnapshotView } from './server/isolatedSnapshotView';
 import { getOperationalThumbnail, thumbnailFromDataUrl } from './server/operationalThumbnail';
 import { STAGE_PHOTO_ERROR } from './src/utils/stagePhotoDimensions';
 import { getStagePhotoDimensions, isValidStagePhotoUpload } from './server/stagePhotoUpload';
@@ -151,8 +152,8 @@ function refreshOrdersSqlCutoverCache(db: any, orderIds?: string[]): void {
   const next: Record<string, any> = { ...(ordersSqlCutoverCache || {}) };
   if (orderIds?.length) {
     const targetIds = new Set(orderIds.map(id => String(id).trim()).filter(Boolean));
-    const targetOrders = (Array.isArray(db.orders) ? db.orders : [])
-      .filter((order: any) => targetIds.has(String(order?.id || '').trim()));
+    const targetOrders = structuredClone((Array.isArray(db.orders) ? db.orders : [])
+      .filter((order: any) => targetIds.has(String(order?.id || '').trim())));
     const inquiryIds = new Set(targetOrders.flatMap((order: any) => [
       order?.sourceInquiryId, order?.sourceEnquiryId, order?.inquiryId, order?.enquiryId
     ]).map((id: any) => String(id || '').trim()).filter(Boolean));
@@ -175,7 +176,7 @@ function refreshOrdersSqlCutoverCache(db: any, orderIds?: string[]): void {
       const previousRows = Array.isArray(next[key]) ? next[key] : [];
       const incomingRows = (Array.isArray(db[key]) ? db[key] : []).filter((record: any) => isRelated(record, key));
       const incomingRecordIds = new Set(incomingRows.map((record: any) => String(record?.id || '')).filter(Boolean));
-      next[key] = [...incomingRows, ...previousRows.filter((record: any) => !incomingRecordIds.has(String(record?.id || '')))];
+      next[key] = [...structuredClone(incomingRows), ...previousRows.filter((record: any) => !incomingRecordIds.has(String(record?.id || '')))];
     }
     const previousDeleted = Array.isArray(next.deletedOrderIds) ? next.deletedOrderIds.map(String) : [];
     const currentDeleted = new Set((Array.isArray(db.deletedOrderIds) ? db.deletedOrderIds : []).map((id: any) => String(id || '').trim()));
@@ -1625,12 +1626,15 @@ function getDatabase(): DatabaseSchema {
         }
         initializedSnapshotCache = { signature, database: ensureCrmDataInitialized(parsed) };
       }
-      const hydrated = structuredClone(initializedSnapshotCache.database) as any;
+      // Capture the current top-level references before exposing a lazy,
+      // request-local copy. Never return cached mutable collections directly.
+      const source = { ...initializedSnapshotCache.database } as any;
       if (isOrdersSqlCutoverEnabled() && ordersSqlCutoverCache) {
         for (const key of ORDERS_SQL_OVERLAY_KEYS) {
-          if (ordersSqlCutoverCache[key] !== undefined) hydrated[key] = JSON.parse(JSON.stringify(ordersSqlCutoverCache[key]));
+          if (ordersSqlCutoverCache[key] !== undefined) source[key] = ordersSqlCutoverCache[key];
         }
       }
+      const hydrated = createIsolatedSnapshotView(source);
       if (requestContext) requestContext.databaseRef = hydrated;
       return hydrated;
     } else {
@@ -3655,7 +3659,7 @@ app.use('/api', createCrmRouter(
         if (!incoming.length) continue;
         const existing = Array.isArray(next[key]) ? next[key] : (Array.isArray((db as any)[key]) ? (db as any)[key] : []);
         const incomingIds = new Set(incoming.map((row: any) => String(row.id)));
-        next[key] = [...incoming, ...existing.filter((row: any) => !incomingIds.has(String(row?.id || '')))];
+        next[key] = [...structuredClone(incoming), ...existing.filter((row: any) => !incomingIds.has(String(row?.id || '')))];
       }
       ordersSqlCutoverCache = next;
     } else if (isOrdersSqlCutoverEnabled()) {

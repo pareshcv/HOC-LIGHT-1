@@ -2943,6 +2943,7 @@ type MonthlyOrderSummaryResult = {
 const MONTHLY_ORDER_SUMMARY_CACHE_TTL_MS = 10_000;
 const monthlyOrderSummaryCache = new TtlSingleFlightCache<MonthlyOrderSummaryResult | null>(MONTHLY_ORDER_SUMMARY_CACHE_TTL_MS);
 const orderListReadCache = new TtlSingleFlightCache<any[] | null>(5_000);
+const orderWindowReadCache = new TtlSingleFlightCache<OrderListWindowResult | null>(1_000, Date.now, 32);
 const CATALOG_READ_CACHE_TTL_MS = 5_000;
 const productsCatalogReadCache = new TtlSingleFlightCache<any[]>(CATALOG_READ_CACHE_TTL_MS);
 const categoriesCatalogReadCache = new TtlSingleFlightCache<any[]>(CATALOG_READ_CACHE_TTL_MS);
@@ -2950,6 +2951,7 @@ const categoriesCatalogReadCache = new TtlSingleFlightCache<any[]>(CATALOG_READ_
 export function invalidateMonthlyOrderSummaryCache(): void {
   monthlyOrderSummaryCache.clear();
   orderListReadCache.clear();
+  orderWindowReadCache.clear();
   scopedOrderReadCache.clear();
 }
 
@@ -3277,13 +3279,29 @@ function orderJsonTerminalStatusSql(): string {
   END`;
 }
 
-export async function loadOrderListWindow(options: {
+type OrderListWindowOptions = {
   window: 'initial' | 'older';
   limit?: number;
   cursor?: string | null;
   now?: Date;
   masterOnly?: boolean;
-}): Promise<OrderListWindowResult | null> {
+};
+
+/** Share identical SQL window reads while keeping request projections isolated. */
+export async function loadOrderListWindow(options: OrderListWindowOptions): Promise<OrderListWindowResult | null> {
+  const limit = Math.max(1, Math.min(50, Math.floor(options.limit || 50)));
+  const cursor = options.cursor || null;
+  // Untrusted, oversized cursors must not occupy cache keys.
+  if (cursor && cursor.length > 2048) return null;
+  const key = JSON.stringify([options.window, Boolean(options.masterOnly), limit, cursor]);
+  const { value } = await orderWindowReadCache.getOrLoad(key, () =>
+    loadOrderListWindowUncached({ ...options, limit, cursor })
+  );
+  // Callers normalize and project the returned orders in place.
+  return value === null ? null : structuredClone(value);
+}
+
+async function loadOrderListWindowUncached(options: OrderListWindowOptions): Promise<OrderListWindowResult | null> {
   if (!isOrdersSqlCutoverEnabled()) return null;
   const currentPool = await initMySQLPool();
   if (!currentPool) return null;
