@@ -640,6 +640,7 @@ export const AdminMemberManagementTab: React.FC = () => {
               </h4>
               <span
                 data-theme-member-role-count
+                data-theme-foreground="fixed"
                 className={`shrink-0 text-xs font-black px-1.5 py-0.5 rounded ${isSelected ? '' : 'bg-slate-100 text-slate-700'}`}
                 style={{
                   backgroundColor: isSelected ? '#ffffff' : '#e2e8f0',
