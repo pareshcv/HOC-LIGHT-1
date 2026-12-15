@@ -9,7 +9,7 @@ export { activeSessions } from './sessionStore';
 export type { AuthSession } from './sessionStore';
 import { orderAuditContext, resolveOrderAuditIdentity } from './orderAuditContext';
 import { createMixedPartOrderItems } from './persistenceUtils';
-import { isReadyForMixedPacking, canDispatchMixedOrder, getMixedLineParentId, getMixedLinePartCode, isMixedLineParent, isMixedLinePart, projectMixedOrderWorkflow, selectMixedOrderMasters } from '../src/utils/mixedOrderWorkflow';
+import { isReadyForMixedPacking, canDispatchMixedOrder, getMixedLineParentId, getMixedLinePartCode, isMixedLineParent, isMixedLinePart, projectMixedOrderWorkflow, selectMixedOrderMasters, matchesOrderAssignee } from '../src/utils/mixedOrderWorkflow';
 import { auditDateTime, auditDepartment } from '../src/utils/orderAuditUtils';
 import { getYearMonth, isItemInSelectedMonth } from '../src/utils/pipelineDateUtils';
 import { getOrderPartyDisplayName } from '../src/utils/orderNotificationUtils';
@@ -31,7 +31,7 @@ import { summarizeMountingPcbAutomaticUsage, summarizeMountingPcbJobWork, summar
 import { appendInstructionHistory } from '../src/utils/instructionHistoryUtils';
 import { UNIVERSAL_WATTAGES } from '../src/constants/universalSpecs';
 import { buildOrderEditReviewRows, describeOrderEditDiff, getOrderEditReviewRecipients, getOrderEditReviewRowsForRecipient, type OrderEditReviewRow } from '../src/utils/orderEditReview';
-import { getInquiryPiHistory } from '../src/utils/inquiryPiHistory';
+import { getInquiryPiHistory, withApprovedInquiryPi } from '../src/utils/inquiryPiHistory';
 import { formatUniversalItemLine, editedOrderItemLine } from '../src/utils/universalOrderItemUtils';
 import { createCrmReportPdf, sumCrmReportRevenue, type CrmReportSections } from './crmReportPdf';
 import { listCrmRecords, type CrmSqlCollection } from './crmSqlRepo';
@@ -852,18 +852,30 @@ function assertAndBumpOrderVersion(order: any, expectedVersion: unknown): { matc
 }
 
 
+function hydrateApprovedInquiryPi(db: any, order: any): any {
+  if (!order?.inquiryId || order.currentApprovedPi || order.piRevisions?.length) return order;
+  const inquiry = (db.enquiries || []).find((entry: any) => entry.id === order.inquiryId || entry.wonOrderId === order.id);
+  const history = order.sourceInquiryPiHistory?.length ? order.sourceInquiryPiHistory : getInquiryPiHistory(inquiry);
+  return withApprovedInquiryPi({ ...order, sourceInquiryPiHistory: history });
+}
+
 async function loadOrderForWorkflowMutation(
   db: any,
   id: string,
   includeStockSideEffects = false
 ): Promise<{ order: any | null; unavailable: boolean }> {
   if (!isOrdersSqlCutoverRequested()) {
-    return { order: (db.orders || []).find((entry: any) => entry.id === id || entry.masterOrderId === id) || null, unavailable: false };
+    const index = (db.orders || []).findIndex((entry: any) => entry.id === id || entry.masterOrderId === id);
+    if (index < 0) return { order: null, unavailable: false };
+    const order = hydrateApprovedInquiryPi(db, db.orders[index]);
+    db.orders[index] = order;
+    return { order, unavailable: false };
   }
   if (!isOrdersSqlCutoverEnabled()) return { order: null, unavailable: true };
   const result = await loadOrderByIdFromRelational(id);
   if (!result.available) return { order: null, unavailable: true };
   if (!result.order) return { order: null, unavailable: false };
+  result.order = hydrateApprovedInquiryPi(db, result.order);
   if (!Array.isArray(db.orders)) db.orders = [];
   const existingIndex = db.orders.findIndex((entry: any) => entry.id === result.order.id);
   if (existingIndex >= 0) db.orders[existingIndex] = result.order;
@@ -946,7 +958,8 @@ function buildStagePhotoPreview(order: any): Array<{ url: string; thumbnailUrl?:
 }
 
 function presentStaffOrder(db: any, user: any, order: any, authRole: string, allowQuotedPrice = true): any {
-  const permission = hasOrderAccountingDataPermission(db, user);
+  const operationalRole = ['FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole);
+  const permission = !operationalRole && hasOrderAccountingDataPermission(db, user);
   const role = String(user?.role || '').toUpperCase();
   const withAccounting = ['MAIN_ADMIN', 'ADMIN'].includes(role)
     ? order
@@ -957,9 +970,7 @@ function presentStaffOrder(db: any, user: any, order: any, authRole: string, all
         includeInstructionHistory: ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
       });
   const visible = redactOrderTimelineData(withAccounting, hasOrderHistoryTimelinePermission(db, user));
-  if (!permission && ['SALES_HEAD', 'SALES_REPRESENTATIVE'].includes(authRole) &&
-      canAccessSalesRecord(db, user, order, ['salesRepId', 'assignedSalesRepId'])) {
-    const piForApproval = (revision: any) => {
+  const piForApproval = (revision: any) => {
       if (!revision) return undefined;
       const { id, revisionNumber, piFileUrl, piFileName, verified, isCurrentApproved, accountingMessage, paymentBreakdown } = revision;
       const { paymentMode, bankAmount, cashAmount, totalAmount, bankPercent, billingComparableTotal } = paymentBreakdown || {};
@@ -970,8 +981,11 @@ function presentStaffOrder(db: any, user: any, order: any, authRole: string, all
       const oldBankAmount = paymentBreakdown?.oldBankAmount ?? snapshot?.oldBankAmount;
       const oldCashAmount = paymentBreakdown?.oldCashAmount ?? snapshot?.oldCashAmount;
       return { id, revisionNumber, piFileUrl, piFileName, verified, isCurrentApproved, accountingMessage,
+        createdAt: revision.createdAt, verifiedAt: revision.verifiedAt, linePrices: revision.linePrices,
         paymentBreakdown: paymentBreakdown ? { paymentMode, bankAmount, cashAmount, totalAmount, bankPercent, billingComparableTotal, oldBankAmount, oldCashAmount } : undefined };
     };
+  if (!permission && ['SALES_HEAD', 'SALES_REPRESENTATIVE'].includes(authRole) &&
+      canAccessSalesRecord(db, user, order, ['salesRepId', 'assignedSalesRepId'])) {
     const revisions = Array.isArray(order.piRevisions) ? order.piRevisions : [];
     const approved = piForApproval(order.currentApprovedPi);
     const latest = piForApproval(revisions.at(-1));
@@ -991,6 +1005,8 @@ function presentStaffOrder(db: any, user: any, order: any, authRole: string, all
       // customer-facing sanitizer removes revision/history payloads and the
       // finished-stock request object, so re-expose only the safe fields the
       // Accounting queues need to render the same rows as Admin.
+      currentApprovedPi: piForApproval(order.currentApprovedPi),
+      piRevisions: order.currentApprovedPi ? [piForApproval(order.currentApprovedPi)] : [],
       hasPiRevisions: Boolean(revisions.length),
       piRevisionCount: Math.max(Number(order?.piRevisionCount) || 0, revisions.length),
       piRequired: Boolean(order?.piRequired),
@@ -1804,8 +1820,7 @@ export function createCrmRouter(
     if (actor && !['MAIN_ADMIN', 'ADMIN', 'FACTORY_MANAGER'].includes(role)) {
       const assignedId = String(order?.[assignmentField] || '').replace(/^member-/, '');
       const actorMember = resolveMemberForAuthenticatedUser(db, actor);
-      const actorId = String(actorMember?.id || actor.userId || actor.id || '').replace(/^member-/, '');
-      if (assignedId && assignedId !== actorId) {
+      if (assignedId && !matchesOrderAssignee(assignedId, actorMember, actor)) {
         res.status(403).json({ error: 'This order is assigned to another staff member.' });
         return false;
       }
@@ -5503,6 +5518,8 @@ identifier, password } = req.body;
           };
         }
       }
+      Object.assign(newOrder, withApprovedInquiryPi(newOrder));
+      if (newOrder.piStatus === 'PI_APPROVED' && newOrder.factoryStage === 'new_order') newOrder.factoryStage = 'order_confirmed';
       newOrder.sourceInquiryTimeline = Array.isArray(enquiry.timelineEvents) ? JSON.parse(JSON.stringify(enquiry.timelineEvents)) : [];
       db.orders.unshift(newOrder);
   
@@ -5526,7 +5543,7 @@ identifier, password } = req.body;
   
       // Notifications
       if (!db.notifications) db.notifications = [];
-      if (isPiRequired) {
+      if (isPiRequired && newOrder.piStatus !== 'PI_APPROVED') {
         db.notifications.unshift({
           id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
           recipientRole: 'ACCOUNTING',
@@ -7659,7 +7676,7 @@ identifier, password } = req.body;
       const memberId = String(member?.id || authUser.userId || '');
       if (memberId && authRole === 'PRODUCTION_TEAM') {
         filtered = filtered.filter((order: any) =>
-          !order.responsibleMemberId || String(order.responsibleMemberId) === memberId
+          matchesOrderAssignee(order.responsibleMemberId, member, authUser)
         );
       } else if (memberId && authRole === 'STORE_KEEPER_WAREHOUSE') {
         filtered = filtered.filter((order: any) => {
@@ -7667,9 +7684,9 @@ identifier, password } = req.body;
             ['material_requested', 'material_issued'].includes(String(order.factoryStage || '').toLowerCase());
           if (isProductionMaterialRequest) {
             const assignedStoreKeeperId = String(order.materialStoreKeeperId || '');
-            return !assignedStoreKeeperId || assignedStoreKeeperId === memberId;
+            return matchesOrderAssignee(assignedStoreKeeperId, member, authUser);
           }
-          return !order.responsibleMemberId || String(order.responsibleMemberId) === memberId;
+          return matchesOrderAssignee(order.responsibleMemberId, member, authUser);
         });
       }
     }
@@ -7687,6 +7704,8 @@ identifier, password } = req.body;
       filtered = filtered.filter(o => o.customerId === customerId);
     }
 
+    // Restore approved inquiry PI references before classifying accounting queues.
+    if (authRole !== 'CUSTOMER') filtered = filtered.map(order => hydrateApprovedInquiryPi(db, order));
     // Keep global stage badges independent from any search text entered by the user.
     const allVisibleOrders = filtered;
     if (orderQuery) {
@@ -7772,7 +7791,7 @@ identifier, password } = req.body;
     }
     if (authRole !== 'CUSTOMER') {
       filtered = filtered.map((order: any) => {
-        if (!order.inquiryId || (order.sourceInquiryTimeline && order.sourceInquiryPiHistory)) return order;
+        if (!order.inquiryId || (order.sourceInquiryTimeline?.length && order.sourceInquiryPiHistory?.length)) return withApprovedInquiryPi(order);
         const inquiry = (db.enquiries || []).find((entry: any) => entry.id === order.inquiryId || entry.wonOrderId === order.id);
         if (!inquiry) return order;
         const sourceTimeline = Array.isArray(inquiry.timelineEvents) ? [...inquiry.timelineEvents] : [];
@@ -7806,12 +7825,12 @@ identifier, password } = req.body;
             actorRole: 'INQUIRY'
           });
         }
-        return {
+        return withApprovedInquiryPi({
           ...order,
           sourceInquiryTimeline: sourceTimeline,
           sourceInquiryPiHistory: getInquiryPiHistory(inquiry),
           sourceInquiryItems: order.sourceInquiryItems || []
-        };
+        });
       });
     }
 
@@ -8471,6 +8490,11 @@ identifier, password } = req.body;
       }
     }
 
+    if (order.inquiryId) {
+      const inquiry = (db.enquiries || []).find((entry: any) => entry.id === order.inquiryId || entry.wonOrderId === order.id);
+      order = withApprovedInquiryPi({ ...order, sourceInquiryPiHistory: order.sourceInquiryPiHistory?.length
+        ? order.sourceInquiryPiHistory : getInquiryPiHistory(inquiry) });
+    }
     const visibleOrder = presentStaffOrder(db, authUser, order, authRole);
     const isMixedParentRecord = parentIsMixed;
     if (isMixedParentRecord) {
@@ -9569,6 +9593,7 @@ identifier, password } = req.body;
       order.orderStatus = 'processing';
       order.orderSource = undefined;
       order.responsibleMemberId = undefined;
+      order.responsibleMemberName = undefined;
       order.responsibleDepartment = undefined;
       order.mixedPartOrderIds = { A: partA.id, B: partB.id };
       order.mixedPartBilling = { A: false, B: false };
@@ -10191,7 +10216,7 @@ identifier, password } = req.body;
     const isProductionLineOrder = order.factoryDivision === 'PRODUCTION_LINE' || order.orderSource === 'PRODUCTION';
     const assignedStoreKeeperId = String(order.materialStoreKeeperId || '');
     if (isProductionLineOrder && authRole === 'STORE_KEEPER_WAREHOUSE' && assignedStoreKeeperId &&
-        String(actorMember?.id || authUser?.userId || '') !== assignedStoreKeeperId) {
+        !matchesOrderAssignee(assignedStoreKeeperId, actorMember, authUser)) {
       return res.status(403).json({ error: 'This production material request is assigned to another Store Keeper.' });
     }
 
