@@ -2103,7 +2103,7 @@ async function syncRelationalTables(
               getStableOrderItemId(String(order.id), item, itemIndex),
               String(order.id), item.productId || '', item.modelNumber || '',
               item.name || item.itemName || '', Number(item.quantity || 1),
-              Number(item.unitPrice || item.price || 0), item.wattage || '', JSON.stringify(item)
+              Number(item.unitPrice || item.price || 0), item.wattage || '', JSON.stringify({ ...item, linePosition: itemIndex })
             ]);
           });
         }
@@ -2795,7 +2795,14 @@ async function hydrateOrderItems(currentPool: mysql.Pool, orders: any[]): Promis
   }
   for (const order of orders) {
     const items = itemsByOrder.get(String(order?.id || ''));
-    if ((!Array.isArray(order.items) || order.items.length === 0) && items) order.items = items;
+    // Legacy headers can contain the latest edited items. Prefer those when
+    // present; current writes store lines separately in order_items.
+    if ((!Array.isArray(order.items) || order.items.length === 0) && items?.length) {
+      if (items.every(item => Number.isInteger(item.linePosition) && item.linePosition >= 0)) {
+        items.sort((a, b) => a.linePosition - b.linePosition);
+      }
+      order.items = items;
+    }
   }
 }
 
