@@ -2148,19 +2148,17 @@ html[data-theme-preset] body #root#root :is([data-theme-order-card="true"], [id^
   border-color: #91B69C !important;
 }
 
-/* Member Management role counts stay legible on the gold selected filter in every theme. */
-html[data-theme-preset] body #root [data-theme-member-role-counts] button[aria-pressed="true"] [data-theme-member-role-count] {
-  background: #fff !important;
-  color: #1f2937 !important;
-  -webkit-text-fill-color: #1f2937 !important;
-  border: 1px solid var(--theme-accent, #d6a54a) !important;
+/* Keep count text and its surface paired in every theme and filter state. */
+html[data-theme-preset] body #root#root [data-theme-member-role-counts] button [data-theme-member-role-count] {
+  background: #e2e8f0 !important;
+  color: #1e293b !important;
+  -webkit-text-fill-color: #1e293b !important;
+  border: 1px solid #94a3b8 !important;
 }
-
-html[data-theme-preset] body #root [data-theme-member-role-counts] button[aria-pressed="false"] [data-theme-member-role-count] {
-  background: #f1f5f9 !important;
-  color: #334155 !important;
-  -webkit-text-fill-color: #334155 !important;
-  border: 1px solid #cbd5e1 !important;
+html[data-theme-preset] body #root#root [data-theme-member-role-counts] button[aria-pressed="true"] [data-theme-member-role-count] {
+  background: #ffffff !important;
+  color: #1e293b !important;
+  -webkit-text-fill-color: #1e293b !important;
 }
 
 html[data-theme-preset] body #root [data-theme-member-role-counts] button[aria-pressed="false"] {
