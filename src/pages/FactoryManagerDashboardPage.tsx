@@ -1160,9 +1160,8 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                   })()}
 
                   <div className="flex flex-wrap items-center gap-2">
-                    {(order as any).responsibleMemberName && <span className="rounded-full border border-cyan-300 bg-cyan-50 px-2 py-1 text-[10px] font-bold text-cyan-900" data-theme-foreground="fixed">Assigned: {(order as any).responsibleMemberName}</span>}
+                    {order.factoryDivision !== 'MIXED' && (order as any).responsibleMemberName && <span className="rounded-full border border-cyan-300 bg-cyan-50 px-2 py-1 text-[10px] font-bold text-cyan-900" data-theme-foreground="fixed">Assigned: {(order as any).responsibleMemberName}</span>}
                     <MixedPartStatuses order={order} />
-                  </div>
                   {/* Edit Department / Transfer button */}
                   {order.factoryDivision && (() => {
                     const isCompletedOrDispatched = order.factoryStage === 'completed' || 
@@ -1185,7 +1184,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                     if (!canChangeRoute) return null;
 
                     return (
-                      <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-end gap-2">
+                      <div className="ml-auto flex flex-wrap items-center gap-2">
                         {order.mixedPartCode && order.mixedPartStatus !== 'MERGED' && (order.items || []).some(item => !item.isRejected && item.status !== 'rejected' && !item.rejected) && (
                           <button
                             type="button"
@@ -1220,7 +1219,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                             setRoutingOrder(order);
                             setSelectedDivision(order.factoryDivision === 'PRODUCTION_LINE' ? 'RAW_MATERIAL' : 'PRODUCTION_LINE');
                           }}
-                          className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg border border-slate-300 flex items-center gap-1.5 cursor-pointer transition-colors ml-auto"
+                          className="ml-auto px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg border border-slate-300 flex items-center gap-1.5 cursor-pointer transition-colors"
                           title="Transfer order to another department"
                         >
                           <ArrowRight className="w-3.5 h-3.5 text-slate-500" />
@@ -1229,6 +1228,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                       </div>
                     );
                   })()}
+                  </div>
                 </div>
               );
             })}
