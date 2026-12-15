@@ -865,7 +865,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
               const orderIndex = index;
               const isDirectSkd = order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL';
               const canIssue = !isOrderCancelled(order) && (order.materialStatus === 'PENDING' || order.materialStatus === 'REQUESTED' || !order.materialStatus) && order.factoryStage !== 'packing' && order.factoryStage !== 'dispatch' && order.factoryStage !== 'completed';
-              const canPack = !isOrderCancelled(order) && isDirectSkd && order.factoryStage === 'packing';
+              const canPack = !isOrderCancelled(order) && isDirectSkd && order.factoryStage === 'packing' && (!order.mixedPartCode || (order.mixedPartCode === 'A' && order.mixedCounterpartReadyForPacking === true && !order.mixedPackingReady));
       const canDispatch = !isOrderCancelled(order) && !((order as any).dispatchSubmittedAt || (order as any).dispatchCompletedAt) && isDirectSkd && order.factoryStage === 'dispatch';
               const uInfo = getOrderUrgencyInfo(order);
               const perfInfo = getCompletedOrderPerformanceInfo(order);
@@ -1082,8 +1082,8 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                           <span>Upload Packing Photo</span>
                         </button>
                       )}
-                      {order.mixedPartCode === 'A' && order.mixedPackingReady && !order.mixedBothPacked && (
-                        <span className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">Part A packed · Waiting for Part B packing confirmation from Production</span>
+                      {order.mixedPartCode === 'A' && order.factoryStage === 'packing' && !order.mixedCounterpartReadyForPacking && (
+                        <span className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">Waiting for Part B to reach shared packing</span>
                       )}
                       {order.mixedPartCode === 'A' && order.mixedBothPacked && !canDispatch && (
                         <span className="rounded-xl border border-blue-300 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-900">Both parts packed · Submit the shared dispatch; Accounting can clear billing afterward</span>
