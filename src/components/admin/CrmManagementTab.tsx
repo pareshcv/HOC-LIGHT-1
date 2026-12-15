@@ -212,6 +212,7 @@ export const CrmManagementTab: React.FC = () => {
   const [auditCursor, setAuditCursor] = useState<string | null>(null);
   const [auditHasMore, setAuditHasMore] = useState(false);
   const [auditTotal, setAuditTotal] = useState(0);
+  const [auditCountLoaded, setAuditCountLoaded] = useState(false);
   const [auditLoading, setAuditLoading] = useState(false);
   const [loading, setLoading] = useState(false);
   const [orderRecoveryInProgress, setOrderRecoveryInProgress] = useState(false);
@@ -1034,13 +1035,15 @@ export const CrmManagementTab: React.FC = () => {
   const crmLatestViewRef = React.useRef({ factoryOrderTab, orderMonth, orderSearchQuery, customerSearch, inquirySearch, subTab });
   crmLatestViewRef.current = { factoryOrderTab, orderMonth, orderSearchQuery, customerSearch, inquirySearch, subTab };
 
+  const crmLoadController = React.useRef<AbortController | null>(null);
   useEffect(() => {
     void loadAllCrmData(false, false);
-    return onAppDataRefresh(() => {
+    const stop = onAppDataRefresh(() => {
       void loadAllCrmData(false);
       if (crmLatestViewRef.current.subTab === 'sessions') void fetchActiveSessions();
     });
-  }, []);
+    return () => { stop(); crmLoadController.current?.abort(); };
+  }, [subTab]);
 
   // Cache successful in-memory state so returning to CRM never paints zeroed counts first.
   useEffect(() => {
@@ -1056,6 +1059,14 @@ export const CrmManagementTab: React.FC = () => {
   const loadAllCrmData = async (showSyncIndicator = false, refreshOrders = true) => {
     if (showSyncIndicator) setLoading(true);
     const currentView = crmLatestViewRef.current;
+    crmLoadController.current?.abort();
+    const controller = new AbortController();
+    crmLoadController.current = controller;
+    if (!showSyncIndicator) setLoading(false);
+    const { signal } = controller;
+    const isCurrent = () => !signal.aborted && crmLatestViewRef.current.subTab === currentView.subTab;
+    const optionalFetch = (enabled: boolean, url: string) => enabled
+      ? fetch(url, { signal }).catch(() => null) : Promise.resolve(null);
     const orderRequest = refreshOrders && currentView.subTab === 'orders'
       ? loadCrmOrders(currentView.factoryOrderTab, false)
       : Promise.resolve(null);
@@ -1067,7 +1078,8 @@ export const CrmManagementTab: React.FC = () => {
         const contentType = res.headers.get('content-type');
         if (contentType && contentType.includes('application/json')) {
           try {
-            return await res.json();
+            const data = await res.json();
+            return isCurrent() ? data : null;
           } catch (err) {
             console.error('Failed to parse JSON for:', res.url, err);
             return null;
@@ -1077,18 +1089,19 @@ export const CrmManagementTab: React.FC = () => {
       };
 
       const monthlyAnalyticsRequest = currentView.subTab === 'reps'
-        ? fetch(`/api/crm/analytics?month=${encodeURIComponent(currentReportMonth())}&repId=all`).catch(() => null)
+        ? optionalFetch(true, `/api/crm/analytics?month=${encodeURIComponent(currentReportMonth())}&repId=all`)
         : Promise.resolve(null);
       const [statsRes, repsRes, custRes, inqRes, auditRes, membersRes, monthlyAnalyticsRes] = await Promise.all([
-        fetch('/api/crm/stats').catch(() => null),
-        fetch('/api/sales-reps?all=true&forAdmin=true').catch(() => null),
-        fetch(`/api/customers?limit=50${currentView.customerSearch.trim() ? `&q=${encodeURIComponent(currentView.customerSearch.trim())}` : ''}`).catch(() => null),
-        fetch(`/api/crm/enquiries?limit=50${currentView.inquirySearch.trim() ? `&q=${encodeURIComponent(currentView.inquirySearch.trim())}` : ''}`).catch(() => null),
-        fetch('/api/crm/audit-logs?limit=50').catch(() => null),
-        fetch('/api/members').catch(() => null),
+        optionalFetch(true, '/api/crm/stats'),
+        optionalFetch(['reps', 'customers', 'orders', 'inquiries'].includes(currentView.subTab), '/api/sales-reps?all=true&forAdmin=true'),
+        optionalFetch(['customers', 'inquiries', 'orders'].includes(currentView.subTab), `/api/customers?limit=50${currentView.customerSearch.trim() ? `&q=${encodeURIComponent(currentView.customerSearch.trim())}` : ''}`),
+        optionalFetch(currentView.subTab === 'inquiries', `/api/crm/enquiries?limit=50${currentView.inquirySearch.trim() ? `&q=${encodeURIComponent(currentView.inquirySearch.trim())}` : ''}`),
+        optionalFetch(currentView.subTab === 'audit', '/api/crm/audit-logs?limit=50'),
+        optionalFetch(currentView.subTab === 'reps', '/api/members'),
         monthlyAnalyticsRequest
       ]);
 
+      if (!isCurrent()) return;
       if (monthlyAnalyticsRes) {
         const data = await safeJson(monthlyAnalyticsRes);
         if (data?.month === currentReportMonth() && Array.isArray(data.targets)) {
@@ -1097,7 +1110,11 @@ export const CrmManagementTab: React.FC = () => {
       }
       if (statsRes) {
         const data = await safeJson(statsRes);
-        if (data) setStats(data);
+        if (data && isCurrent()) {
+          setStats(data);
+          if (currentView.subTab !== 'customers') setCustomerTotalRecords(Number(data.totalCustomers) || 0);
+          if (currentView.subTab !== 'inquiries') setInquiryTotal(Number(data.totalInquiries) || 0);
+        }
       }
       if (repsRes) {
         const data = await safeJson(repsRes);
@@ -1126,13 +1143,13 @@ export const CrmManagementTab: React.FC = () => {
       if (membersRes) { const data = await safeJson(membersRes); if (Array.isArray(data)) setSalesHeads(data.filter(m => m.role === 'SALES_HEAD' && m.status !== 'inactive')); }
       if (auditRes) {
         const data = await safeJson(auditRes);
-        if (data) { setAuditLogs(data.records || []); setAuditCursor(data.nextCursor || null); setAuditHasMore(Boolean(data.hasMore)); setAuditTotal(Number(data.totalMatches) || 0); }
+        if (data && isCurrent()) { setAuditCountLoaded(true); setAuditLogs(data.records || []); setAuditCursor(data.nextCursor || null); setAuditHasMore(Boolean(data.hasMore)); setAuditTotal(Number(data.totalMatches) || 0); }
       }
     } catch (e) {
       console.error('Failed to load CRM data:', e);
     } finally {
       await orderRequest;
-      if (showSyncIndicator) setLoading(false);
+      if (showSyncIndicator && isCurrent()) setLoading(false);
     }
   };
 
@@ -1661,7 +1678,7 @@ export const CrmManagementTab: React.FC = () => {
             <span data-theme-crm-stat-count className={`px-1.5 py-0.5 rounded-full text-xs sm:text-sm font-black ${
               subTab === 'customers' ? 'bg-slate-950 text-amber-400' : 'bg-[var(--theme-surface-3)] text-[var(--theme-surface-heading-3)] border border-[var(--theme-surface-border-3)]'
             }`}>
-              {customerTotalRecords}
+              {stats ? customerTotalRecords : '…'}
             </span>
           </div>
           <span className="text-xs sm:text-sm md:text-sm font-extrabold mt-1.5 leading-tight whitespace-normal break-words hyphens-auto">
@@ -1686,7 +1703,7 @@ export const CrmManagementTab: React.FC = () => {
             <span data-theme-crm-stat-count className={`px-1.5 py-0.5 rounded-full text-xs sm:text-sm font-black ${
               subTab === 'inquiries' ? 'bg-slate-950 text-amber-400' : 'bg-[var(--theme-surface-3)] text-[var(--theme-surface-heading-3)] border border-[var(--theme-surface-border-3)]'
             }`}>
-              {inquiryTotal}
+              {stats ? inquiryTotal : '…'}
             </span>
           </div>
           <span className="text-xs sm:text-sm md:text-sm font-extrabold mt-1.5 leading-tight whitespace-normal break-words hyphens-auto">
@@ -1741,7 +1758,7 @@ export const CrmManagementTab: React.FC = () => {
             <span data-theme-crm-stat-count className={`px-1.5 py-0.5 rounded-full text-xs sm:text-sm font-black ${
               subTab === 'audit' ? 'bg-slate-950 text-amber-400' : 'bg-[var(--theme-surface-3)] text-[var(--theme-surface-heading-3)] border border-[var(--theme-surface-border-3)]'
             }`}>
-              {auditTotal}
+              {auditCountLoaded ? auditTotal : '…'}
             </span>
           </div>
           <span className="text-xs sm:text-sm md:text-sm font-extrabold mt-1.5 leading-tight whitespace-normal break-words hyphens-auto">

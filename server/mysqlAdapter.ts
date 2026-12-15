@@ -1,3 +1,5 @@
+import { buildMonthlyOrderSummarySql, monthlySummaryFields } from './monthlyOrderSummarySql';
+import { BoundedReadQueue } from './boundedReadQueue';
 import mysql from 'mysql2/promise';
 import { createHash } from 'node:crypto';
 import { TtlSingleFlightCache } from './ttlSingleFlightCache';
@@ -2768,29 +2770,44 @@ export interface OrderListWindowResult {
   nextCursor: string | null;
 }
 
-async function hydrateOrderItems(currentPool: mysql.Pool, orders: any[]): Promise<void> {
-  const orderIds = Array.from(new Set(orders.map(order => String(order?.id || '')).filter(Boolean)));
+// The production pool has five connections. Reserve capacity for writes and
+// other requests while reading large order lists in bounded batches.
+const orderItemReadQueue = new BoundedReadQueue(2);
+
+export async function hydrateOrderItems(currentPool: mysql.Pool, orders: any[]): Promise<void> {
+  // Legacy headers already carrying lines are authoritative in this read path.
+  // Avoid issuing item queries for those orders; the assignment below already
+  // leaves their items unchanged.
+  const orderIds = Array.from(new Set(orders
+    .filter(order => !Array.isArray(order?.items) || order.items.length === 0)
+    .map(order => String(order?.id || '')).filter(Boolean)));
   const itemsByOrder = new Map<string, any[]>();
-  for (let offset = 0; offset < orderIds.length; offset += 200) {
-    const batch = orderIds.slice(offset, offset + 200);
-    const [rows]: any = await currentPool.execute(
-      `SELECT id, order_id, product_id, model_number, item_name, quantity, unit_price, wattage, data_json
-         FROM order_items WHERE order_id IN (${batch.map(() => '?').join(', ')}) ORDER BY order_id, id`,
-      batch
-    );
-    for (const row of Array.isArray(rows) ? rows : []) {
-      let item: any = null;
-      try { item = row.data_json ? JSON.parse(String(row.data_json)) : null; } catch {}
-      if (!item || typeof item !== 'object') item = {
-        productId: row.product_id || '', modelNumber: row.model_number || '',
-        name: row.item_name || '', quantity: Number(row.quantity || 1),
-        unitPrice: Number(row.unit_price || 0), wattage: row.wattage || ''
-      };
-      item.id = String(row.id);
-      const orderId = String(row.order_id || '');
-      const entries = itemsByOrder.get(orderId) || [];
-      entries.push(item);
-      itemsByOrder.set(orderId, entries);
+  const batches: string[][] = [];
+  for (let offset = 0; offset < orderIds.length; offset += 400) batches.push(orderIds.slice(offset, offset + 400));
+  // Limit both queued work per request and active work across requests.
+  for (let offset = 0; offset < batches.length; offset += 2) {
+    const results = await Promise.all(batches.slice(offset, offset + 2).map(batch => orderItemReadQueue.run(() =>
+      currentPool.execute(
+        `SELECT id, order_id, product_id, model_number, item_name, quantity, unit_price, wattage, data_json
+           FROM order_items WHERE order_id IN (${batch.map(() => '?').join(', ')}) ORDER BY order_id, id`,
+        batch
+      )
+    )));
+    for (const [rows] of results as any[]) {
+      for (const row of Array.isArray(rows) ? rows : []) {
+        let item: any = null;
+        try { item = row.data_json ? JSON.parse(String(row.data_json)) : null; } catch {}
+        if (!item || typeof item !== 'object') item = {
+          productId: row.product_id || '', modelNumber: row.model_number || '',
+          name: row.item_name || '', quantity: Number(row.quantity || 1),
+          unitPrice: Number(row.unit_price || 0), wattage: row.wattage || ''
+        };
+        item.id = String(row.id);
+        const orderId = String(row.order_id || '');
+        const entries = itemsByOrder.get(orderId) || [];
+        entries.push(item);
+        itemsByOrder.set(orderId, entries);
+      }
     }
   }
   for (const order of orders) {
@@ -2807,7 +2824,7 @@ async function hydrateOrderItems(currentPool: mysql.Pool, orders: any[]): Promis
 }
 
 /** Read one customer's order history from relational headers and item rows. */
-export async function loadOrdersForCustomer(customerId: string): Promise<any[] | null> {
+async function readOrdersForCustomer(customerId: string): Promise<any[] | null> {
   const normalizedCustomerId = String(customerId || '').trim();
   if (!isOrdersSqlCutoverEnabled() || !normalizedCustomerId) return null;
   const currentPool = await initMySQLPool();
@@ -2833,6 +2850,16 @@ export async function loadOrdersForCustomer(customerId: string): Promise<any[] |
     console.error('[Hostinger MySQL] Customer-scoped order read failed; using the in-memory fallback:', error);
     return null;
   }
+}
+
+// Scope caches never share mutable order objects with request handlers.
+const scopedOrderReadCache = new TtlSingleFlightCache<any[] | null>(5_000);
+
+export async function loadOrdersForCustomer(customerId: string): Promise<any[] | null> {
+  const id = String(customerId || '').trim();
+  if (!id || !isOrdersSqlCutoverEnabled()) return null;
+  const { value } = await scopedOrderReadCache.getOrLoad(JSON.stringify(['customer', id]), () => readOrdersForCustomer(id));
+  return value === null ? null : structuredClone(value);
 }
 
 const TRANSIENT_ORDER_SQL_READ_CODES = new Set([
@@ -2905,16 +2932,7 @@ export async function readOrderListWithoutBackfillGate(
 
 // Keep summary inputs in their original JSON types. SQL list columns can still
 // be missing for legacy rows and are not the authority for these predicates.
-const monthlySummaryFields = [
-  'createdAt', 'date', 'orderDate', 'archivedAt', 'responsibleMemberId',
-  'materialStoreKeeperId', 'factoryDivision', 'orderSource', 'factoryStage',
-  'materialStatus', 'materialIssuedQty', 'stockJournalStatus', 'mixedParentOrderId',
-  'mixedPartCode', 'orderType', 'toManufactureQty', 'readyStockQty', 'materialAcceptedByFactory',
-  'storeCompleted', 'billingReviewRequired', 'accountingQueue', 'billingStatus',
-  'invoiceNumber', 'invoiceAmount', 'finalInvoiceAmount', 'billedAmount',
-  'deliveryParts', 'orderStatus', 'cancellationStatus', 'approvalPendingStatus',
-  'isCancelled', 'cancelled', 'canceled'
-] as const;
+
 
 type MonthlyOrderSummaryResult = {
   orders: any[];
@@ -2925,6 +2943,8 @@ type MonthlyOrderSummaryResult = {
 const MONTHLY_ORDER_SUMMARY_CACHE_TTL_MS = 10_000;
 const monthlyOrderSummaryCache = new TtlSingleFlightCache<MonthlyOrderSummaryResult | null>(MONTHLY_ORDER_SUMMARY_CACHE_TTL_MS);
 const orderListReadCache = new TtlSingleFlightCache<any[] | null>(5_000);
+const orderWindowReadCache = new TtlSingleFlightCache<OrderListWindowResult | null>(1_000, Date.now, 32);
+const sideEffectDisplayCache = new TtlSingleFlightCache<any[] | null>(1_000, Date.now, 3);
 const CATALOG_READ_CACHE_TTL_MS = 5_000;
 const productsCatalogReadCache = new TtlSingleFlightCache<any[]>(CATALOG_READ_CACHE_TTL_MS);
 const categoriesCatalogReadCache = new TtlSingleFlightCache<any[]>(CATALOG_READ_CACHE_TTL_MS);
@@ -2932,6 +2952,9 @@ const categoriesCatalogReadCache = new TtlSingleFlightCache<any[]>(CATALOG_READ_
 export function invalidateMonthlyOrderSummaryCache(): void {
   monthlyOrderSummaryCache.clear();
   orderListReadCache.clear();
+  orderWindowReadCache.clear();
+  sideEffectDisplayCache.clear();
+  scopedOrderReadCache.clear();
 }
 
 export function invalidateCatalogReadCaches(): void {
@@ -2965,48 +2988,10 @@ async function loadMonthlyOrderSummaryRowsUncached(scope = 'all'): Promise<Month
   try {
     const connection = await pool.getConnection();
     const acquired = performance.now();
-    const fields = monthlySummaryFields.map(field =>
-      `CAST(JSON_EXTRACT(data_json, '$.${field}') AS CHAR) AS \`${field}\``
-    ).join(', ');
     let rows: mysql.RowDataPacket[];
     try {
-      const normalizedScope = String(scope || 'all').toLowerCase();
-      // Push a conservative candidate filter into MySQL to avoid transferring
-      // and decoding every order for the two supported monthly summary queues.
-      // The route still applies the canonical TypeScript predicate to each row.
-      const scopePredicate = normalizedScope === 'accounting'
-        ? `AND (
-            UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.accountingQueue.billingStatus')))) = 'BILLING_COMPLETED'
-            OR UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.billingStatus')))) = 'BILLING_COMPLETED'
-            OR JSON_EXTRACT(data_json, '$.accountingQueue.hasInvoiceNumber') IS NOT NULL
-            OR NULLIF(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.invoiceNumber'))), '') IS NOT NULL
-            OR (
-              COALESCE(UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.stockJournalStatus')))), '') NOT IN ('POSTED', 'NOT_APPLICABLE')
-              AND COALESCE(UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.factoryDivision')))), '') <> 'RAW_MATERIAL'
-              AND COALESCE(UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.orderSource')))), '') <> 'DIRECT_SKD'
-              AND COALESCE(UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.orderType')))), '') <> 'SKD'
-              AND (
-                UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.stockJournalStatus')))) = 'PENDING'
-                OR UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.materialStatus')))) IN ('PARTIAL_ISSUED', 'FULL_ISSUED', 'ISSUED')
-                OR COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.materialIssuedQty')) AS DECIMAL(18, 4)), 0) > 0
-              )
-            )
-          )`
-        : normalizedScope === 'store'
-          ? `AND (
-              UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.factoryDivision')))) = 'RAW_MATERIAL'
-              OR UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.orderSource')))) = 'DIRECT_SKD'
-              OR LOWER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.factoryStage')))) IN ('material_requested', 'material_issued')
-              OR UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.materialStatus')))) IN ('REQUESTED', 'PARTIAL_ISSUED', 'PARTIALLY_ISSUED', 'FULL_ISSUED', 'ISSUED')
-              OR JSON_EXTRACT(data_json, '$.materialAcceptedByFactory') IS NOT NULL
-              OR JSON_EXTRACT(data_json, '$.storeCompleted') IS NOT NULL
-            )`
-          : '';
       [rows] = await connection.query<mysql.RowDataPacket[]>(
-        `SELECT id, ${fields} FROM orders
-         WHERE JSON_TYPE(IF(JSON_VALID(data_json), data_json, NULL)) = 'OBJECT'
-         ${scopePredicate}
-         ORDER BY created_at DESC, id DESC`
+        buildMonthlyOrderSummarySql(scope)
       );
     } finally {
       connection.release();
@@ -3185,6 +3170,19 @@ export async function loadOrderSideEffectRecordsFromMySQL(
   }
 }
 
+/**
+ * Short-lived sharing for read-only dashboards. Mutation preflight must use
+ * loadOrderSideEffectRecordsFromMySQL directly to read current SQL state.
+ */
+export async function loadOrderSideEffectRecordsForDisplay(collection: OrderSideEffectCollection): Promise<any[] | null> {
+  const { value } = await sideEffectDisplayCache.getOrLoad(collection, () => loadOrderSideEffectRecordsFromMySQL(collection));
+  return value === null ? null : structuredClone(value);
+}
+
+export function invalidateOrderSideEffectDisplayCache(): void {
+  sideEffectDisplayCache.clear();
+}
+
 export function mergeSqlRowsOverSnapshot<T extends { id?: unknown }>(sqlRows: T[], snapshotRows: T[]): T[] {
   const sqlIds = new Set(sqlRows.map(row => String(row?.id || '').trim()).filter(Boolean));
   const legacyRows = snapshotRows.filter(row => !String(row?.id || '').trim() || !sqlIds.has(String(row.id).trim()));
@@ -3206,7 +3204,7 @@ export function createSalesOrderScopeMatcher(options: {
   ));
 }
 
-export async function loadOrdersForSalesScope(options: {
+async function readOrdersForSalesScope(options: {
   salesRepIds?: string[];
   customerIds?: string[];
   referenceMobiles?: string[];
@@ -3261,6 +3259,23 @@ export async function loadOrdersForSalesScope(options: {
   }
 }
 
+export async function loadOrdersForSalesScope(options: {
+  salesRepIds?: string[];
+  customerIds?: string[];
+  referenceMobiles?: string[];
+}): Promise<any[] | null> {
+  if (!isOrdersSqlCutoverEnabled()) return null;
+  const normalizeIds = (ids: string[] = []) => Array.from(new Set(ids.map(id => String(id || '').trim()).filter(Boolean))).sort();
+  const scope = {
+    salesRepIds: normalizeIds(options.salesRepIds),
+    customerIds: normalizeIds(options.customerIds),
+    referenceMobiles: normalizeIds((options.referenceMobiles || []).map(normalizeOrderReferenceMobile))
+  };
+  const key = JSON.stringify(['sales', scope]);
+  const { value } = await scopedOrderReadCache.getOrLoad(key, () => readOrdersForSalesScope(scope));
+  return value === null ? null : structuredClone(value);
+}
+
 /** Load a small terminal-history window directly from the indexed relational table. */
 function orderJsonFieldSql(field: string): string {
   return `CASE WHEN JSON_VALID(data_json) THEN NULLIF(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.${field}')), '') ELSE NULL END`;
@@ -3279,13 +3294,29 @@ function orderJsonTerminalStatusSql(): string {
   END`;
 }
 
-export async function loadOrderListWindow(options: {
+type OrderListWindowOptions = {
   window: 'initial' | 'older';
   limit?: number;
   cursor?: string | null;
   now?: Date;
   masterOnly?: boolean;
-}): Promise<OrderListWindowResult | null> {
+};
+
+/** Share identical SQL window reads while keeping request projections isolated. */
+export async function loadOrderListWindow(options: OrderListWindowOptions): Promise<OrderListWindowResult | null> {
+  const limit = Math.max(1, Math.min(50, Math.floor(options.limit || 50)));
+  const cursor = options.cursor || null;
+  // Untrusted, oversized cursors must not occupy cache keys.
+  if (cursor && cursor.length > 2048) return null;
+  const key = JSON.stringify([options.window, Boolean(options.masterOnly), limit, cursor]);
+  const { value } = await orderWindowReadCache.getOrLoad(key, () =>
+    loadOrderListWindowUncached({ ...options, limit, cursor })
+  );
+  // Callers normalize and project the returned orders in place.
+  return value === null ? null : structuredClone(value);
+}
+
+async function loadOrderListWindowUncached(options: OrderListWindowOptions): Promise<OrderListWindowResult | null> {
   if (!isOrdersSqlCutoverEnabled()) return null;
   const currentPool = await initMySQLPool();
   if (!currentPool) return null;
@@ -3424,6 +3455,10 @@ export async function loadOrderListWindow(options: {
   }
 }
 
+// Only identical adjacent queued snapshots may share a commit. Any other
+// persistence request breaks the chain, preserving write order.
+let pendingIdenticalSnapshot: { serialized: string; promise: Promise<boolean> } | null = null;
+
 export function saveToMySQL(
   key: string,
   value: any,
@@ -3433,6 +3468,12 @@ export function saveToMySQL(
   orderIds?: string[],
   requestId?: string
 ): Promise<boolean> {
+  const shareable = key === 'hoc_app_db' && serializedSnapshot !== undefined &&
+    ordersSnapshot === undefined && !relationalOnly && orderIds === undefined;
+  if (shareable && pendingIdenticalSnapshot?.serialized === serializedSnapshot) {
+    return pendingIdenticalSnapshot.promise;
+  }
+  pendingIdenticalSnapshot = null;
   let stableValue: any;
   let stableOrders: any[] | undefined;
   try {
@@ -3444,7 +3485,7 @@ export function saveToMySQL(
     return Promise.resolve(false);
   }
   const queuedAt = Date.now();
-  return enqueueMySQLWrite(async () => {
+  const write = enqueueMySQLWrite(async () => {
     const persistenceStartedAt = Date.now();
     const queueWaitMs = persistenceStartedAt - queuedAt;
     const saved = await saveToMySQLNow(key, stableValue, false, stableOrders, relationalOnly, orderIds);
@@ -3463,6 +3504,14 @@ export function saveToMySQL(
     if (saved && Array.isArray(stableOrders)) invalidateMonthlyOrderSummaryCache();
     return saved;
   });
+  if (shareable) {
+    pendingIdenticalSnapshot = { serialized: serializedSnapshot!, promise: write };
+    const clear = () => {
+      if (pendingIdenticalSnapshot?.promise === write) pendingIdenticalSnapshot = null;
+    };
+    void write.then(clear, clear);
+  }
+  return write;
 }
 
 const TOMBSTONE_BATCH_SIZE = 250;
@@ -3524,6 +3573,9 @@ function runRelationalSync(snapshot: any, pool: mysql.Pool, forceFull = false, o
     const previousSignatures = forceFull ? null : lastRelationalSnapshotSignatures;
     const synced = await syncRelationalTables(snapshot, pool, previousSignatures, onlyCollection, includeOrderSideEffects, { orderIds: targetOrderIds });
     if (synced) {
+      if (!onlyCollection || includeOrderSideEffects || ['stockGeneral', 'stockJvRecords', 'materialRequests'].includes(onlyCollection)) {
+        invalidateOrderSideEffectDisplayCache();
+      }
       const nextSignatures = buildRelationalSnapshotSignatures(snapshot, lastRelationalSnapshotSignatures);
       if (onlyCollection) {
         lastRelationalSnapshotSignatures ??= buildRelationalSnapshotSignatures({});
@@ -5122,6 +5174,7 @@ async function saveToMySQLNow(key: string, value: any, isRetry = false, ordersSn
       `INSERT INTO hoc_kv_store (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)`,
       [key, jsonStr]
     );
+    invalidateOrderSideEffectDisplayCache();
 
     // The hoc_app_db snapshot write above is the durable commit confirmed to
     // the requester. Relational tables are secondary indexes; refresh them in

@@ -22,7 +22,7 @@ const pool: any = {
   execute: async (sql: string, params?: unknown[]) => {
     statements.push(sql);
     if (sql.includes('FROM order_items')) {
-      assert.deepEqual(params, ['ORD-A', 'ORD-B']);
+      assert.deepEqual(params, ['ORD-B'], 'legacy headers with items do not need an item query');
       return [[{
         id: 'ITEM-B',
         order_id: 'ORD-B',

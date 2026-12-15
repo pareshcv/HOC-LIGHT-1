@@ -26,20 +26,30 @@ import { SelectPopupHandler } from './components/common/SelectPopupHandler';
 
 // Public & Catalogue Pages
 import { HomePage } from './pages/HomePage';
-import { ProductsPage } from './pages/ProductsPage';
-import { ProductDetailPage } from './pages/ProductDetailPage';
-import { CategoriesPage } from './pages/CategoriesPage';
-import { AboutPage } from './pages/AboutPage';
-import { ContactPage } from './pages/ContactPage';
-import { PrivacyPage } from './pages/PrivacyPage';
-import { TermsPage } from './pages/TermsPage';
+
+
+
+
+
+
+
 
 // CRM & Auth Pages
-import { AuthPortal } from './components/auth/AuthPortal';
-import { StaffProfileSettingsSection } from './components/dashboard/StaffProfileSettingsSection';
 
-import { AdminLayout } from './pages/admin/AdminLayout';
 
+
+
+
+const ProductsPage = lazy(() => import('./pages/ProductsPage').then(module => ({ default: module.ProductsPage })));
+const ProductDetailPage = lazy(() => import('./pages/ProductDetailPage').then(module => ({ default: module.ProductDetailPage })));
+const CategoriesPage = lazy(() => import('./pages/CategoriesPage').then(module => ({ default: module.CategoriesPage })));
+const AboutPage = lazy(() => import('./pages/AboutPage').then(module => ({ default: module.AboutPage })));
+const ContactPage = lazy(() => import('./pages/ContactPage').then(module => ({ default: module.ContactPage })));
+const PrivacyPage = lazy(() => import('./pages/PrivacyPage').then(module => ({ default: module.PrivacyPage })));
+const TermsPage = lazy(() => import('./pages/TermsPage').then(module => ({ default: module.TermsPage })));
+const AuthPortal = lazy(() => import('./components/auth/AuthPortal').then(module => ({ default: module.AuthPortal })));
+const StaffProfileSettingsSection = lazy(() => import('./components/dashboard/StaffProfileSettingsSection').then(module => ({ default: module.StaffProfileSettingsSection })));
+const AdminLayout = lazy(() => import('./pages/admin/AdminLayout').then(module => ({ default: module.AdminLayout })));
 const CustomerDashboardPage = lazy(() => import('./pages/CustomerDashboardPage').then(module => ({ default: module.CustomerDashboardPage })));
 const SalesRepDashboardPage = lazy(() => import('./pages/SalesRepDashboardPage').then(module => ({ default: module.SalesRepDashboardPage })));
 const AccountingDashboardPage = lazy(() => import('./pages/AccountingDashboardPage').then(module => ({ default: module.AccountingDashboardPage })));

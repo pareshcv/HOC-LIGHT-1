@@ -88,7 +88,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     const requestSequence = ++ordersRequestSequenceRef.current;
     if (!isSilent) setOrdersLoading(true);
     try {
-      const res = await fetch('/api/orders');
+      const res = await fetch('/api/orders?window=dashboard-recent');
       if (!res.ok) {
         if (requestSequence === ordersRequestSequenceRef.current) setOrdersFeedError(`CRM orders could not be read (HTTP ${res.status}). Retry the request.`);
         return;

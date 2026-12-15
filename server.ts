@@ -1,3 +1,5 @@
+import { createRevisionJsonCache } from './server/revisionJsonCache';
+import { createIsolatedSnapshotView } from './server/isolatedSnapshotView';
 import { getOperationalThumbnail, thumbnailFromDataUrl } from './server/operationalThumbnail';
 import { STAGE_PHOTO_ERROR } from './src/utils/stagePhotoDimensions';
 import { getStagePhotoDimensions, isValidStagePhotoUpload } from './server/stagePhotoUpload';
@@ -36,6 +38,7 @@ import {
   getMySQLConfig,
   isOrdersSqlCutoverEnabled,
   isOrdersSqlCutoverRequested,
+  invalidateMonthlyOrderSummaryCache,
   acquireOrderWorkflowWriteLock,
   loadOrderByIdFromRelational,
   loadOrderSideEffectRecordsFromMySQL,
@@ -150,8 +153,8 @@ function refreshOrdersSqlCutoverCache(db: any, orderIds?: string[]): void {
   const next: Record<string, any> = { ...(ordersSqlCutoverCache || {}) };
   if (orderIds?.length) {
     const targetIds = new Set(orderIds.map(id => String(id).trim()).filter(Boolean));
-    const targetOrders = (Array.isArray(db.orders) ? db.orders : [])
-      .filter((order: any) => targetIds.has(String(order?.id || '').trim()));
+    const targetOrders = structuredClone((Array.isArray(db.orders) ? db.orders : [])
+      .filter((order: any) => targetIds.has(String(order?.id || '').trim())));
     const inquiryIds = new Set(targetOrders.flatMap((order: any) => [
       order?.sourceInquiryId, order?.sourceEnquiryId, order?.inquiryId, order?.enquiryId
     ]).map((id: any) => String(id || '').trim()).filter(Boolean));
@@ -174,7 +177,7 @@ function refreshOrdersSqlCutoverCache(db: any, orderIds?: string[]): void {
       const previousRows = Array.isArray(next[key]) ? next[key] : [];
       const incomingRows = (Array.isArray(db[key]) ? db[key] : []).filter((record: any) => isRelated(record, key));
       const incomingRecordIds = new Set(incomingRows.map((record: any) => String(record?.id || '')).filter(Boolean));
-      next[key] = [...incomingRows, ...previousRows.filter((record: any) => !incomingRecordIds.has(String(record?.id || '')))];
+      next[key] = [...structuredClone(incomingRows), ...previousRows.filter((record: any) => !incomingRecordIds.has(String(record?.id || '')))];
     }
     const previousDeleted = Array.isArray(next.deletedOrderIds) ? next.deletedOrderIds.map(String) : [];
     const currentDeleted = new Set((Array.isArray(db.deletedOrderIds) ? db.deletedOrderIds : []).map((id: any) => String(id || '').trim()));
@@ -312,6 +315,7 @@ function notifyCatalogSqlCommit(): void {
 }
 
 function notifyCrmEnquirySqlCommit(database: any, domains: string[]): void {
+  if (domains.includes('orders')) invalidateMonthlyOrderSummaryCache();
   if (isOrdersSqlCutoverEnabled()) refreshOrdersSqlCutoverCache(database);
   dbRevision++;
   dbLastModified = new Date().toISOString();
@@ -1624,12 +1628,15 @@ function getDatabase(): DatabaseSchema {
         }
         initializedSnapshotCache = { signature, database: ensureCrmDataInitialized(parsed) };
       }
-      const hydrated = structuredClone(initializedSnapshotCache.database) as any;
+      // Capture the current top-level references before exposing a lazy,
+      // request-local copy. Never return cached mutable collections directly.
+      const source = { ...initializedSnapshotCache.database } as any;
       if (isOrdersSqlCutoverEnabled() && ordersSqlCutoverCache) {
         for (const key of ORDERS_SQL_OVERLAY_KEYS) {
-          if (ordersSqlCutoverCache[key] !== undefined) hydrated[key] = JSON.parse(JSON.stringify(ordersSqlCutoverCache[key]));
+          if (ordersSqlCutoverCache[key] !== undefined) source[key] = ordersSqlCutoverCache[key];
         }
       }
+      const hydrated = createIsolatedSnapshotView(source);
       if (requestContext) requestContext.databaseRef = hydrated;
       return hydrated;
     } else {
@@ -1686,6 +1693,7 @@ function getDatabaseReadOnlyForConversion(): DatabaseSchema {
 let dbRevision = 1;
 let dbLastModified = new Date().toISOString();
 let localSnapshotWriteTail: Promise<void> = Promise.resolve();
+let pendingLocalSnapshot: { serialized: string; write: Promise<boolean> } | null = null;
 
 export function getDbRevisionInfo() {
   return {
@@ -1747,14 +1755,17 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
     const snapshotForPersistence = ordersCutover ? { ...db, orders: undefined } : db;
     const serializedSnapshot = JSON.stringify(snapshotForPersistence);
     const serializedAt = performance.now();
-    const localSnapshotWrite = localSnapshotWriteTail.then(async () => {
-      const queueStartedAt = performance.now();
+    // Reuse only the immediately preceding identical, still-pending disk
+    // write. Database commits and request confirmations remain independent.
+    const queuedAt = performance.now();
+    const reuseLocalWrite = pendingLocalSnapshot?.serialized === serializedSnapshot;
+    const localSnapshotWrite = reuseLocalWrite ? pendingLocalSnapshot!.write : localSnapshotWriteTail.then(async () => {
       const tempFile = path.join(DB_DIR, `.hoc_db_write_${Date.now()}_${Math.random().toString(36).slice(2)}.tmp`);
       try {
         await fs.promises.mkdir(DB_DIR, { recursive: true });
         await fs.promises.writeFile(tempFile, serializedSnapshot, 'utf-8');
         await fs.promises.rename(tempFile, DB_FILE);
-        const localWriteMs = performance.now() - queueStartedAt;
+        const localWriteMs = performance.now() - queuedAt;
         const serializeMs = serializedAt - startedAt;
         if (localWriteMs >= 100 || serializeMs >= 100) {
           console.info('[Database Perf] Local snapshot write', JSON.stringify({
@@ -1771,7 +1782,14 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
         return false;
       }
     });
-    localSnapshotWriteTail = localSnapshotWrite.then(() => undefined, () => undefined);
+    if (!reuseLocalWrite) {
+      pendingLocalSnapshot = { serialized: serializedSnapshot, write: localSnapshotWrite };
+      localSnapshotWriteTail = localSnapshotWrite.then(() => undefined, () => undefined);
+      const clearPending = () => {
+        if (pendingLocalSnapshot?.write === localSnapshotWrite) pendingLocalSnapshot = null;
+      };
+      void localSnapshotWrite.then(clearPending, clearPending);
+    }
     pendingWrite = localSnapshotWrite;
     // Increment real-time revision
     dbRevision++;
@@ -1784,7 +1802,14 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
     const context = persistenceRequestContext.getStore();
     if (context) context.writePromises.push(localSnapshotWrite);
     if (isMySQLConfigured()) {
+      const mysqlStartedAt = performance.now();
       const mysqlWrite = saveToMySQL('hoc_app_db', snapshotForPersistence, serializedSnapshot, ordersSnapshot, false, undefined, context?.requestId);
+      void mysqlWrite.then(() => {
+        const durationMs = Math.round(performance.now() - mysqlStartedAt);
+        if (durationMs >= 500) console.info('[Database Perf] Snapshot MySQL write', JSON.stringify({
+          durationMs, snapshotBytes: Buffer.byteLength(serializedSnapshot), requestId: context?.requestId
+        }));
+      }).catch(() => {});
       const mysqlConnected = getMySQLStatusInfo().connected;
       pendingWrite = Promise.all([localSnapshotWrite, mysqlWrite]).then(([localSaved, mysqlSaved]) => localSaved && mysqlSaved);
       if (context && mysqlConnected) context.writePromises.push(mysqlWrite);
@@ -2305,8 +2330,14 @@ function isRequestAdmin(req: Request): boolean {
   return false;
 }
 
+// These reads are scoped to the current revision. Authentication middleware
+// runs before this cache; private enquiry reads additionally require admin auth.
+const settingsResponseCache = createRevisionJsonCache({ revision: () => dbRevision, eligible: () => true });
+const catalogueResponseCache = createRevisionJsonCache({ revision: () => dbRevision, eligible: () => true });
+const enquiryResponseCache = createRevisionJsonCache({ revision: () => dbRevision, eligible: () => true });
+
 // Products
-app.get('/api/products', async (req: Request, res: Response) => {
+app.get('/api/products', catalogueResponseCache, async (req: Request, res: Response) => {
   const db = getDatabase();
   const { category, search, status, featured } = req.query;
   const isAdmin = isRequestAdmin(req);
@@ -2921,7 +2952,7 @@ app.put('/api/products/reorder', requireAdminAuth, async (req: Request, res: Res
 });
 
 // Categories
-app.get('/api/categories', async (req: Request, res: Response) => {
+app.get('/api/categories', catalogueResponseCache, async (req: Request, res: Response) => {
   const db = getDatabase();
   const categoryRecords = isCategoriesSqlCutoverEnabled() ? await loadCategoriesFromMySQL() : db.categories;
   if (isCategoriesSqlCutoverEnabled()) {
@@ -3041,7 +3072,7 @@ function buildPwaManifest(db: DatabaseSchema) {
   };
 }
 
-app.get('/api/settings', (req: Request, res: Response) => {
+app.get('/api/settings', settingsResponseCache, (req: Request, res: Response) => {
   const db = getDatabase();
   const raw = { ...initialSettings, ...db.settings } as any;
   raw.themeConfig = normalizeThemeConfig(raw.themeConfig);
@@ -3501,7 +3532,7 @@ app.delete('/api/brochure', async (req: Request, res: Response) => {
 });
 
 // Enquiries (Secured: Private customer & enquiry data accessible only to authenticated Admin)
-app.get('/api/enquiries', requireAdminAuth, async (req: Request, res: Response) => {
+app.get('/api/enquiries', requireAdminAuth, enquiryResponseCache, async (req: Request, res: Response) => {
   if (isCrmSqlCutoverEnabled()) return handleApiEnquirySqlRoute(req, res, { getDatabase, onCommit: notifyCrmEnquirySqlCommit });
   const db = getDatabase();
   res.json(db.enquiries || []);
@@ -3618,6 +3649,7 @@ app.use('/api', createCrmRouter(
   () => getDatabase() as any,
   (db) => saveDatabase(db as any),
   (db, domains, changes) => {
+    if (domains.includes('orders')) invalidateMonthlyOrderSummaryCache();
     if (isOrdersSqlCutoverEnabled() && changes) {
       const next: Record<string, any> = { ...(ordersSqlCutoverCache || {}) };
       for (const [key, rows] of [
@@ -3630,7 +3662,7 @@ app.use('/api', createCrmRouter(
         if (!incoming.length) continue;
         const existing = Array.isArray(next[key]) ? next[key] : (Array.isArray((db as any)[key]) ? (db as any)[key] : []);
         const incomingIds = new Set(incoming.map((row: any) => String(row.id)));
-        next[key] = [...incoming, ...existing.filter((row: any) => !incomingIds.has(String(row?.id || '')))];
+        next[key] = [...structuredClone(incoming), ...existing.filter((row: any) => !incomingIds.has(String(row?.id || '')))];
       }
       ordersSqlCutoverCache = next;
     } else if (isOrdersSqlCutoverEnabled()) {
@@ -3640,7 +3672,9 @@ app.use('/api', createCrmRouter(
     dbLastModified = new Date().toISOString();
     broadcastDatabaseRevision(dbRevision, dbLastModified, domains);
   },
-  () => getDatabaseReadOnlyForConversion() as any
+  () => getDatabaseReadOnlyForConversion() as any,
+  undefined,
+  () => dbRevision
 ));
 
 // Normalize errors from async API routes so clients always receive JSON.
@@ -3818,7 +3852,9 @@ async function start() {
   // app-service health check can then reach the process immediately, and the
   // API middleware above waits for persistence before serving data requests.
   persistenceStartup = (async () => {
+    const startupStartedAt = performance.now();
     const databaseReady = await initHostingerMySQLSync();
+    const databaseFinishedAt = performance.now();
     if (!databaseReady && isMySQLConfigured()) {
       console.error('[Database Startup] API endpoints will remain unavailable until persistent MySQL is ready.');
     }
@@ -3830,6 +3866,12 @@ async function start() {
     }
 
     mysqlStartupReady = databaseReady;
+    console.info('[Database Perf] Persistence startup', JSON.stringify({
+      databaseReady,
+      databaseMs: Math.round(databaseFinishedAt - startupStartedAt),
+      sessionMs: Math.round(performance.now() - databaseFinishedAt),
+      totalMs: Math.round(performance.now() - startupStartedAt)
+    }));
   })().catch((startupError) => {
     mysqlStartupReady = false;
     console.error('[Database Startup] Background initialization failed:', startupError);

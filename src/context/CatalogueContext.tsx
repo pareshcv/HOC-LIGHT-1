@@ -2,7 +2,8 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { Product, Category, WebsiteSettings, EnquiryRecord, AdminUser } from '../types';
 import { initialProducts, initialCategories, initialSettings } from '../data/catalogueData';
 import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
-import { onManualAppRefresh, publishDatabaseRevision } from '../utils/appDataRefresh';
+import { isRevisionStreamHealthy, onManualAppRefresh, publishDatabaseRevision } from '../utils/appDataRefresh';
+import { deferCatalogueStorageWrite } from '../utils/deferredCatalogueStorage';
 
 interface CatalogueContextType {
   products: Product[];
@@ -198,7 +199,7 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
               if (requestSettingsVersion !== settingsMutationVersionRef.current) return;
               setSettings(normalizedSettings);
               setSettingsRemoteLoaded(true);
-              safeLocalStorage.setItem('hoc_settings', JSON.stringify(normalizedSettings));
+
             })
             .catch(err => console.warn('Website settings unavailable; safe theme fallback will be used:', err))
             .finally(() => { setSettingsLoaded(true); setSettingsRemoteLoaded(true); });
@@ -214,11 +215,11 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
 
           if (prodRes.status === 'fulfilled' && prodRes.value && prodRes.value.length > 0) {
             setProducts(prodRes.value);
-            safeLocalStorage.setItem('hoc_products', JSON.stringify(prodRes.value));
+
           }
           if (catRes.status === 'fulfilled' && catRes.value && catRes.value.length > 0) {
             setCategories(catRes.value);
-            safeLocalStorage.setItem('hoc_categories', JSON.stringify(catRes.value));
+
           }
           setStartupDataReady(true);
           // Enquiries are only needed by Admin summaries and the enquiry pages.
@@ -231,7 +232,7 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
             void enquiriesRequest.then(remoteEnquiries => {
               if (!remoteEnquiries) return;
               setEnquiries(remoteEnquiries);
-              safeLocalStorage.setItem('hoc_enquiries', JSON.stringify(remoteEnquiries));
+
             }).catch(err => console.warn('Enquiries are not available yet; the current screen remains usable:', err));
           }, 0);
           // Keep the shared request in flight until settings also settles.
@@ -263,9 +264,12 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
   useEffect(() => {
     let checking = false;
     let disposed = false;
-    const checkDbVersion = async () => {
+    let lastVersionCheck = 0;
+    const checkDbVersion = async (force = false) => {
+      if (!force && isRevisionStreamHealthy() && Date.now() - lastVersionCheck < 120000) return;
       if (checking || disposed) return;
       checking = true;
+      lastVersionCheck = Date.now();
       try {
         const res = await fetch('/api/db-version', { cache: 'no-store' });
         if (res.ok) {
@@ -315,7 +319,7 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
       if (document.visibilityState === 'visible') void checkDbVersion();
     }, 30000);
     const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible') void checkDbVersion();
+      if (document.visibilityState === 'visible') void checkDbVersion(true);
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
@@ -326,22 +330,11 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
     };
   }, [fetchRemoteData]);
 
-  // Save to safeLocalStorage whenever local states update
-  useEffect(() => {
-    safeLocalStorage.setItem('hoc_products', JSON.stringify(products));
-  }, [products]);
-
-  useEffect(() => {
-    safeLocalStorage.setItem('hoc_categories', JSON.stringify(categories));
-  }, [categories]);
-
-  useEffect(() => {
-    safeLocalStorage.setItem('hoc_settings', JSON.stringify(settings));
-  }, [settings]);
-
-  useEffect(() => {
-    safeLocalStorage.setItem('hoc_enquiries', JSON.stringify(enquiries));
-  }, [enquiries]);
+  // Defer and coalesce optional browser persistence after state changes.
+  useEffect(() => deferCatalogueStorageWrite('hoc_products', products), [products]);
+  useEffect(() => deferCatalogueStorageWrite('hoc_categories', categories), [categories]);
+  useEffect(() => deferCatalogueStorageWrite('hoc_settings', settings), [settings]);
+  useEffect(() => deferCatalogueStorageWrite('hoc_enquiries', enquiries), [enquiries]);
 
   // Global Enquiry Modal
   const openEnquiryModal = useCallback((product?: Product | null, variantText?: string) => {
