@@ -1965,7 +1965,6 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 <OrderItemMatrixTable
                   items={inspectingOrder.items || []}
                   isSkdOrder={inspectingOrder.orderSource === 'DIRECT_SKD' || inspectingOrder.factoryDivision === 'RAW_MATERIAL' || inspectingOrder.orderType === 'SKD'}
-                  showQuotedPrice
                   showTitleHeader={false}
                   maxHeightClass="max-h-96"
                   quantityResolver={(item) => calculatePipelineItemQuantities(

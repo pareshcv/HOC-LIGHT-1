@@ -1561,7 +1561,6 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                       factoryDivision={inspectingOrder.factoryDivision}
                       isAllocated={Boolean(inspectingOrder.factoryDivision)}
                       showSupplyTypeWhenUnallocated
-                      showQuotedPrice
                       showTitleHeader={false}
                       maxHeightClass="max-h-96"
                     />

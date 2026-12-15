@@ -2,7 +2,7 @@ import { getApprovedPiLinePrice } from '../../utils/accountingProvenance';
 import React from 'react';
 import { calculateItemQuantities } from '../../utils/orderQuantityUtils';
 import { MatrixScrollContainer } from '../common/MatrixScrollContainer';
-import { formatOrderItemLine, formatQuantityUnit, getSupplyTypeBadgeKey, parseToUniversalItem } from '../../utils/universalOrderItemUtils';
+import { formatOrderItemLine, formatQuantityUnit, getSupplyTypeBadgeKey, parseToUniversalItem, getOrderItemSupplyLabel } from '../../utils/universalOrderItemUtils';
 
 export interface OrderItemMatrixTableProps {
   items: any[];
@@ -141,8 +141,8 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
                 </tr>
               ) : (
                 processedItems.map(({ it, u, isRej, universalLine, ordQty, readyQty, reqQty, issuedQty, deliverableQty }, idx) => {
-                  const rawSupplyTypeTag = u.supplyType || (isActuallySkd ? 'SKD' : 'Finish');
-                  const supplyTypeTag = rawSupplyTypeTag === 'SKD' ? 'Strip' : rawSupplyTypeTag;
+                  const rawSupplyTypeTag = getOrderItemSupplyLabel(it) || (isActuallySkd ? 'SKD' : 'Finish');
+                  const supplyTypeTag = rawSupplyTypeTag;
                   const isHousing = supplyTypeTag === 'Housing';
                   const isSkd = rawSupplyTypeTag === 'SKD';
 

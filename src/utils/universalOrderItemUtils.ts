@@ -561,9 +561,32 @@ export function formatUniversalItemLine(
     .join(' ');
 }
 
+/** Display the stored supply label without collapsing configured types into aliases. */
+export function getOrderItemSupplyLabel(item: any): string {
+  const explicit = [item?.supplyType, item?.supply_type, item?.supplyPrefix, item?.itemType]
+    .find(value => typeof value === 'string' && value.trim());
+  return explicit ? explicit.trim() : parseToUniversalItem(item).supplyType;
+}
+
+/** Remove repeated display fragments within one line, without merging order rows. */
+export function deduplicateItemDisplayText(value: string, supplyType?: unknown): string {
+  const fragments = value.split(/\s*[·•]\s*/);
+  const supplyLabel = String(supplyType || '').trim().toLocaleLowerCase();
+  const parts = fragments.filter(part => fragments.length === 1 || part.trim().toLocaleLowerCase() !== supplyLabel)
+    .map(part => stripMatchingSupplyTypePrefix(part, supplyType).trim()).filter(Boolean);
+  const seen = new Set<string>();
+  return parts.filter(part => {
+    const key = part.replace(/\s+/g, ' ').toLocaleLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).join(' · ');
+}
+
 /** Current order display only. Commercial approval fingerprints keep their original formatter. */
 export function formatOrderItemLine(item: any, options?: { includeSupplyType?: boolean }): string {
   const u = parseToUniversalItem(item);
+  const supplyLabel = getOrderItemSupplyLabel(item);
   const variant = String(item?.variant || '').trim();
   const meaningful = variant && !/^(standard|default)$/i.test(variant) && !tryNormalizeSupplyType(variant, false);
   // Older editors saved the entire corrected line in variant, without updating parsed attributes.
@@ -571,9 +594,14 @@ export function formatOrderItemLine(item: any, options?: { includeSupplyType?: b
     /^(?:finish(?:ed)?|complete|skd|housing|strip|smps|chip\s*(?:&|and|_)\s*pcb|driver|extra(?:\s+item)?)\b/i.test(variant) || /^\d+\s/.test(variant) ||
     Boolean(u.modelNumber && variant.toLowerCase().includes(u.modelNumber.toLowerCase())));
   const saved = String(item?.orderLine || (fullVariant ? variant : '')).trim();
-  if (!saved) return formatUniversalItemLine(item, { includeQuantity: false, ...options });
-  const withoutSupply = stripMatchingSupplyTypePrefix(saved, u.supplyType);
-  return options?.includeSupplyType === false ? withoutSupply : `${u.supplyType || 'Finish'} ${withoutSupply}`;
+  if (!saved) {
+    const description = deduplicateItemDisplayText(
+      formatUniversalItemLine(item, { includeQuantity: false, includeSupplyType: false }), supplyLabel
+    );
+    return options?.includeSupplyType === false ? description : `${supplyLabel} ${description}`.trim();
+  }
+  const withoutSupply = deduplicateItemDisplayText(saved, supplyLabel);
+  return options?.includeSupplyType === false ? withoutSupply : `${supplyLabel} ${withoutSupply}`;
 }
 
 /** Persist free-text edits separately from old parsed fields; quantity-only saves keep the line. */
