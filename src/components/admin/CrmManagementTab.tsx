@@ -4064,6 +4064,18 @@ span className={`record-status-badge ${rep.status === 'active' ? 'record-status-
                 showSummary={false}
                 title="Order Lines & Item Specifications"
               />
+              {modifyingOrder.factoryDivision === 'MIXED' && modifiedItems.map((item, index) =>
+                !(modifyingOrder.items || []).some(existing => String(existing.id) === String(item.id)) && !item.isRejected ? (
+                  <label key={item.id || index} className="mt-2 flex items-center gap-2 text-xs font-semibold">
+                    New line {index + 1} · Route
+                    <select value={item.workflowDivision || ''} onChange={event => setModifiedItems(current => current.map((line, i) => i === index ? { ...line, workflowDivision: event.target.value } : line))} className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-slate-900">
+                      <option value="">Choose line</option>
+                      <option value="RAW_MATERIAL">SKD</option>
+                      <option value="PRODUCTION_LINE">Production</option>
+                    </select>
+                  </label>
+                ) : null
+              )}
             </div>
 
             <div className="mx-3 mb-2 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border p-2.5 text-xs font-semibold">
