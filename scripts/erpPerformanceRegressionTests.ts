@@ -76,9 +76,14 @@ for (const [handler, collection, path, key] of [
   const response = { json: (value: unknown) => { body = value; return value; } };
   const request = { method: 'GET', path, query: {}, get: () => '', user: { role: 'MAIN_ADMIN' } };
   await (handler as any)(collection, request, response, dependencies);
-  assert.equal(calls.length, 1, 'Default requests return one bounded page');
+  assert.equal(body[key].length, 2, 'Legacy requests retain all records');
+  assert.equal(body.hasMore, undefined, 'Legacy response shape is unchanged');
+  calls.length = 0;
+  request.query = { limit: '50' } as any;
+  await (handler as any)(collection, request, response, dependencies);
+  assert.equal(calls.length, 1, 'Explicit paging returns one bounded page');
   assert.equal(calls[0].limit, 50);
-  assert.equal(calls[0].slim, false, 'Default rows retain their full fields');
+  assert.equal(calls[0].slim, false);
   assert.equal(body[key].length, 1);
   assert.equal(body.hasMore, true);
   calls.length = 0;

@@ -16959,8 +16959,10 @@ identifier, password } = req.body;
     if (masterOrderId) {
       items = items.filter(s => s.masterOrderId === masterOrderId);
     }
-    // Explicit all=true preserves the historical array response for exports.
-    if (String(req.query.all || '').toLowerCase() === 'true') return res.json(items);
+    // Legacy callers expect an array. Only explicit pagination opts into
+    // the page envelope; all=true also retains the historical response.
+    const wantsPage = req.query.limit !== undefined || req.query.cursor !== undefined;
+    if (!wantsPage || String(req.query.all || '').toLowerCase() === 'true') return res.json(items);
     try {
       return res.json(pageStockRecords(items, req.query.limit, req.query.cursor));
     } catch {

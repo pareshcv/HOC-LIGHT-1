@@ -131,7 +131,10 @@ async function listRoute(
 ): Promise<boolean> {
   const q: any = request.query || {};
   const cursor = String(q.cursor || '');
-  const paged = String(q.all || '').toLowerCase() !== 'true';
+  // Preserve the historical unpaginated response for callers without paging
+  // parameters. Updated clients explicitly request bounded pages.
+  const paged = String(q.all || '').toLowerCase() !== 'true'
+    && (q.cursor !== undefined || q.limit !== undefined || String(q.slim || '').toLowerCase() === 'true');
   if (cursor) {
     try { decodeCrmCursor(cursor); }
     catch { return invalid(response, 'Invalid CRM pipeline pagination cursor.'); }
