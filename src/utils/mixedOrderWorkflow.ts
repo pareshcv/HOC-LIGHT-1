@@ -6,10 +6,12 @@ export type MixedOrderRecord = Record<string, any> & {
   mixedPackingReady?: boolean;
   mixedPartStatus?: string;
   mixedPartBilling?: { A?: boolean; B?: boolean };
+  mixedPartStatuses?: Partial<Record<'A' | 'B', { factoryDivision?: string; factoryStage?: string; orderStatus?: string }>>;
   mixedBillingReady?: boolean;
   mixedBillingGateMessage?: string;
   mixedBothPacked?: boolean;
   mixedCounterpartPackingReady?: boolean;
+  mixedCounterpartReadyForPacking?: boolean;
   mixedParentBillingReady?: boolean;
   mixedParentBillingStatus?: string;
   mixedParentStockJournalStatus?: string;
@@ -58,11 +60,14 @@ export const isMixedLineParent = (order: MixedOrderRecord | null | undefined): b
 export const isDispatchSubmittedOrder = (order: MixedOrderRecord | null | undefined): boolean =>
   Boolean(order?.dispatchCompletedAt || order?.dispatchSubmittedAt);
 
-const partArrivedForBilling = (order: MixedOrderRecord | undefined): boolean => Boolean(order && (
-  order.mixedPartStatus === 'MERGED' ||
-  ['BILLING_PENDING', 'BILLING_IN_PROGRESS', 'BILLING_COMPLETED'].includes(normalized(order.billingStatus)) ||
-  ['qc', 'qc_inspection', 'packing', 'packed', 'parcel_packed', 'dispatch', 'completed'].includes(stage(order))
-));
+// Final billing requires both operational lines to have cleared their work
+// and reached packing. A billing-pending flag can be set before QC passes.
+const partArrivedForBilling = (order: MixedOrderRecord | undefined): boolean =>
+  isReadyForMixedPacking(order);
+
+export const isReadyForMixedPacking = (order: MixedOrderRecord | undefined): boolean =>
+  Boolean(order && (order.mixedPackingReady || order.mixedPartStatus === 'MERGED' ||
+    ['packing', 'packed', 'parcel_packed', 'dispatch', 'completed'].includes(stage(order))));
 
 /**
  * Derive the read model shared by the master order and its two operational
@@ -71,6 +76,7 @@ const partArrivedForBilling = (order: MixedOrderRecord | undefined): boolean => 
  */
 export function projectMixedOrderWorkflow<T extends MixedOrderRecord>(orders: T[]): T[] {
   const byId = new Map(orders.map(order => [String(order.id || ''), order]));
+  const byMasterId = new Map(orders.filter(order => order.masterOrderId && !getMixedLineParentId(order)).map(order => [String(order.masterOrderId), order]));
   const byParent = new Map<string, Partial<Record<'A' | 'B', T>>>();
   for (const part of orders) {
     const partCode = getMixedLinePartCode(part);
@@ -78,7 +84,7 @@ export function projectMixedOrderWorkflow<T extends MixedOrderRecord>(orders: T[
     if (!partCode || !parentId) continue;
     part.mixedPartCode = partCode;
     part.mixedParentOrderId = parentId;
-    const parent = byId.get(parentId) || orders.find(candidate => String(candidate.masterOrderId || '') === parentId);
+    const parent = byId.get(parentId) || byMasterId.get(parentId);
     if (!parent) continue;
     parent.factoryDivision = 'MIXED';
     parent.mixedPartOrderIds = {
@@ -138,6 +144,10 @@ export function projectMixedOrderWorkflow<T extends MixedOrderRecord>(orders: T[
       return sum + (item.mixedPartCode === 'A' ? issued : ready + issued);
     }, 0);
 
+    parent.mixedPartStatuses = {
+      A: { factoryDivision: partA.factoryDivision, factoryStage: partA.factoryStage, orderStatus: partA.orderStatus },
+      B: { factoryDivision: partB.factoryDivision, factoryStage: partB.factoryStage, orderStatus: partB.orderStatus }
+    };
     const readyA = partArrivedForBilling(partA);
     const readyB = partArrivedForBilling(partB);
     const bothPacked = Boolean(partA.mixedPackingReady && partB.mixedPackingReady);
@@ -183,6 +193,7 @@ export function projectMixedOrderWorkflow<T extends MixedOrderRecord>(orders: T[
     }
 
     for (const [part, other] of [[partA, partB], [partB, partA]] as const) {
+      part.mixedCounterpartReadyForPacking = isReadyForMixedPacking(other);
       part.mixedBothPacked = bothPacked;
       part.mixedCounterpartPackingReady = Boolean(other.mixedPackingReady);
       part.mixedParentBillingReady = Boolean(parent.mixedBillingReady);
