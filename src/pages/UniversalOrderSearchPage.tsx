@@ -584,6 +584,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
                           <AlertTriangle className="w-3 h-3" /> ON HOLD
                         </span>
                       )}
+                      <span className="hidden sm:contents"><OrderRouteBadge order={ord} /></span>
                     </div>
 
                     <div className="flex items-center gap-2">
@@ -604,7 +605,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1">
-                    <OrderRouteBadge order={ord} />
+
                     <MixedPartStatuses order={ord} />
                   </div>
                   {/* Middle Line: Customer & Sales Rep Information */}
@@ -703,6 +704,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
                     </div>
                     <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-1.5">
                       <span className="whitespace-nowrap font-mono text-xs font-black text-emerald-700">{totalPieces} Pcs Total</span>
+                      <OrderRouteBadge order={ord} />
                       <button
                         onClick={() => handleOpenOrderDetail(ord.id)}
                         className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-amber-500 px-2.5 py-1.5 text-[10px] font-black text-slate-950 shadow-xs"

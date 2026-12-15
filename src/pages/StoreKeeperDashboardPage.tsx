@@ -925,7 +925,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                         >
                           #{order.id}
                         </button>
-                        <OrderRouteBadge order={order} />
+                        <span className="hidden sm:contents"><OrderRouteBadge order={order} /></span>
                         {(() => {
                           const mobileBadge = getMobileCircleDaysBadge(order);
                           return (
@@ -962,7 +962,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                       >
                         #{order.id}
                       </button>
-                      <OrderRouteBadge order={order} />
+                      <span className="hidden sm:contents"><OrderRouteBadge order={order} /></span>
                       <div className="font-mono text-xs text-slate-500 shrink-0 leading-tight flex items-center gap-1.5">
                         <span className="font-bold text-slate-700">{order.date}</span>
                         <span className="text-[10px] text-slate-400">{order.time}</span>
@@ -988,6 +988,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                       isSkdOrder={isDirectSkd}
                       quantityResolver={(item) => calculatePipelineItemQuantities(item, isDirectSkd, hasRecordedMaterialIssue(order))}
                       hideMatrixTitle={true}
+                        mobileMiddleBadge={<OrderRouteBadge order={order} />}
                       headerAction={
                         <button
                           type="button"

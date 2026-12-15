@@ -1043,7 +1043,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                             >
                               #{order.id}
                             </button>
-                            <OrderRouteBadge order={order} />
+                            <span className="hidden sm:contents"><OrderRouteBadge order={order} /></span>
                             {(() => {
                               const mobileBadge = getMobileCircleDaysBadge(order);
                               return (
@@ -1071,7 +1071,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                             >
                               #{order.id}
                             </button>
-                            <OrderRouteBadge order={order} />
+                            <span className="hidden sm:contents"><OrderRouteBadge order={order} /></span>
                             {isOrderCompleted ? (
                               <span className={`text-xs font-black font-sans px-2.5 py-0.5 rounded-md uppercase tracking-wide shrink-0 whitespace-nowrap ${cancelled ? 'bg-rose-100 border border-rose-300 text-rose-800' : perfInfo.badgeColorClass}`}>
                                 {cancelled ? 'CANCELLED' : perfInfo.label}
@@ -1113,6 +1113,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                             isSkdOrder={order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL' || order.orderType === 'SKD'}
                             quantityResolver={(item) => calculatePipelineItemQuantities(item, order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL' || order.orderType === 'SKD', hasRecordedMaterialIssue(order))}
                             hideMatrixTitle={true}
+                        mobileMiddleBadge={<OrderRouteBadge order={order} />}
                             headerAction={
                               <button
                                 type="button"

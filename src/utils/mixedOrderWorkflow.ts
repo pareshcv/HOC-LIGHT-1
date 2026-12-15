@@ -6,7 +6,7 @@ export type MixedOrderRecord = Record<string, any> & {
   mixedPackingReady?: boolean;
   mixedPartStatus?: string;
   mixedPartBilling?: { A?: boolean; B?: boolean };
-  mixedPartStatuses?: Partial<Record<'A' | 'B', { factoryDivision?: string; factoryStage?: string; orderStatus?: string }>>;
+  mixedPartStatuses?: Partial<Record<'A' | 'B', { factoryDivision?: string; factoryStage?: string; orderStatus?: string; responsibleMemberName?: string }>>;
   mixedBillingReady?: boolean;
   mixedBillingGateMessage?: string;
   mixedBothPacked?: boolean;
@@ -145,8 +145,8 @@ export function projectMixedOrderWorkflow<T extends MixedOrderRecord>(orders: T[
     }, 0);
 
     parent.mixedPartStatuses = {
-      A: { factoryDivision: partA.factoryDivision, factoryStage: partA.factoryStage, orderStatus: partA.orderStatus },
-      B: { factoryDivision: partB.factoryDivision, factoryStage: partB.factoryStage, orderStatus: partB.orderStatus }
+      A: { factoryDivision: partA.factoryDivision, factoryStage: partA.factoryStage, orderStatus: partA.orderStatus, responsibleMemberName: partA.responsibleMemberName },
+      B: { factoryDivision: partB.factoryDivision, factoryStage: partB.factoryStage, orderStatus: partB.orderStatus, responsibleMemberName: partB.responsibleMemberName }
     };
     const readyA = partArrivedForBilling(partA);
     const readyB = partArrivedForBilling(partB);
@@ -208,4 +208,19 @@ export function canDispatchMixedOrder(parent: MixedOrderRecord | undefined, part
   // Accounting clearance is tracked independently. It must not block the
   // operational handoff once both line owners have confirmed packing.
   return Boolean(parent && partA && partB && partA.mixedPackingReady && partB.mixedPackingReady);
+}
+
+/** Customer-facing planning counts each mixed master once. Keep orphan tasks visible
+ * until their master can be recovered rather than silently dropping demand. */
+export function selectMixedOrderMasters<T extends MixedOrderRecord>(orders: T[]): T[] {
+  const ids = new Set(orders.map(order => String(order.id || '')).filter(Boolean));
+  const seen = new Set<string>();
+  return orders.filter(order => {
+    const parentId = getMixedLineParentId(order);
+    if (parentId && ids.has(parentId)) return false;
+    const id = String(order.id || '');
+    if (!id || seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
 }

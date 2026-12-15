@@ -9,7 +9,7 @@ export { activeSessions } from './sessionStore';
 export type { AuthSession } from './sessionStore';
 import { orderAuditContext, resolveOrderAuditIdentity } from './orderAuditContext';
 import { createMixedPartOrderItems } from './persistenceUtils';
-import { isReadyForMixedPacking, canDispatchMixedOrder, getMixedLineParentId, getMixedLinePartCode, isMixedLineParent, isMixedLinePart, projectMixedOrderWorkflow } from '../src/utils/mixedOrderWorkflow';
+import { isReadyForMixedPacking, canDispatchMixedOrder, getMixedLineParentId, getMixedLinePartCode, isMixedLineParent, isMixedLinePart, projectMixedOrderWorkflow, selectMixedOrderMasters } from '../src/utils/mixedOrderWorkflow';
 import { auditDateTime, auditDepartment } from '../src/utils/orderAuditUtils';
 import { getYearMonth, isItemInSelectedMonth } from '../src/utils/pipelineDateUtils';
 import { getOrderPartyDisplayName } from '../src/utils/orderNotificationUtils';
@@ -7207,16 +7207,22 @@ identifier, password } = req.body;
   router.get(
     '/company-running-orders',
     requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE', 'ACCOUNTING'),
-    (req: Request, res: Response) => {
+    async (req: Request, res: Response) => {
       const db = ensureCrmDataInitialized(getDatabase());
 
       const hours = Number(req.query.completedHours || 0);
       if (![0, 12, 24, 168].includes(hours)) {
         return res.status(400).json({ error: 'Invalid completed order window.' });
       }
+      const sourceOrders = isOrdersSqlCutoverRequested()
+        ? await (ordersReadAdapter?.loadAllOrders || loadOrdersFromRelational)()
+        : db.orders || [];
+      if (!sourceOrders) return res.status(503).json({ error: 'Orders SQL read failed.' });
+      const projectedOrders = projectMixedOrderWorkflow(structuredClone(sourceOrders));
+      const masterOrders = selectMixedOrderMasters(projectedOrders);
       const now = Date.now();
       const recentCompleted: typeof db.orders = [];
-      const activeRunningOrders = (db.orders || []).filter((o: any) => {
+      const activeRunningOrders = masterOrders.filter((o: any) => {
         if (o.archivedAt || o.isArchived) return false;
 
         const isCancelled =
@@ -7624,7 +7630,7 @@ identifier, password } = req.body;
     filtered = filtered.filter((order: any) => {
       const isMixedPart = Boolean(order?.mixedParentOrderId && order?.mixedPartCode);
       if (!isMixedPart) {
-        if (isMixedLineParent(order) && ['FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)) return false;
+        if (isMixedLineParent(order) && ['PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)) return false;
         return true;
       }
       // Accounting needs the production child's own issued quantities for JV
@@ -7633,7 +7639,7 @@ identifier, password } = req.body;
       if (req.query.queueScope === 'accounting' && ['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'ACCOUNTING'].includes(authRole)) {
         return isAccountingMixedStockQueuePart(order);
       }
-      if (['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'SALES_HEAD', 'SALES_REPRESENTATIVE', 'CUSTOMER'].includes(authRole)) return false;
+      if (['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'SALES_HEAD', 'SALES_REPRESENTATIVE', 'CUSTOMER', 'FACTORY_MANAGER'].includes(authRole)) return false;
       if (authRole === 'ACCOUNTING') return isAccountingMixedStockQueuePart(order);
       if (authRole === 'PRODUCTION_TEAM') return order.factoryDivision === 'PRODUCTION_LINE';
       if (authRole === 'STORE_KEEPER_WAREHOUSE') {
@@ -7871,14 +7877,16 @@ identifier, password } = req.body;
         incrementDashboardCount('factory_new', !cancelled && (!(order.factoryDivision || order.division) || normalizeOrderStage(order.factoryStage) === 'new_order'));
         incrementDashboardCount('factory_running', Boolean(order.factoryDivision || order.division) && !completed && status !== 'cancelled');
         incrementDashboardCount('factory_completed', completed);
-        incrementDashboardCount('factory_production_total', !cancelled && productionLine);
-        incrementDashboardCount('factory_skd_total', !cancelled && directSkd);
-        if (productionLine && !terminal && order.factoryStage) {
-          const stage = normalizeOrderStage(order.factoryStage);
+        const factoryProductionStage = productionLine ? order.factoryStage : order.mixedPartStatuses?.B?.factoryStage;
+        const factorySkdStage = directSkd ? order.factoryStage : order.mixedPartStatuses?.A?.factoryStage;
+        incrementDashboardCount('factory_production_total', !cancelled && (productionLine || Boolean(factoryProductionStage)));
+        incrementDashboardCount('factory_skd_total', !cancelled && (directSkd || Boolean(factorySkdStage)));
+        if (factoryProductionStage && !terminal) {
+          const stage = normalizeOrderStage(factoryProductionStage);
           incrementDashboardCount(`factory_production_stage:${stage}`, true);
         }
-        if (directSkd && !terminal) {
-          const stage = String(order.factoryStage || '').toLowerCase();
+        if ((directSkd || factorySkdStage) && !terminal) {
+          const stage = String(factorySkdStage || '').toLowerCase();
           if (stage) incrementDashboardCount(`factory_skd_stage:${stage}`, true);
           incrementDashboardCount('factory_skd_store_issue', order.materialStatus === 'PENDING' || order.factoryStage === 'material_skd');
         }

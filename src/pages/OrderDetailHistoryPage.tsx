@@ -59,6 +59,27 @@ interface OrderDetailHistoryPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
 }
 
+const isSharedPlacementEvent = (event: { stage?: string; title?: string }) =>
+  ['ORDER_PLACED', 'ORDER_ENTRY_CONTEXT'].includes(String(event.stage || '').toUpperCase()) ||
+  /^(direct factory order placed|order entry source recorded)$/i.test(String(event.title || '').trim());
+
+const countRecordedOrderEvents = (order: OrderRecord) => {
+  const shared = new Set<string>();
+  let count = order.sourceInquiryTimeline?.length || 0;
+  const countEvent = (event: OrderAuditTrailItem, child: boolean) => {
+    const stage = String(event.stage || '').toUpperCase();
+    if (child && stage === 'FACTORY_ACCEPTED') return;
+    if (isSharedPlacementEvent(event)) {
+      if (shared.has(stage)) return;
+      shared.add(stage);
+    }
+    count += 1;
+  };
+  (order.orderAuditTrail || []).forEach(event => countEvent(event, false));
+  (order.mixedChildren || []).forEach(part => (part.orderAuditTrail || []).forEach(event => countEvent(event, true)));
+  return count;
+};
+
 export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   orderId,
   onBack,
@@ -363,33 +384,35 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   const isCancelled = isOrderCancelled(order);
   const isOrderCompleted = isCancelled || perfInfo.isCompleted;
 
-  const billingPending = isAccountingBillingPendingOrder(order);
-  const billingDone = !billingPending && (order.billingStatus === 'BILLING_COMPLETED' || Boolean(String(order.invoiceNumber || '').trim()));
-  const stockJvPending = isAccountingStockJvPendingOrder(order);
-  const piApplicable = order.piStatus !== 'PI_NOT_REQUIRED' && Boolean(order.piRequired || order.piFileUrl || order.piRevisions?.length);
-  const piPending = piApplicable && order.piStatus !== 'PI_APPROVED';
-  const factoryAcceptanceValue = String(order.factoryAcceptanceStatus || '').toUpperCase();
-  const factoryStageValue = String(order.factoryStage || '').toLowerCase();
+  const buildMilestones = (record: OrderRecord) => {
+  const recordIsSkd = record.factoryDivision === 'RAW_MATERIAL' || record.orderSource === 'DIRECT_SKD' || record.orderType === 'SKD' || (!isMixedLineOrder && isSkdOrHousing);
+  const billingPending = isAccountingBillingPendingOrder(record);
+  const billingDone = !billingPending && (record.billingStatus === 'BILLING_COMPLETED' || Boolean(String(record.invoiceNumber || '').trim()));
+  const stockJvPending = isAccountingStockJvPendingOrder(record);
+  const piApplicable = record.piStatus !== 'PI_NOT_REQUIRED' && Boolean(record.piRequired || record.piFileUrl || record.piRevisions?.length);
+  const piPending = piApplicable && record.piStatus !== 'PI_APPROVED';
+  const factoryAcceptanceValue = String(record.factoryAcceptanceStatus || '').toUpperCase();
+  const factoryStageValue = String(record.factoryStage || '').toLowerCase();
   const factoryAcceptanceDone = ['FULL_ACCEPTED', 'PARTIAL_ACCEPTED'].includes(factoryAcceptanceValue) ||
     (!['REJECTED', 'NOT_APPLICABLE'].includes(factoryAcceptanceValue) && (
       ['material_requested', 'material_issued', 'in_production', 'qc_inspection', 'qc', 'packing', 'packed', 'parcel_packed', 'dispatch', 'dispatched', 'bilty', 'bilty_generated', 'completed'].includes(factoryStageValue) ||
-      ['FULL_ISSUED', 'PARTIAL_ISSUED'].includes(String(order.materialStatus || '').toUpperCase()) ||
-      order.productionStatus === 'STARTED' || order.productionStatus === 'COMPLETED' || order.qcStatus === 'PASSED'
+      ['FULL_ISSUED', 'PARTIAL_ISSUED'].includes(String(record.materialStatus || '').toUpperCase()) ||
+      record.productionStatus === 'STARTED' || record.productionStatus === 'COMPLETED' || record.qcStatus === 'PASSED'
     ));
 
   // Pipeline milestone steps (10 Progression Stages in exact sequence)
   // Note: For SKD & Housing orders, stages 5 (Stock JV), 6 (Production Line), and 7 (QC Inspection)
   // are not required and jump directly from 4 (Store Materials) to 8 (Billing).
   const milestones = [
-    { key: 'placed', label: '1. Order Placed', done: true, active: false, notApplicable: false, date: `${order.date} ${order.time}` },
+    { key: 'placed', label: '1. Order Placed', done: true, active: false, notApplicable: false, date: `${record.date} ${record.time}` },
     { 
       key: 'pi', 
       label: '2. PI Commercial', 
-      done: order.piStatus === 'PI_APPROVED',
+      done: record.piStatus === 'PI_APPROVED',
       active: piPending,
       accountingPending: piPending,
       notApplicable: !piApplicable,
-      date: order.currentApprovedPi ? formatAuditTimestamp(order.currentApprovedPi.createdAt) : undefined
+      date: record.currentApprovedPi ? formatAuditTimestamp(record.currentApprovedPi.createdAt) : undefined
     },
     { 
       key: 'accepted', 
@@ -401,31 +424,31 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
     { 
       key: 'material', 
       label: '4. Store Materials', 
-      done: order.materialStatus === 'FULL_ISSUED' || order.materialStatus === 'PARTIAL_ISSUED',
-      active: order.materialStatus === 'REQUESTED' || order.materialStatus === 'PENDING',
-      notApplicable: order.materialStatus === 'NOT_APPLICABLE'
+      done: record.materialStatus === 'FULL_ISSUED' || record.materialStatus === 'PARTIAL_ISSUED',
+      active: record.materialStatus === 'REQUESTED' || record.materialStatus === 'PENDING',
+      notApplicable: record.materialStatus === 'NOT_APPLICABLE'
     },
     { 
       key: 'jv', 
       label: '5. Stock JV', 
-      done: order.stockJournalStatus === 'POSTED',
+      done: record.stockJournalStatus === 'POSTED',
       active: stockJvPending,
       accountingPending: stockJvPending,
-      notApplicable: !stockJvPending && (isSkdOrHousing || order.stockJournalStatus === 'NOT_APPLICABLE')
+      notApplicable: !stockJvPending && (recordIsSkd || record.stockJournalStatus === 'NOT_APPLICABLE')
     },
     { 
       key: 'production', 
       label: '6. Production Line', 
-      done: !isSkdOrHousing && (order.productionStatus === 'COMPLETED' || order.factoryStage === 'qc_inspection' || order.factoryStage === 'billing' || order.factoryStage === 'packing' || order.factoryStage === 'dispatch' || order.factoryStage === 'completed'),
-      active: !isSkdOrHousing && (order.productionStatus === 'STARTED' || order.factoryStage === 'in_production'),
-      notApplicable: isSkdOrHousing
+      done: !recordIsSkd && (record.productionStatus === 'COMPLETED' || record.factoryStage === 'qc_inspection' || record.factoryStage === 'billing' || record.factoryStage === 'packing' || record.factoryStage === 'dispatch' || record.factoryStage === 'completed'),
+      active: !recordIsSkd && (record.productionStatus === 'STARTED' || record.factoryStage === 'in_production'),
+      notApplicable: recordIsSkd
     },
     { 
       key: 'qc', 
       label: '7. QC Inspection', 
-      done: !isSkdOrHousing && (order.qcStatus === 'PASSED' || order.factoryStage === 'billing' || order.factoryStage === 'packing' || order.factoryStage === 'dispatch' || order.factoryStage === 'completed'),
-      active: !isSkdOrHousing && (order.qcStatus === 'PENDING' || order.factoryStage === 'qc_inspection'),
-      notApplicable: isSkdOrHousing
+      done: !recordIsSkd && (record.qcStatus === 'PASSED' || record.factoryStage === 'billing' || record.factoryStage === 'packing' || record.factoryStage === 'dispatch' || record.factoryStage === 'completed'),
+      active: !recordIsSkd && (record.qcStatus === 'PENDING' || record.factoryStage === 'qc_inspection'),
+      notApplicable: recordIsSkd
     },
     {
       key: 'billing',
@@ -438,18 +461,22 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
     { 
       key: 'packing', 
       label: '9. Packing', 
-      done: order.factoryStage === 'dispatch' || order.factoryStage === 'completed' || order.orderStatus === 'dispatched' || order.orderStatus === 'completed',
-      active: order.factoryStage === 'packing' || order.factoryStage === 'packed',
+      done: record.factoryStage === 'dispatch' || record.factoryStage === 'completed' || record.orderStatus === 'dispatched' || record.orderStatus === 'completed',
+      active: record.factoryStage === 'packing' || record.factoryStage === 'packed',
       notApplicable: false
     },
     { 
       key: 'dispatch', 
       label: '10. Dispatch and Bilty', 
-      done: Boolean((order as any).dispatchSubmittedAt || (order as any).dispatchCompletedAt) || order.orderStatus === 'completed' || order.factoryStage === 'completed',
-      active: order.factoryStage === 'dispatch' && !(order as any).dispatchSubmittedAt && !(order as any).dispatchCompletedAt,
+      done: Boolean((record as any).dispatchSubmittedAt || (record as any).dispatchCompletedAt) || record.orderStatus === 'completed' || record.factoryStage === 'completed',
+      active: record.factoryStage === 'dispatch' && !(record as any).dispatchSubmittedAt && !(record as any).dispatchCompletedAt,
       notApplicable: false
     }
   ];
+  return milestones;
+  };
+  const milestones = buildMilestones(order);
+  const billingDone = !isAccountingBillingPendingOrder(order) && (order.billingStatus === 'BILLING_COMPLETED' || Boolean(String(order.invoiceNumber || '').trim()));
   const lastDoneMilestoneIndex = milestones.reduce((lastIdx, milestone, index) => (milestone.done ? index : lastIdx), 0);
   const firstApplicableAfterDoneIdx = milestones.findIndex(
     (item, idx) => idx > lastDoneMilestoneIndex && !item.done && !item.notApplicable
@@ -462,6 +489,104 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   if (isCancelled && cancelledStageIndex >= 0) {
     milestones[cancelledStageIndex].label = milestones[cancelledStageIndex].label.replace(/^(\d+\.)\s*/, '$1 CANCELLED · ');
   }
+
+  const renderMilestoneTrack = (track: ReturnType<typeof buildMilestones>) => {
+    const trackLastDone = track.reduce((last, item, index) => item.done ? index : last, -1);
+              const explicitActiveIdx = track.findIndex(
+                (item, idx) => idx > trackLastDone && !item.done && !item.notApplicable && item.active
+              );
+              const nextApplicableIncompleteIdx = track.findIndex(
+                (item, idx) => idx > trackLastDone && !item.done && !item.notApplicable
+              );
+              const activeMilestoneIndex = !isCancelled && !isOrderCompleted
+                ? (explicitActiveIdx !== -1 ? explicitActiveIdx : nextApplicableIncompleteIdx)
+                : -1;
+              const furthestReachedIndex = Math.max(trackLastDone, activeMilestoneIndex);
+              return (
+                <div className="mx-auto grid w-max min-w-full grid-flow-col auto-cols-[112px] sm:auto-cols-[120px] px-3 sm:px-4 lg:w-full lg:min-w-0 lg:flex lg:px-1">
+                  {track.map((m, idx) => {
+                    const stageState = isCancelled
+                      ? (milestones.findIndex(x => x.key === m.key) < cancelledStageIndex ? (m.done ? 'completed' : m.notApplicable ? 'bounced' : 'cancelled') : 'cancelled')
+                      : m.done
+                      ? 'completed'
+                      : m.notApplicable
+                      ? 'bounced'
+                      : m.accountingPending || idx === activeMilestoneIndex
+                      ? 'active'
+                      : 'pending';
+                    const nextIsCancelled = isCancelled && milestones.findIndex(x => x.key === track[idx + 1]?.key) >= cancelledStageIndex;
+                    const nextStageReached = (idx + 1) <= furthestReachedIndex && !nextIsCancelled;
+                    const lineState = nextIsCancelled || stageState === 'cancelled'
+                      ? 'cancelled'
+                      : !nextStageReached
+                      ? 'pending'
+                      : stageState === 'bounced'
+                      ? 'bounced'
+                      : stageState === 'completed'
+                      ? 'completed'
+                      : 'pending';
+                    return (
+                      <div key={m.key} className="relative flex min-w-[112px] flex-1 flex-col items-center px-1">
+                        {idx < track.length - 1 && (
+                          <div
+                            data-timeline-stage={lineState}
+                            data-timeline-part="line"
+                            className={`${
+                              lineState === 'cancelled'
+                                ? 'bg-rose-600'
+                                : lineState === 'completed'
+                                ? 'bg-[#2fb36c]'
+                                : lineState === 'bounced'
+                                ? 'bg-[#14532d]'
+                                : 'bg-[#7a7a7a]'
+                            } absolute top-5 left-[calc(50%+20px)] w-[calc(100%-40px)] h-[3px] -translate-y-1/2 z-0 transition-colors`}
+                          />
+                        )}
+                        <div
+                          data-timeline-stage={stageState}
+                          data-timeline-part="circle"
+                          title={stageState === 'bounced' ? 'Not required' : stageState === 'active' ? 'Pending action' : undefined}
+                          className={`relative z-10 w-10 h-10 rounded-full flex items-center justify-center font-bold text-xs transition-all ${
+                            stageState === 'cancelled'
+                              ? 'bg-rose-600 text-white shadow-md'
+                              : stageState === 'completed'
+                              ? 'bg-[#2fb36c] text-white shadow-sm'
+                              : stageState === 'active'
+                              ? 'bg-[#f59e0b] text-white motion-safe:animate-pulse'
+                              : stageState === 'bounced'
+                              ? 'bg-[#14532d] text-white shadow-sm'
+                              : 'bg-[#7a7a7a] text-white'
+                          }`}
+                        >
+                          {stageState === 'pending' ? (
+                            <span className="h-2 w-2 rounded-full bg-white/70" />
+                          ) : stageState === 'completed' || stageState === 'active' ? (
+                            <Check className="w-5 h-5 stroke-[3] text-white" />
+                          ) : (
+                            <X className="w-4 h-4 stroke-[3] text-white" />
+                          )}
+                        </div>
+                        <span
+                          data-timeline-stage={stageState}
+                          data-timeline-part="label"
+                          className={`text-[11px] font-bold mt-2 text-center whitespace-normal break-words leading-tight max-w-[84px] sm:max-w-[96px] lg:max-w-full lg:px-0.5 lg:text-[10px] ${
+                            stageState === 'cancelled'
+                              ? 'text-rose-700'
+                              : stageState === 'completed' || stageState === 'active'
+                              ? 'text-emerald-700'
+                              : stageState === 'bounced'
+                              ? 'text-emerald-900'
+                              : 'text-slate-500'
+                          }`}
+                        >
+                          {m.label}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+  };
 
   return (
     <div id="order-detail-history-page" data-theme-history-page className="h-dvh min-h-0 overflow-hidden flex flex-col font-sans selection:bg-amber-500 selection:text-slate-950">
@@ -1359,100 +1484,18 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
             Pipeline Progression Stages
           </h3>
           <div data-scroll-container className="overflow-x-auto pb-2 pt-1.5 scrollbar-thin lg:overflow-x-hidden lg:pb-0">
-            {(() => {
-              const explicitActiveIdx = milestones.findIndex(
-                (item, idx) => idx > lastDoneMilestoneIndex && !item.done && !item.notApplicable && item.active
-              );
-              const nextApplicableIncompleteIdx = milestones.findIndex(
-                (item, idx) => idx > lastDoneMilestoneIndex && !item.done && !item.notApplicable
-              );
-              const activeMilestoneIndex = !isCancelled && !isOrderCompleted
-                ? (explicitActiveIdx !== -1 ? explicitActiveIdx : nextApplicableIncompleteIdx)
-                : -1;
-              const furthestReachedIndex = Math.max(lastDoneMilestoneIndex, activeMilestoneIndex);
-              return (
-                <div className="mx-auto grid w-max min-w-full grid-flow-col auto-cols-[112px] sm:auto-cols-[120px] px-3 sm:px-4 lg:w-full lg:min-w-0 lg:grid-cols-10 lg:grid-flow-row lg:auto-cols-auto lg:px-1">
-                  {milestones.map((m, idx) => {
-                    const stageState = isCancelled
-                      ? (idx < cancelledStageIndex ? (m.done ? 'completed' : m.notApplicable ? 'bounced' : 'cancelled') : 'cancelled')
-                      : m.done
-                      ? 'completed'
-                      : m.notApplicable
-                      ? 'bounced'
-                      : m.accountingPending || idx === activeMilestoneIndex
-                      ? 'active'
-                      : 'pending';
-                    const nextIsCancelled = isCancelled && (idx + 1) >= cancelledStageIndex;
-                    const nextStageReached = (idx + 1) <= furthestReachedIndex && !nextIsCancelled;
-                    const lineState = nextIsCancelled || stageState === 'cancelled'
-                      ? 'cancelled'
-                      : !nextStageReached
-                      ? 'pending'
-                      : stageState === 'bounced'
-                      ? 'bounced'
-                      : stageState === 'completed'
-                      ? 'completed'
-                      : 'pending';
-                    return (
-                      <div key={m.key} className="relative flex flex-col items-center px-1">
-                        {idx < milestones.length - 1 && (
-                          <div
-                            data-timeline-stage={lineState}
-                            data-timeline-part="line"
-                            className={`${
-                              lineState === 'cancelled'
-                                ? 'bg-rose-600'
-                                : lineState === 'completed'
-                                ? 'bg-[#2fb36c]'
-                                : lineState === 'bounced'
-                                ? 'bg-[#14532d]'
-                                : 'bg-[#7a7a7a]'
-                            } absolute top-5 left-[calc(50%+20px)] w-[calc(100%-40px)] h-[3px] -translate-y-1/2 z-0 transition-colors`}
-                          />
-                        )}
-                        <div
-                          data-timeline-stage={stageState}
-                          data-timeline-part="circle"
-                          title={stageState === 'bounced' ? 'Not required' : stageState === 'active' ? 'Pending action' : undefined}
-                          className={`relative z-10 w-10 h-10 rounded-full flex items-center justify-center font-bold text-xs transition-all ${
-                            stageState === 'cancelled'
-                              ? 'bg-rose-600 text-white shadow-md'
-                              : stageState === 'completed'
-                              ? 'bg-[#2fb36c] text-white shadow-sm'
-                              : stageState === 'active'
-                              ? 'bg-[#f59e0b] text-white motion-safe:animate-pulse'
-                              : stageState === 'bounced'
-                              ? 'bg-[#14532d] text-white shadow-sm'
-                              : 'bg-[#7a7a7a] text-white'
-                          }`}
-                        >
-                          {stageState === 'completed' || stageState === 'active' || stageState === 'pending' ? (
-                            <Check className="w-5 h-5 stroke-[3] text-white" />
-                          ) : (
-                            <X className="w-4 h-4 stroke-[3] text-white" />
-                          )}
-                        </div>
-                        <span
-                          data-timeline-stage={stageState}
-                          data-timeline-part="label"
-                          className={`text-[11px] font-bold mt-2 text-center whitespace-normal break-words leading-tight max-w-[84px] sm:max-w-[96px] lg:max-w-full lg:px-0.5 lg:text-[10px] ${
-                            stageState === 'cancelled'
-                              ? 'text-rose-700'
-                              : stageState === 'completed' || stageState === 'active'
-                              ? 'text-emerald-700'
-                              : stageState === 'bounced'
-                              ? 'text-emerald-900'
-                              : 'text-slate-500'
-                          }`}
-                        >
-                          {m.label}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              );
-            })()}
+            {isMixedLineOrder && mixedParts.length ? (
+              <div className="space-y-3">
+                {renderMilestoneTrack(milestones.filter(m => ['placed', 'pi', 'accepted'].includes(m.key)))}
+                {mixedParts.map(part => (
+                  <div key={part.id} className="rounded-xl border border-slate-300 p-2">
+                    <h4 className="mb-1 text-xs font-black">Part {part.mixedPartCode} · {part.factoryDivision === 'RAW_MATERIAL' ? 'SKD Line' : 'Production'}</h4>
+                    {renderMilestoneTrack(buildMilestones(part).filter(m => ['material', 'jv', 'production', 'qc'].includes(m.key) && !m.notApplicable))}
+                  </div>
+                ))}
+                {renderMilestoneTrack(milestones.filter(m => ['billing', 'packing', 'dispatch'].includes(m.key)))}
+              </div>
+            ) : renderMilestoneTrack(milestones)}
           </div>
         </div>
 
@@ -1670,39 +1713,14 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               </p>
             </div>
             <span className="text-xs font-mono text-slate-700 bg-slate-100 px-3 py-1 rounded-lg border border-slate-200 self-start sm:self-auto">
-              {(order.orderAuditTrail?.length || 0) + (order.sourceInquiryTimeline?.length || 0) + (order.mixedChildren || []).reduce((sum, part) => sum + (part.orderAuditTrail?.length || 0), 0)} Audited Events
+              {countRecordedOrderEvents(order)} Audited Events
             </span>
           </div>
 
           {!!order.mixedChildren?.length && (
-            <section className="grid grid-cols-1 sm:grid-cols-2 gap-3" aria-label="Mixed Line part progress">
-              {order.mixedChildren.slice().sort((a, b) => String(a.mixedPartCode).localeCompare(String(b.mixedPartCode))).map((part) => (
-                <div key={part.id} className="rounded-xl border border-slate-300 bg-slate-50 p-3">
-                  <div className="font-black text-slate-900">Part {part.mixedPartCode} · {part.factoryDivision === 'RAW_MATERIAL' ? 'SKD' : 'Production'}</div>
-                  <div className="mt-1 text-xs text-slate-700">Stage: {String(part.factoryStage || '—').replace(/_/g, ' ')}</div>
-                  <div className="text-xs text-slate-700">Packing: {part.mixedPackingReady ? `Confirmed${part.mixedPackingConfirmedAt ? ` · ${formatAuditTimestamp(part.mixedPackingConfirmedAt)}` : ''}` : 'Waiting for this part’s owner'}</div>
-                  {part.mixedPartCode === 'B' && <div className="text-xs text-slate-700">Stock journal: {part.stockJournalStatus || 'Pending / not recorded'}</div>}
-                  <div className="mt-3 border-t border-slate-200 pt-2">
-                    <div className="text-[10px] font-black uppercase tracking-wide text-slate-600">Part {part.mixedPartCode} audit timeline</div>
-                    <div className="mt-2 max-h-64 space-y-2 overflow-y-auto">
-                      {(part.orderAuditTrail || []).length ? part.orderAuditTrail!.map((event, index) => (
-                        <article key={`${part.id}-event-${event.id || index}`} className="rounded-lg border border-slate-200 bg-white p-2">
-                          <div className="flex flex-wrap items-center justify-between gap-x-2 text-[10px]">
-                            <strong className="text-slate-800">{event.title || event.stage || 'Stage update'}</strong>
-                            <time className="text-slate-500">{formatAuditTimestamp(event.timestamp, event.formattedDate)}</time>
-                          </div>
-                          {event.description && <p className="mt-1 whitespace-pre-wrap text-[10px] text-slate-700">{event.description}</p>}
-                          <p className="mt-1 text-[9px] text-slate-500">{event.actorName || 'Not recorded'} · {event.actorRole || 'Staff'}</p>
-                        </article>
-                      )) : <p className="text-[10px] text-slate-500">No separate audit events recorded for Part {part.mixedPartCode}.</p>}
-                    </div>
-                  </div>
-                </div>
-              ))}
-              <div className="sm:col-span-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-bold text-amber-950">
-                Shared dispatch: {order.mixedPackingReady ? 'Both packing confirmations received; the Store Keeper completes one dispatch.' : 'Waiting for Part A and Part B packing confirmations.'} · Final billing: {order.mixedBillingReady ? 'Both parts are ready for one parent invoice.' : order.mixedBillingGateMessage || 'Waiting for both parts.'}
-              </div>
-            </section>
+            <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-bold text-amber-950">
+              Shared dispatch: {order.mixedPackingReady ? 'Both packing confirmations received; the Store Keeper completes one dispatch.' : 'Waiting for Part A and Part B packing confirmations.'} · Final billing: {order.mixedBillingReady ? 'Both parts are ready for one parent invoice.' : order.mixedBillingGateMessage || 'Waiting for both parts.'}
+            </div>
           )}
 
           {/* Central order instruction history */}
@@ -1778,13 +1796,30 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
 
           {/* Timeline Events List */}
           {(() => {
-            const displayAuditTrail = [...(order.orderAuditTrail || [])];
-            (order.mixedChildren || []).forEach((part) => (part.orderAuditTrail || []).forEach((event) => displayAuditTrail.push({
+            const sharedEvents = new Set<string>();
+            const displayAuditTrail = (order.orderAuditTrail || []).filter(event => {
+              if (!isSharedPlacementEvent(event)) return true;
+              const key = String(event.stage).toUpperCase();
+              if (sharedEvents.has(key)) return false;
+              sharedEvents.add(key);
+              return true;
+            });
+            (order.mixedChildren || []).forEach((part) => (part.orderAuditTrail || []).forEach((event) => {
+              if (isSharedPlacementEvent(event)) {
+                const key = String(event.stage).toUpperCase();
+                if (sharedEvents.has(key)) return;
+                sharedEvents.add(key);
+                displayAuditTrail.push(event);
+                return;
+              }
+              if (String(event.stage).toUpperCase() === 'FACTORY_ACCEPTED') return;
+              displayAuditTrail.push({
               ...event,
               id: `mixed-${part.mixedPartCode || part.id}-${event.id}`,
               title: `Part ${part.mixedPartCode || '?'} · ${event.title}`,
               description: event.description
-            })));
+              });
+            }));
             (order.sourceInquiryTimeline || []).forEach((event) => displayAuditTrail.push({
               id: `source-${event.id}`,
               stage: `INQUIRY_${event.stage}`,
