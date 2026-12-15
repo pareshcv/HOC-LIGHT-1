@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { isReadyForMixedPacking, canDispatchMixedOrder, getMixedLineParentId, getMixedLinePartCode, isMixedLineParent, projectMixedOrderWorkflow } from '../src/utils/mixedOrderWorkflow';
+import { isReadyForMixedPacking, canDispatchMixedOrder, getMixedLineParentId, getMixedLinePartCode, isMixedLineParent, projectMixedOrderWorkflow, selectMixedOrderMasters } from '../src/utils/mixedOrderWorkflow';
 import {
   isAccountingBillingPending,
   isAccountingOrderPiPending,
@@ -103,3 +103,8 @@ const waitingB = { ...partB, factoryStage: 'qc_inspection', mixedPackingReady: f
 const waitingParent = structuredClone(parent);
 projectMixedOrderWorkflow([waitingParent, structuredClone(partA), waitingB]);
 assert.equal(waitingParent.mixedBillingReady, false, 'billing remains locked until Part B clears QC');
+
+assert.deepEqual(selectMixedOrderMasters([partA, partB, parent, parent]).map(order => order.id), ['MIX-1'], 'planning counts a mixed master only once');
+assert.deepEqual(selectMixedOrderMasters([legacyPartA]).map(order => order.id), ['OD-LEGACY-611__PART_A'], 'orphan tasks remain visible');
+assert.equal(parent.mixedPartStatuses.A.factoryStage, partA.factoryStage);
+assert.equal(parent.mixedPartStatuses.B.factoryStage, partB.factoryStage);
