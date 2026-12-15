@@ -4,7 +4,7 @@ import { getYearMonth } from '../utils/pipelineDateUtils';
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
 import { useEnsureQueueRows } from '../hooks/useEnsureQueueRows';
 import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
-import { OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
+import { MixedPartStatuses, OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect, useRef } from 'react';
 import { fetchOrderWrite } from '../utils/orderWriteIdempotency';
@@ -425,11 +425,11 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   );
 
   const productionLineOrders = allOrdersForQueues.filter(o => 
-    !isOrderCancelled(o) && (o.factoryDivision === 'PRODUCTION_LINE' || o.orderSource === 'PRODUCTION')
+    !isOrderCancelled(o) && (o.factoryDivision === 'PRODUCTION_LINE' || o.orderSource === 'PRODUCTION' || Boolean(o.mixedPartStatuses?.B))
   );
 
   const skdLineOrders = allOrdersForQueues.filter(o => 
-    !isOrderCancelled(o) && (o.factoryDivision === 'RAW_MATERIAL' || o.orderSource === 'DIRECT_SKD')
+    !isOrderCancelled(o) && (o.factoryDivision === 'RAW_MATERIAL' || o.orderSource === 'DIRECT_SKD' || Boolean(o.mixedPartStatuses?.A))
   );
 
   const allFactoryMonthOrders = filterOrdersByDueDays(
@@ -447,23 +447,23 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 
   // Production Line Stages (all at the end)
   const prodStages: PipelineStageTabItem[] = [
-    { id: 'order_confirmed', label: '1. Accepted', count: dashboardStageCounts['factory_production_stage:order_confirmed'] ?? productionLineOrders.filter(o => o.factoryStage === 'order_confirmed').length },
-    { id: 'material_requested', label: '2. Ready Stock Check', count: dashboardStageCounts['factory_production_stage:material_requested'] ?? productionLineOrders.filter(o => o.factoryStage === 'material_requested').length },
-    { id: 'material_issued', label: '3. Material Issued', count: dashboardStageCounts['factory_production_stage:material_issued'] ?? productionLineOrders.filter(o => o.factoryStage === 'material_issued').length },
-    { id: 'in_production', label: '4. In Production', count: dashboardStageCounts['factory_production_stage:in_production'] ?? productionLineOrders.filter(o => o.factoryStage === 'in_production').length },
-    { id: 'qc_inspection', label: '5. QC Check', count: dashboardStageCounts['factory_production_stage:qc_inspection'] ?? productionLineOrders.filter(o => o.factoryStage === 'qc_inspection').length },
-    { id: 'packing', label: '6. Packing', count: dashboardStageCounts['factory_production_stage:packing'] ?? productionLineOrders.filter(o => o.factoryStage === 'packing').length },
-    { id: 'dispatch', label: '7. Delivery / Dispatch', count: dashboardStageCounts['factory_production_stage:dispatch'] ?? productionLineOrders.filter(o => o.factoryStage === 'dispatch' && !(o as any).dispatchSubmittedAt).length },
+    { id: 'order_confirmed', label: '1. Accepted', count: dashboardStageCounts['factory_production_stage:order_confirmed'] ?? productionLineOrders.filter(o => (o.mixedPartStatuses?.B?.factoryStage || o.factoryStage) === 'order_confirmed').length },
+    { id: 'material_requested', label: '2. Ready Stock Check', count: dashboardStageCounts['factory_production_stage:material_requested'] ?? productionLineOrders.filter(o => (o.mixedPartStatuses?.B?.factoryStage || o.factoryStage) === 'material_requested').length },
+    { id: 'material_issued', label: '3. Material Issued', count: dashboardStageCounts['factory_production_stage:material_issued'] ?? productionLineOrders.filter(o => (o.mixedPartStatuses?.B?.factoryStage || o.factoryStage) === 'material_issued').length },
+    { id: 'in_production', label: '4. In Production', count: dashboardStageCounts['factory_production_stage:in_production'] ?? productionLineOrders.filter(o => (o.mixedPartStatuses?.B?.factoryStage || o.factoryStage) === 'in_production').length },
+    { id: 'qc_inspection', label: '5. QC Check', count: dashboardStageCounts['factory_production_stage:qc_inspection'] ?? productionLineOrders.filter(o => (o.mixedPartStatuses?.B?.factoryStage || o.factoryStage) === 'qc_inspection').length },
+    { id: 'packing', label: '6. Packing', count: dashboardStageCounts['factory_production_stage:packing'] ?? productionLineOrders.filter(o => (o.mixedPartStatuses?.B?.factoryStage || o.factoryStage) === 'packing').length },
+    { id: 'dispatch', label: '7. Delivery / Dispatch', count: dashboardStageCounts['factory_production_stage:dispatch'] ?? productionLineOrders.filter(o => (o.mixedPartStatuses?.B?.factoryStage || o.factoryStage) === 'dispatch' && !(o as any).dispatchSubmittedAt).length },
     { id: 'completed', label: '8. Completed / Dispatched', count: dashboardStageCounts['factory_production_stage:completed'] ?? productionLineOrders.filter(isFactoryCompletedQueueOrder).length },
     { id: 'all', label: 'All Orders', count: dashboardStageCounts.factory_production_total ?? productionLineOrders.length }
   ];
 
   // SKD Line Stages (all at the end)
   const skdStages: PipelineStageTabItem[] = [
-    { id: 'material_skd', label: '1. Accepted', count: dashboardStageCounts['factory_skd_stage:material_skd'] ?? skdLineOrders.filter(o => o.factoryStage === 'material_skd').length },
+    { id: 'material_skd', label: '1. Accepted', count: dashboardStageCounts['factory_skd_stage:material_skd'] ?? skdLineOrders.filter(o => (o.mixedPartStatuses?.A?.factoryStage || o.factoryStage) === 'material_skd').length },
     { id: 'store_issue', label: '2. Material Issue', count: dashboardStageCounts.factory_skd_store_issue ?? skdLineOrders.filter(o => o.materialStatus === 'PENDING' || o.factoryStage === 'material_skd').length },
-    { id: 'packing', label: '3. Packing', count: dashboardStageCounts['factory_skd_stage:packing'] ?? skdLineOrders.filter(o => o.factoryStage === 'packing').length },
-    { id: 'dispatch', label: '4. Delivery / Dispatch', count: dashboardStageCounts['factory_skd_stage:dispatch'] ?? skdLineOrders.filter(o => o.factoryStage === 'dispatch' && !(o as any).dispatchSubmittedAt).length },
+    { id: 'packing', label: '3. Packing', count: dashboardStageCounts['factory_skd_stage:packing'] ?? skdLineOrders.filter(o => (o.mixedPartStatuses?.A?.factoryStage || o.factoryStage) === 'packing').length },
+    { id: 'dispatch', label: '4. Delivery / Dispatch', count: dashboardStageCounts['factory_skd_stage:dispatch'] ?? skdLineOrders.filter(o => (o.mixedPartStatuses?.A?.factoryStage || o.factoryStage) === 'dispatch' && !(o as any).dispatchSubmittedAt).length },
     { id: 'completed', label: '5. Completed / Dispatched', count: dashboardStageCounts['factory_skd_stage:completed'] ?? skdLineOrders.filter(isFactoryCompletedQueueOrder).length },
     { id: 'all', label: 'All SKD', count: dashboardStageCounts.factory_skd_total ?? skdLineOrders.length }
   ];
@@ -562,18 +562,18 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   } else if (activeNavTab === 'running_orders') {
     displayedOrders = runningOrders.filter(o => {
       if (runningFloorFilter === 'ALL') return true;
-      if (runningFloorFilter === 'PRODUCTION_LINE') return o.factoryDivision === 'PRODUCTION_LINE' || o.orderSource === 'PRODUCTION';
-      if (runningFloorFilter === 'RAW_MATERIAL') return o.factoryDivision === 'RAW_MATERIAL' || o.orderSource === 'DIRECT_SKD';
+      if (runningFloorFilter === 'PRODUCTION_LINE') return o.factoryDivision === 'PRODUCTION_LINE' || o.orderSource === 'PRODUCTION' || Boolean(o.mixedPartStatuses?.B);
+      if (runningFloorFilter === 'RAW_MATERIAL') return o.factoryDivision === 'RAW_MATERIAL' || o.orderSource === 'DIRECT_SKD' || Boolean(o.mixedPartStatuses?.A);
       return true;
     });
   } else if (activeNavTab === 'production_line') {
     displayedOrders = activeProdStage === 'all' 
       ? productionLineOrders 
-      : productionLineOrders.filter(o => o.factoryStage === activeProdStage);
+      : productionLineOrders.filter(o => (o.mixedPartStatuses?.B?.factoryStage || o.factoryStage) === activeProdStage);
   } else if (activeNavTab === 'skd_line') {
     displayedOrders = activeSkdStage === 'all'
       ? skdLineOrders
-      : skdLineOrders.filter(o => o.factoryStage === activeSkdStage);
+      : skdLineOrders.filter(o => (o.mixedPartStatuses?.A?.factoryStage || o.factoryStage) === activeSkdStage);
   } else if (activeNavTab === 'completed') {
     displayedOrders = completedOrders;
   } else if (activeNavTab === 'all_orders') {
@@ -707,7 +707,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                 className="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-all border flex items-center gap-1.5"
               >
                 <Factory className="w-3.5 h-3.5" />
-                Production Line ({runningOrders.filter(o => o.factoryDivision === 'PRODUCTION_LINE' || o.orderSource === 'PRODUCTION').length})
+                Production Line ({runningOrders.filter(o => o.factoryDivision === 'PRODUCTION_LINE' || o.orderSource === 'PRODUCTION' || Boolean(o.mixedPartStatuses?.B)).length})
               </button>
               <button
                 type="button"
@@ -719,7 +719,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                 className="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-all border flex items-center gap-1.5"
               >
                 <Boxes className="w-3.5 h-3.5" />
-                Raw Material Line ({runningOrders.filter(o => o.factoryDivision === 'RAW_MATERIAL' || o.orderSource === 'DIRECT_SKD').length})
+                Raw Material Line ({runningOrders.filter(o => o.factoryDivision === 'RAW_MATERIAL' || o.orderSource === 'DIRECT_SKD' || Boolean(o.mixedPartStatuses?.A)).length})
               </button>
             </div>
           </div>
@@ -950,10 +950,9 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                   data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)}
                   className={`${getAlternatingOrderCardClass(orderIndex)} rounded-xl sm:rounded-2xl p-2 sm:p-3 hover:border-amber-400 hover:shadow-xs transition-all space-y-2 relative overflow-hidden`}
                 >
-                  {(order as any).responsibleMemberName && <div className="absolute right-3 top-2 z-10 rounded-full border border-cyan-300 bg-cyan-50 px-2 py-1 text-[10px] font-bold text-cyan-900">Assigned: {(order as any).responsibleMemberName}</div>}
                   {/* Urgent Overlapping Stamp for active running orders */}
                   {!isOrderCompleted && (
-                    <UrgentStamp isEmergency={uInfo.isEmergency} isTodayUrgent={uInfo.isTodayUrgent} remainingDays={uInfo.remainingDays} />
+                    <span className="hidden sm:contents"><UrgentStamp isEmergency={uInfo.isEmergency} isTodayUrgent={uInfo.isTodayUrgent} remainingDays={uInfo.remainingDays} /></span>
                   )}
 
                   {/* Big CANCELED stamp watermark if order is cancelled */}
@@ -1000,7 +999,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                         >
                           #{masterId}
                         </button>
-                        <OrderRouteBadge order={order} />
+                        <span className="hidden sm:contents"><OrderRouteBadge order={order} /></span>
                         {(order as any).mixedPartCode && <span className="rounded-full border border-rose-700 bg-rose-600 px-2 py-0.5 text-[9px] font-black text-white">PART {(order as any).mixedPartCode}</span>}
                         {(() => {
                           const mobileBadge = getMobileCircleDaysBadge(order);
@@ -1033,7 +1032,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                       >
                         #{masterId}
                       </button>
-                      <OrderRouteBadge order={order} />
+                      <span className="hidden sm:contents"><OrderRouteBadge order={order} /></span>
                       {(order as any).mixedPartCode && <span className="rounded-full border border-rose-700 bg-rose-600 px-2 py-0.5 text-[10px] font-black text-white">PART {(order as any).mixedPartCode}</span>}
                       <div className="font-mono text-xs text-slate-500 shrink-0 leading-tight flex items-center gap-1.5">
                         <span className="font-bold text-slate-700">{order.date}</span>
@@ -1063,6 +1062,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                         isAllocated={Boolean(order.factoryDivision)}
                         showSupplyTypeWhenUnallocated
                         hideMatrixTitle={true}
+                        mobileMiddleBadge={<OrderRouteBadge order={order} />}
                         headerAction={
                           <button
                             type="button"
@@ -1159,6 +1159,10 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                     );
                   })()}
 
+                  <div className="flex flex-wrap items-center gap-2">
+                    {(order as any).responsibleMemberName && <span className="rounded-full border border-cyan-300 bg-cyan-50 px-2 py-1 text-[10px] font-bold text-cyan-900" data-theme-foreground="fixed">Assigned: {(order as any).responsibleMemberName}</span>}
+                    <MixedPartStatuses order={order} />
+                  </div>
                   {/* Edit Department / Transfer button */}
                   {order.factoryDivision && (() => {
                     const isCompletedOrDispatched = order.factoryStage === 'completed' || 
@@ -1176,7 +1180,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                       Boolean((order as any).materialAcceptedByFactory) || 
                       ['material_issued', 'in_production', 'qc', 'qc_inspection', 'packing', 'packed', 'parcel_packed', 'billing', 'dispatch', 'completed', 'cancelled'].includes(order.factoryStage || '');
 
-                    const canChangeRoute = !isCompletedOrDispatched && !isAcceptedAndProcessing;
+                    const canChangeRoute = order.factoryDivision !== 'MIXED' && !isCompletedOrDispatched && !isAcceptedAndProcessing;
 
                     if (!canChangeRoute) return null;
 
