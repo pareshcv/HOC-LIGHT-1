@@ -1,3 +1,4 @@
+import { reconcileMixedOrderEdits } from '../src/utils/mixedOrderEdits';
 import { accountingHistoryMonth, hasInquiryPiInMonth, hasOrderPiInMonth } from '../src/utils/accountingHistoryMonth';
 import { encodeVisitThumbnail } from './operationalThumbnail';
 import { classifyFactoryOrderTab } from '../src/utils/crmOrderStatusUtils';
@@ -7650,6 +7651,7 @@ identifier, password } = req.body;
         if (isMixedLineParent(order) && ['PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)) return false;
         return true;
       }
+      if (order.mixedPartStatus === 'MERGED' && ['PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)) return false;
       // Accounting needs the production child's own issued quantities for JV
       // posting. Admin's Accounting hub uses the same queue as Accounting;
       // other admin/sales lists must continue to show only the master.
@@ -9808,6 +9810,10 @@ identifier, password } = req.body;
     const snapshot = { source: structuredClone(source), target: structuredClone(target), parent: structuredClone(parent), orders: db.orders };
     source.items = (source.items || []).filter((item: any) => !selected.some((moved: any) => String(moved.id) === String(item.id)));
     target.items = [...(target.items || []), ...structuredClone(selected).map((item: any) => ({ ...item, workflowDivision: target.factoryDivision }))];
+    const movedSourceIds = new Set(selected.map((item: any) => String(item.mixedSourceItemId || item.id)));
+    for (const item of parent.items || []) {
+      if (movedSourceIds.has(String(item.id))) item.workflowDivision = targetCode === 'A' ? 'RAW_MATERIAL' : 'PRODUCTION_LINE';
+    }
     source.totalOrderedQty = (source.items || []).reduce((sum: number, item: any) => sum + (Number(item.quantity) || 0), 0);
     source.totalDeliverableQty = source.totalOrderedQty;
     target.totalOrderedQty = (target.items || []).reduce((sum: number, item: any) => sum + (Number(item.quantity) || 0), 0);
@@ -16979,7 +16985,9 @@ identifier, password } = req.body;
       deliveryTimeline, emergencyProduction, piRequired, needChangeInPi, generatePiHere
     } = req.body;
 
-    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    const requested = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    const parentId = getMixedLineParentId(requested);
+    const order = parentId ? (db.orders || []).find(o => String(o.id) === parentId) : requested;
     if (!order) {
       return res.status(404).json({ error: 'Order not found.' });
     }
@@ -17017,6 +17025,21 @@ identifier, password } = req.body;
     if (customerId && !selectedCustomer) return res.status(400).json({ error: 'Selected customer was not found.' });
     const selectedRep = salesRepId !== undefined ? (db.salesReps || []).find((rep: any) => String(rep.id) === String(salesRepId)) : undefined;
     if (salesRepId && !selectedRep) return res.status(400).json({ error: 'Selected sales representative was not found.' });
+    let mixedEditParts: any[] = [];
+    if (isOrdersSqlCutoverRequested()) {
+      const result = await loadMixedChildOrdersFromRelational(String(order.id), String(order.masterOrderId || ''), order.mixedPartOrderIds, isMixedLineParent(order));
+      if (!result.available) return res.status(503).json({ error: 'Could not read the current Mixed Line parts. Refresh and retry.' });
+      mixedEditParts = result.orders;
+    } else {
+      mixedEditParts = (db.orders || []).filter(candidate => getMixedLineParentId(candidate) === String(order.id));
+    }
+    if (isMixedLineParent(order) || mixedEditParts.length) {
+      if (!['A', 'B'].every(code => mixedEditParts.some(part => getMixedLinePartCode(part) === code))) {
+        return res.status(409).json({ error: 'Both Mixed Line parts must be available before editing.' });
+      }
+      mixedEditParts = mixedEditParts.map(part => ({ ...part, mixedPartCode: getMixedLinePartCode(part) }));
+    }
+    const originalOrderList = db.orders;
     const beforeOrderSnapshot = JSON.parse(JSON.stringify(order));
     const beforeNotifications = Array.isArray(db.notifications) ? [...db.notifications] : undefined;
     const beforeAuditLogs = Array.isArray(db.auditLogs) ? [...db.auditLogs] : undefined;
@@ -17033,6 +17056,7 @@ identifier, password } = req.body;
       if (!db.settings) db.settings = {};
       if (beforeDashboardAlerts) db.settings.dashboardAlerts = beforeDashboardAlerts;
       else delete db.settings.dashboardAlerts;
+      if (originalOrderList) db.orders = originalOrderList;
       for (const { record, snapshot } of relatedJournalSnapshots) {
         for (const key of Object.keys(record)) delete record[key];
         Object.assign(record, snapshot);
@@ -17044,6 +17068,24 @@ identifier, password } = req.body;
     const previousItemSnapshot = JSON.stringify(order.items || []);
     const previousOrderRevisionSnapshot = createAccountingOrderRevisionSnapshot(order);
     applyOrderEditsAndAudit(order, { customerShopName: selectedShopName, items }, editorName, editorRole);
+    if (mixedEditParts.length) {
+      const reconciled = reconcileMixedOrderEdits(order, mixedEditParts, beforeOrderSnapshot);
+      if (reconciled.error) {
+        rollbackEdit();
+        return res.status(409).json({ error: 'MIXED_LINE_EDIT_CONFLICT', message: reconciled.error });
+      }
+      const changedParts = reconciled.children.filter((part, index) => JSON.stringify(part) !== JSON.stringify(mixedEditParts[index]));
+      for (const part of changedParts) {
+        part.version = (Number(part.version) || 1) + 1;
+        part.updatedAt = new Date().toISOString();
+      }
+      const replacements = new Map(reconciled.children.map(part => [String(part.id), part]));
+      db.orders = (db.orders || []).map(candidate => replacements.get(String(candidate.id)) || candidate);
+      for (const part of reconciled.children) {
+        if (!db.orders.some(candidate => String(candidate.id) === String(part.id))) db.orders.push(part);
+      }
+      (req as any).hocOrderMutationIds = [String(order.id), ...changedParts.map(part => String(part.id))];
+    }
     if (salesRepId !== undefined) {
       order.salesRepId = selectedRep?.id || '';
       order.salesRepName = selectedRep?.name || '';
@@ -17122,6 +17164,24 @@ identifier, password } = req.body;
       markPiRevisionPendingFromEdit(db, order, editorName, editorRole);
     }
     reopenAccountingReviewAfterOrderEdit(db, order, editorName, previousOrderRevisionSnapshot, false);
+    if (mixedEditParts.length) {
+      const explicitIds = new Set<string>((req as any).hocOrderMutationIds || []);
+      for (const part of (db.orders || []).filter(candidate => getMixedLineParentId(candidate) === String(order.id))) {
+        let changed = false;
+        for (const field of ['customerId', 'customerName', 'customerShopName', 'shopName', 'customerMobile', 'customerCity', 'city', 'customerAddress', 'factoryInstructions', 'deliveryTimeline', 'dueDate'] as const) {
+          if ((part as any)[field] !== (order as any)[field]) {
+            (part as any)[field] = (order as any)[field];
+            changed = true;
+          }
+        }
+        if (changed && !explicitIds.has(String(part.id))) {
+          (part as any).version = (Number((part as any).version) || 1) + 1;
+          (part as any).updatedAt = new Date().toISOString();
+          explicitIds.add(String(part.id));
+        }
+      }
+      (req as any).hocOrderMutationIds = Array.from(explicitIds);
+    }
     const eventId = crypto.randomUUID();
     const changeDetails = describeOrderEditDiff(beforeOrderSnapshot, order);
     appendOrderAudit(

@@ -7,6 +7,7 @@ import {
   ShoppingBag, 
   ArrowLeft, 
   Store, 
+  MapPin,
   User, 
   Calendar, 
   Briefcase, 
@@ -609,7 +610,27 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
                     <MixedPartStatuses order={ord} />
                   </div>
                   {/* Middle Line: Customer & Sales Rep Information */}
-                  <div className="hidden sm:grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                  <div className="hidden lg:block overflow-x-auto text-xs"><div className="flex min-w-max items-center gap-3">
+                    <div className="flex min-w-0 flex-1 items-center gap-2">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-300 bg-amber-500 text-slate-950"><Store className="h-4 w-4" /></span>
+                      <span className="whitespace-nowrap text-lg font-black text-slate-900">{shopDisplayName}</span>
+                      {(ord.customerCity || (ord as any).city) && <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-700"><MapPin className="h-[11px] w-[11px]" />{ord.customerCity || (ord as any).city}</span>}
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end">
+                      <span className="text-[10px] font-bold uppercase text-slate-400">Contact Person</span>
+                      <span className="font-bold text-slate-800">{ord.customerName || 'Direct Retailer'}</span>
+                      {(ord.customerMobile || (ord as any).mobile) && <a className="font-mono text-[10px] text-blue-600 hover:underline" href={`tel:+91${ord.customerMobile || (ord as any).mobile}`}>+91 {ord.customerMobile || (ord as any).mobile}</a>}
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end">
+                      <span className="text-[10px] font-bold uppercase text-slate-400">Sales Representative</span>
+                      <span className="font-bold text-slate-800">{ord.salesRepName || 'Head Office / Direct'}</span>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end">
+                      <span className="text-[10px] font-bold uppercase text-slate-400">Total Deliverable</span>
+                      <span className="whitespace-nowrap font-mono text-sm font-black text-emerald-700">{totalPieces} Pcs Total</span>
+                    </div>
+                  </div></div>
+                  <div className="hidden sm:grid lg:hidden grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
                     
                     {/* Customer Shop */}
                     <div className="space-y-0.5">
