@@ -1,3 +1,4 @@
+import { onAppDataRefresh, registerBackgroundRefresh } from '../../utils/appDataRefresh';
 import React, { useState, useEffect } from 'react';
 import { useDashboardSnapshotState } from '../../utils/dashboardSnapshotState';
 import { OrderRecord, OrderRequestRecord, OrderApprovalRequest } from '../../types';
@@ -102,9 +103,10 @@ export const AdminOrderRequestsTab: React.FC = () => {
   };
 
   useEffect(() => {
-    loadData();
-    const interval = setInterval(loadData, 15000);
-    return () => clearInterval(interval);
+    void loadData();
+    const stopEvents = onAppDataRefresh(() => { void loadData(); }, ['orders', 'notifications']);
+    const stopPolling = registerBackgroundRefresh(loadData, 15000, { suppressWhenRevisionHealthy: true });
+    return () => { stopEvents(); stopPolling(); };
   }, []);
 
   // Handle standard modification request decision

@@ -1,3 +1,27 @@
+
+/** Read all pages for the existing CRM registers without truncating their data. */
+async function fetchCrmRegister(url: string, headers: HeadersInit): Promise<Response> {
+  const key = url.split('/').pop() || '';
+  const records: unknown[] = [];
+  const seen = new Set<string>();
+  let cursor = '';
+  do {
+    const params = new URLSearchParams({ limit: '100', slim: 'false' });
+    if (cursor) params.set('cursor', cursor);
+    const response = await fetch(url + '?' + params.toString(), { headers });
+    if (!response.ok) return response;
+    const page = await response.json();
+    if (!Array.isArray(page[key])) throw new Error('Invalid CRM register response.');
+    records.push(...page[key]);
+    if (!page.hasMore) break;
+    cursor = String(page.nextCursor || '');
+    if (!cursor || seen.has(cursor)) throw new Error('Invalid CRM continuation cursor.');
+    seen.add(cursor);
+  } while (true);
+  return new Response(JSON.stringify({ [key]: records }), {
+    status: 200, headers: { 'Content-Type': 'application/json' }
+  });
+}
 import { MonthSelect } from '../dashboard/MonthSelect';
 import { PhotoCaptureDialog, PhotoZoomButtons, photoFrameArea, portraitPhotoFrame } from '../common/PhotoCaptureDialog';
 import { encodePhotoJpeg, frameStagePhoto } from '../../utils/stagePhoto';
@@ -264,9 +288,9 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
       const headers = { Authorization: `Bearer ${token}` };
 
       const [cRes, vRes, fRes, aRes, monthsRes] = await Promise.all([
-        fetch('/api/crm/calls', { headers }),
-        fetch('/api/crm/visits', { headers }),
-        fetch('/api/crm/followups', { headers }),
+        fetchCrmRegister('/api/crm/calls', headers),
+        fetchCrmRegister('/api/crm/visits', headers),
+        fetchCrmRegister('/api/crm/followups', headers),
         fetch(`/api/crm/analytics?month=${analyticsMonth}`, { headers }),
         fetch(`/api/crm/month-options?${new URLSearchParams({ scope: 'crm', repId: reportRepId }).toString()}`, { headers })
       ]);
@@ -279,7 +303,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
       if (monthsRes.ok) setAvailableCrmMonths(reportMonthOptions(monthsData.months || []));
       const [customerRes, contactsRes] = await Promise.all([
         fetch('/api/crm/customer-360', { headers }),
-        fetch('/api/crm/contacts', { headers })
+        fetchCrmRegister('/api/crm/contacts', headers)
       ]);
       if (customerRes.ok) setCustomer360((await customerRes.json()).customers || []);
       if (contactsRes.ok) setCrmContacts((await contactsRes.json()).contacts || []);

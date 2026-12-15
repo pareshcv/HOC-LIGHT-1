@@ -1,3 +1,4 @@
+import { onAppDataRefresh, registerBackgroundRefresh } from '../../utils/appDataRefresh';
 import './AdminQuickControls.css';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Activity, ChevronDown, ChevronUp, LockKeyhole, RefreshCw, Settings2, ShieldAlert, ShieldCheck, UnlockKeyhole } from 'lucide-react';
@@ -59,8 +60,10 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
 
   useEffect(() => {
     void refreshStatus();
-    const interval = window.setInterval(() => void refreshStatus(), 30000);
-    return () => window.clearInterval(interval);
+    const stopEvents = onAppDataRefresh(() => { void refreshStatus(); }, ['settings', 'crm']);
+    // Periodic health checks remain available even without business changes.
+    const stopPolling = registerBackgroundRefresh(refreshStatus, 30000, { suppressWhenRevisionHealthy: true });
+    return () => { stopEvents(); stopPolling(); };
   }, [refreshStatus]);
 
   const formatLockEnd = useMemo(() => {

@@ -10,6 +10,8 @@ type BackgroundRefreshTask = {
   callback: BackgroundRefreshCallback;
   intervalMs: number;
   lastRunAt: number;
+  lastExecutedAt: number;
+  suppressWhenRevisionHealthy: boolean;
   inFlight: boolean;
 };
 
@@ -18,6 +20,13 @@ let backgroundRefreshTimer: number | null = null;
 let backgroundRefreshListenersInstalled = false;
 let refreshChannel: BroadcastChannel | null = null;
 let revisionStreamStarted = false;
+let revisionStreamLastMessageAt = 0;
+
+// The server emits a heartbeat every 25 seconds. A silent stream must never
+// suppress recovery polling indefinitely.
+export function isRevisionStreamHealthy(): boolean {
+  return revisionStreamLastMessageAt > 0 && Date.now() - revisionStreamLastMessageAt < 65000;
+}
 let revisionStreamAbort: AbortController | null = null;
 let lastSeenDatabaseRevision = 0;
 let lastSeenDatabaseRevisionAt = '';
@@ -51,7 +60,9 @@ function scheduleBackgroundRefresh(): void {
 
 function markBackgroundTasksFresh(): void {
   const now = Date.now();
-  backgroundRefreshTasks.forEach(task => { task.lastRunAt = now; });
+  backgroundRefreshTasks.forEach(task => {
+    if (!task.suppressWhenRevisionHealthy) task.lastRunAt = now;
+  });
   scheduleBackgroundRefresh();
 }
 
@@ -64,6 +75,9 @@ function runDueBackgroundRefreshes(force = false): void {
   backgroundRefreshTasks.forEach(task => {
     if (task.inFlight || (!force && now < task.lastRunAt + task.intervalMs)) return;
     task.lastRunAt = now;
+    if (!force && task.suppressWhenRevisionHealthy && isRevisionStreamHealthy()
+      && now - task.lastExecutedAt < 120000) return;
+    task.lastExecutedAt = now;
     task.inFlight = true;
     Promise.resolve()
       .then(task.callback)
@@ -136,6 +150,7 @@ function startDatabaseRevisionStream(): void {
         while (!stopped) {
           const { value, done } = await reader.read();
           if (done) break;
+          revisionStreamLastMessageAt = Date.now();
           buffer += decoder.decode(value, { stream: true });
           const frames = buffer.split('\n\n');
           buffer = frames.pop() || '';
@@ -165,6 +180,7 @@ function startDatabaseRevisionStream(): void {
       } catch {
         if (stopped) return;
       }
+      revisionStreamLastMessageAt = 0;
       if (!stopped) {
         retryAttempt = connectedAt && Date.now() - connectedAt >= 15000 ? 0 : retryAttempt + 1;
         const backoffMs = Math.min(30000, 1000 * (2 ** Math.min(retryAttempt, 5)));
@@ -203,7 +219,8 @@ function installBackgroundRefreshListeners(): void {
 
 export function registerBackgroundRefresh(
   callback: BackgroundRefreshCallback,
-  intervalMs = 30000
+  intervalMs = 30000,
+  options: { suppressWhenRevisionHealthy?: boolean } = {}
 ): () => void {
   if (typeof window === 'undefined' || typeof document === 'undefined') return () => {};
   installBackgroundRefreshListeners();
@@ -211,6 +228,8 @@ export function registerBackgroundRefresh(
     callback,
     intervalMs: Math.max(5000, intervalMs),
     lastRunAt: Date.now(),
+    lastExecutedAt: Date.now(),
+    suppressWhenRevisionHealthy: Boolean(options.suppressWhenRevisionHealthy),
     inFlight: false
   };
   backgroundRefreshTasks.add(task);
