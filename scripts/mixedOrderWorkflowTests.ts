@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { canDispatchMixedOrder, getMixedLineParentId, getMixedLinePartCode, isMixedLineParent, projectMixedOrderWorkflow } from '../src/utils/mixedOrderWorkflow';
+import { isReadyForMixedPacking, canDispatchMixedOrder, getMixedLineParentId, getMixedLinePartCode, isMixedLineParent, projectMixedOrderWorkflow } from '../src/utils/mixedOrderWorkflow';
 import {
   isAccountingBillingPending,
   isAccountingOrderPiPending,
@@ -88,3 +88,15 @@ assert.equal(isAccountingStockJournalPending(legacyPartB), true, 'legacy Part B 
 assert.equal(isAccountingStockJournalPending(legacyPartA), false, 'legacy Part A remains excluded from finished Stock Journal');
 
 console.log('Mixed Line workflow regression checks passed.');
+
+assert.equal(isReadyForMixedPacking({ factoryStage: 'qc_inspection' }), false);
+assert.equal(isReadyForMixedPacking({ factoryStage: 'packing' }), true);
+assert.equal(isReadyForMixedPacking({ factoryStage: 'material_issued' }), false);
+assert.equal(partA.mixedCounterpartReadyForPacking, true);
+assert.equal(parent.mixedPartStatuses?.A?.factoryStage, partA.factoryStage);
+assert.equal(parent.mixedPartStatuses?.B?.factoryStage, partB.factoryStage);
+
+const waitingB = { ...partB, factoryStage: 'qc_inspection', mixedPackingReady: false, billingStatus: 'BILLING_PENDING' };
+const waitingParent = structuredClone(parent);
+projectMixedOrderWorkflow([waitingParent, structuredClone(partA), waitingB]);
+assert.equal(waitingParent.mixedBillingReady, false, 'billing remains locked until Part B clears QC');

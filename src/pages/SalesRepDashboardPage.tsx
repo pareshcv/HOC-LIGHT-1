@@ -1,3 +1,4 @@
+import { MixedPartStatuses, OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
 import { getDefaultItemTaxPercentage, parseItemTaxPercentage, type ItemTaxPercentage } from '../utils/orderItemTax';
 import { fetchOrderWrite } from '../utils/orderWriteIdempotency';
 import { useEnsureQueueRows } from '../hooks/useEnsureQueueRows';
@@ -3757,6 +3758,10 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                     Master #{ord.masterOrderId}
                                   </button>
                                 )}
+                              </div>
+                              <div className="mt-1 flex flex-wrap items-center gap-1">
+                                <OrderRouteBadge order={ord} />
+                                <MixedPartStatuses order={ord} />
                               </div>
                               <div className="mt-1 truncate text-[15px] font-bold leading-tight text-slate-900">
                                 {ord.shopName || ord.customerShopName || (ord.customerName ? `${ord.customerName} (+91 ${ord.customerMobile})` : ord.customerMobile || 'Customer Shop')}
