@@ -1,30 +1,8 @@
 import React from 'react';
 import { getSupplyTypeBadgeKey, parseToUniversalItem } from '../../utils/universalOrderItemUtils';
 
-export interface OrderRouteLike {
-  mixedPartCode?: 'A' | 'B' | null;
-  factoryDivision?: string | null;
-  orderSource?: string | null;
-  orderType?: string | null;
-  mixedPartOrderIds?: { A?: string; B?: string } | null;
-}
-
-export type OrderRouteBadgeKind = 'skd' | 'production' | 'mixed';
-
-export const getOrderRouteBadgeKind = (order?: OrderRouteLike | null): OrderRouteBadgeKind | null => {
-  if (!order) return null;
-  const division = String(order.factoryDivision || '').toUpperCase();
-  const source = String(order.orderSource || '').toUpperCase();
-  const type = String(order.orderType || '').toUpperCase();
-
-  if (division === 'MIXED' || (order.mixedPartOrderIds?.A && order.mixedPartOrderIds?.B)) return 'mixed';
-  if (division === 'PRODUCTION_LINE') return 'production';
-  if (division === 'RAW_MATERIAL') return 'skd';
-  if (source === 'PRODUCTION') return 'production';
-  if (source === 'DIRECT_SKD') return 'skd';
-  if (type === 'SKD') return 'skd';
-  return null;
-};
+import { getOrderRouteBadgeKind, type OrderRouteLike } from '../../utils/orderRouteBadge';
+export { getOrderRouteBadgeKind, type OrderRouteLike, type OrderRouteBadgeKind } from '../../utils/orderRouteBadge';
 
 export const OrderRouteBadge: React.FC<{ order?: OrderRouteLike | null; className?: string }> = ({ order, className = '' }) => {
   const kind = getOrderRouteBadgeKind(order);
@@ -43,7 +21,7 @@ export const OrderRouteBadge: React.FC<{ order?: OrderRouteLike | null; classNam
       className={`inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[9px] sm:text-[10px] font-black uppercase leading-none tracking-wide shadow-2xs ${routeColor} ${className}`}
       aria-label={kind === 'mixed' ? 'Mixed line order' : kind === 'production' ? 'Production line' : label}
     >
-      {order?.mixedPartCode ? `PART ${order.mixedPartCode} · ` : ''}{label}
+      {label}
     </span>
   );
 };

@@ -909,8 +909,8 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                   {/* Top Bar: Desktop (1 Row) vs Mobile (Single Row) */}
                   <div className="pb-2 border-b border-slate-100">
                     {/* MOBILE VIEW (Single Row: Order ID -> SKD/Finish Tag -> Circular Days Badge -> Date/Time) */}
-                    <div className={`sm:hidden flex items-center gap-x-2 gap-y-1 w-full ${!isOrderCompleted && (uInfo.isEmergency || uInfo.isTodayUrgent || (uInfo.remainingDays ?? 4) <= 1) ? 'flex-wrap justify-start' : 'justify-between'}`}>
-                      <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                    <div className="sm:hidden flex flex-col items-start gap-1 w-full">
+                      <div className="flex items-center gap-1.5 w-full flex-nowrap overflow-x-auto scrollbar-none">
                         <button
                           type="button"
                           onClick={(e) => {
@@ -921,7 +921,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                             setTimeout(() => setCopyToast(''), 2000);
                           }}
                           title="Tap to copy Order ID"
-                          className={`font-mono font-black text-xs text-amber-800 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 px-2 py-0.5 rounded-md border border-amber-300 shrink-0 cursor-pointer transition-colors ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}
+                          className={`font-mono font-black text-xs text-amber-800 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 px-2 py-0.5 rounded-md border border-amber-300 shrink-0 whitespace-nowrap cursor-pointer transition-colors ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}
                         >
                           #{order.id}
                         </button>
@@ -947,7 +947,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                     </div>
 
                     {/* DESKTOP VIEW (1 Single Row: Order ID -> SKD/Finish Logo -> Date/Time -> Delivery Timeline / Performance Tag) */}
-                    <div className="hidden sm:flex sm:items-center gap-3 flex-wrap">
+                    <div className="hidden sm:flex sm:items-center gap-3 flex-nowrap overflow-x-auto scrollbar-none">
                       <button
                         type="button"
                         onClick={(e) => {

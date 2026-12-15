@@ -7517,9 +7517,9 @@ identifier, password } = req.body;
       // not turn GET /orders into an Orders SQL write with a stale row version.
       const repairDb = {
         ...db,
-        orders: JSON.parse(JSON.stringify(scopedOrders ?? db.orders ?? [])),
-        approvalRequests: JSON.parse(JSON.stringify(db.approvalRequests || [])),
-        orderRequests: JSON.parse(JSON.stringify(db.orderRequests || []))
+        orders: scopedOrders ?? structuredClone(db.orders || []),
+        approvalRequests: structuredClone(db.approvalRequests || []),
+        orderRequests: structuredClone(db.orderRequests || [])
       };
       let repairedApprovalState = false;
       for (const order of repairDb.orders || []) {
@@ -7551,15 +7551,25 @@ identifier, password } = req.body;
           }
         }
       }
-      // Consolidate duplicate pending requests already stored by older clients.
-      // Collapse same-order duplicate approved cancellation history after the order is terminal.
+      // Only pending requests and terminal cancellations can require reconciliation.
+      // Index global pending requests once instead of scanning them for every order.
+      const pendingOrderKeys = new Set<string>();
+      for (const request of [...repairDb.orderRequests, ...repairDb.approvalRequests] as any[]) {
+        if (request?.status !== 'PENDING') continue;
+        if (request.orderId) pendingOrderKeys.add(String(request.orderId));
+        if (request.masterOrderId) pendingOrderKeys.add(String(request.masterOrderId));
+      }
       for (const order of repairDb.orders || []) {
-        if (deduplicatePendingCancellationRequests(repairDb, order)) repairedApprovalState = true;
-        if (deduplicatePendingOrderRequests(repairDb, order)) repairedApprovalState = true;
-        if (deduplicatePendingApprovalRequests(repairDb, order)) repairedApprovalState = true;
-
         const isCancelled = String(order.orderStatus || '').toLowerCase() === 'cancelled' ||
           String(order.cancellationStatus || '').toUpperCase() === 'APPROVED';
+        const hasLocalPending = [...(order.modificationRequests || []), ...(order.approvalHistory || []), order.pendingApproval]
+          .some((request: any) => request?.status === 'PENDING');
+        if (isCancelled || hasLocalPending || pendingOrderKeys.has(String(order.id)) ||
+            pendingOrderKeys.has(String(order.masterOrderId || order.id))) {
+          if (deduplicatePendingCancellationRequests(repairDb, order)) repairedApprovalState = true;
+          if (deduplicatePendingOrderRequests(repairDb, order)) repairedApprovalState = true;
+          if (deduplicatePendingApprovalRequests(repairDb, order)) repairedApprovalState = true;
+        }
         if (!isCancelled) continue;
 
         const orderKey = order.masterOrderId || order.id;
@@ -7623,8 +7633,8 @@ identifier, password } = req.body;
       }
     }
 
-    projectMixedOrderWorkflow(db.orders || []);
     if (scopedOrders) projectMixedOrderWorkflow(scopedOrders as any[]);
+    else projectMixedOrderWorkflow(db.orders || []);
     let filtered = [...(scopedOrders ?? (db.orders || []))];
     if (authRole === 'CUSTOMER') {
       // Archived orders remain visible in a customer's own history.
