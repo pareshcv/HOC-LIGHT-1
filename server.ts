@@ -1595,6 +1595,10 @@ interface DatabaseSchema {
 }
 
 // Initialize database file
+// Cache the initialized disk snapshot by file identity. Each request still
+// receives an independent copy, so mutations cannot leak between requests.
+let initializedSnapshotCache: { signature: string; database: DatabaseSchema } | undefined;
+
 function getDatabase(): DatabaseSchema {
   const requestContext = persistenceRequestContext.getStore();
   if (requestContext?.databaseRef) return requestContext.databaseRef as DatabaseSchema;
@@ -1603,20 +1607,24 @@ function getDatabase(): DatabaseSchema {
       fs.mkdirSync(DB_DIR, { recursive: true });
     }
     if (fs.existsSync(DB_FILE)) {
-      const data = fs.readFileSync(DB_FILE, 'utf-8');
-      const parsed = JSON.parse(data);
-      if (parsed.settings) {
-        if (parsed.settings.hocDivisionPoint1 === '36 Catalogue Models ready for rapid project dispatch') {
-          parsed.settings.hocDivisionPoint1 = 'Complete Catalogue Models ready for rapid project dispatch';
+      const stat = fs.statSync(DB_FILE);
+      const signature = `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}`;
+      if (!initializedSnapshotCache || initializedSnapshotCache.signature !== signature) {
+        const parsed = JSON.parse(fs.readFileSync(DB_FILE, 'utf-8'));
+        if (parsed.settings) {
+          if (parsed.settings.hocDivisionPoint1 === '36 Catalogue Models ready for rapid project dispatch') {
+            parsed.settings.hocDivisionPoint1 = 'Complete Catalogue Models ready for rapid project dispatch';
+          }
+          if (parsed.settings.heroExploreBtnText === 'Explore All 36+ Products') {
+            parsed.settings.heroExploreBtnText = 'Explore All Products';
+          }
+          if (!parsed.settings.whatsappTemplate || parsed.settings.whatsappTemplate.includes('I am interested in inquiry for:') || parsed.settings.whatsappTemplate.includes('Hello HOC Light & Lacto Enterprise')) {
+            parsed.settings.whatsappTemplate = 'Hello!  Lacto Enterprise,\n\nI am interested in your Products \n\nPlease share your Products catelogue.\n\nThank you.';
+          }
         }
-        if (parsed.settings.heroExploreBtnText === 'Explore All 36+ Products') {
-          parsed.settings.heroExploreBtnText = 'Explore All Products';
-        }
-        if (!parsed.settings.whatsappTemplate || parsed.settings.whatsappTemplate.includes('I am interested in inquiry for:') || parsed.settings.whatsappTemplate.includes('Hello HOC Light & Lacto Enterprise')) {
-          parsed.settings.whatsappTemplate = 'Hello!  Lacto Enterprise,\n\nI am interested in your Products \n\nPlease share your Products catelogue.\n\nThank you.';
-        }
+        initializedSnapshotCache = { signature, database: ensureCrmDataInitialized(parsed) };
       }
-      const hydrated = ensureCrmDataInitialized(parsed) as any;
+      const hydrated = structuredClone(initializedSnapshotCache.database) as any;
       if (isOrdersSqlCutoverEnabled() && ordersSqlCutoverCache) {
         for (const key of ORDERS_SQL_OVERLAY_KEYS) {
           if (ordersSqlCutoverCache[key] !== undefined) hydrated[key] = JSON.parse(JSON.stringify(ordersSqlCutoverCache[key]));
