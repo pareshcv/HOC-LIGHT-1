@@ -77,13 +77,27 @@ const lineValue = (item: any, keys: string[], fallback = '—'): string => {
 function reviewLine(item: any, includePrice: boolean) {
   if (!item) return null;
   const supplyType = lineValue(item, ['supplyType', 'itemType', 'category']);
+  const stripSupplyPrefix = (value: string) => {
+    const prefix = value.slice(0, supplyType.length);
+    const remainder = value.slice(supplyType.length);
+    if (!supplyType || prefix.toLocaleLowerCase() !== supplyType.toLocaleLowerCase() || !/^[\s·•:|–—-]/.test(remainder)) {
+      return value;
+    }
+    return remainder.replace(/^[\s·•:|–—-]+/, '').trim();
+  };
   const specificationParts = ['orderLine', 'productName', 'description', 'modelNumber', 'wattage', 'variant', 'itemName']
-    .map(key => item?.[key] == null ? '' : String(item[key]).trim())
+    .map(key => {
+      const value = item?.[key] == null ? '' : String(item[key]).trim();
+      return value && ['orderLine', 'variant'].includes(key) ? stripSupplyPrefix(value) : value;
+    })
     .filter(Boolean)
     .filter((value, index, values) => values.indexOf(value) === index);
   const specification = specificationParts.reduce((result, value) => {
     if (!result) return value;
-    if (result.toLowerCase().includes(value.toLowerCase())) return result;
+    const current = result.toLocaleLowerCase();
+    const candidate = value.toLocaleLowerCase();
+    if (current.includes(candidate)) return result;
+    if (candidate.includes(current)) return value;
     return `${result} · ${value}`;
   }, '');
   const quantity = lineValue(item, ['quantity', 'qty']);
