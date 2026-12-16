@@ -28,6 +28,11 @@ import {
   formatShortInquiryId
 } from '../utils/pipelineDateUtils';
 import { UniversalOrderFilterBar } from '../components/dashboard/UniversalOrderFilterBar';
+import { UrgentStamp } from '../components/dashboard/UrgentStamp';
+import { CleanPipelineCard, PipelineSplitPane, revealPipelinePanel } from '../components/dashboard/CleanPipelineCard';
+import { InquiryEditDialog, type InquiryEditValues } from '../components/dashboard/InquiryEditDialog';
+import { inquiryPendingActions, orderPendingActions, noticesForOrder, subscribeSalesCardNotices, getSalesCardNotices, summarizeSalesCardQuantity } from '../utils/salesPendingActions';
+import { useSyncExternalStore } from 'react';
 import { OrderCardItemMatrix } from '../components/dashboard/OrderCardItemMatrix';
 import { CompanyRunningOrdersTab } from '../components/dashboard/CompanyRunningOrdersTab';
 import { UniversalOrderSortOption, sortOrdersUniversally } from '../utils/orderSortingUtils';
@@ -574,6 +579,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
   // Inline Item Row Editing State (Phase Evolution)
   // Inline Item Row Editing State (Universal Single-String Editing)
+  const salesCardNotices = useSyncExternalStore(subscribeSalesCardNotices, getSalesCardNotices, getSalesCardNotices);
+  const [editingInquiry, setEditingInquiry] = useState<{ inquiry: EnquiryRecord; items: any[] } | null>(null);
   const [expandedInquiryItems, setExpandedInquiryItems] = useState<Record<string, boolean>>({});
   const [editingItemKey, setEditingItemKey] = useState<string | null>(null);
   const [editItemFullString, setEditItemFullString] = useState<string>('');
@@ -601,6 +608,24 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     try {
       localStorage.setItem('rep_orders_sort_method', method);
     } catch (e) {}
+  };
+
+  const saveInquiryDialog = async ({ items, needChangeInPi, generatePiHere }: InquiryEditValues) => {
+    if (!editingInquiry) return;
+    const inquiry = editingInquiry.inquiry;
+    const response = await fetch('/api/crm/enquiries/' + encodeURIComponent(inquiry.id) + '/items', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items, needChangeInPi, generatePiHere, updatedBy: salesRepUser?.name || 'Sales Representative' })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Could not save inquiry.');
+    setInquiries(previous => previous.map(entry => entry.id === inquiry.id
+      ? { ...entry, ...data.enquiry, inquiryItems: items } : entry));
+    if (generatePiHere) setPiFlowTarget({
+      kind: 'inquiry', id: String(inquiry.id), referenceId: String(inquiry.id),
+      party: inquiry.customerShopName || inquiry.customerName || '',
+      mobile: inquiry.customerMobile || inquiry.customerPhone, customerCity: inquiry.city || '', items
+    });
   };
 
   const handleStartEditItem = (inqId: string, idx: number, item: any) => {
@@ -2553,7 +2578,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                   No inquiries found in "{PIPELINE_STAGES.find(s => s.id === inquiryStatusFilter)?.labelEn}".
                 </div>
               ) : (
-                <div className="space-y-3">
+                <PipelineSplitPane key={inquiryStatusFilter + ":" + searchQuery}><div className="space-y-3">
                   {filteredInquiries.map((inq, inquiryIndex) => {
                     const custMobile = inq.phone || inq.customerMobile;
                     const cleanPhone = custMobile?.replace(/[^0-9]/g, '').slice(-10);
@@ -2592,17 +2617,24 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                       <div 
                         key={inq.id} 
                         id={`enquiry-card-${inq.id}`}
-                        className={`${getAlternatingOrderCardClass(inquiryIndex)} hover:bg-slate-100 rounded-2xl p-2 sm:p-3.5 shadow-xs transition-colors space-y-1 md:space-y-2`}
+                        className={`${getAlternatingOrderCardClass(inquiryIndex)} rounded-2xl overflow-hidden shadow-xs`}
                       >
-                        {/* Primary Card Title: Shop Logo + Shop Name (or Customer Name for Walk-in) + City */}
-                        <div className="pb-1 md:pb-1.5 border-b border-slate-300">
-                          <ShopCardTitle
-                            shopName={inq.customerShopName || inq.shopName || inq.companyName || inq.customerName || inq.visitorName || 'Trade Buyer Shop'}
-                            shopLogoUrl={(inq as any).shopLogoUrl || (inq as any).customerPhotoUrl}
-                            city={inq.city}
-                          />
-                        </div>
-
+                        <CleanPipelineCard
+                          name={inq.customerShopName || inq.shopName || inq.companyName || inq.customerName || inq.visitorName || 'Trade Buyer Shop'}
+                          city={inq.city} reference={'#' + shortInqId}
+                          stage={PIPELINE_STAGES.find(stage => stage.id === currentStatus)?.labelEn || currentStatus}
+                          {...summarizeSalesCardQuantity(inq.inquiryItems || [], inq.quantity)} actions={inquiryPendingActions(inq, todayStr)}
+                          onEdit={currentStatus !== 'converted' && !inq.wonOrderId && !inq.convertedOrderId ? () => setEditingInquiry({
+                            inquiry: inq, items: inq.inquiryItems?.length ? inq.inquiryItems :
+                              parseInquiryItemsFromText(inq.message, inq.modelNumber || inq.productModel, inq.productName, inq.selectedVariant, inq.quantity)
+                          }) : undefined}
+                          onAction={action => {
+                            if (action.key === 'contact') updateInquiryStatus(inq.id, 'contacted');
+                            else if (action.key === 'followup') { setReminderInquiry(inq); setIsReminderModalOpen(true); }
+                            else if (action.key === 'inquiry-pi') revealPipelinePanel('inquiry-pi-review-' + inq.id);
+                          }}>
+                        <details className="rounded-lg border px-2 py-1.5">
+                          <summary className="cursor-pointer text-xs font-semibold">More inquiry actions</summary>
                         {/* 1. SECOND ROW: [New round badge] -> [Short Inquiry ID Badge #EN...] -> [WhatsApp Icon] -> [Call Icon] -> [Stage Dropdown] -> [Matrix] */}
                         <div className="flex items-center gap-1 md:gap-1.5 flex-wrap pb-1 md:pb-1.5 border-b border-slate-300">
                           {/* Small round green "New" badge / button */}
@@ -2751,6 +2783,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                           )}
                         </div>
 
+                        </details>
                         {/* 2. Structured Items & Full-Width Single-Row Item Table */}
                         {(() => {
                           const rawItems = inq.inquiryItems && inq.inquiryItems.length > 0
@@ -2767,245 +2800,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                           return (
                             <div className="space-y-2 pt-1">
                               {/* Item Rows Container - Full Width Single-Row Items */}
-                              <div data-theme-inquiry-items="true" data-theme-surface-level="3" className="rounded-xl border overflow-hidden">
-                                <button type="button" data-theme-inquiry-toggle="true"
-                                  aria-expanded={itemsExpanded} aria-controls={'inquiry-items-' + inq.id}
-                                  disabled={isEditingInquiry}
-                                  onClick={() => setExpandedInquiryItems(previous => ({ ...previous, [inq.id]: !previous[inq.id] }))}
-                                  className="flex min-h-11 w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-semibold">
-                                  <span className="min-w-0">Requested Items · {rawItems.length} {rawItems.length === 1 ? 'Line' : 'Lines'}<span className="block text-[11px] font-normal">Active Qty: {totalActiveQty} {rawItems.length > 0 && rawItems.every((it: any) => it.unit === rawItems[0]?.unit) ? rawItems[0]?.unit || 'Units' : 'Units'}{rawItems.length > activeCount ? ' · ' + (rawItems.length - activeCount) + ' rejected' : ''}</span></span>
-                                  <span className="shrink-0" aria-hidden="true">{itemsExpanded ? 'Collapse −' : 'Expand +'}</span>
-                                </button>
-                                {itemsExpanded && <div id={'inquiry-items-' + inq.id}>
-                                {/* Internal Responsive Table Container */}
-                                <div className="overflow-x-auto min-w-full">
-                                  <div className={editingItemKey?.startsWith(`${inq.id}-`) ? 'min-w-[440px]' : 'min-w-0 w-full'}>
-                                    {/* Table Column Headers: # -> Description -> Qty -> Unit -> Action */}
-                                    <div data-theme-inquiry-header="true" className="bg-slate-50/90 px-2 sm:px-3 py-1.5 border-b border-slate-200 flex items-center gap-1.5 sm:gap-2 text-[10px] sm:text-[11px] font-black text-slate-600 uppercase tracking-wider">
-                                      <div className="w-6 sm:w-8 shrink-0 text-center">#</div>
-                                      <div className="flex-1 min-w-0 px-1 sm:px-2 truncate">Description (Model & Specs)</div>
-                                      <div className="w-11 sm:w-16 shrink-0 text-center">Qty</div>
-                                      <div className="w-11 sm:w-16 shrink-0 text-center">Unit</div>
-                                      <div className="w-20 sm:w-24 shrink-0 text-right pr-1 sm:pr-2">Action</div>
-                                    </div>
-
-                                    {/* Single Row Item Lines (Sr No -> Description -> Qty -> Unit -> Action Buttons) */}
-                                    <div className="divide-y divide-slate-100 text-xs">
-                                  {rawItems.map((item: any, idx: number) => {
-                                    const rowKey = `${inq.id}-${idx}`;
-                                    const isEditing = editingItemKey === rowKey;
-                                    const isRejected = Boolean(item.isRejected || item.rejected || item.status === 'rejected');
-                                    const isSaving = savingItemKey === rowKey;
-
-                                    return (
-                                      <div
-                                        key={item.id || idx}
-                                        className={`px-2 sm:px-3 flex flex-wrap items-center transition-colors ${isEditing ? 'py-1 gap-x-1.5 gap-y-0.5' : 'py-1.5 sm:py-2 gap-1.5 sm:gap-2.5'} ${
-                                          isRejected
-                                            ? 'bg-rose-50/40 text-slate-400'
-                                            : isEditing
-                                            ? 'bg-amber-50/40'
-                                            : 'hover:bg-slate-50/80'
-                                        }`}
-                                      >
-                                        {isEditing ? (
-                                          <>
-                                            <div className="flex w-full items-center gap-1.5">
-                                              <span className="shrink-0 text-center font-bold">{idx + 1}</span>
-                                              <select aria-label="Supply type" className="order-line-control min-w-0 flex-1 rounded-xl border px-2"
-                                                value={editInquirySupplyType} onChange={event => {
-                                                  setEditInquirySupplyType(event.target.value);
-                                                  setEditInquiryTax(null);
-                                                  setEditItemUnit(getDefaultOrderUnit(event.target.value, editItemFullString));
-                                                }}>
-                                                {[...new Set([...orderSupplyTypes, editInquirySupplyType])].map(type => <option key={type}>{type}</option>)}
-                                              </select>
-                                            </div>
-                                            <div className="flex w-full items-center gap-1.5">
-                                              <OrderItemSuggestionInput
-                                                supplyType={editInquirySupplyType}
-                                                value={editItemFullString}
-                                                onChange={setEditItemFullString}
-                                                taxPercentage={editInquiryTax}
-                                                onTaxPercentageChange={setEditInquiryTax}
-                                                onUnitChange={setEditItemUnit}
-                                                placeholder="Item description / specifications"
-                                                className="relative min-w-0 flex-1"
-                                              />
-                                              <span className="shrink-0 rounded-lg border px-2 py-1">Tax {editInquiryTax == null ? '—' : editInquiryTax + '%'}</span>
-                                            </div>
-                                            <div className="flex w-full items-center gap-1.5">
-                                              {/* 3. Quantity Input */}
-                                              <div className="w-16 shrink-0">
-                                                <input
-                                                  type="text"
-                                                  inputMode="numeric"
-                                                  pattern="[0-9]*"
-                                                  autoComplete="off"
-                                                  placeholder="Qty"
-                                                  value={editItemQuantity}
-                                                  onKeyDown={blockNonIntegerQuantityKeys}
-                                                  onChange={(e) => setEditItemQuantity(sanitizeIntegerQuantityInput(e.target.value))}
-                                                  className="w-full text-center px-1.5 py-1 bg-white border border-amber-300 rounded text-xs font-mono font-bold text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-amber-500"
-                                                />
-                                              </div>
-
-                                              {/* 4. Unit Dropdown */}
-                                              <div className="w-[4.75rem] shrink-0">
-                                                <input
-                                                  data-unit-select="true"
-                                                  aria-label="Inquiry item unit"
-                                                  value={normalizeShortUnit(editItemUnit)}
-                                                  readOnly
-                                                  className="w-full px-2 py-1 bg-white border border-amber-300 rounded text-xs font-bold text-center text-slate-800 cursor-default"
-                                                />
-                                              </div>
-
-                                              {/* 5. Same Row Right Buttons: Cancel, Save, Reject */}
-                                              <div className="ml-auto shrink-0 flex items-center justify-end gap-1">
-                                                <button
-                                                  type="button"
-                                                  onClick={handleCancelEditItem}
-                                                  className="p-1 sm:p-1.5 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-200 cursor-pointer transition-colors"
-                                                  title="Cancel Editing"
-                                                >
-                                                  <X className="w-3.5 h-3.5" />
-                                                </button>
-
-                                                <button
-                                                  type="button"
-                                                  onClick={() => handleSaveItemEdit(inq, idx, rawItems)}
-                                                  disabled={isSaving}
-                                                  className="p-1 sm:p-1.5 rounded bg-amber-500 text-slate-950 font-bold hover:bg-amber-400 cursor-pointer shadow-2xs transition-colors"
-                                                  title="Save Changes"
-                                                >
-                                                  {isSaving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-                                                </button>
-
-                                                <button
-                                                  type="button"
-                                                  onClick={() => handleToggleItemReject(inq, idx, rawItems)}
-                                                  disabled={isSaving}
-                                                  className="p-1 sm:p-1.5 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer transition-colors"
-                                                  title="Reject Item"
-                                                >
-                                                  <X className="w-3.5 h-3.5" />
-                                                </button>
-                                              </div>
-                                            </div>
-                                            <div className="basis-full flex flex-wrap gap-x-5 gap-y-2 border-t border-amber-200 pt-2">
-                                              <label className="flex items-center gap-2 text-[11px] font-bold text-slate-800">
-                                                <input type="checkbox" checked={needChangeInquiryPi} onChange={event => { setNeedChangeInquiryPi(event.target.checked); if (!event.target.checked) setGenerateInquiryPiHere(false); }} className="h-4 w-4 rounded border-slate-400 text-amber-600" />
-                                                Need to Change in Proforma Invoice
-                                              </label>
-                                              <label className="flex items-center gap-2 text-[11px] font-bold text-emerald-800">
-                                                <input type="checkbox" checked={generateInquiryPiHere} onChange={event => { setGenerateInquiryPiHere(event.target.checked); if (event.target.checked) setNeedChangeInquiryPi(true); }} className="h-4 w-4 rounded border-slate-400 text-emerald-600" />
-                                                Generate PI Here
-                                              </label>
-                                            </div>
-                                          </>
-                                        ) : (
-                                          /* Single Row View Mode */
-                                          <>
-                                            {/* 1. Sr No. */}
-                                            <div className="w-6 sm:w-8 shrink-0 text-center">
-                                              <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-md bg-slate-900 text-amber-400 font-mono font-bold text-[11px] sm:text-xs inline-flex items-center justify-center">
-                                                {idx + 1}
-                                              </span>
-                                            </div>
-
-                                            {/* 2. Description - Unified Plain Text Format */}
-                                            <div className="flex-1 min-w-0">
-                                              <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
-                                                <span className={`text-[11px] sm:text-xs font-semibold text-slate-900 truncate ${isRejected ? 'line-through opacity-60' : ''}`}>
-                                                  {formatOrderItemLine(item)}
-                                                </span>
-                                              {item.quotedPrice && <span className="shrink-0 rounded-md bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold text-indigo-800 border border-indigo-200">₹{item.quotedPrice}</span>}
-                                                {isRejected && (
-                                                  <span className="no-underline px-1.5 py-0.2 rounded text-[9px] font-extrabold bg-rose-100 text-rose-700 border border-rose-200 uppercase shrink-0">
-                                                    REJECTED
-                                                  </span>
-                                                )}
-                                              </div>
-                                            </div>
-
-                                            {/* 3. Quantity */}
-                                            <div className="w-11 sm:w-16 shrink-0 text-center font-mono font-bold text-[11px] sm:text-xs text-slate-900 bg-slate-50 py-1 rounded border border-slate-200">
-                                              {item.quantity || 1}
-                                            </div>
-
-                                            {/* 4. Unit */}
-                                            <div className="w-11 sm:w-16 shrink-0 text-center text-[10px] sm:text-xs font-semibold text-slate-700 bg-slate-50 py-1 rounded border border-slate-200">
-                                              {item.unit || 'PCS'}
-                                            </div>
-
-                                            {/* 5. Same Row Right Buttons: Edit, Save (disabled in view), Reject */}
-                                            <div className="w-20 sm:w-24 shrink-0 flex items-center justify-end gap-0.5 sm:gap-1">
-                                              <button
-                                                type="button"
-                                                onClick={() => handleStartEditItem(inq.id, idx, item)}
-                                                disabled={isRejected || isSaving}
-                                                className={`p-1 sm:p-1.5 rounded transition-all cursor-pointer ${
-                                                  isRejected
-                                                    ? 'text-slate-300 cursor-not-allowed'
-                                                    : 'text-slate-500 hover:text-amber-600 hover:bg-amber-50'
-                                                }`}
-                                                title="Edit Item Details"
-                                              >
-                                                <Pencil className="w-3.5 h-3.5" />
-                                              </button>
-
-                                              <button
-                                                type="button"
-                                                disabled={true}
-                                                className="p-1 sm:p-1.5 rounded text-slate-300 cursor-not-allowed"
-                                                title="Save (Active only in Edit mode)"
-                                              >
-                                                <Save className="w-3.5 h-3.5" />
-                                              </button>
-
-                                              <button
-                                                type="button"
-                                                onClick={() => handleToggleItemReject(inq, idx, rawItems)}
-                                                disabled={isSaving}
-                                                className={`p-1 sm:p-1.5 rounded transition-all cursor-pointer ${
-                                                  isRejected
-                                                    ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200 ring-1 ring-emerald-300'
-                                                    : 'text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 ring-1 ring-rose-300'
-                                                }`}
-                                                title={isRejected ? 'Restore Item (Unmark Rejected)' : 'Reject Item (Cross out)'}
-                                              >
-                                                {isRejected ? <RotateCcw className="w-3.5 h-3.5" /> : <X className="w-3.5 h-3.5 stroke-[2.5]" />}
-                                              </button>
-                                            </div>
-                                          </>
-                                        )}
-                                      </div>
-                                    );
-                                  })}
-                                </div>
-                              </div>
-                            </div>
-
-                            {/* Add Item Row Button inside container footer */}
-                            <div data-theme-inquiry-footer="true" className="p-2 bg-slate-50/70 border-t border-slate-100 flex items-center justify-center">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setTargetInquiryForNewItem(inq);
-                                  setNewItemModel('');
-                                  setNewItemVariant('');
-                                  setNewItemQuantity('');
-                                  setIsAddItemModalOpen(true);
-                                }}
-                                className="w-full py-1.5 px-3 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-dashed border-amber-300 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
-                              >
-                                <Plus className="w-3.5 h-3.5 text-amber-700" />
-                                <span>Add Item / Row to Inquiry</span>
-                              </button>
-                            </div>
-                                </div>}
-                              </div>
+                              <OrderCardItemMatrix order={inq} items={rawItems} showTotalQuantity showQuotedPrice />
 
                               {/* Single-Row Order Instructions (With Add & Edit) */}
                               <div className="space-y-1">
@@ -3131,7 +2926,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                 <div className="space-y-2">
                                   {/* 1. PI Ready for Review: Shared by Accounts */}
                                   {inq.inquiryPiStatus === 'GENERATED' && (
-                                    <div data-theme-pi-review="pending" data-theme-surface-level="3" className="p-3 border rounded-xl space-y-2 text-xs">
+                                    <div id={'inquiry-pi-review-' + inq.id} data-theme-pi-review="pending" data-theme-surface-level="3" className="p-3 border rounded-xl space-y-2 text-xs">
                                       <div className="flex items-center justify-between flex-wrap gap-2">
                                         <div className="flex items-center gap-2">
                                           <span className="relative flex h-3 w-3">
@@ -3313,10 +3108,11 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                             <span>• Last Follow-up: {inq.lastFollowupDate}</span>
                           )}
                         </div>
+                        </CleanPipelineCard>
                       </div>
                     );
                   })}
-                </div>
+                </div></PipelineSplitPane>
               )}
             </div>
           )}
@@ -3716,7 +3512,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                   No orders found for the selected stage.
                 </div>
               ) : (
-                <div className="divide-y divide-slate-100">
+                <PipelineSplitPane key={orderStatusFilter + ":" + searchQuery}><div className="space-y-3">
                   {filteredOrders.map((ord, orderIndex) => {
                     const latestRevision = ord.piRevisions && ord.piRevisions.length > 0 
                       ? ord.piRevisions[ord.piRevisions.length - 1] 
@@ -3727,7 +3523,15 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     const isPiApproved = ord.piRequired && ord.piStatus === 'PI_APPROVED';
 
                     return (
-                      <div key={ord.id} id={`order-card-${ord.id}`} data-order-id={ord.masterOrderId || ord.id} data-theme-order-card="true" {...getOrderCardStateAttributes(ord)} className={`space-y-1.5 rounded-xl border border-slate-200 p-2.5 shadow-sm relative overflow-hidden xl:rounded-2xl xl:p-4 xl:space-y-3 ${getAlternatingOrderCardClass(orderIndex)}`}>
+                      <div key={ord.id} id={`order-card-${ord.id}`} data-order-id={ord.masterOrderId || ord.id} data-theme-order-card="true" {...getOrderCardStateAttributes(ord)} className={`rounded-xl border border-slate-200 shadow-sm relative overflow-hidden xl:rounded-2xl ${getAlternatingOrderCardClass(orderIndex)}`}>
+                        <CleanPipelineCard name={ord.shopName || ord.customerShopName || ord.customerName || 'Trade Buyer Shop'}
+                          city={ord.customerCity} reference={'#' + (ord.masterOrderId || ord.id)}
+                          stage={String(ord.factoryStage || ord.orderStatus || 'Order').replace(/_/g, ' ')}
+                          {...summarizeSalesCardQuantity(ord.items || [], ord.totalOrderedQty)}
+                          actions={[...orderPendingActions(ord), ...noticesForOrder(salesCardNotices, ord)]} badges={<><OrderRouteBadge order={ord} />{ord.emergencyProduction && <UrgentStamp inline isEmergency />}</>}
+                          onEdit={!isOrderCancelled(ord) && (isPendingFactoryAcceptance(ord) || salesRepUser?.canEditOrders) ? () => handleStartEditOrder(ord) : undefined}
+                          onAction={action => { if (action.key === 'order-pi') revealPipelinePanel('order-pi-review-' + ord.id);
+                            else if (action.key === 'notification') window.dispatchEvent(new Event('hoc-open-notification-shade')); }}>
                         <div className="flex flex-col gap-1.5 border-b border-slate-100 pb-1.5">
                           <div className="flex min-w-0 items-start justify-between gap-2">
                             <div className="min-w-0 flex-1">
@@ -3852,10 +3656,26 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                             </button>
                           </div>
                         </div>
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          <span>{ord.date} {ord.time}</span>
+                          <MixedPartStatuses order={ord} />
+                          {(ord.holdStatus === 'ON_HOLD' || ord.orderStatus === 'HOLD') && <span>Hold: {ord.holdReason || 'Operations paused'}</span>}
+                        </div>
+                        <details className="rounded-lg border px-2 py-1.5">
+                          <summary className="cursor-pointer text-xs font-semibold">More order actions</summary>
+                          <div className="flex flex-wrap gap-2 pt-2 text-xs">
+                            <button type="button" className="rounded-lg border px-2 py-1" onClick={() => {
+                              if (setCurrentView) setCurrentView('order-detail', ord.id);
+                              else window.location.hash = 'order-detail/' + encodeURIComponent(String(ord.id));
+                            }}>Timeline</button>
+                            <button type="button" className="rounded-lg border px-2 py-1" onClick={() => setViewingPiOrder(ord)}>Item Matrix</button>
+                            <button type="button" className="rounded-lg border px-2 py-1" onClick={() => handleOpenFactoryOrderWhatsApp(ord)}>Share</button>
+                          </div>
+                        </details>
                         <OrderCardItemMatrix order={ord} compact showTotalQuantity showQuotedPrice />
 
                         {/* COMMERCIAL DECISION / PI WORKFLOW PANEL */}
-                        <details className="rounded-lg border border-slate-200 bg-slate-50">
+                        <details id={'order-pi-review-' + ord.id} className="rounded-lg border border-slate-200 bg-slate-50">
                           <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-2 py-1 text-[12px] font-bold text-slate-700">
                             <span>Commercial / PI Actions</span>
                             <span className="min-w-0 max-w-[45%] truncate text-right font-mono text-[11px] text-slate-500">{ord.piStatus || (ord.piRequired ? 'PI required' : 'Not required')}</span>
@@ -4096,10 +3916,11 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                             </div>
                           )}
                         </div>
+                        </CleanPipelineCard>
                       </div>
                     );
                   })}
-                </div>
+                </div></PipelineSplitPane>
               )}
             </div>
           )}
@@ -4736,6 +4557,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
         </div>
       )}
 
+      {editingInquiry && <InquiryEditDialog key={editingInquiry.inquiry.id} inquiry={editingInquiry.inquiry}
+        initialItems={editingInquiry.items} onClose={() => setEditingInquiry(null)} onSave={saveInquiryDialog} />}
       {/* Modal: Edit Order Pre-Factory Acceptance */}
       {editingOrder && (
         <div 

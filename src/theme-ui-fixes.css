@@ -2302,3 +2302,28 @@ html[data-theme-preset] body #root#root [data-theme-inquiry-items] :is([class~="
   -webkit-text-fill-color: var(--theme-surface-text-4, #172033) !important;
   border-color: var(--theme-surface-border-4, #cbd5e1) !important;
 }
+
+/* Inline urgency stays in the card's badge row, clear of names and actions. */
+[data-theme-clean-pipeline] .urgent-stamp-mark {
+  transform: none !important;
+  font-size: 8px !important;
+  letter-spacing: 0.02em !important;
+  padding: 2px 4px !important;
+}
+[data-theme-clean-pipeline] button:focus-visible,
+[data-theme-clean-pipeline] summary:focus-visible {
+  outline: 2px solid var(--theme-link, #2563eb);
+  outline-offset: 2px;
+}
+html[data-theme-preset] body #root#root [data-theme-clean-pipeline] [data-clean-pipeline-stage],
+html[data-theme-preset] body #root#root [data-theme-clean-pipeline] [data-clean-pipeline-toggle] {
+  background: var(--theme-surface-4, #e2e8f0) !important;
+  color: var(--theme-surface-text-4, #172033) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-4, #172033) !important;
+  border-color: var(--theme-surface-border-4, #cbd5e1) !important;
+}
+@media (min-width: 1024px) {
+  [data-theme-clean-pipeline][data-clean-selected="true"] > div:first-child {
+    box-shadow: inset 3px 0 0 var(--theme-link, #2563eb);
+  }
+}

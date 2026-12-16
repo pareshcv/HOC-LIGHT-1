@@ -5,13 +5,15 @@ interface UrgentStampProps {
   isTodayUrgent?: boolean;
   remainingDays?: number;
   className?: string;
+  inline?: boolean;
 }
 
 export const UrgentStamp: React.FC<UrgentStampProps> = ({
   isEmergency = false,
   isTodayUrgent = false,
   remainingDays = 4,
-  className = ''
+  className = '',
+  inline = false
 }) => {
   let stampText = 'URGENT';
   let tone: 'critical' | 'approaching' = 'critical';
@@ -31,8 +33,8 @@ export const UrgentStamp: React.FC<UrgentStampProps> = ({
 
   return (
     <div
-      className={`absolute top-2 right-2 md:top-3 md:right-4 z-20 pointer-events-none select-none bg-transparent ${className}`}
-      id="urgent-stamp"
+      className={`${inline ? "inline-flex" : "absolute top-2 right-2 md:top-3 md:right-4 z-20"} pointer-events-none select-none bg-transparent ${className}`}
+      id={inline ? undefined : "urgent-stamp"}
       data-theme-foreground="fixed"
       style={{ background: 'transparent', backgroundColor: 'transparent', boxShadow: 'none' }}
     >

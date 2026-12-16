@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { announceDropdownOpen, DROPDOWN_OPEN_EVENT } from '../../utils/dropdownCoordination';
 import { measureSelectPopup } from '../../utils/selectPopupPlacement';
 
 interface SelectOption {
@@ -113,6 +114,7 @@ export function SelectPopupHandler() {
       if (select.disabled || !select.isConnected) return;
       const nextAnchor = measureSelect(select);
       if (!nextAnchor) return;
+      announceDropdownOpen(select);
 
       const extracted: SelectOption[] = [];
       Array.from(select.children).forEach(child => {
@@ -401,6 +403,11 @@ export function SelectPopupHandler() {
       originalHandleClick(e);
     }
 
+    const handleOtherDropdown = (event: Event) => {
+      const owner = (event as CustomEvent<{ owner: Element }>).detail?.owner;
+      if (owner && owner !== activeSelectRef.current) closeMenu();
+    };
+    window.addEventListener(DROPDOWN_OPEN_EVENT, handleOtherDropdown);
     document.addEventListener('pointerdown', handlePointerDown, true);
     document.addEventListener('pointerdown', handleGlobalDragDown, { passive: true });
     document.addEventListener('pointermove', handlePointerMove, true);
@@ -415,6 +422,7 @@ export function SelectPopupHandler() {
     document.addEventListener('click', handleCombinedClick, true);
     document.addEventListener('keydown', handleKeyDown, true);
     return () => {
+      window.removeEventListener(DROPDOWN_OPEN_EVENT, handleOtherDropdown);
       document.removeEventListener('pointerdown', handlePointerDown, true);
       document.removeEventListener('pointerdown', handleGlobalDragDown);
       document.removeEventListener('pointermove', handlePointerMove, true);

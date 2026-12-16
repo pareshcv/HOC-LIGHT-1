@@ -1,3 +1,4 @@
+import { announceDropdownOpen, DROPDOWN_OPEN_EVENT } from '../../utils/dropdownCoordination';
 import { getDefaultItemTaxPercentage, parseItemTaxPercentage, type ItemTaxPercentage } from '../../utils/orderItemTax';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -215,6 +216,21 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
     if (exactSuggestion) onUnitChangeRef.current?.(exactSuggestion.unit);
   }, [suggestions, query, resolvedType]);
   const canShowAdd = Boolean(resolvedType) && !exactMatch && suggestions.length === 0 && !justAdded;
+  useEffect(() => {
+    const closeOther = (event: Event) => {
+      const owner = (event as CustomEvent<{ owner: Element }>).detail?.owner;
+      if (!owner || !containerRef.current?.contains(owner)) {
+        setFocused(false); setTaxMenuOpen(false); setUnitMenuOpen(false);
+      }
+    };
+    window.addEventListener(DROPDOWN_OPEN_EVENT, closeOther);
+    return () => window.removeEventListener(DROPDOWN_OPEN_EVENT, closeOther);
+  }, []);
+  const openSuggestions = () => {
+    if (dismissedByOutsideRef.current) return;
+    announceDropdownOpen(containerRef.current);
+    setFocused(true);
+  };
   const showList = focused && !disabled && query.length >= 2 && (suggestions.length > 0 || canShowAdd);
   const totalOptions = suggestions.length + (canShowAdd ? 1 : 0);
 
@@ -393,7 +409,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
   const handleInputKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'ArrowDown') {
       if (!showList) {
-        setFocused(true);
+        openSuggestions();
         return;
       }
       if (totalOptions > 0) {
@@ -405,7 +421,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
 
     if (event.key === 'ArrowUp') {
       if (!showList) {
-        setFocused(true);
+        openSuggestions();
         return;
       }
       if (totalOptions > 0) {
@@ -440,7 +456,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
 
     if (event.key === 'Backspace' || event.key === 'Delete' || event.key.length === 1) {
       dismissedByOutsideRef.current = false;
-      setFocused(true);
+      openSuggestions();
     }
   };
 
@@ -492,7 +508,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
                 <span className="mb-1 flex items-center gap-1 whitespace-nowrap">Tax <Percent aria-hidden="true" className="h-3 w-3" /></span>
                 <button ref={taxButtonRef} type="button" aria-label="Choose GST tax rate for new suggestion" aria-expanded={taxMenuOpen}
                   onMouseDown={event => event.stopPropagation()}
-                  onClick={() => setTaxMenuOpen(open => !open)}
+                  onClick={() => { setUnitMenuOpen(false); setTaxMenuOpen(open => !open); }}
                   className="flex min-h-8 w-full items-center justify-between gap-1 whitespace-nowrap rounded-md border bg-white px-2 py-1 text-xs text-slate-900">
                   <span className="flex items-center gap-1 whitespace-nowrap">{newSuggestionTax ? `${newSuggestionTax}%` : <>Select</>}</span><span aria-hidden="true">⌄</span>
                 </button>
@@ -502,7 +518,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
                 <span className="mb-1 block whitespace-nowrap">Unit</span>
                 <button ref={unitButtonRef} type="button" aria-label="Choose unit for new suggestion" aria-expanded={unitMenuOpen}
                   onMouseDown={event => event.stopPropagation()}
-                  onClick={() => setUnitMenuOpen(open => !open)}
+                  onClick={() => { setTaxMenuOpen(false); setUnitMenuOpen(open => !open); }}
                   className="flex min-h-8 w-full items-center justify-between gap-1 whitespace-nowrap rounded-md border bg-white px-2 py-1 text-xs text-slate-900">
                   <span className="truncate">{newSuggestionUnit || "Select"}</span><span aria-hidden="true">⌄</span>
                 </button>
@@ -607,8 +623,8 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
           setJustAdded(false);
           setAddError('');
         }}
-        onFocus={() => { if (!dismissedByOutsideRef.current) setFocused(true); }}
-        onClick={() => { if (!dismissedByOutsideRef.current) setFocused(true); }}
+        onFocus={openSuggestions}
+        onClick={openSuggestions}
         onKeyDown={handleInputKeyDown}
         placeholder={placeholder || (supplyType ? 'Item description / specifications...' : 'Select supply type first')}
         title={!resolvedType && !autoDetectSupplyType ? 'Select a Supply Type to unlock suggestions' : undefined}

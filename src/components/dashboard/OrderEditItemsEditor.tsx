@@ -24,6 +24,8 @@ type Props = {
 };
 
 const supplyTypeOf = (item: any): string => {
+  const stored = [item.supplyType, item.supply_type, item.supplyPrefix, item.itemType].find(value => typeof value === "string" && value.trim());
+  if (stored) return stored.trim();
   const direct =
     tryNormalizeSupplyType(item.supplyType) ||
     tryNormalizeSupplyType(item.itemType) ||
@@ -173,7 +175,7 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
                       {orderSupplyTypes.map(option => (
                         <option key={option} value={option}>{option}</option>
                       ))}
-                      {supplyType === 'SKD' && <option value="SKD" disabled>SKD (existing line)</option>}
+                      {supplyType && !orderSupplyTypes.includes(supplyType) && <option value={supplyType}>{supplyType} (existing line)</option>}
                     </select>
                   </div>
                 </div>
