@@ -3192,3 +3192,27 @@ html[data-theme-preset] body #root#root [data-accounting-card-row] > [data-compa
 }
 
 [data-accounting-card-details][hidden] { display: none !important; }
+
+/* Compact Accounting PI and billing cards retain visible workflow actions. */
+html[data-theme-preset] body #root#root [data-accounting-compact] > [data-compact-order-heading] {
+  gap: .25rem;
+  padding: .5rem .75rem .35rem;
+}
+html[data-theme-preset] body #root#root [data-accounting-compact] > [data-accounting-card-controls],
+html[data-theme-preset] body #root#root [data-accounting-compact] > [data-accounting-card-preview] {
+  padding-inline: .75rem;
+  padding-bottom: .5rem;
+}
+html[data-theme-preset] body #root#root [data-accounting-compact] > [data-accounting-card-preview]:empty {
+  display: none;
+}
+@media (min-width: 1024px) {
+  html[data-theme-preset] body #root#root [data-accounting-compact] > [data-compact-order-heading] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, auto);
+    align-items: center;
+    column-gap: .75rem;
+  }
+  html[data-theme-preset] body #root#root [data-accounting-compact] [data-order-heading-meta] {
+    flex-wrap: wrap;
+  }
+}

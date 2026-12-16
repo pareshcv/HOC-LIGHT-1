@@ -1,7 +1,7 @@
 import React, { useId, useState } from 'react';
 
 /** Accounting actions remain available without opening the order card. */
-export function AccountingOrderRow({ summary, preview, controls, children, kind = 'default', expandDetails }: {
+export function AccountingOrderRow({ summary, preview, controls, children, kind = 'default', expandDetails, compact = false }: {
   summary: React.ReactNode;
   preview?: React.ReactNode;
   controls?: React.ReactNode;
@@ -9,10 +9,11 @@ export function AccountingOrderRow({ summary, preview, controls, children, kind 
   kind?: 'default' | 'billing';
   /** When supplied, supplementary notices can be opened by tapping the card. */
   expandDetails?: boolean;
+  compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const detailsId = useId();
-  return <section data-inline-order-row data-accounting-card-row={kind} className={`min-w-0 w-full ${expandDetails ? 'cursor-pointer' : ''}`}
+  return <section data-inline-order-row data-accounting-card-row={kind} data-accounting-compact={compact || undefined} className={`min-w-0 w-full ${expandDetails ? 'cursor-pointer' : ''}`}
     onClick={event => {
       if (!expandDetails || (event.target instanceof Element && event.target.closest('button, a, input, select, textarea, summary, [role="button"]'))) return;
       setOpen(value => !value);

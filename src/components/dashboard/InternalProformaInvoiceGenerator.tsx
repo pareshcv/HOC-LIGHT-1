@@ -4,6 +4,7 @@ import { parseSignedMoneyDraft, sanitizeSignedMoneyDraft } from '../../utils/sig
 import { sanitizePiRateDraft } from '../../utils/piRateInput';
 import { getDefaultItemTaxPercentage, parseItemTaxPercentage, type ItemTaxPercentage } from '../../utils/orderItemTax';
 import { compressImageDataUrlForUpload } from '../../utils/imageCompression';
+import { PiPaymentSummary } from './PiPaymentSummary';
 
 type BankDetails = {
   accountHolder: string;
@@ -16,6 +17,7 @@ type BankDetails = {
 };
 
 type Props = {
+  layout?: 'default' | 'accounting';
   referenceId: string;
   party: string;
   mobile?: string;
@@ -75,7 +77,7 @@ const GUJARAT_CITY_NAMES = ['Ahmedabad','Surat','Vadodara','Baroda','Rajkot','Bh
 const isGujaratParty = (state: string, city: string) =>
   /\bgujarat\b/i.test(state) || GUJARAT_CITY_NAMES.some(name => new RegExp(`\\b${name}\\b`, 'i').test(city));
 
-export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId, party, mobile, customerState = '', customerCity = '', items, initialSnapshot, onGenerated }) => {
+export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ layout = 'default', referenceId, party, mobile, customerState = '', customerCity = '', items, initialSnapshot, onGenerated }) => {
   const [lines, setLines] = useState<PiLineInput[]>(() => initialPiLines(items, initialSnapshot));
   // Keep the editable text separately from numeric calculation values so a
   // trailing decimal (for example, "6.") survives React rerenders as typed.
@@ -93,6 +95,8 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
   const [bankDetails, setBankDetails] = useState<BankDetails | null>(null);
   const [error, setError] = useState('');
   const [working, setWorking] = useState(false);
+  const [showPreview, setShowPreview] = useState(false);
+  const [showCharges, setShowCharges] = useState(() => ['transportation', 'roundOff', 'oldBankAmount', 'oldCashAmount', 'bankRoundOff', 'cashRoundOff'].some(key => Number(initialSnapshot?.[key]) !== 0 && Number.isFinite(Number(initialSnapshot?.[key]))));
   const previewRef = useRef<HTMLDivElement>(null);
   const previewScrollRef = useRef<HTMLDivElement>(null);
 
@@ -253,9 +257,31 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
     }
   };
 
-  return <section className="min-w-0 space-y-1.5 rounded-xl border p-1.5 sm:space-y-2 sm:p-2" data-theme-surface-level="3">
-    <h4 className="text-sm font-bold">Generate PI – Editable Lines</h4>
-    <div className="overflow-x-auto touch-pan-x">
+  return <section className={layout === 'accounting' ? "min-w-0 space-y-3 rounded-xl border border-current/20 p-3" : "min-w-0 space-y-1.5 rounded-xl border p-1.5 sm:space-y-2 sm:p-2"} data-theme-surface-level="3">
+    <h4 className="text-sm font-bold">{layout === 'accounting' ? 'PI items and payment' : 'Generate PI – Editable Lines'}</h4>
+    {layout === 'accounting' && <div className="space-y-2 sm:hidden">
+      <label className="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" checked={needTaxChange} onChange={event => setNeedTaxChange(event.target.checked)} /> Edit tax rates</label>
+      {lines.map((line, index) => <div key={line.id + '-' + index} className="space-y-2 rounded-xl border border-current/20 p-2.5">
+        <label className="block text-xs font-semibold">Item {index + 1}
+          <input className="mt-1 w-full rounded-lg border bg-white px-2 py-2 text-sm text-slate-900" value={line.description} onChange={event => updateLine(index, { description: event.target.value })}/>
+        </label>
+        <div className="grid grid-cols-2 gap-2">
+          <label className="text-xs font-semibold">Quantity
+            <input type="text" inputMode="numeric" maxLength={4} className="mt-1 w-full rounded-lg border bg-white px-2 py-2 text-sm text-slate-900" value={line.quantity || ''} onChange={event => updateLine(index, { quantity: Number(event.target.value.replace(/\D/g, '').slice(0, 4)) || 0 })}/>
+          </label>
+          <label className="text-xs font-semibold">Rate (₹)
+            <input type="text" inputMode="decimal" className="mt-1 w-full rounded-lg border bg-white px-2 py-2 text-sm text-slate-900" value={rateDrafts[index] ?? (line.unitRate || '')} onChange={event => { const draft = sanitizePiRateDraft(event.target.value); setRateDrafts(current => current.map((value, i) => i === index ? draft : value)); updateLine(index, { unitRate: Number(draft) || 0 }); }}/>
+          </label>
+          <label className="text-xs font-semibold">Tax
+            {needTaxChange ? <select className="mt-1 w-full rounded-lg border bg-white px-2 py-2 text-sm text-slate-900" value={line.gstRate} onChange={event => updateLine(index, { gstRate: Number(event.target.value) as ItemTaxPercentage })}>{[0, 5, 12, 18, 28].map(rate => <option key={rate} value={rate}>{rate}%</option>)}</select> : <span className="mt-1 block py-2">{line.gstRate}%</span>}
+          </label>
+          {paymentMode === 'bank' && <label className="text-xs font-semibold">Tax mode
+            <select className="mt-1 w-full rounded-lg border bg-white px-2 py-2 text-sm text-slate-900" value={line.taxMode} onChange={event => updateLine(index, { taxMode: event.target.value as PiLineInput['taxMode'] })}><option value="exclusive">Excluding</option><option value="inclusive">Including</option></select>
+          </label>}
+        </div>
+      </div>)}
+    </div>}
+    <div className={layout === 'accounting' ? "hidden overflow-x-auto touch-pan-x sm:block" : "overflow-x-auto touch-pan-x"}>
       <table className="min-w-[480px] w-full table-fixed text-xs text-left">
         <thead>
           <tr>
@@ -282,12 +308,13 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
         </tr>)}</tbody>
       </table>
     </div>
-    <div className="grid grid-cols-[minmax(0,1fr)_minmax(82px,0.65fr)_auto] items-end gap-2 text-[11px] sm:flex sm:flex-wrap sm:text-xs">
+    <div className={layout === 'accounting' ? "flex flex-wrap items-end gap-3 text-xs" : "grid grid-cols-[minmax(0,1fr)_minmax(82px,0.65fr)_auto] items-end gap-2 text-[11px] sm:flex sm:flex-wrap sm:text-xs"}>
       <label className="flex min-w-0 flex-col gap-0.5">Payment <select aria-label="Payment method" className="h-7 w-full min-w-0 rounded border bg-white px-1.5 text-[10px] text-slate-900 sm:w-auto sm:px-2 sm:text-[11px]" value={paymentMode} onChange={event => setPaymentMode(event.target.value as PiPaymentMode)}><option value="cash">Cash</option><option value="bank">Bank</option><option value="split">Bank / Cash Split</option></select></label>
       {paymentMode === 'split' && <label className="flex min-w-0 flex-col gap-0.5">Bank % <input aria-label="Bank percentage" className="h-7 w-full rounded border bg-white px-1.5 text-[11px] text-slate-900 sm:w-20 sm:px-2" type="number" min="0" max="100" value={bankPercent || ''} onChange={event => setBankPercent(event.target.value === '' ? 0 : Number(event.target.value))}/></label>}
       <label className="inline-flex items-center gap-1 rounded-md border border-slate-400 px-1 py-1 font-semibold whitespace-nowrap"><input aria-label="Force to Generate" type="checkbox" checked={forceGenerate} onChange={event => setForceGenerate(event.target.checked)} /><span>Force to Generate</span></label>
     </div>
-    <div className="grid grid-cols-3 gap-1 rounded-lg border p-1 sm:gap-1.5 sm:p-2 text-[10px] sm:text-[11px]">
+    {layout === 'accounting' && <button type="button" aria-expanded={showCharges} onClick={() => setShowCharges(value => !value)} className="text-xs font-bold underline underline-offset-2">Charges, old balances and rounding</button>}
+    <div className={layout === 'accounting' ? (showCharges ? "grid grid-cols-2 gap-2 rounded-lg border border-current/20 p-2 text-xs sm:grid-cols-3" : "hidden") : "grid grid-cols-3 gap-1 rounded-lg border p-1 sm:gap-1.5 sm:p-2 text-[10px] sm:text-[11px]"}>
       {([
         { label: 'Delivery Charge', value: transportation, update: (value: string) => setTransportation(value === '' ? 0 : Number(value)), signed: false },
         { label: 'Add Old Bank Amount', compactLabel: 'Add Bank Amt', value: oldBankAmount, update: (value: string) => setOldBankAmount(value === '' ? 0 : Number(value)), signed: false },
@@ -297,7 +324,7 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
         { label: 'C. Round Off', value: cashRoundOff, update: (value: string) => setCashRoundOff(sanitizeSignedMoneyDraft(value)), signed: true }
       ] as Array<{ label: string; compactLabel?: string; value: string | number; update: (value: string) => void; signed: boolean }>).map(({ label, compactLabel, value, update, signed }, fieldIndex) => (
         <label key={label} title={label} className="flex min-w-0 flex-col gap-0.5">
-          <span className="truncate sm:hidden">{compactLabel || label}</span><span className="hidden truncate sm:inline">{label}</span>
+          {layout === 'accounting' ? <span className="leading-tight">{label}</span> : <><span className="truncate sm:hidden">{compactLabel || label}</span><span className="hidden truncate sm:inline">{label}</span></>}
           <input
             type={signed ? 'text' : 'number'}
             inputMode="decimal"
@@ -311,7 +338,8 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
         </label>
       ))}
     </div>
-    {canGenerateDocument ? <div ref={previewScrollRef} className="min-w-0 max-w-full overflow-x-auto overscroll-x-contain touch-pan-x">
+    {layout === 'accounting' && canGenerateDocument && <button type="button" aria-expanded={showPreview} onClick={() => setShowPreview(value => !value)} className="text-xs font-bold underline underline-offset-2">{showPreview ? 'Hide PI preview' : 'Show PI preview'}</button>}
+    {canGenerateDocument ? <div ref={previewScrollRef} aria-hidden={layout === 'accounting' && !showPreview ? true : undefined} style={layout === 'accounting' && !showPreview ? { position: 'absolute', left: '-10000px', top: 0, width: 760, pointerEvents: 'none' } : undefined} className="min-w-0 max-w-full overflow-x-auto overscroll-x-contain touch-pan-x">
       <div ref={previewRef} data-pi-document-canvas="true" className="w-full min-w-[760px] max-w-none box-border px-2 pt-2 pb-[2px] text-xs font-sans border border-black sm:px-3 sm:text-sm" style={{ backgroundColor: '#ffffff', color: '#000000' }}>
         <h2 className="text-center font-bold text-base mb-2 sm:text-xl sm:mb-3">PROFORMA INVOICE</h2>
         <div className="flex min-w-0 justify-between gap-2 mb-2 text-[11px] sm:gap-4 sm:mb-3 sm:text-sm">
@@ -359,11 +387,12 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
       </div>
     </div>
     : <p role="status" className="text-xs font-semibold">{documentBlockReason}</p>}
-    {totals && <div className="grid grid-cols-2 gap-2 rounded-lg border p-2 text-xs font-semibold" aria-label="Internal bank and cash calculation">
+    {totals && layout === 'accounting' && <PiPaymentSummary payment={{ paymentMode, cashAmount: totals.cashPayableTotal, bankAmount: totals.bankPayableTotal, billingComparableTotal: totals.billingComparableTotal }} />}
+    {totals && layout !== 'accounting' && <div className="grid grid-cols-2 gap-2 rounded-lg border p-2 text-xs font-semibold" aria-label="Internal bank and cash calculation">
       <span>Bank Amount: {asMoney(totals.bankPayableTotal)}</span><span>Cash Amount: {asMoney(totals.cashPayableTotal)}</span>
       <span>PI and order value for billing check: {asMoney(totals.billingComparableTotal)}</span>
     </div>}
     {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
-    <button type="button" disabled={working || !canGenerateDocument} onClick={() => void saveImage()} className="rounded-lg bg-amber-600 px-4 py-2 text-white font-bold disabled:opacity-50">{working ? 'Generating…' : 'Generate PI Image & Attach'}</button>
+    <button type="button" disabled={working || !canGenerateDocument} onClick={() => void saveImage()} className="rounded-lg bg-amber-600 px-4 py-2 text-white font-bold disabled:opacity-50">{working ? 'Generating…' : layout === 'accounting' ? 'Generate and attach PI' : 'Generate PI Image & Attach'}</button>
   </section>;
 };

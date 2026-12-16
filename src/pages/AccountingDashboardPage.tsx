@@ -1,4 +1,5 @@
 import { OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
+import { PiPaymentSummary } from '../components/dashboard/PiPaymentSummary';
 import { OrderListSelectionProvider } from '../components/dashboard/CleanPipelineCard';
 import { AccountingOrderRow } from '../components/dashboard/AccountingOrderRow';
 import { CompactOrderHeading, formatCardQuantity } from '../components/dashboard/CompactOrderHeading';
@@ -1930,25 +1931,11 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                   {orderPiPendingOrders
                     .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.customerName))
                     .map((order, orderIndex) => {
-                      const activeItems = (order.items || []).filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected);
-                      const rejectedItems = (order.items || []).filter(i => Boolean(i.isRejected || i.status === 'rejected' || i.rejected));
-                      const totalQty = activeItems.length > 0
-                        ? activeItems.reduce((a, b) => a + (Number(b.quantity) || 0), 0)
-                        : (order.totalOrderedQty || 0);
-
                       return (
-                        <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className={`${getAlternatingOrderCardClass(orderIndex)} accounting-card-neutral p-2.5 sm:p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2 rounded-xl`}><AccountingOrderRow expandDetails={Boolean((((order.piStatus as string) === 'PI_REVISION_REQUIRED' || (order.piStatus as string) === 'PI_REJECTED') && (order as any).piRejectionReason) || (order as any).accountingReviewNotice)}
+                        <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className={`${getAlternatingOrderCardClass(orderIndex)} accounting-card-neutral p-2.5 sm:p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2 rounded-xl`}><AccountingOrderRow compact expandDetails={Boolean((((order.piStatus as string) === 'PI_REVISION_REQUIRED' || (order.piStatus as string) === 'PI_REJECTED') && (order as any).piRejectionReason) || (order as any).accountingReviewNotice)}
   summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.shopName || order.customerName} city={order.customerCity || order.city}
-  reference={order.masterOrderId || order.id} quantity={formatCardQuantity(order.items, order.totalOrderedQty)} timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
-  badges={<span className="rounded-full border px-2 py-0.5 text-[10px] font-bold">{getPiRevisionCount(order) > 0 ? `Rev #${getPiRevisionCount(order)}` : 'New PI Required'}</span>} />} preview={<div className="flex items-center gap-4 text-xs font-medium text-slate-500 flex-wrap">
-                              <span>Deliverable Qty: <strong className="text-slate-900 font-mono font-bold">{totalQty} pcs</strong></span>
-                              {rejectedItems.length > 0 && (
-                                <span className="text-rose-600 font-medium">({rejectedItems.length} rejected excluded)</span>
-                              )}
-                              <span>Order Type: <strong className="font-mono">{order.orderType || 'SKD'}</strong></span>
-                              <OrderRouteBadge order={order} />
-                              <span>Sales Rep: <strong className="text-slate-900">{order.salesRepName || 'Paresh V'}</strong></span>
-                            </div>} controls={<div className="flex items-center gap-2 shrink-0">
+  reference={order.masterOrderId || order.id} quantity={`Deliverable: ${formatCardQuantity(order.items, order.totalOrderedQty)}`} timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
+  badges={<span className="rounded-full border px-2 py-0.5 text-[10px] font-bold">{getPiRevisionCount(order) > 0 ? `Rev #${getPiRevisionCount(order)}` : 'New PI'}</span>} />} controls={<div className="flex items-center gap-2 shrink-0">
                             {getPiRevisionCount(order) > 0 && (
                               <button
                                 onClick={() => void openOrderRevisionHistory(order)}
@@ -1963,6 +1950,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
                             <button
                               onClick={() => {
+                                setPiInitialSnapshot(null);
                                 setSelectedOrderForPi(order);
                                 setPiPaymentBreakdown(null);
                                 setPiFileUrl('');
@@ -2173,37 +2161,22 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                       const producedDisplayQty = itemProducedQty || Number(order.producedQty ?? order.materialIssuedQty ?? order.stockJournalQuantity) || 0;
                       const reportedProducedQty = order.productionReportedQty == null ? undefined : Number(order.productionReportedQty);
                       const approvedPayment = getApprovedPiPaymentBreakdown(order);
-                      const paymentMode = String(approvedPayment?.paymentMode || '').toLowerCase();
-                      const paymentLabel = paymentMode === 'split'
-                        ? `Split · Bank ${Number(approvedPayment?.bankPercent ?? 50)}% / Cash ${100 - Number(approvedPayment?.bankPercent ?? 50)}%`
-                        : paymentMode ? paymentMode.charAt(0).toUpperCase() + paymentMode.slice(1) : 'Payment terms not recorded';
-                      const money = (value: unknown) => `₹${(Number(value) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
                       const mixedBillingBlocked = Boolean((order as any).mixedPartOrderIds && (order as any).mixedBillingReady !== true);
 
                       return (
                         <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} accounting-card-neutral p-2.5 sm:p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2 rounded-xl`}>
                           <AccountingOrderRow summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.customerName} city={order.customerCity || order.city}
-  reference={order.masterOrderId || order.id} quantity={formatCardQuantity(order.items, order.totalOrderedQty)} timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
-  badges={<span className="rounded-full px-2 py-0.5 text-[10px] font-bold">Billing pending · {deliverableQty} units</span>} />}
-                            kind="billing" expandDetails={Boolean(rejectedItems.length || (order as any).accountingReviewNotice || order.productionRequisitionNotes || order.assemblyNotes)}
-                            preview={<div className="space-y-2">
-                              <div data-theme-surface-level="3" className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs bg-slate-50 p-2.5 rounded-xl border border-slate-200/60 font-medium">
-                              <div>Source: <strong className="text-slate-900">{order.factoryDivision === 'RAW_MATERIAL' || order.orderType === 'SKD' ? 'SKD Line (Packing)' : 'Production Line (QC)'}</strong></div>
-                              <div>Ready Stock: <strong className="text-blue-700">{readyStockDisplayQty}</strong></div>
-                              <div>Produced: <strong className="text-purple-700">{producedDisplayQty}</strong></div>
-                              {Number.isFinite(reportedProducedQty) && <div>Actual Reported: <strong className="text-indigo-700">{reportedProducedQty}</strong></div>}
-                              <div>Deliverable: <strong className="text-amber-900 font-bold">{deliverableQty} units</strong></div>
-                            </div>
-                            {approvedPayment && (
-                              <div className="grid grid-cols-2 gap-x-3 gap-y-1 rounded-xl border border-blue-300 bg-blue-50/80 px-3 py-2 text-xs font-bold text-slate-950 sm:grid-cols-5">
-                                <div className="col-span-2 sm:col-span-1"><span className="mr-1 text-[10px] font-black uppercase text-blue-900">PI Payment:</span><strong className="font-black">{paymentLabel}</strong></div>
-                                <div>Cash: <strong className="font-mono font-black">{money(approvedPayment.cashAmount)}</strong></div>
-                                <div>Bank: <strong className="font-mono font-black">{money(approvedPayment.bankAmount)}</strong></div>
-                                <div>Total: <strong className="font-mono font-black">{money(approvedPayment.totalAmount)}</strong></div>
-                                <div className="col-span-2 sm:col-span-1">Billing Check: <strong className="font-mono font-black text-blue-950">{money(approvedPayment.billingComparableTotal)}</strong></div>
-                              </div>
-                            )}
-</div>} controls={<button
+  reference={order.masterOrderId || order.id} quantity={`Deliverable: ${deliverableQty} units`} timestamp={[order.date, order.time].filter(Boolean).join(' · ')} badges={<OrderRouteBadge order={order} />} />}
+                            kind="billing" compact expandDetails={Boolean(rejectedItems.length || (order as any).accountingReviewNotice || order.productionRequisitionNotes || order.assemblyNotes)}
+                            preview={<div className="space-y-1.5">
+                              {(readyStockDisplayQty > 0 && readyStockDisplayQty !== deliverableQty || producedDisplayQty > 0 && producedDisplayQty !== deliverableQty || Number.isFinite(reportedProducedQty) && reportedProducedQty !== producedDisplayQty && reportedProducedQty !== deliverableQty) &&
+                                <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                                  {readyStockDisplayQty > 0 && readyStockDisplayQty !== deliverableQty && <span>Ready stock: <strong>{readyStockDisplayQty}</strong></span>}
+                                  {producedDisplayQty > 0 && producedDisplayQty !== deliverableQty && <span>Produced: <strong>{producedDisplayQty}</strong></span>}
+                                  {Number.isFinite(reportedProducedQty) && reportedProducedQty !== producedDisplayQty && reportedProducedQty !== deliverableQty && <span>Reported: <strong>{reportedProducedQty}</strong></span>}
+                                </div>}
+                              <PiPaymentSummary payment={approvedPayment} />
+                            </div>} controls={<button
                             disabled={mixedBillingBlocked}
                             onClick={() => {
                               setSelectedOrderForBilling(order);
@@ -2886,25 +2859,36 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
             </div>
 
             <div className="p-2 sm:p-3 space-y-2 sm:space-y-3 overflow-y-auto flex-1" style={{ scrollbarWidth: 'thin' }}>
-              {/* Production Line Aligned Master Order Item Matrix View */}
-              <ProformaInvoiceMatrixView
-                title="Proforma Invoice (PI)"
-                referenceId={selectedOrderForPi.masterOrderId || selectedOrderForPi.id}
-                customerName={selectedOrderForPi.customerName}
-                customerShopName={selectedOrderForPi.customerShopName || selectedOrderForPi.shopName}
-                customerCity={selectedOrderForPi.customerCity || selectedOrderForPi.city}
-                customerMobile={selectedOrderForPi.customerMobile}
-                salesRepName={selectedOrderForPi.salesRepName}
-                date={selectedOrderForPi.date}
-                time={selectedOrderForPi.time}
-                statusBadge={selectedOrderForPi.piStatus || 'PI IN PROGRESS'}
-                shareMessage={formatPiSplitShareMessage(getApprovedPiPaymentBreakdown(selectedOrderForPi), getPiShareMessageContext(selectedOrderForPi))}
-                items={selectedOrderForPi.items || []}
-                showQuotedPrice
-                terms={[selectedOrderForPi.piInstructions, ...getOrderInstructionHistory(selectedOrderForPi).map(entry => entry.instruction), accountingMessage].filter(Boolean).filter((value, index, rows) => rows.indexOf(value) === index).join('\n')}
-              />
+              <div className="rounded-xl border border-current/20 px-3 py-2 text-sm">
+                <strong>{selectedOrderForPi.customerShopName || selectedOrderForPi.shopName || selectedOrderForPi.customerName}</strong>
+                <div className="mt-0.5 flex flex-wrap gap-x-3 text-xs opacity-80">
+                  <span>#{selectedOrderForPi.masterOrderId || selectedOrderForPi.id}</span>
+                  {(selectedOrderForPi.customerCity || selectedOrderForPi.city) && <span>{selectedOrderForPi.customerCity || selectedOrderForPi.city}</span>}
+                </div>
+              </div>
 
-              <form onSubmit={handleCreatePiRevision} className="space-y-4 pt-2 border-t border-slate-100">
+              <details className="rounded-xl border border-current/20 p-2.5">
+                <summary className="cursor-pointer text-sm font-bold">Order details and item matrix</summary>
+                <div className="mt-2">
+                  <ProformaInvoiceMatrixView
+                    title="Order details"
+                    referenceId={selectedOrderForPi.masterOrderId || selectedOrderForPi.id}
+                    customerName={selectedOrderForPi.customerName}
+                    customerShopName={selectedOrderForPi.customerShopName || selectedOrderForPi.shopName}
+                    customerCity={selectedOrderForPi.customerCity || selectedOrderForPi.city}
+                    customerMobile={selectedOrderForPi.customerMobile}
+                    salesRepName={selectedOrderForPi.salesRepName}
+                    date={selectedOrderForPi.date}
+                    time={selectedOrderForPi.time}
+                    statusBadge={selectedOrderForPi.piStatus || 'PI IN PROGRESS'}
+                    shareMessage={formatPiSplitShareMessage(getApprovedPiPaymentBreakdown(selectedOrderForPi), getPiShareMessageContext(selectedOrderForPi))}
+                    items={selectedOrderForPi.items || []}
+                    showQuotedPrice
+                  />
+                </div>
+              </details>
+
+              <form onSubmit={handleCreatePiRevision} className="space-y-3">
                 {piSuccessMessage && (
                   <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl font-bold">
                     {piSuccessMessage}
@@ -2917,6 +2901,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                 )}
 
                 <InternalProformaInvoiceGenerator
+                  layout="accounting"
                   key={`${selectedOrderForPi.id}-${piInitialSnapshot?.revisionSourceId || 'new'}`}
                   referenceId={selectedOrderForPi.masterOrderId || selectedOrderForPi.id}
                   initialSnapshot={piInitialSnapshot}
@@ -2927,7 +2912,10 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   items={selectedOrderForPi.items || []}
                   onGenerated={(image, filename, breakdown) => { setPiFileUrl(image); setPiFileName(filename); setPiPaymentBreakdown(breakdown || null); }}
                 />
-                <RichWhatsAppPasteBox
+                <details className="rounded-xl border border-current/20 p-2.5">
+                  <summary className="cursor-pointer text-sm font-bold">Upload an existing PI</summary>
+                  <div className="mt-2 space-y-2">
+                    <RichWhatsAppPasteBox
                   label="Upload Order Proforma Invoice (PDF / Scan / Excel Paste)"
                   required={true}
                   accentColor="orange"
@@ -2943,6 +2931,14 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                 {piFileUrl && !piPaymentBreakdown?.generatorSnapshot &&
                   <ManualPiPaymentFields value={piPaymentBreakdown} onChange={setPiPaymentBreakdown} />}
 
+                  </div>
+                </details>
+                {piFileUrl && <p role="status" className="text-xs font-bold text-emerald-700">PI attached: {piFileName}</p>}
+
+                <details className="rounded-xl border border-current/20 p-2.5">
+                  <summary className="cursor-pointer text-sm font-bold">Terms and revision remarks</summary>
+                  <div className="mt-2 space-y-2">
+                    {getOrderInstructionHistory(selectedOrderForPi).map(entry => <p key={entry.id} className="whitespace-pre-wrap text-xs">{entry.instruction}</p>)}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Commercial Payment Terms & Message (Optional)</label>
                   <textarea
@@ -2965,7 +2961,9 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   />
                 </div>
 
-                <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                  </div>
+                </details>
+                <div className="flex justify-end gap-2 pt-2 border-t border-current/20">
                   <button
                     type="button"
                     onClick={() => setSelectedOrderForPi(null)}
@@ -2997,10 +2995,6 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
         const isSkd = selectedOrderForBilling.orderSource === 'DIRECT_SKD' || selectedOrderForBilling.factoryDivision === 'RAW_MATERIAL';
         const deliverableQty = calculateOrderDeliverableQty(selectedOrderForBilling);
         const approvedPayment = getApprovedPiPaymentBreakdown(selectedOrderForBilling);
-        const paymentMode = String(approvedPayment?.paymentMode || '').toLowerCase();
-        const paymentModeLabel = paymentMode === 'split'
-          ? `Cash / Bank Split · Bank ${Number(approvedPayment?.bankPercent ?? 50)}% / Cash ${100 - Number(approvedPayment?.bankPercent ?? 50)}%`
-          : paymentMode ? paymentMode.charAt(0).toUpperCase() + paymentMode.slice(1) : 'Not recorded on approved PI';
         const billingMoney = (value: unknown) => `₹${(Number(value) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
         const billingItems = selectedOrderForBilling.items && selectedOrderForBilling.items.length > 0
           ? selectedOrderForBilling.items
@@ -3099,26 +3093,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   </div>
                 )}
 
-                {/* Order Production Status Summary */}
-                <div className="p-2.5 bg-blue-50/70 border border-blue-200/80 rounded-2xl flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div className="space-y-0.5">
-                    <div className="font-bold text-blue-950 flex items-center gap-1.5">
-                      <span>Source Division:</span>
-                      <span className="font-semibold text-slate-800">
-                        {selectedOrderForBilling.factoryDivision === 'RAW_MATERIAL' || selectedOrderForBilling.orderType === 'SKD' ? 'SKD Packing Floor' : 'Production Line (QC Passed)'}
-                      </span>
-                    </div>
-                    <div className="text-slate-600">
-                      Customer: <strong className="text-blue-900">{selectedOrderForBilling.customerShopName || selectedOrderForBilling.customerName}</strong>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Total Deliverable Finished Qty</span>
-                    <span className="text-sm font-mono font-black text-blue-900 bg-white px-2.5 py-0.5 rounded-lg border border-blue-200">
-                      {deliverableQty} units
-                    </span>
-                  </div>
-                </div>
+                <div className="text-xs">Source: <strong>{selectedOrderForBilling.factoryDivision === 'MIXED' ? 'Mixed Line' : selectedOrderForBilling.factoryDivision === 'RAW_MATERIAL' || selectedOrderForBilling.orderType === 'SKD' ? 'SKD Packing Floor' : 'Production Line (QC Passed)'}</strong></div>
 
                 {selectedOrderForBilling.assemblyNotes && (
                   <div className="rounded-xl border border-indigo-300 bg-indigo-50 px-3 py-2 text-xs text-indigo-950">
@@ -3164,9 +3139,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                         {billingItems.length} Items
                       </span>
                     </label>
-                    <span className="text-[11px] text-slate-500">
-                      Ready: <strong className="text-blue-700">{selectedOrderForBilling.readyStockQty || 0}</strong> • Produced: <strong className="text-purple-700">{selectedOrderForBilling.producedQty || selectedOrderForBilling.materialIssuedQty || 0}</strong>
-                    </span>
+
                   </div>
 
                   {/* Production Items Matrix View with Unified Scroll-Fix */}
@@ -3253,7 +3226,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                     <div className="p-3.5 bg-amber-50/80 border border-amber-300 rounded-2xl space-y-2">
                       <div className="flex items-center gap-2 text-amber-900 font-extrabold text-xs">
                         <FileText className="w-4 h-4 text-amber-600" />
-                        <span>Sales Representative Approved Proforma Invoices (PI):</span>
+                        <span>Approved Proforma Invoices</span>
                       </div>
                       <div className="space-y-1.5">
                         {hasApprovedInquiryPi && (
@@ -3281,39 +3254,24 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                         )}
 
                         {approvedOrderPi && (
-                          <div className="space-y-1.5 rounded-xl border-2 border-blue-300 bg-blue-50 p-2.5 text-slate-950">
-                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-white p-2 text-xs shadow-2xs">
-                            <div className="flex items-center gap-2 truncate">
-                              <span className="px-2 py-0.5 bg-emerald-100 text-emerald-900 rounded font-bold text-[10px] border border-emerald-300">{approvedOrderPi.label}</span>
-                              <span className="font-semibold text-slate-800 truncate">{approvedOrderPi.fileName}</span>
-                            </div>
-                            <div className="flex flex-wrap items-center justify-end gap-2">
-                              {approvedPayment && <strong className="text-[17px] font-black text-blue-950">Payment Mode: {paymentModeLabel}</strong>}
-                              <button
-                              type="button"
-                              onClick={() => openDocumentViewer({
-                                url: approvedOrderPi!.url,
-                                title: `Approved Order Proforma Invoice - Order #${ordAny.orderNumber || ordAny.id}`,
-                                subtitle: approvedOrderPi!.fileName,
-                                customerName: ordAny.customerShopName || ordAny.customerName,
-                                shareMessage: formatPiSplitShareMessage(approvedPayment, getPiShareMessageContext(ordAny)),
-                                documentType: 'PI'
-                              })}
-                              className="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-white font-bold rounded-lg text-[11px] flex items-center gap-1 shrink-0 shadow-2xs transition-colors cursor-pointer"
-                            >
-                              <ExternalLink className="w-3.5 h-3.5" />
-                              <span>View Approved Order PI</span>
+                          <div className="space-y-2 rounded-xl border border-current/20 p-2.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-xs font-bold">{approvedOrderPi.label}</span>
+                              <button type="button"
+                                onClick={() => openDocumentViewer({
+                                  url: approvedOrderPi.url,
+                                  title: `Approved Order Proforma Invoice - Order #${ordAny.orderNumber || ordAny.id}`,
+                                  subtitle: approvedOrderPi.fileName,
+                                  customerName: ordAny.customerShopName || ordAny.customerName,
+                                  shareMessage: formatPiSplitShareMessage(approvedPayment, getPiShareMessageContext(ordAny)),
+                                  documentType: 'PI'
+                                })}
+                                className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white">
+                                <ExternalLink className="h-3.5 w-3.5" /> View Order PI
                               </button>
                             </div>
+                            <PiPaymentSummary payment={approvedPayment} />
                           </div>
-                          {approvedPayment && (
-                            <div className="grid grid-cols-3 gap-2 rounded-xl border border-blue-200 bg-blue-50 px-2 py-1.5 text-xs font-black text-slate-950">
-                              <div><span className="block text-[10px] font-bold uppercase text-slate-600">Cash Amount</span>{billingMoney(approvedPayment.cashAmount)}</div>
-                              <div><span className="block text-[10px] font-bold uppercase text-slate-600">Bank Amount</span>{billingMoney(approvedPayment.bankAmount)}</div>
-                              <div><span className="block text-[10px] font-bold uppercase text-slate-600">Total Amount</span>{billingMoney(approvedPayment.totalAmount)}</div>
-                            </div>
-                          )}
-                        </div>
                         )}
                       </div>
                     </div>

@@ -6,6 +6,9 @@ import { collectOrderAuditEvents, filterOrderHistoryTimeline } from '../src/util
 import { MixedPartFilter } from '../src/components/dashboard/MixedPartFilter';
 import { OrderSupplyTypeBadges } from '../src/components/dashboard/OrderRouteBadge';
 import { InlineOrderRow } from '../src/components/dashboard/CleanPipelineCard';
+import { PiPaymentSummary } from '../src/components/dashboard/PiPaymentSummary';
+import { getPiPaymentDisplayRows } from '../src/utils/piPaymentPresentation';
+import { InternalProformaInvoiceGenerator } from '../src/components/dashboard/InternalProformaInvoiceGenerator';
 import { AccountingOrderRow } from '../src/components/dashboard/AccountingOrderRow';
 import { MixedPipelineTrack } from '../src/components/dashboard/MixedPipelineTrack';
 import { shouldShowPendingActionCount } from '../src/utils/salesPendingActions';
@@ -67,6 +70,24 @@ assert.match(accounting, /data-accounting-card-details="true" hidden=""/);
 assert.ok(accounting.indexOf('View Matrix') < accounting.indexOf('data-accounting-card-details'),
   'Accounting actions remain visible above supplementary notes');
 
+const payment = { cashAmount: 3000, bankAmount: 7000, totalAmount: 10000, billingComparableTotal: 10000 };
+assert.deepEqual(getPiPaymentDisplayRows({ ...payment, paymentMode: 'cash' }).map(row => row.label), ['Cash', 'Billing check']);
+assert.deepEqual(getPiPaymentDisplayRows({ ...payment, paymentMode: 'bank' }).map(row => row.label), ['Bank', 'Billing check']);
+assert.deepEqual(getPiPaymentDisplayRows({ ...payment, paymentMode: 'split' }).map(row => row.label), ['Cash', 'Bank', 'Billing check']);
+assert.deepEqual(getPiPaymentDisplayRows({ paymentMode: 'cash', cashAmount: 0 }), [{ label: 'Cash', amount: 0 }]);
+assert.deepEqual(getPiPaymentDisplayRows({ paymentMode: 'bank', bankAmount: null }), []);
+const cashSummary = renderToStaticMarkup(<PiPaymentSummary payment={{ ...payment, paymentMode: 'cash' }} />);
+assert.match(cashSummary, /Cash/);
+assert.match(cashSummary, /Billing check/);
+assert.doesNotMatch(cashSummary, /Bank|Total/);
+const accountingGenerator = renderToStaticMarkup(<InternalProformaInvoiceGenerator layout="accounting"
+  referenceId="OD1" party="Test" items={[{ id: '1', productName: 'Light', quantity: 10, rate: 6.5 }]}
+  initialSnapshot={{ paymentMode: 'cash', forceGenerate: true }} onGenerated={() => {}} />);
+assert.match(accountingGenerator, /PI items and payment/);
+assert.match(accountingGenerator, /Show PI preview/);
+assert.match(accountingGenerator, /Charges, old balances and rounding/);
+assert.match(accountingGenerator, /inputMode="decimal"/i);
+assert.doesNotMatch(accountingGenerator, /Bank Amount:/);
 const accountingSource = readFileSync(new URL('../src/pages/AccountingDashboardPage.tsx', import.meta.url), 'utf8');
 assert.doesNotMatch(accountingSource, /<InlineOrderRow|pendingActions=/);
 assert.match(accountingSource, /<CompanyRunningOrdersTab hidePendingActions/);
