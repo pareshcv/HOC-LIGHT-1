@@ -42,6 +42,19 @@ const row = renderToStaticMarkup(<InlineOrderRow summary={<strong>Order</strong>
   <button data-workflow-action="store-issue">Existing control</button>
 </InlineOrderRow>);
 assert.match(row, /<button[^>]*>Issue material →<\/button>/);
+const operational = renderToStaticMarkup(<InlineOrderRow operationalActions="workflow"
+  summary={<strong>Order</strong>} pendingActions={[{ key: 'workflow', workflowAction: 'store-issue', label: 'Issue material' }]}>
+  <button data-workflow-action="store-issue">Issue Material</button>
+</InlineOrderRow>);
+assert.doesNotMatch(operational, /Pending|pending actions|Issue material →/);
+assert.match(operational, /aria-label="Expand order details"/);
+assert.match(operational, /data-workflow-action="store-issue"/);
+const hidden = renderToStaticMarkup(<InlineOrderRow hidePending summary={<strong>Order</strong>}
+  pendingActions={[{ key: 'workflow', workflowAction: 'store-issue', label: 'Issue material' }]}>
+  <p>Details</p>
+</InlineOrderRow>);
+assert.doesNotMatch(hidden, /Pending|pending actions|Issue material →/);
+assert.match(hidden, /aria-label="Expand order details"/);
 
 for (const [file, expected] of [
   ['FactoryManagerDashboardPage.tsx', ['factory-route']],
@@ -49,9 +62,11 @@ for (const [file, expected] of [
   ['StoreKeeperDashboardPage.tsx', ['store-issue', 'store-pack', 'store-dispatch']]
 ] as const) {
   const source = readFileSync(new URL('../src/pages/' + file, import.meta.url), 'utf8');
+  assert.ok(source.includes('operationalActions='), file + ': missing operational card mode');
+  assert.ok(!source.includes('workflowAction: '), file + ': operational pending shortcut remains');
   for (const action of expected) {
     assert.ok(source.includes('data-workflow-action="' + action + '"'), file + ': missing control ' + action);
-    assert.ok(source.includes("workflowAction: '" + action + "'"), file + ': missing shortcut ' + action);
+
   }
 }
 console.log('Operational shortcuts and Mixed Line history presentation checks passed.');

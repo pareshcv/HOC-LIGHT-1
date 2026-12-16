@@ -41,10 +41,10 @@ function isContactActionBar(node: React.ReactNode): boolean {
     (action.type === 'button' && Boolean((action.props as Record<string, unknown>)['data-clean-timeline'])));
 }
 
-export function InlineOrderRow({ summary, controls, children, open: controlledOpen, onToggle, pendingActions = [], pendingOrder, noticeOrder, onPendingAction, operationalActions }: {
+export function InlineOrderRow({ summary, controls, children, open: controlledOpen, onToggle, pendingActions = [], pendingOrder, noticeOrder, onPendingAction, operationalActions, hidePending = false }: {
   summary: React.ReactNode; controls?: React.ReactNode; children: React.ReactNode; open?: boolean; onToggle?: () => void;
   pendingActions?: SalesPendingAction[]; pendingOrder?: OrderRecord; noticeOrder?: OrderRecord; onPendingAction?: (action: SalesPendingAction) => void;
-  operationalActions?: 'routing' | 'workflow';
+  operationalActions?: 'routing' | 'workflow'; hidePending?: boolean;
 }) {
   const id = useId();
   const rowRef = useRef<HTMLElement>(null);
@@ -52,18 +52,19 @@ export function InlineOrderRow({ summary, controls, children, open: controlledOp
   const [localOpen, setLocalOpen] = useState(false);
   const open = controlledOpen ?? (list ? list.selected === id : localOpen);
   const toggle = () => onToggle ? onToggle() : list ? list.select(toggleOrderSelection(list.selected, id)) : setLocalOpen(!open);
-  const notices = useSyncExternalStore(pendingOrder || noticeOrder ? subscribeSalesCardNotices : subscribeNoNotices, getSalesCardNotices, getSalesCardNotices);
+  const suppressPending = Boolean(operationalActions || hidePending);
+  const notices = useSyncExternalStore(!suppressPending && (pendingOrder || noticeOrder) ? subscribeSalesCardNotices : subscribeNoNotices, getSalesCardNotices, getSalesCardNotices);
   const relatedOrder = pendingOrder || noticeOrder;
-  const actions = [
+  const actions = suppressPending ? [] : [
     ...(pendingOrder ? orderPendingActions(pendingOrder) : []),
     ...pendingActions,
     ...(relatedOrder ? noticesForOrder(notices, relatedOrder) : [])
   ];
   const count = actions.length;
   const toggleButton = <button type="button" data-clean-pipeline-toggle aria-expanded={open} aria-controls={id}
-    aria-label={`${open ? 'Collapse' : 'Expand'} details, ${count} pending actions`}
-    onClick={toggle} className="order-expand-button order-pending-count">
-    {count} Pending
+    aria-label={suppressPending ? `${open ? 'Collapse' : 'Expand'} order details` : `${open ? 'Collapse' : 'Expand'} details, ${count} pending actions`}
+    onClick={toggle} className={operationalActions ? 'sr-only focus:not-sr-only' : hidePending ? 'order-expand-button' : 'order-expand-button order-pending-count'}>
+    {suppressPending ? 'Order details' : `${count} Pending`}
   </button>;
   const runPendingAction = (action: SalesPendingAction) => {
     if (onPendingAction) { onPendingAction(action); return; }

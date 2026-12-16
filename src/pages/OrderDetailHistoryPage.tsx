@@ -1237,11 +1237,11 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               <div className="flex items-center justify-between">
                 <span className="text-[10px] text-slate-500 font-bold uppercase">Bill Status:</span>
                 <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${
-                  isCancelled ? 'bg-rose-100 text-rose-800 border border-rose-300' : order.billingStatus === 'BILLING_COMPLETED' 
+                  isCancelled ? 'bg-rose-100 text-rose-800 border border-rose-300' : billingDone
                     ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' 
                     : 'bg-amber-100 text-amber-900 border border-amber-300 animate-pulse'
                 }`}>
-                  {isCancelled ? 'CANCELLED' : order.billingStatus === 'BILLING_COMPLETED' ? 'COMPLETED ✓' : 'PENDING'}
+                  {isCancelled ? 'CANCELLED' : billingDone ? 'COMPLETED ✓' : 'PENDING'}
                 </span>
               </div>
               {canViewFullHistoryAndFinancials ? (
@@ -1433,14 +1433,14 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
           <div className="grid grid-cols-2 gap-2">
             <div className="min-w-0">
               <button type="button" onClick={() => setIsBillingExpanded(value => !value)} aria-expanded={isBillingExpanded} className="flex w-full items-center justify-between gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-left">
-                <span className="min-w-0 truncate text-[10px] font-bold text-slate-700">Bill · {isCancelled ? 'Cancelled' : order.billingStatus === 'BILLING_COMPLETED' ? 'Completed' : 'Pending'}</span>
+                <span className="min-w-0 truncate text-[10px] font-bold text-slate-700">Bill · {isCancelled ? 'Cancelled' : billingDone ? 'Completed' : 'Pending'}</span>
                 <ChevronRight className={`h-3.5 w-3.5 shrink-0 transition-transform ${isBillingExpanded ? 'rotate-90' : ''}`} />
               </button>
               {isBillingExpanded && (
                 <div className="mt-1 rounded-lg border border-slate-200 bg-white p-2 text-[10px]">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-slate-500">Bill Status</span>
-                    <strong className={order.billingStatus === 'BILLING_COMPLETED' ? 'text-emerald-700' : 'text-amber-700'}>{isCancelled ? 'Cancelled' : order.billingStatus === 'BILLING_COMPLETED' ? 'Completed' : 'Pending'}</strong>
+                    <strong className={billingDone ? 'text-emerald-700' : 'text-amber-700'}>{isCancelled ? 'Cancelled' : billingDone ? 'Completed' : 'Pending'}</strong>
                   </div>
                   {canViewFullHistoryAndFinancials && (
                     <div className="mt-1 flex items-center justify-between gap-2 border-t border-slate-100 pt-1">

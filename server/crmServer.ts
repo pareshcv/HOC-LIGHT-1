@@ -19,7 +19,7 @@ import { cancelMixedPart, getMixedBillingReadiness, isMixedOrderCancelled, isMix
 import { auditDateTime, auditDepartment } from '../src/utils/orderAuditUtils';
 import { getYearMonth, isItemInSelectedMonth } from '../src/utils/pipelineDateUtils';
 import { getOrderPartyDisplayName } from '../src/utils/orderNotificationUtils';
-import { isAccountingBillingPendingOrder } from '../src/utils/accountingBillingQueue';
+import { isAccountingBillingPendingOrder, isAccountingBillingCompletedOrder } from '../src/utils/accountingBillingQueue';
 import {
   isAccountingBillingHistory, isAccountingBillingPending, isAccountingDispatch,
   isAccountingDispatchWithBill, isAccountingDispatchWithBillInMonth, isAccountingDispatchWithoutBill,
@@ -1084,7 +1084,7 @@ function presentStaffOrder(db: any, user: any, order: any, authRole: string, all
       piStatus: String(order?.piStatus || ''),
       finishedStockChangeRequest: finishedChange,
       accountingQueue: {
-        billingStatus: String(order?.billingStatus || ''),
+        billingStatus: isAccountingBillingCompletedOrder(order || {}) ? 'BILLING_COMPLETED' : String(order?.billingStatus || ''),
         hasInvoiceNumber: Boolean(String(order?.invoiceNumber || '').trim())
       },
       version: Number(order?.version) || 1
@@ -13548,7 +13548,11 @@ identifier, password } = req.body;
     );
 
     logAudit(db, updatedBy || 'Accounting', 'accounting', 'BILLING_COMPLETED', `Completed billing for Order #${order.id}. Invoice: ${order.invoiceNumber}, Final Billed Amount: ₹${cleanAmount.toLocaleString()}${invoicePdfUrl ? ' (PDF Attached)' : ''}`, getClientIp(req));
-    saveDatabase(db);
+    (req as any).hocOrderMutationIds = [String(order.id)];
+    const persisted = await saveDatabase(db);
+    if (persisted === false) {
+      return res.status(503).json({ error: 'Billing could not be confirmed in persistent storage. Refresh before retrying.' });
+    }
 
     return res.json({
       success: true,

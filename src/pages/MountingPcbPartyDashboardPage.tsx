@@ -70,7 +70,7 @@ function PartyVoucherMonthReport({ data }: { data: PartyDashboardData }) {
       <PipelineSplitPane>
         {records.slice(0, limit).map(voucher => (
           <article key={voucher.voucherId} data-theme-order-card="true">
-            <InlineOrderRow summary={<CompactOrderHeading name={data.party.name} reference={voucher.voucherNo}
+            <InlineOrderRow hidePending summary={<CompactOrderHeading name={data.party.name} reference={voucher.voucherNo}
               timestamp={formatDate(voucher.date)} quantity={`${voucher.lines.length} lines`} />}>
               <div className="space-y-1 text-sm">{voucher.lines.map(line => <p key={line.id}>{line.type.replace(/_/g, ' ')} · {line.quantity} pcs</p>)}</div>
             </InlineOrderRow>

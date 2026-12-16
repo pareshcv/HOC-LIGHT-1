@@ -21,32 +21,32 @@ export function MixedPipelineTrack({ shared, partA, partB, cancelled, completed 
     if (stage) nodes.push({ x, y, key: lane + key, label: stage.label.replace(/^\d+\.\s*/, ''), state: states[key] || 'pending', caption });
   };
   const line = (path: string, state: PipelineStageState | undefined) => segments.push({ path, state: state || 'pending' });
-  add(shared, common, 'placed', 50, 140, 'shared-');
-  add(shared, common, 'pi', 150, 140, 'shared-');
-  add(shared, common, 'accepted', 250, 140, 'shared-');
-  add(partA, a, 'material', 350, 42, 'a-', 'Part A · SKD');
-  add(partB, b, 'material', 350, 238, 'b-', 'Part B · Production');
-  add(partB, b, 'jv', 450, 238, 'b-');
-  add(partB, b, 'production', 550, 238, 'b-');
-  add(partB, b, 'qc', 650, 238, 'b-');
-  add(shared, common, 'billing', 750, 140, 'shared-');
-  add(shared, common, 'packing', 850, 140, 'shared-');
-  add(shared, common, 'dispatch', 950, 140, 'shared-');
-  line('M50 140 H150', common.pi);
-  line('M150 140 H250', common.accepted);
-  line('M250 140 H280 L350 42', a.material);
-  line('M250 140 H280 L350 238', b.material);
-  line('M350 42 H680 L710 140', a.material);
-  line('M350 238 H450', b.jv);
-  line('M450 238 H550', b.production);
-  line('M550 238 H650', b.qc);
-  line('M650 238 H680 L710 140', b.qc);
-  line('M710 140 H750', common.billing);
-  line('M750 140 H850', common.packing);
-  line('M850 140 H950', common.dispatch);
-  return <div data-mixed-pipeline className="relative h-[310px] min-w-[950px] w-full">
+  add(shared, common, 'placed', 50, 80, 'shared-');
+  add(shared, common, 'pi', 150, 80, 'shared-');
+  add(shared, common, 'accepted', 250, 80, 'shared-');
+  add(partA, a, 'material', 500, 28, 'a-', 'Part A · SKD');
+  add(partB, b, 'material', 350, 132, 'b-', 'Part B · Production');
+  add(partB, b, 'jv', 450, 132, 'b-');
+  add(partB, b, 'production', 550, 132, 'b-');
+  add(partB, b, 'qc', 650, 132, 'b-');
+  add(shared, common, 'billing', 750, 80, 'shared-');
+  add(shared, common, 'packing', 850, 80, 'shared-');
+  add(shared, common, 'dispatch', 950, 80, 'shared-');
+  line('M50 80 H150', common.pi);
+  line('M150 80 H250', common.accepted);
+  line('M250 80 H280 L350 28', a.material);
+  line('M250 80 H280 L350 132', b.material);
+  line('M350 28 H680 L710 80', a.material);
+  line('M350 132 H450', b.jv);
+  line('M450 132 H550', b.production);
+  line('M550 132 H650', b.qc);
+  line('M650 132 H680 L710 80', b.qc);
+  line('M710 80 H750', common.billing);
+  line('M750 80 H850', common.packing);
+  line('M850 80 H950', common.dispatch);
+  return <div data-mixed-pipeline className="relative h-[198px] min-w-[950px] w-full">
     <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full"
-      viewBox="0 0 1000 310" preserveAspectRatio="none">
+      viewBox="0 0 1000 198" preserveAspectRatio="none">
       {segments.map((segment, index) => <path key={index} d={segment.path} fill="none"
         stroke={pipelineStroke(segment.state)} strokeWidth="3" vectorEffect="non-scaling-stroke"
         data-mixed-line-state={segment.state} />)}

@@ -1,3 +1,4 @@
+import { isAccountingBillingCompletedOrder } from './accountingBillingQueue';
 import { projectMixedItemSpecifications } from './mixedOrderEdits';
 
 export type MixedOrderRecord = Record<string, any> & {
@@ -253,7 +254,8 @@ export function projectMixedOrderWorkflow<T extends MixedOrderRecord>(orders: T[
       part.mixedBothPacked = bothPacked;
       part.mixedCounterpartPackingReady = isMixedPartPacked(other);
       part.mixedParentBillingReady = Boolean(parent.mixedBillingReady);
-      part.mixedParentBillingStatus = String(parent.billingStatus || 'NOT_TRIGGERED');
+      part.mixedParentBillingStatus = isAccountingBillingCompletedOrder(parent)
+        ? 'BILLING_COMPLETED' : String(parent.billingStatus || 'NOT_TRIGGERED');
       part.mixedParentStockJournalStatus = String(parent.stockJournalStatus || 'NOT_APPLICABLE');
     }
   }

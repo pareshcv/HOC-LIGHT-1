@@ -1,7 +1,8 @@
+import { projectMixedOrderWorkflow } from '../src/utils/mixedOrderWorkflow';
 import assert from 'node:assert/strict';
 import { collectOrderAuditEvents, filterOrderHistoryTimeline } from '../src/utils/orderHistoryTimeline';
 import { getPipelineStageStates, pipelineStroke } from '../src/utils/mixedPipelineProgress';
-import { isAccountingBillingCompletedOrder, isAccountingBillingPendingOrder } from '../src/utils/accountingBillingQueue';
+import { isAccountingBillingCompletedOrder, isAccountingBillingPendingOrder, isOperationalBillingPendingOrder } from '../src/utils/accountingBillingQueue';
 import { isAccountingBillingHistory, isAccountingBillingPending } from '../src/utils/accountingOrderQueuePredicates';
 
 const event = (id: string, stage: string, title: string) => ({
@@ -35,7 +36,10 @@ for (const record of [
   { billingStatus: 'BILLING_COMPLETED', invoiceNumber: 'INV-1' },
   { billingStatus: 'BILLING_COMPLETED', billingReviewRequired: true },
   { accountingQueue: { billingStatus: 'BILLING_COMPLETED', hasInvoiceNumber: true }, factoryStage: 'completed' },
-  { invoiceNumber: 'LEGACY-1', factoryStage: 'dispatch' }
+  { invoiceNumber: 'LEGACY-1', factoryStage: 'dispatch' },
+  { billingStatus: 'BILLING_PENDING', invoiceNumber: 'FINAL-1', finalInvoiceAmount: 1200 },
+  { billingStatus: 'BILLING_PENDING', invoiceNumber: 'FINAL-2', billingReconciliationProgress: { pending: false } },
+  { billingStatus: 'BILLING_PENDING', invoiceNumber: 'FINAL-3', orderAuditTrail: [{ stage: 'BILLING_COMPLETED', title: 'Commercial Tax Billing Completed (Bill #FINAL-3)' }] }
 ]) {
   assert.equal(isAccountingBillingCompletedOrder(record), true);
   assert.equal(isAccountingBillingPendingOrder(record), false);
@@ -49,6 +53,26 @@ for (const status of ['BILLING_PENDING', 'BILLING_IN_PROGRESS']) {
   assert.equal(isAccountingBillingHistory(record), false);
 }
 assert.equal(isAccountingBillingPendingOrder({ billingStatus: 'BILLING_PENDING', orderStatus: 'cancelled' }), false);
+for (const record of [
+  { billingStatus: 'BILLING_PENDING', invoiceNumber: 'INV', finalInvoiceAmount: 1200, billingReviewRequired: true },
+  { billingStatus: 'BILLING_PENDING', invoiceNumber: 'INV', finalInvoiceAmount: 1200, billingReconciliationProgress: { pending: true } },
+  { billingStatus: 'BILLING_IN_PROGRESS', invoiceNumber: 'INV', finalInvoiceAmount: 1200 },
+  { billingStatus: 'BILLING_PENDING', invoiceNumber: 'INV', orderAuditTrail: [{ stage: 'BILLING_COMPLETED', title: 'Split Delivery Invoice Recorded' }] }
+]) {
+  assert.equal(isAccountingBillingCompletedOrder(record), false);
+  assert.equal(isAccountingBillingPendingOrder(record), true);
+}
+assert.equal(isOperationalBillingPendingOrder({ billingStatus: 'BILLING_PENDING', mixedParentBillingStatus: 'BILLING_COMPLETED' }), false);
+assert.equal(isOperationalBillingPendingOrder({ billingStatus: 'BILLING_COMPLETED', mixedParentBillingStatus: 'BILLING_PENDING' }), true);
+assert.equal(isOperationalBillingPendingOrder({ billingStatus: 'BILLING_PENDING', invoiceNumber: 'FINAL', finalInvoiceAmount: 100 }), false);
+const mixed = [
+  { id: 'M', factoryDivision: 'MIXED', billingStatus: 'BILLING_PENDING', invoiceNumber: 'INV', finalInvoiceAmount: 100,
+    mixedPartOrderIds: { A: 'M__PART_A', B: 'M__PART_B' }, items: [] },
+  { id: 'M__PART_A' }, { id: 'M__PART_B' }
+];
+projectMixedOrderWorkflow(mixed);
+assert.equal((mixed[1] as any).mixedParentBillingStatus, 'BILLING_COMPLETED');
+assert.equal((mixed[2] as any).mixedParentBillingStatus, 'BILLING_COMPLETED');
 const stage = (key: string, done: boolean, active = false, accountingPending = false) =>
   ({ key, label: key, done, active, notApplicable: false, accountingPending });
 assert.deepEqual(getPipelineStageStates([stage('material', true), stage('production', false, true), stage('qc', false)], false, false),

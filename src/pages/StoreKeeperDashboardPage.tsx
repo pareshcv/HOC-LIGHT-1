@@ -880,11 +880,8 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                   data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)}
                   className={`${getAlternatingOrderCardClass(orderIndex)} rounded-xl sm:rounded-2xl p-2 sm:p-4 hover:border-amber-400 hover:shadow-xs transition-all space-y-2.5 sm:space-y-3 relative overflow-hidden`}
                 >
-<InlineOrderRow operationalActions="workflow" noticeOrder={order} pendingActions={[
-  ...(canIssue ? [{ key: 'workflow' as const, workflowAction: 'store-issue' as const, label: 'Issue material' }] : []),
-  ...(canPack ? [{ key: 'workflow' as const, workflowAction: 'store-pack' as const, label: 'Packing' }] : []),
-  ...(canDispatch ? [{ key: 'workflow' as const, workflowAction: 'store-dispatch' as const, label: 'Dispatch' }] : [])
-]} summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.shopName || order.customerName}
+<InlineOrderRow operationalActions="workflow"
+  summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.shopName || order.customerName}
   city={order.city || order.customerCity} reference={order.masterOrderId || order.id} quantity={formatCardQuantity(order.items, order.totalOrderedQty)}
   timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
   stage={<span data-order-stage-badge data-theme-foreground="fixed" className={getOrderStatusPresentation(order).className}>{getOrderStatusPresentation(order).label}</span>}
@@ -894,7 +891,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                       {/* Action 1: Material Issue Button */}
                       {canIssue && (
                         <div className="flex items-center gap-2">
-                          <button data-workflow-action="store-issue"
+                          <button data-theme-foreground="fixed" data-workflow-action="store-issue"
                             onClick={() => handleOpenMaterialIssue(order)}
                             className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5 active:scale-95 transition-all"
                           >
@@ -902,7 +899,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                             <span>Issue Material (Full / Partial)</span>
                           </button>
 
-                          <button data-operational-reject
+                          <button data-theme-foreground="fixed" data-operational-reject
                             type="button"
                             onClick={() => {
                               setCancellingOrder(order);
@@ -936,7 +933,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
 
                       {/* Action 2: Packing Photo Button (Direct SKD only) */}
                       {isDirectSkd && canPack && order.factoryStage !== 'completed' && (
-                        <button data-workflow-action="store-pack"
+                        <button data-theme-foreground="fixed" data-workflow-action="store-pack"
                           onClick={() => setPackingOrder(order)}
                           className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white font-black text-xs rounded-xl shadow-xs cursor-pointer flex items-center gap-1 active:scale-95 transition-all"
                         >
@@ -953,7 +950,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
 
                       {/* Action 3: Dispatch & Bilty Photo (Direct SKD only) */}
                       {isDirectSkd && canDispatch && order.factoryStage !== 'completed' && (
-                        <button data-workflow-action="store-dispatch"
+                        <button data-theme-foreground="fixed" data-workflow-action="store-dispatch"
                           onClick={() => {
                             setDispatchOrder(order);
                             setParcelPhotos([]);
