@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useId, useState, useSyncExternalStore } from 'react';
+import React, { createContext, useContext, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { UniversalActionButton } from '../common/UniversalActionButton';
 import { CompactOrderHeading } from './CompactOrderHeading';
 import { getSalesCardNotices, subscribeSalesCardNotices, noticesForOrder, orderPendingActions, type SalesPendingAction } from '../../utils/salesPendingActions';
@@ -46,6 +46,7 @@ export function InlineOrderRow({ summary, controls, children, open: controlledOp
   pendingActions?: SalesPendingAction[]; pendingOrder?: OrderRecord; noticeOrder?: OrderRecord; onPendingAction?: (action: SalesPendingAction) => void;
 }) {
   const id = useId();
+  const rowRef = useRef<HTMLElement>(null);
   const list = useContext(OrderListContext);
   const [localOpen, setLocalOpen] = useState(false);
   const open = controlledOpen ?? (list ? list.selected === id : localOpen);
@@ -64,18 +65,28 @@ export function InlineOrderRow({ summary, controls, children, open: controlledOp
     {count} Pending
   </button>;
   const runPendingAction = (action: SalesPendingAction) => {
-    if (onPendingAction) onPendingAction(action);
-    else if (action.key === 'notification') window.dispatchEvent(new Event('hoc-open-notification-shade'));
-    else if (pendingOrder) window.location.hash = 'order-detail/' + encodeURIComponent(String(pendingOrder.id));
+    if (onPendingAction) { onPendingAction(action); return; }
+    if (action.key === 'notification') {
+      window.dispatchEvent(new CustomEvent('hoc-open-notification-shade', { detail: { noticeId: action.noticeId } }));
+      return;
+    }
+    if (action.key === 'workflow' && action.workflowAction) {
+      // Open the existing role-specific control, including its normal confirmation flow.
+      const target = Array.from(rowRef.current?.querySelectorAll<HTMLButtonElement>('button[data-workflow-action]') || [])
+        .find(button => button.dataset.workflowAction === action.workflowAction && !button.disabled);
+      target?.click();
+      return;
+    }
+    if (pendingOrder) window.location.hash = 'order-detail/' + encodeURIComponent(String(pendingOrder.id));
   };
   const header = React.isValidElement<React.ComponentProps<typeof CompactOrderHeading>>(summary) && summary.type === CompactOrderHeading
     ? React.cloneElement(summary, { controls, toggle: toggleButton, equalActions: isContactActionBar(controls) })
     : <div data-inline-order-summary><div className="min-w-0 flex-1">{summary}</div>{controls}{toggleButton}</div>;
-  return <section data-inline-order-row data-clean-selected={open ? 'true' : undefined} className="min-w-0">
+  return <section ref={rowRef} data-inline-order-row data-clean-selected={open ? 'true' : undefined} className="min-w-0">
     <div data-order-click-region onClick={event => { if (!isInteractiveTarget(event.target)) toggle(); }}>{header}</div>
     <div id={id} data-clean-detail-panel hidden={!open} className="min-w-0 space-y-2 border-t px-3 py-2">
       {actions.length > 0 && <div className="space-y-1" aria-label="Pending actions">
-        {actions.map((action, index) => (onPendingAction || pendingOrder || action.key === 'notification')
+        {actions.map((action, index) => (onPendingAction || pendingOrder || action.key === 'notification' || (action.key === 'workflow' && action.workflowAction))
           ? <button key={action.noticeId || `${action.key}-${index}`} type="button" data-theme-button={index === 0 ? 'info' : undefined}
               className="block w-full rounded-lg border px-2.5 py-1.5 text-left text-xs font-semibold"
               onClick={() => runPendingAction(action)}>{action.label} →</button>

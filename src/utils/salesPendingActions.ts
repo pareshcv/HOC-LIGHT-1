@@ -3,6 +3,8 @@ import type { EnquiryRecord, OrderRecord } from '../types';
 export type SalesPendingAction = {
   key: 'contact' | 'inquiry-pi' | 'followup' | 'order-pi' | 'notification' | 'workflow';
   noticeId?: string;
+  workflowAction?: 'factory-route' | 'production-stock' | 'production-accept' | 'production-complete' |
+    'production-qc' | 'production-pack' | 'production-dispatch' | 'store-issue' | 'store-pack' | 'store-dispatch';
   label: string;
 };
 
