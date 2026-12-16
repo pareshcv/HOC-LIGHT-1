@@ -1,3 +1,5 @@
+import { resolveInquiryCustomerAssignment } from './inquiryCustomerAssignment';
+import { matchesCustomerSearch, matchesPartySearch } from '../src/utils/partySearch';
 import { pageStockRecords } from './stockRecordPage';
 import { sortOrdersUniversally } from '../src/utils/orderSortingUtils';
 import { createRevisionJsonCache } from './revisionJsonCache';
@@ -5071,7 +5073,7 @@ identifier, password } = req.body;
         ].join(' ').toLowerCase();
         const digits = query.replace(/\D/g, '');
         const phone = String(entry.customerPhone || entry.customerMobile || '').replace(/\D/g, '');
-        return haystack.includes(query) || (digits && phone.includes(digits));
+        return matchesPartySearch(query, haystack, entry.customerMobile, entry.customerPhone, entry.customerEmail, entry.city) || (digits && phone.includes(digits));
       });
     }
     if (req.query.limit !== undefined || req.query.cursor !== undefined) {
@@ -6069,6 +6071,9 @@ identifier, password } = req.body;
       return res.status(404).json({ error: 'Inquiry record not found.' });
     }
 
+    const assignment = resolveInquiryCustomerAssignment(enquiry, req.body.customerId, db.customers || [], (req as any).user, db.salesReps || []);
+    if ('error' in assignment) return res.status(assignment.status || 400).json({ error: assignment.error });
+
     if (newItem) {
       if (!Array.isArray(enquiry.inquiryItems)) {
         enquiry.inquiryItems = [];
@@ -6132,6 +6137,13 @@ identifier, password } = req.body;
       }
     }
 
+    if (Object.keys(assignment.patch || {}).length) {
+      const oldCustomerId = enquiry.customerId;
+      Object.assign(enquiry, assignment.patch);
+      appendInquiryTimelineEvent(enquiry, 'INQUIRY_CUSTOMER_CHANGED', 'Inquiry party changed',
+        'Inquiry reassigned to ' + enquiry.customerShopName, updatedBy || 'Sales Representative',
+        String((req as any).user?.role || 'SALES_REPRESENTATIVE').toUpperCase(), { oldCustomerId, customerId: enquiry.customerId });
+    }
     logAudit(db, updatedBy || 'Sales Representative', String((req as any).user?.role || 'SALES_REPRESENTATIVE').toLowerCase(), 'ADMIN_ACTION', `Updated item rows and rejection statuses on inquiry ${id}`, getClientIp(req));
     saveDatabase(db);
     return res.json({ success: true, enquiry });
@@ -6288,6 +6300,8 @@ identifier, password } = req.body;
       return res.status(404).json({ error: 'Inquiry record not found.' });
     }
 
+    const assignment = resolveInquiryCustomerAssignment(enquiry, req.body.customerId, db.customers || [], (req as any).user, db.salesReps || []);
+    if ('error' in assignment) return res.status(assignment.status || 400).json({ error: assignment.error });
     if (customerName !== undefined) enquiry.customerName = customerName;
     if (customerShopName !== undefined) enquiry.customerShopName = customerShopName;
     if (customerMobile !== undefined) {
@@ -6312,6 +6326,13 @@ identifier, password } = req.body;
       enquiry.quantity = totalQuantity;
     }
 
+    if (Object.keys(assignment.patch || {}).length) {
+      const oldCustomerId = enquiry.customerId;
+      Object.assign(enquiry, assignment.patch);
+      appendInquiryTimelineEvent(enquiry, 'INQUIRY_CUSTOMER_CHANGED', 'Inquiry party changed',
+        'Inquiry reassigned to ' + enquiry.customerShopName, String((req as any).user?.name || 'Admin'),
+        String((req as any).user?.role || 'ADMIN'), { oldCustomerId, customerId: enquiry.customerId });
+    }
     logAudit(db, 'Main Admin', 'super_admin', 'ADMIN_ACTION', `Edited Inquiry #${id} details`, getClientIp(req));
     saveDatabase(db);
     return res.json({ success: true, enquiry });
@@ -7759,7 +7780,7 @@ identifier, password } = req.body;
         const itemText = (order.items || []).map((item: any) => [item.description, item.productName, item.modelNumber, item.sku].join(' ')).join(' ');
         const haystack = [order.id, order.masterOrderId, order.orderNumber, order.customerName, order.customerShopName, order.companyName, order.customerPhone, order.customerMobile, order.salesRepName, order.status, order.orderStatus, order.factoryStage, order.invoiceNumber, itemText].join(' ').toLowerCase();
         const phone = String(order.customerPhone || order.customerMobile || '').replace(/\D/g, '');
-        return haystack.includes(orderQuery) || Boolean(digits && phone.includes(digits));
+        return matchesPartySearch(orderQuery, haystack, order.customerPhone, order.city, order.customerCity, order.customerEmail) || Boolean(digits && phone.includes(digits));
       });
     }
 
@@ -8290,6 +8311,9 @@ identifier, password } = req.body;
       if (query) {
         allOrders = allOrders.filter((ord: any) => {
           if (!ord) return false;
+          if (matchesPartySearch(query, ord.id, ord.masterOrderId, ord.shopName, ord.customerShopName,
+            ord.customerName, ord.customerMobile, ord.mobile, ord.customerPhone, ord.customerEmail,
+            ord.salesRepName, ord.salesRepId, ord.city, ord.customerCity)) return true;
           // 1. Order ID & Master Order ID
           const orderId = String(ord.id || '').toLowerCase();
           const masterId = String(ord.masterOrderId || '').toLowerCase();
@@ -15091,10 +15115,8 @@ identifier, password } = req.body;
     };
     const query = String(req.query.q || '').trim().toLowerCase();
     const filteredCustomers = query
-      ? customers.filter((customer: any) => [
-          customer.id, customer.fullName, customer.shopName, customer.mobile, customer.email,
-          customer.address, customer.city, customer.businessType, customer.assignedSalesRepId
-        ].join(' ').toLowerCase().includes(query))
+      ? customers.filter((customer: any) => matchesCustomerSearch(query, customer) ||
+          matchesPartySearch(query, customer.businessType, customer.assignedSalesRepId, customer.assignedSalesRepName))
       : customers;
     if (req.query.limit !== undefined || req.query.cursor !== undefined) {
       const pageSize = Math.max(1, Math.min(50, Number(req.query.limit) || 50));
@@ -15441,18 +15463,7 @@ identifier, password } = req.body;
       list = list.filter(c => c.status === status);
     }
 
-    if (search) {
-      const q = String(search).toLowerCase().trim();
-      list = list.filter(c =>
-        c.fullName.toLowerCase().includes(q) ||
-        c.shopName.toLowerCase().includes(q) ||
-        c.mobile.includes(q) ||
-        c.city.toLowerCase().includes(q) ||
-        c.username.toLowerCase().includes(q) ||
-        (c.gstNumber && c.gstNumber.toLowerCase().includes(q)) ||
-        c.referenceId.includes(q)
-      );
-    }
+    if (search) list = list.filter(customer => matchesCustomerSearch(search, customer));
     const totalMatches = list.length;
     const rawCursor = Number(req.query.cursor || 0);
     const offset = Number.isFinite(rawCursor) && rawCursor > 0 ? Math.floor(rawCursor) : 0;

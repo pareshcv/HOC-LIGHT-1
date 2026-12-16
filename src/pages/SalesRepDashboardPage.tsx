@@ -1,3 +1,5 @@
+import { UniversalActionButton } from '../components/common/UniversalActionButton';
+import { matchesCustomerSearch } from '../utils/partySearch';
 import { MixedPartStatuses, OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
 import { getDefaultItemTaxPercentage, parseItemTaxPercentage, type ItemTaxPercentage } from '../utils/orderItemTax';
 import { fetchOrderWrite } from '../utils/orderWriteIdempotency';
@@ -622,12 +624,12 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     } catch (e) {}
   };
 
-  const saveInquiryDialog = async ({ items, needChangeInPi, generatePiHere }: InquiryEditValues) => {
+  const saveInquiryDialog = async ({ items, customerId, needChangeInPi, generatePiHere }: InquiryEditValues) => {
     if (!editingInquiry) return;
     const inquiry = editingInquiry.inquiry;
     const response = await fetch('/api/crm/enquiries/' + encodeURIComponent(inquiry.id) + '/items', {
       method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ items, needChangeInPi, generatePiHere, updatedBy: salesRepUser?.name || 'Sales Representative' })
+      body: JSON.stringify({ items, customerId, needChangeInPi, generatePiHere, updatedBy: salesRepUser?.name || 'Sales Representative' })
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || 'Could not save inquiry.');
@@ -635,8 +637,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       ? { ...entry, ...data.enquiry, inquiryItems: items } : entry));
     if (generatePiHere) setPiFlowTarget({
       kind: 'inquiry', id: String(inquiry.id), referenceId: String(inquiry.id),
-      party: inquiry.customerShopName || inquiry.customerName || '',
-      mobile: inquiry.customerMobile || inquiry.customerPhone, customerCity: inquiry.city || '', items
+      party: data.enquiry?.customerShopName || inquiry.customerShopName || inquiry.customerName || '',
+      mobile: data.enquiry?.customerMobile || inquiry.customerMobile || inquiry.customerPhone, customerCity: data.enquiry?.city || inquiry.city || '', items
     });
   };
 
@@ -1891,10 +1893,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
   // Filtered Lists
   const filteredCustomers = sortCustomersAZ(customers.filter(c => 
-    String(c.fullName || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-    String(c.shopName || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-    String(c.city || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-    String(c.mobile || '').includes(searchQuery)
+    matchesCustomerSearch(searchQuery, c)
   ));
 
   const filteredInquiries = inquiries
@@ -2648,21 +2647,12 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                           city={inq.city} reference={'#' + shortInqId}
                           timestamp={formatInquiryCardTimestamp(inq)}
                           headerActions={<>
-                            <button type="button" data-theme-whatsapp-pill="true"
-                              data-clean-contact="whatsapp" className="clean-contact-control"
-                              aria-label="Share inquiry on WhatsApp" title="Share inquiry"
-                              onClick={() => {
-                                if (cleanPhone?.length === 10) {
-                                  window.open(`https://wa.me/91${cleanPhone}?text=${encodeURIComponent(waText)}`, '_blank', 'noopener,noreferrer');
-                                } else {
-                                  void shareContent({ title: `Inquiry #${shortInqId}`, text: waText });
-                                }
-                                if (currentStatus === 'pending') void updateInquiryStatus(inq.id, 'contacted');
-                              }}><svg aria-hidden="true" viewBox="0 0 32 32" className="h-5 w-5" fill="currentColor">
-                                <path d="M23.4 8.6A10.4 10.4 0 0 0 6.9 21.1L5.5 26.5l5.5-1.4A10.4 10.4 0 0 0 23.4 8.6ZM16 24.7a8.6 8.6 0 0 1-4.4-1.2l-.3-.2-3.3.9.9-3.2-.2-.3A8.6 8.6 0 1 1 16 24.7Zm4.7-6.4c-.3-.1-1.6-.8-1.9-.9-.3-.1-.5-.1-.7.2l-.9 1.1c-.2.2-.3.2-.6.1a7 7 0 0 1-2.1-1.3 7.7 7.7 0 0 1-1.5-1.9c-.2-.3 0-.4.1-.6l.4-.5.3-.5c.1-.2 0-.4 0-.5l-.8-1.9c-.2-.5-.5-.5-.7-.5h-.6c-.2 0-.6.1-.8.4s-1 1-1 2.3 1 2.6 1.1 2.8c.2.2 2 3 4.2 4.2 1.8.8 2.5.9 3.4.8.5-.1 1.6-.7 1.8-1.3.2-.6.2-1.1.2-1.3-.1-.2-.3-.3-.5-.4Z" />
-                              </svg></button>
-                            {cleanPhone && <a href={`tel:+91${cleanPhone}`} aria-label={`Call +91 ${cleanPhone}`}
-                              title="Call" data-clean-contact="call" className="clean-contact-control"><Phone size={17} /></a>}
+                            <UniversalActionButton action="whatsapp" label="Share inquiry on WhatsApp" onClick={() => {
+                              if (cleanPhone?.length === 10) window.open(`https://wa.me/91${cleanPhone}?text=${encodeURIComponent(waText)}`, '_blank', 'noopener,noreferrer');
+                              else void shareContent({ title: `Inquiry #${shortInqId}`, text: waText });
+                              if (currentStatus === 'pending') void updateInquiryStatus(inq.id, 'contacted');
+                            }} />
+                            {cleanPhone && <UniversalActionButton action="call" label={`Call +91 ${cleanPhone}`} href={`tel:+91${cleanPhone}`} />}
                             {currentStatus === 'converted' || inq.wonOrderId ? <span className="text-xs font-bold">Won</span> :
                               <select aria-label="Change inquiry stage" value={currentStatus}
                                 className="h-9 min-w-0 max-w-[112px] rounded-lg border px-1 text-xs font-semibold"

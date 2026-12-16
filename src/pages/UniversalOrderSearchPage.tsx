@@ -1,3 +1,4 @@
+import { matchesPartySearch } from '../utils/partySearch';
 import { MixedPartStatuses, OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
 import { onAppDataRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect, useMemo, useLayoutEffect } from 'react';
@@ -268,6 +269,9 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
 
       // Query filter
       if (!q) return true;
+      if (matchesPartySearch(q, ord.id, ord.masterOrderId, ord.shopName, ord.customerShopName,
+        ord.customerName, ord.customerMobile, ord.customerCity, (ord as any).city, ord.salesRepName,
+        ord.salesRepId, (ord as any).customerEmail, (ord as any).customerPhone)) return true;
 
       // 1. Order ID & Master Order ID
       const orderId = String(ord.id || '').toLowerCase();

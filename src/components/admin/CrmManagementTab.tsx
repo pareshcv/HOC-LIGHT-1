@@ -1,3 +1,6 @@
+import { CustomerPartyPicker } from '../common/CustomerPartyPicker';
+import { UniversalActionButton } from '../common/UniversalActionButton';
+import { matchesCustomerSearch } from '../../utils/partySearch';
 import { InlineLoadMoreButton } from '../common/InlineLoadMoreButton';
 import { useOrderMonthOptions } from '../dashboard/MonthlyOrderReport';
 import { MonthSelect } from '../dashboard/MonthSelect';
@@ -594,6 +597,7 @@ export const CrmManagementTab: React.FC = () => {
           ...(token ? { Authorization: `Bearer ${token}`, 'x-auth-token': token } : {})
         },
         body: JSON.stringify({
+          customerId: editingInquiry._selectedParty?.id,
           customerName: editingInquiry.customerName || '',
           customerShopName: editingInquiry.customerShopName || editingInquiry.shopName || '',
           customerMobile: editingInquiry.customerMobile || editingInquiry.customerPhone || '',
@@ -1583,11 +1587,7 @@ export const CrmManagementTab: React.FC = () => {
 
   // Filtered Customers
   const filteredCustomers = sortCustomersAZ(customers.filter(c => {
-    const matchesSearch = 
-      c.fullName.toLowerCase().includes(customerSearch.toLowerCase()) ||
-      c.shopName.toLowerCase().includes(customerSearch.toLowerCase()) ||
-      c.mobile.includes(customerSearch) ||
-      c.city.toLowerCase().includes(customerSearch.toLowerCase());
+    const matchesSearch = matchesCustomerSearch(customerSearch, c);
     const matchesRep = selectedRepFilter === 'all' || c.assignedSalesRepId === selectedRepFilter;
     return matchesSearch && matchesRep;
   }));
@@ -4039,7 +4039,7 @@ span className={`record-status-badge ${rep.status === 'active' ? 'record-status-
                   <div id="modifying-customer-options" role="listbox" className="absolute left-3 right-3 top-full z-30 mt-1 max-h-52 overflow-y-auto rounded-xl border shadow-xl">
                     {customers
                       .filter(customer => customer.status !== 'inactive' || customer.id === modifyingOrder.customerId)
-                      .filter(customer => String(customer.shopName || customer.fullName || '').toLowerCase().includes(modifyingCustomerSearch.trim().toLowerCase()))
+                      .filter(customer => matchesCustomerSearch(modifyingCustomerSearch, customer))
                       .sort((a, b) => String(a.shopName || a.fullName || '').localeCompare(String(b.shopName || b.fullName || ''), 'en-IN', { sensitivity: 'base' }))
                       .map(customer => (
                         <button
@@ -4066,7 +4066,7 @@ span className={`record-status-badge ${rep.status === 'active' ? 'record-status-
                         </button>
                       ))}
                     {customers.filter(customer => customer.status !== 'inactive' || customer.id === modifyingOrder.customerId)
-                      .filter(customer => String(customer.shopName || customer.fullName || '').toLowerCase().includes(modifyingCustomerSearch.trim().toLowerCase())).length === 0 && (
+                      .filter(customer => matchesCustomerSearch(modifyingCustomerSearch, customer)).length === 0 && (
                       <p className="px-3 py-2 text-sm">No matching party names.</p>
                     )}
                   </div>
@@ -4156,11 +4156,12 @@ span className={`record-status-badge ${rep.status === 'active' ? 'record-status-
                 <h2 className="text-base sm:text-lg font-black">Edit Inquiry</h2>
                 <p className="text-xs opacity-80">#{editingInquiry.referenceId || editingInquiry.id}</p>
               </div>
-              <button type="button" onClick={() => setEditingInquiry(null)} disabled={isSavingInquiryEdit} data-theme-button="close" aria-label="Close edit inquiry modal" className="p-1.5 rounded-xl cursor-pointer disabled:opacity-50">
-                <X className="w-5 h-5" />
-              </button>
+              <UniversalActionButton action="close" label="Close edit inquiry" disabled={isSavingInquiryEdit} onClick={() => setEditingInquiry(null)} />
             </div>
             <div className="p-5 overflow-y-auto overscroll-contain space-y-4">
+              <CustomerPartyPicker value={editingInquiry._selectedParty || { id: editingInquiry.customerId,
+                shopName: editingInquiry.customerShopName || editingInquiry.shopName, fullName: editingInquiry.customerName }}
+                onChange={customer => setEditingInquiry((current: any) => ({ ...current, _selectedParty: customer }))} />
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="text-xs font-bold text-slate-600">
                   Customer / Contact Name

@@ -1,3 +1,4 @@
+import { matchesCustomerSearch } from '../utils/partySearch';
 import React, { useState, useEffect } from 'react';
 import { shareWhatsAppUrl } from '../utils/universalShare';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
@@ -90,12 +91,7 @@ export const ShareBrochureModal: React.FC<ShareBrochureModalProps> = ({ isOpen, 
     void shareWhatsAppUrl(url, 'Share brochure');
   };
 
-  const filteredCustomers = customers.filter(c => 
-    c.fullName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    c.shopName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    c.mobile?.includes(searchTerm) ||
-    c.city?.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredCustomers = customers.filter(c => matchesCustomerSearch(searchTerm, c));
 
   return (
     <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto animate-in fade-in duration-200">

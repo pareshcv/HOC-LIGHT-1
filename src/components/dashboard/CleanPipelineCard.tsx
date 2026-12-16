@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useEffect, useId, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, Pencil } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
+import { UniversalActionButton } from '../common/UniversalActionButton';
+import { CopyReference } from '../common/CopyReference';
 import type { SalesPendingAction } from '../../utils/salesPendingActions';
 
 type SplitPaneState = { desktop: boolean; selected: string | null; select: (id: string | null) => void; target: HTMLDivElement | null };
@@ -59,7 +61,7 @@ export function CleanPipelineCard({ name, city, reference, stage, quantity, quan
     <div data-clean-card-header="true" className={`flex min-w-0 flex-col justify-between gap-1.5 px-3 py-2.5 sm:px-4 ${headerActions ? 'min-h-[112px]' : 'min-h-[120px]'}`}>
       <div className="flex min-w-0 items-start gap-2">
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-sm font-bold sm:text-base" title={name}>{name}</h3>
+          <h3 className="truncate text-base font-bold sm:text-lg" title={name}>{name}</h3>
           <div className="flex min-w-0 items-center gap-1.5 text-[11px]">
             <span className="truncate" title={city}>{city || 'Location not recorded'}</span>
             {timestamp && <><span aria-hidden="true">·</span><time className="shrink-0 opacity-85">{timestamp}</time></>}
@@ -70,13 +72,12 @@ export function CleanPipelineCard({ name, city, reference, stage, quantity, quan
           onClick={() => setOpen(true)}>{actions.length} pending</button>}
       </div>
       <div className="flex min-w-0 items-center gap-2 text-[11px]">
-        <span className="min-w-0 flex-1 truncate font-mono" title={reference}>{reference}</span>
+        <CopyReference reference={reference} />
         {!headerActions && <span data-clean-pipeline-stage="true" className="max-w-[42%] truncate rounded-full border px-2 py-0.5 font-semibold" title={stage}>{stage}</span>}
         <span className="shrink-0 font-semibold">{quantity} {quantityUnit}</span>
       </div>
       <div className="flex min-w-0 items-center gap-1.5">
-        {onEdit && <button type="button" onClick={onEdit} data-theme-button="secondary" data-clean-edit="true" aria-label="Edit" title="Edit"
-          className={headerActions ? "clean-contact-control" : "inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs font-bold"}><Pencil size={16} />{!headerActions && ' Edit'}</button>}
+        {onEdit && <UniversalActionButton action="edit" label="Edit" onClick={onEdit} />}
         {headerActions && <div data-clean-header-actions="true" className="flex min-w-0 flex-1 items-center gap-1.5">{headerActions}</div>}
         {badges && <div className="flex min-w-0 flex-1 items-center gap-1">{badges}</div>}
         <button type="button" data-clean-pipeline-toggle="true" onClick={() => setOpen(!isExpanded)} aria-expanded={isExpanded} aria-controls={panelId}

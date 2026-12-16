@@ -1,3 +1,4 @@
+import { matchesPartySearch } from '../utils/partySearch';
 import { hasInquiryPiInMonth, hasOrderPiInMonth } from '../utils/accountingHistoryMonth';
 import { formatPiSplitShareMessage } from '../utils/piShareMessage';
 import { useEnsureQueueRows } from '../hooks/useEnsureQueueRows';
@@ -1622,7 +1623,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   // Filter datasets by search query
   const matchesSearch = (str?: string) => {
     if (!searchQuery.trim()) return true;
-    return (str || '').toLowerCase().includes(searchQuery.toLowerCase());
+    return matchesPartySearch(searchQuery, str);
   };
 
   const filteredBillingHistoryOrders = completedBillingOrders.filter(order =>

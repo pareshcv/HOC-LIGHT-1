@@ -1,3 +1,4 @@
+import { matchesCustomerSearch } from '../utils/partySearch';
 import React, { useState, useEffect, useRef } from 'react';
 import { IndiaLocationFields } from './common/IndiaLocationFields';
 import type { ItemTaxPercentage } from '../utils/orderItemTax';
@@ -504,12 +505,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
   const selectedCustomer = customerList.find(c => c.id === selectedCustomerId);
 
-  const filteredCustomers = customerList.filter(c => 
-    c.shopName.toLowerCase().includes(customerSearchQuery.toLowerCase()) ||
-    c.fullName.toLowerCase().includes(customerSearchQuery.toLowerCase()) ||
-    c.city.toLowerCase().includes(customerSearchQuery.toLowerCase()) ||
-    c.mobile.includes(customerSearchQuery)
-  );
+  const filteredCustomers = customerList.filter(c => matchesCustomerSearch(customerSearchQuery, c));
 
   // Compile formatted multi-row order string according to Format B (Custom Items):
   // [#]. [Supply Type] [Item Name / Technical Specification] [Quantity][Unit]

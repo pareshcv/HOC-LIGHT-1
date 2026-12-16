@@ -2431,3 +2431,101 @@ html[data-theme-preset] body #root#root [data-theme-scope][data-theme-preset="bl
   background: color-mix(in srgb, var(--theme-surface-3, #2c2a26) 86%, var(--theme-accent, #c6a45a)) !important;
   border-color: color-mix(in srgb, var(--theme-surface-border-3, #4a463b) 60%, var(--theme-accent, #c6a45a)) !important;
 }
+
+/* Shared action controls: one size and icon scale across dashboards. */
+html[data-theme-preset] body #root#root .universal-action-button {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 36px !important;
+  width: 36px !important;
+  min-width: 36px !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 !important;
+  border-radius: 9px !important;
+  border: 1px solid transparent !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+}
+html[data-theme-preset] body #root#root [data-universal-action="edit"],
+html[data-theme-preset] body #root#root :is(button, a)[data-theme-button="edit"] {
+  background: #2463bb !important;
+  border-color: #4384df !important;
+  color: #fff !important;
+}
+html[data-theme-preset] body #root#root :is([data-universal-action="whatsapp"], [data-universal-action="call"], button[data-theme-button="whatsapp"], a[data-theme-button="whatsapp"], button[data-theme-button="call"], a[data-theme-button="call"]) {
+  background: #147344 !important;
+  border-color: #29965d !important;
+  color: #fff !important;
+}
+html[data-theme-preset] body #root#root :is([data-universal-action="close"], button[data-theme-button="close"], button[aria-label="Close"], button[aria-label="Close dialog"], button[title="Close"]) {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 36px !important;
+  width: 36px !important;
+  min-width: 36px !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 !important;
+  border-radius: 9px !important;
+  background: #b42318 !important;
+  border: 1px solid #e45a50 !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+}
+html[data-theme-preset] body #root#root :is(.universal-action-button, button[data-theme-button="close"], button[aria-label="Close"], button[aria-label="Close dialog"], button[title="Close"]) svg {
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  flex-shrink: 0;
+}
+html[data-theme-preset] body #root#root .universal-action-button[data-universal-action="edit"] svg,
+html[data-theme-preset] body #root#root .universal-action-button[data-universal-action="call"] svg,
+html[data-theme-preset] body #root#root .universal-action-button[data-universal-action="close"] svg {
+  width: 22px !important;
+  height: 22px !important;
+}
+html[data-theme-preset] body #root#root .universal-action-button[data-universal-action="whatsapp"] svg {
+  width: 25px !important;
+  height: 25px !important;
+}
+html[data-theme-preset] body #root#root :is(button[data-theme-button="close"], button[aria-label="Close"], button[aria-label="Close dialog"], button[title="Close"]):not(:has(svg)) {
+  font-size: 0 !important;
+}
+html[data-theme-preset] body #root#root :is(button[data-theme-button="close"], button[aria-label="Close"], button[aria-label="Close dialog"], button[title="Close"]):not(:has(svg))::after {
+  content: "×";
+  font-size: 24px;
+  line-height: 1;
+}
+html[data-theme-preset] body #root#root [data-theme-clean-pipeline] button[aria-label^="Copy "] {
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+  color: inherit !important;
+  -webkit-text-fill-color: currentColor !important;
+  box-shadow: none !important;
+  font-size: 13px !important;
+}
+
+/* Apply the same colors to existing icon-only actions while screens adopt the shared control. */
+html[data-theme-preset] body #root#root button:has(> svg.lucide-pencil:only-child),
+html[data-theme-preset] body #root#root button:is([aria-label="Edit"], [title="Edit"]) {
+  background: #2463bb !important; border-color: #4384df !important; color: #fff !important;
+}
+html[data-theme-preset] body #root#root :is(button, a):is([data-theme-whatsapp-pill="true"], [aria-label*="WhatsApp" i]:has(> svg:only-child), [title*="WhatsApp" i]:has(> svg:only-child)),
+html[data-theme-preset] body #root#root a[href^="tel:"]:has(> svg:only-child) {
+  background: #147344 !important; border-color: #29965d !important; color: #fff !important;
+}
+html[data-theme-preset] body #root#root :is(button:has(> svg.lucide-pencil:only-child), a[href^="tel:"]:has(> svg:only-child), [data-theme-whatsapp-pill="true"]) svg {
+  color: #fff !important; stroke: currentColor;
+}
+html[data-theme-preset] body #root#root .fixed.inset-0 > :is(div, form, section, article) > :first-child button:has(svg.lucide-x) {
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  width: 36px !important; min-width: 36px !important; height: 36px !important; min-height: 36px !important;
+  padding: 0 !important; border-radius: 9px !important; background: #b42318 !important;
+  border: 1px solid #e45a50 !important; color: #fff !important;
+}
+html[data-theme-preset] body #root#root .fixed.inset-0 > :is(div, form, section, article) > :first-child button:has(svg.lucide-x) svg {
+  width: 22px !important; height: 22px !important; color: #fff !important; stroke: #fff !important;
+}

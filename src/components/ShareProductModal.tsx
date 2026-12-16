@@ -1,3 +1,4 @@
+import { matchesCustomerSearch } from '../utils/partySearch';
 import React, { useState, useEffect } from 'react';
 import { shareWhatsAppUrl } from '../utils/universalShare';
 import { Product, Customer } from '../types';
@@ -277,12 +278,7 @@ export const ShareProductModal: React.FC<ShareProductModalProps> = ({
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const filteredCustomers = customers.filter(c => 
-    c.shopName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    c.fullName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    c.city.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    c.mobile.includes(searchQuery)
-  );
+  const filteredCustomers = customers.filter(c => matchesCustomerSearch(searchQuery, c));
 
   const isCustomerView = !!currentUser && !salesRepUser && !isAuthedAdmin;
 

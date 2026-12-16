@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
+import { CustomerPartyPicker, type PartyValue } from '../common/CustomerPartyPicker';
+import { UniversalActionButton } from '../common/UniversalActionButton';
 import { OrderEditItemsEditor } from './OrderEditItemsEditor';
 import type { EnquiryRecord } from '../../types';
 
-export type InquiryEditValues = { items: any[]; needChangeInPi: boolean; generatePiHere: boolean };
+export type InquiryEditValues = { items: any[]; customerId?: string; needChangeInPi: boolean; generatePiHere: boolean };
 
 export function InquiryEditDialog({ inquiry, initialItems, onClose, onSave }: {
   inquiry: EnquiryRecord;
@@ -11,6 +13,7 @@ export function InquiryEditDialog({ inquiry, initialItems, onClose, onSave }: {
   onSave: (values: InquiryEditValues) => Promise<void>;
 }) {
   const [items, setItems] = useState<any[]>(() => initialItems.map(item => ({ ...item })));
+  const [party, setParty] = useState<PartyValue>({ id: inquiry.customerId, shopName: inquiry.customerShopName, fullName: inquiry.customerName });
   const [showPrice, setShowPrice] = useState(false);
   const [revisePi, setRevisePi] = useState(false);
   const [generatePi, setGeneratePi] = useState(false);
@@ -25,7 +28,7 @@ export function InquiryEditDialog({ inquiry, initialItems, onClose, onSave }: {
       return;
     }
     setSaving(true); setError('');
-    try { await onSave({ items, needChangeInPi: revisePi || generatePi, generatePiHere: generatePi }); onClose(); }
+    try { await onSave({ items, customerId: party.id !== inquiry.customerId ? party.id : undefined, needChangeInPi: revisePi || generatePi, generatePiHere: generatePi }); onClose(); }
     catch (err) { setError(err instanceof Error ? err.message : 'Could not save inquiry.'); }
     finally { setSaving(false); }
   };
@@ -33,9 +36,10 @@ export function InquiryEditDialog({ inquiry, initialItems, onClose, onSave }: {
     <div data-theme-surface-level="2" className="flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border">
       <header className="flex items-center justify-between gap-3 border-b px-4 py-3">
         <div><h2 className="font-bold">Edit Inquiry</h2><p className="text-xs">{inquiry.id}</p></div>
-        <button type="button" disabled={saving} onClick={onClose} className="rounded-lg border px-3 py-1.5 text-xs">Close</button>
+        <UniversalActionButton action="close" label="Close edit inquiry" disabled={saving} onClick={onClose} />
       </header>
       <div className="min-h-0 space-y-3 overflow-y-auto p-3 sm:p-4">
+        <CustomerPartyPicker value={party} disabled={saving} onChange={setParty} />
         <OrderEditItemsEditor title="Inquiry Line Items" items={items} onItemsChange={setItems}
           showPriceFields={showPrice} onShowPriceFieldsChange={setShowPrice} />
         <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={revisePi} onChange={e => { setRevisePi(e.target.checked); if (!e.target.checked) setGeneratePi(false); }} /> Request PI revision</label>
