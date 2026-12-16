@@ -1,6 +1,8 @@
 import { displayStatus, displayStatusInText } from '../utils/displayStatus';
 import { getMixedHistoryRows } from '../utils/mixedOrderEdits';
 import { deduplicateTimelineEvents } from '../utils/orderTimeline';
+import { collectOrderAuditEvents, filterOrderHistoryTimeline, type HistoryPartFilter, type OrderHistoryTimelineEvent } from '../utils/orderHistoryTimeline';
+import { MixedPartFilter } from '../components/dashboard/MixedPartFilter';
 import { isAccountingBillingPendingOrder } from '../utils/accountingBillingQueue';
 import { isAccountingStockJvPendingOrder } from '../utils/accountingStockJvQueue';
 import { auditDepartment, formatAuditTimestamp } from '../utils/orderAuditUtils';
@@ -15,7 +17,7 @@ import { OrderRecord, OrderAuditTrailItem, OrderApprovalRequest } from '../types
 import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
 import { getOrderUrgencyInfo, getOrderTimelineLabel, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge } from '../utils/urgencyUtils';
-import { formatOrderItemLine, getSupplyTypeBadgeKey, isOrderCancelled, parseToUniversalItem, stripMatchingSupplyTypePrefix } from '../utils/universalOrderItemUtils';
+import { formatOrderItemLine, getSupplyTypeBadgeKey, getOrderItemSupplyLabel, isOrderCancelled, parseToUniversalItem, stripMatchingSupplyTypePrefix } from '../utils/universalOrderItemUtils';
 import { formatInstructionByline, getOrderInstructionHistory } from '../utils/instructionHistoryUtils';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
@@ -65,35 +67,6 @@ interface OrderDetailHistoryPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
 }
 
-const isSharedPlacementEvent = (event: { stage?: string; title?: string }) =>
-  ['ORDER_PLACED', 'ORDER_ENTRY_CONTEXT'].includes(String(event.stage || '').toUpperCase()) ||
-  /^(direct factory order placed|order entry source recorded)$/i.test(String(event.title || '').trim());
-
-const collectOrderAuditEvents = (order: OrderRecord): OrderAuditTrailItem[] => {
-  const result: OrderAuditTrailItem[] = [];
-  const ids = new Set<string>();
-  const fingerprints = new Set<string>();
-  const placement = new Set<string>();
-  const add = (event: OrderAuditTrailItem, part?: string) => {
-    const stage = String(event.stage || '').toUpperCase();
-    if (part && stage === 'FACTORY_ACCEPTED') return;
-    if (event.id && ids.has(event.id)) return;
-    const shared = isSharedPlacementEvent(event);
-    const sharedKey = /entry source recorded/i.test(event.title) ? 'ORDER_ENTRY_CONTEXT' : stage;
-    if (shared && placement.has(sharedKey)) return;
-    const fingerprint = [stage, event.timestamp, event.title, event.description, event.actorName]
-      .map(value => String(value || '').trim().replace(/\s+/g, ' ').toLowerCase()).join('|');
-    if (fingerprints.has(fingerprint)) return;
-    if (event.id) ids.add(event.id);
-    fingerprints.add(fingerprint);
-    if (shared) placement.add(sharedKey);
-    result.push(part && !shared ? { ...event, id: `mixed-${part}-${event.id}`, title: `Part ${part} · ${event.title}` } : event);
-  };
-  (order.orderAuditTrail || []).forEach(event => add(event));
-  (order.mixedChildren || []).forEach(part => (part.orderAuditTrail || []).forEach(event => add(event, part.mixedPartCode || '?')));
-  return deduplicateTimelineEvents(result);
-};
-
 const countRecordedOrderEvents = (order: OrderRecord) =>
   collectOrderAuditEvents(order).length + (order.sourceInquiryTimeline?.length || 0);
 
@@ -117,6 +90,9 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   const [order, setOrder] = useState<OrderRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [matrixPartFilter, setMatrixPartFilter] = useState<'all' | 'A' | 'B'>('all');
+  const [timelinePartFilter, setTimelinePartFilter] = useState<HistoryPartFilter>('all');
+  useEffect(() => { setMatrixPartFilter('all'); setTimelinePartFilter('all'); }, [orderId]);
   const [isBillingExpanded, setIsBillingExpanded] = useState(false);
   const [isPiHistoryModalOpen, setIsPiHistoryModalOpen] = useState(false);
   const [isOlderPiExpanded, setIsOlderPiExpanded] = useState(false);
@@ -378,6 +354,8 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
         item,
         part: isMixedLineOrder ? mixedParts.find(candidate => candidate.factoryDivision === (item as any).workflowDivision) : undefined
       }));
+  const visibleMatrixRows = matrixRows.map((row, index) => ({ ...row, index }))
+    .filter(row => matrixPartFilter === 'all' || row.part?.mixedPartCode === matrixPartFilter);
   // Determine if SKD / Housing or Finished
   const isSkd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD' || order.orderType === 'SKD' || (order.items && order.items.some(i => i.itemType === 'SKD' || i.modelNumber === 'SKD'));
   const hasOnlySkdOrHousingItems = activeItems.length > 0 && activeItems.every(it => {
@@ -1548,11 +1526,13 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
             </h3>
             <div className="flex items-center gap-2">
               <span className="text-xs text-slate-500 font-mono">
-                {matrixRows.length} Item Types{mixedParts.length ? ' · Part A / Part B' : ''}
+                {visibleMatrixRows.length} Item Types{matrixPartFilter !== 'all' ? ` · Part ${matrixPartFilter}` : mixedParts.length ? ' · Part A / Part B' : ''}
               </span>
             </div>
           </div>
 
+          {isMixedLineOrder && mixedParts.length > 0 && <MixedPartFilter label="Item matrix parts" value={matrixPartFilter}
+            onChange={value => { if (value !== 'shared') setMatrixPartFilter(value); }} />}
           <MatrixScrollContainer itemMatrix label="Scrollable order history item matrix">
             <table data-theme-order-matrix className="text-left border-collapse text-xs">
               <thead>
@@ -1564,7 +1544,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
-                {matrixRows.map(({ item: it, part }, idx) => {
+                {visibleMatrixRows.map(({ item: it, part, index: idx }) => {
                   const partIsSkd = part
                     ? part.factoryDivision === 'RAW_MATERIAL' || part.orderSource === 'DIRECT_SKD' || part.orderType === 'SKD'
                     : isSkd;
@@ -1573,7 +1553,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                   const parentItem = (order.items || []).find(item => item.id === ((it as any).mixedSourceItemId || it.id));
                   const approvedLine = getApprovedPiLinePrice(getApprovedPi(order), parentItem || it);
                   const quotedPrice = it.quotedPrice ?? parentItem?.quotedPrice ?? approvedLine?.unitPrice;
-                  const supplyTypeTag = parsedItem.supplyType === 'SKD' ? 'Strip' : parsedItem.supplyType || 'Finish';
+                  const supplyTypeTag = getOrderItemSupplyLabel(it);
 
                   return (
                     <tr 
@@ -1614,7 +1594,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               </tbody>
               <tfoot className="bg-slate-50 font-bold border-t border-slate-200 text-xs text-slate-800">
                 {(() => {
-                  const nonRejectedRows = matrixRows.filter(({ item: it }) => !it.isRejected && it.status !== 'rejected' && !it.rejected);
+                  const nonRejectedRows = visibleMatrixRows.filter(({ item: it }) => !it.isRejected && it.status !== 'rejected' && !it.rejected);
                   const rowIsSkd = (part?: OrderRecord) => part
                     ? part.factoryDivision === 'RAW_MATERIAL' || part.orderSource === 'DIRECT_SKD' || part.orderType === 'SKD'
                     : isSkd;
@@ -1626,7 +1606,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                   return (
                     <tr data-theme-order-total-row data-theme-foreground="fixed">
                       <td data-theme-order-total-label data-theme-foreground="fixed" colSpan={2} className="p-3 text-slate-700 font-extrabold text-left uppercase tracking-wider">
-                        Total Sum Compilation:
+                        {matrixPartFilter === 'all' ? 'Total' : `Part ${matrixPartFilter} total`}:
                       </td>
                       <td className="p-3 text-center text-slate-600 whitespace-nowrap">
                         {order.factoryStage ? order.factoryStage.toUpperCase().replace('_', ' ') : 'ACTIVE'}
@@ -1819,7 +1799,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
 
           {/* Timeline Events List */}
           {(() => {
-            const displayAuditTrail = collectOrderAuditEvents(order);
+            const displayAuditTrail: OrderHistoryTimelineEvent[] = collectOrderAuditEvents(order);
             (order.sourceInquiryTimeline || []).forEach((event) => displayAuditTrail.push({
               id: `source-${event.id}`,
               stage: `INQUIRY_${event.stage}`,
@@ -1869,6 +1849,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
             const eventTime = (value: string) => Number.isFinite(Date.parse(value)) ? Date.parse(value) : Number.MAX_SAFE_INTEGER;
             const uniqueAuditTrail = deduplicateTimelineEvents(displayAuditTrail);
             uniqueAuditTrail.sort((a, b) => eventTime(a.timestamp) - eventTime(b.timestamp));
+            const visibleAuditTrail = isMixedLineOrder ? filterOrderHistoryTimeline(uniqueAuditTrail, timelinePartFilter) : uniqueAuditTrail;
 
             if (uniqueAuditTrail.length === 0) {
               return (
@@ -1879,8 +1860,12 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
             }
 
             return (
+              <>
+              {isMixedLineOrder && mixedParts.length > 0 && <MixedPartFilter label="Timeline parts" value={timelinePartFilter}
+                onChange={setTimelinePartFilter} includeShared />}
+              {visibleAuditTrail.length === 0 && <p className="px-3 py-4 text-sm text-slate-600">No events recorded for this selection.</p>}
               <div className="relative pl-6 sm:pl-8 space-y-2 sm:space-y-6 before:content-[''] before:absolute before:left-2.5 sm:before:left-3 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
-                {uniqueAuditTrail.map((item, idx) => {
+                {visibleAuditTrail.map((item, idx) => {
                   const isHoldEvent = item.stage === 'ORDER_ON_HOLD';
                   const isResumeEvent = item.stage === 'ORDER_RESUMED';
                   const isApprovalEvent = item.stage.includes('APPROVAL') || item.stage.includes('ADMIN');
@@ -1967,6 +1952,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                   );
                 })}
               </div>
+              </>
             );
           })()}
         </div>
