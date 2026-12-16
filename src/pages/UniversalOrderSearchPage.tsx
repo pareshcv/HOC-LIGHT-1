@@ -1,5 +1,5 @@
 import { InlineOrderRow, PipelineSplitPane } from '../components/dashboard/CleanPipelineCard';
-import { CompactOrderHeading } from '../components/dashboard/CompactOrderHeading';
+import { CompactOrderHeading, formatCardQuantity } from '../components/dashboard/CompactOrderHeading';
 import { OrderCardItemMatrix } from '../components/dashboard/OrderCardItemMatrix';
 import { matchesPartySearch } from '../utils/partySearch';
 import { MixedPartStatuses, OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
@@ -542,10 +542,9 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
                   className={`rounded-xl border overflow-hidden ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}
                 >
                   <InlineOrderRow summary={<CompactOrderHeading name={shopDisplayName} city={ord.customerCity || (ord as any).city}
-                    reference={ord.masterOrderId || ord.id} timestamp={timestamp}
-                    badges={<><span className={`rounded-md border px-2 py-0.5 text-[10px] font-bold ${badge.bg}`}>{badge.label}</span>
-                      <OrderRouteBadge order={ord} />{ord.holdStatus === 'ON_HOLD' && <span className="text-xs font-bold">On hold</span>}
-                      <span className="text-xs">{totalPieces} units</span></>} />}
+                    reference={ord.masterOrderId || ord.id} timestamp={timestamp} quantity={formatCardQuantity(ord.items, totalPieces)} stage={<span data-order-stage-badge className={badge.bg}>{badge.label}</span>}
+                    badges={<><OrderRouteBadge order={ord} />{ord.holdStatus === 'ON_HOLD' && <span className="text-xs font-bold">On hold</span>}
+                      </>} />}
                     controls={<button type="button" data-theme-button="primary" onClick={() => handleOpenOrderDetail(ord.id)}
                       className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold"><Eye size={15} /> Timeline</button>}>
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">

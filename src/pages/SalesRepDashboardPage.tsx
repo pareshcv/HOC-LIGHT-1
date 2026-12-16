@@ -1,3 +1,4 @@
+import { OrderCardUrgency } from '../components/dashboard/CompactOrderHeading';
 import { UniversalActionButton } from '../components/common/UniversalActionButton';
 import { matchesCustomerSearch } from '../utils/partySearch';
 import { MixedPartStatuses, OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
@@ -30,7 +31,6 @@ import {
   formatShortInquiryId
 } from '../utils/pipelineDateUtils';
 import { UniversalOrderFilterBar } from '../components/dashboard/UniversalOrderFilterBar';
-import { UrgentStamp } from '../components/dashboard/UrgentStamp';
 import { CleanPipelineCard, PipelineSplitPane, revealPipelinePanel } from '../components/dashboard/CleanPipelineCard';
 import { InquiryEditDialog, type InquiryEditValues } from '../components/dashboard/InquiryEditDialog';
 import { inquiryPendingActions, orderPendingActions, noticesForOrder, subscribeSalesCardNotices, getSalesCardNotices, summarizeSalesCardQuantity } from '../utils/salesPendingActions';
@@ -3318,7 +3318,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                           stage={getOrderStatusPresentation(ord).label}
                           {...summarizeSalesCardQuantity(ord.items || [], ord.totalOrderedQty)}
                           actions={[...orderPendingActions(ord), ...noticesForOrder(salesCardNotices, ord)]}
-                          badges={<><OrderRouteBadge order={ord} /><MixedPartStatuses order={ord} />{ord.emergencyProduction && <UrgentStamp inline isEmergency />}</>}
+                          urgent={<OrderCardUrgency order={ord} />} badges={<><OrderRouteBadge order={ord} /><MixedPartStatuses order={ord} /></>}
                           headerActions={<>
                             <UniversalActionButton action="whatsapp" label="Share order on WhatsApp" onClick={() => handleOpenFactoryOrderWhatsApp(ord)} />
                             {String(ord.customerMobile || '').replace(/\D/g, '').slice(-10).length === 10 &&

@@ -179,6 +179,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
               return (
                 <button
                   key={item.id}
+                  aria-current={isActive ? 'page' : undefined}
                   onClick={() => handleNavClick(item.id)}
                   className={`operational-nav-item ${
                     isActive ? 'operational-nav-item-active' : 'operational-nav-item-inactive'

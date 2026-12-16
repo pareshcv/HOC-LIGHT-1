@@ -1,5 +1,6 @@
+import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { InlineOrderRow, PipelineSplitPane } from '../components/dashboard/CleanPipelineCard';
-import { CompactOrderHeading } from '../components/dashboard/CompactOrderHeading';
+import { CompactOrderHeading, formatCardQuantity, OrderCardUrgency } from '../components/dashboard/CompactOrderHeading';
 import { ITEM_MATRIX_LABELS } from '../utils/itemMatrixLabels';
 import { classifyFactoryOrderTab } from '../utils/crmOrderStatusUtils';
 import { currentReportMonth } from '../utils/reportMonth';
@@ -880,11 +881,10 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                   className={`${getAlternatingOrderCardClass(orderIndex)} rounded-xl sm:rounded-2xl p-2 sm:p-4 hover:border-amber-400 hover:shadow-xs transition-all space-y-2.5 sm:space-y-3 relative overflow-hidden`}
                 >
 <InlineOrderRow summary={<CompactOrderHeading name={order.customerShopName || order.shopName || order.customerName}
-  city={order.city || order.customerCity} reference={order.masterOrderId || order.id}
+  city={order.city || order.customerCity} reference={order.masterOrderId || order.id} quantity={formatCardQuantity(order.items, order.totalOrderedQty)}
   timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
-  badges={<><OrderRouteBadge order={order} />{isOrderCompleted
-    ? <span className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${perfInfo.badgeColorClass}`}>{isOrderCancelled(order) ? 'Cancelled' : perfInfo.label}</span>
-    : <span data-theme-foreground="fixed" className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${getMobileCircleDaysBadge(order).badgeColorClass}`}>{getMobileCircleDaysBadge(order).label}</span>}</>} />} controls={<div className="flex items-center justify-end gap-2   border-slate-100 flex-wrap">
+  stage={<span data-order-stage-badge data-theme-foreground="fixed" className={getOrderStatusPresentation(order).className}>{getOrderStatusPresentation(order).label}</span>}
+  urgent={<OrderCardUrgency order={order} />} badges={<OrderRouteBadge order={order} />} />} controls={<div className="flex items-center justify-end gap-2   border-slate-100 flex-wrap">
 
                     <div className="flex items-center gap-2">
                       {/* Action 1: Material Issue Button */}

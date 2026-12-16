@@ -1,3 +1,4 @@
+import { displayStatus, displayStatusInText } from '../utils/displayStatus';
 import { getMixedHistoryRows } from '../utils/mixedOrderEdits';
 import { deduplicateTimelineEvents } from '../utils/orderTimeline';
 import { isAccountingBillingPendingOrder } from '../utils/accountingBillingQueue';
@@ -1806,10 +1807,10 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                       shareMessage: formatPiSplitShareMessage(pi.paymentBreakdown),
                       documentType: 'PI'
                     })} className="rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs font-bold text-indigo-800">
-                      View Inquiry PI {index + 1} · {pi.status}
+                      View Inquiry PI {index + 1} · {displayStatus(pi.status)}
                     </button>
                   ) : (
-                    <span key={pi.id} className="rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs text-slate-600">PI {index + 1} · {pi.status} (file unavailable)</span>
+                    <span key={pi.id} className="rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs text-slate-600">PI {index + 1} · {displayStatus(pi.status)} (file unavailable)</span>
                   ))}
                 </div>
               ) : <p className="text-sm text-slate-600">No Inquiry Estimate PI revision history is available for this record.</p>}
@@ -1935,7 +1936,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pt-0.5">
                           <div className="flex items-center gap-2 flex-wrap">
                             <h4 className="font-bold text-xs sm:text-sm text-slate-900 break-words">
-                              {item.title}
+                              {displayStatusInText(item.title)}
                             </h4>
                             <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-slate-200 text-slate-700 shrink-0">
                               {item.actorRole?.replace(/_/g, ' ') || 'SYSTEM'}
@@ -1949,8 +1950,8 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
 
                         <p className="text-[10px] sm:text-xs text-slate-700 leading-snug sm:leading-relaxed break-words whitespace-pre-wrap">
                           {canViewQuotedPrice
-                            ? item.description
-                            : item.description
+                            ? displayStatusInText(item.description)
+                            : displayStatusInText(item.description)
                                 .replace(/Tax Invoice No\.?\s*[\w-]+\s*/gi, '')
                                 .replace(/issued for ₹\s*[\d,]+/gi, 'issued.')
                                 .replace(/for ₹\s*[\d,]+/gi, '')
@@ -1959,7 +1960,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
 
                         <div className="flex items-center justify-between text-[9px] sm:text-[11px] text-slate-500 pt-1 border-t border-slate-200/80 flex-wrap gap-1">
                           <span>Action Operator: <strong className="text-slate-800">{item.actorName}</strong></span>
-                          <span className="font-mono text-[10px]">Stage: {item.stage}</span>
+                          <span className="font-mono text-[10px]">Stage: {displayStatus(item.stage)}</span>
                         </div>
                       </div>
                     </div>
@@ -2049,7 +2050,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
             </div>
 
             <p className="text-xs text-slate-600">
-              The order will be unlocked at its current stage (<strong>{order.factoryStage || 'Current Stage'}</strong>).
+              The order will be unlocked at its current stage (<strong>{displayStatus(order.factoryStage) || 'Current Stage'}</strong>).
             </p>
 
             <div>

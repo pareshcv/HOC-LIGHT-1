@@ -1,3 +1,5 @@
+import { InlineOrderRow } from './CleanPipelineCard';
+import { CompactOrderHeading } from './CompactOrderHeading';
 import React, { useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import {
@@ -380,25 +382,16 @@ export const MountingPcbLedgerExplorer: React.FC<MountingPcbLedgerExplorerProps>
       <span>{filteredVouchers.length} voucher(s) loaded of {historyTotal} matching</span>
       {(dateFilter || pcbFilter || assemblyFilter || fixedMovement || partyScopeId) && <button type="button" data-theme-inline-link="true" onClick={() => { setSearchText(''); setDateFilter(''); setPcbFilter(''); setAssemblyFilter(''); setPartyScopeId(parties.length === 1 ? parties[0].id : ''); setFixedMovement(null); setSelectedVoucherId(''); }} className="font-bold text-indigo-700 underline">Clear filters</button>}
     </div>
-    {!filteredVouchers.length ? <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">No voucher entries match these filters.</p> : <div data-scroll-container="true" className="max-h-[56vh] overflow-auto rounded-xl border border-slate-200">
-      <table data-theme-surface-level="2" className="pcb-ledger-table w-full min-w-[650px] text-left text-sm">
-        <thead className="sticky top-0 bg-slate-50"><tr className="border-b text-xs uppercase text-slate-500"><th className="py-2.5 px-2.5">Date</th><th className="py-2.5 px-2.5">Voucher</th><th className="py-2.5 px-2.5">Party</th><th className="py-2.5 px-2.5">Movement</th><th className="py-2.5 px-2.5 text-right">PCB qty</th><th className="py-2.5 px-2.5 text-right">SMD qty</th></tr></thead>
-        <tbody>{filteredVouchers.map(group => {
-          const quantities = voucherQuantities(group.lines);
-          const hasIssue = group.lines.some(tx => tx.type === 'BARE_ISSUE' || tx.type === 'SMD_ISSUE');
-          const expanded = selectedVoucherId === group.voucherId;
-          return <React.Fragment key={group.voucherId}>
-            <tr className="border-b">
-              <td className="py-2 px-2.5 whitespace-nowrap">{formatLedgerDate(group.date)}</td>
-              <td className="py-2 px-2.5"><button type="button" data-theme-inline-link="true" onClick={() => setSelectedVoucherId(expanded ? '' : group.voucherId)} className="font-semibold text-indigo-700 underline underline-offset-2">{group.voucherNo}</button></td>
-              <td className="py-2 px-2.5">{partyNames.get(group.partyId) || 'Party'}</td>
-              <td className="py-2 px-2.5">{hasIssue ? 'Issue' : 'Return / usage'}</td>
-              <td className="py-2 px-2.5 text-right">{quantities.pcb.toLocaleString('en-IN')}</td>
-              <td className="py-2 px-2.5 text-right">{quantities.smd.toLocaleString('en-IN')}</td>
-            </tr>
-            {expanded && (
-              <tr className="border-b bg-slate-50/90" data-pcb-voucher-expanded="true">
-                <td colSpan={6} className="p-2.5 sm:p-3">
+    {!filteredVouchers.length ? <p className="rounded-lg p-4 text-sm">No voucher entries match these filters.</p> :
+      <div data-order-row-list className="space-y-2">{filteredVouchers.map(group => {
+        const quantities = voucherQuantities(group.lines);
+        const hasIssue = group.lines.some(tx => tx.type === 'BARE_ISSUE' || tx.type === 'SMD_ISSUE');
+        const expanded = selectedVoucherId === group.voucherId;
+        return <article key={group.voucherId} data-theme-order-card="true">
+          <InlineOrderRow open={expanded} onToggle={() => setSelectedVoucherId(expanded ? '' : group.voucherId)}
+            summary={<CompactOrderHeading name={partyNames.get(group.partyId) || 'Party'} reference={group.voucherNo}
+              timestamp={formatLedgerDate(group.date)} stage={<span data-order-stage-badge>{hasIssue ? 'Issue' : 'Return / usage'}</span>}
+              quantity={`${quantities.pcb.toLocaleString('en-IN')} PCB · ${quantities.smd.toLocaleString('en-IN')} SMD`} />}>
                   <div data-theme-surface-level="3" className="rounded-xl border border-slate-200/90 p-2.5 sm:p-3 space-y-2.5">
                     <div data-scroll-container="true" className="overflow-x-auto rounded-lg border border-slate-200/90">
                       <table className="pcb-ledger-table pcb-voucher-detail-table w-full min-w-[540px] text-left text-xs border-collapse">
@@ -433,13 +426,10 @@ export const MountingPcbLedgerExplorer: React.FC<MountingPcbLedgerExplorerProps>
                     {group.notes && <p className="border-t border-slate-200/80 pt-2 text-xs opacity-85">Notes: {group.notes}</p>}
                     <p className="border-t border-slate-200/80 pt-2 text-[11px] opacity-75">Created by {group.lines[0]?.createdByName || '—'} · {group.lines[0]?.createdAt ? new Date(group.lines[0].createdAt).toLocaleString('en-IN') : formatLedgerDate(group.date)}</p>
                   </div>
-                </td>
-              </tr>
-            )}
-          </React.Fragment>;
-        })}</tbody>
-      </table>
-    </div>}
+          </InlineOrderRow>
+        </article>;
+      })}</div>}
+
   </div>;
 
   const renderStatistics = () => {

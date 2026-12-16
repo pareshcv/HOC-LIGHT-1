@@ -424,6 +424,7 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
                 <button
                   key={item.id}
                   data-theme-menu-item="true"
+                  aria-current={isActive ? 'page' : undefined}
                   data-theme-menu-active={isActive ? 'true' : 'false'}
                   onClick={() => {
                     setCurrentView(item.id);

@@ -19,9 +19,9 @@ const inquiry = renderToStaticMarkup(<CleanPipelineCard name="Space For You" ref
   actions={[]} onAction={() => {}} onEdit={() => {}}><p>Matrix</p></CleanPipelineCard>);
 assert.match(inquiry, /15 Dec 2026/);
 assert.match(inquiry, /Change inquiry stage/);
-assert.match(inquiry, /data-clean-header-actions/);
+assert.match(inquiry, /data-order-heading-controls/);
 assert.match(inquiry, /data-universal-action="edit"/);
-assert.doesNotMatch(inquiry, /data-clean-pipeline-stage/);
+assert.doesNotMatch(inquiry, /data-order-stage-badge/);
 const expandedOrder = renderToStaticMarkup(<OrderCardItemMatrix order={{ items: [{ productName: 'Housing 210', quantity: 16, unit: 'Pcs', supplyType: 'HOUSING' }] }}
   compact showItemsImmediately showTotalQuantity />);
 assert.match(expandedOrder, /data-theme-order-item-matrix-body/);
@@ -107,7 +107,7 @@ console.log('History column alignment and saved staff landing checks passed.');
 
 import { CompactOrderHeading, CompactCardDetails } from '../src/components/dashboard/CompactOrderHeading';
 const compactSummary = renderToStaticMarkup(<CompactOrderHeading name="Maurix Light" city="Surat" reference="OD123" timestamp="16 Dec · 12:26 pm" badges={<span>SKD LINE</span>} />);
-assert.equal((compactSummary.match(/Maurix Light/g) || []).length, 1);
+assert.equal((compactSummary.match(/>Maurix Light<\/h3>/g) || []).length, 1);
 assert.match(compactSummary, /Copy OD123/);
 assert.match(compactSummary, /#OD123/);
 const compactDetails = renderToStaticMarkup(<CompactCardDetails label="Items · 1 line"><p>Item specification</p></CompactCardDetails>);
@@ -125,5 +125,28 @@ assert.match(inlineList, /data-order-row-list/);
 assert.equal((inlineList.match(/data-inline-order-row/g) || []).length, 2);
 assert.equal((inlineList.match(/aria-expanded="false"/g) || []).length, 2);
 assert.doesNotMatch(inlineList, /<aside/);
-assert.match(inlineList, /data-inline-order-controls/);
+assert.match(inlineList, /data-inline-order-summary/);
 console.log('Inline order list rendering checks passed.');
+
+import { toggleOrderSelection } from '../src/components/dashboard/CleanPipelineCard';
+import { displayStatus, displayStatusInText } from '../src/utils/displayStatus';
+import { THEME_PRESETS, contrastRatio } from '../src/theme/themeConfig';
+const unified = renderToStaticMarkup(<PipelineSplitPane>
+  <InlineOrderRow summary={<CompactOrderHeading name="Party" city="Surat" reference="OD123"
+    timestamp="16 Dec" quantity="16 Pcs" stage={<span>Dispatched</span>} badges={<span>SKD LINE</span>} />}
+    controls={<button>Edit</button>}><p>Details</p></InlineOrderRow>
+</PipelineSplitPane>);
+for (const slot of ['data-order-heading-party', 'data-order-heading-meta', 'data-order-heading-actions',
+  'data-order-heading-status', 'data-order-heading-quantity', 'data-order-heading-controls']) assert.ok(unified.includes(slot));
+assert.equal(toggleOrderSelection(null, 'a'), 'a');
+assert.equal(toggleOrderSelection('a', 'b'), 'b');
+assert.equal(toggleOrderSelection('b', 'b'), null);
+assert.equal(displayStatus('PI_NOT_REQUIRED'), 'PI not required');
+assert.equal(displayStatus('BILLING_PENDING'), 'Billing pending');
+assert.equal(displayStatusInText('Stage: STOCK_JV_POSTED'), 'Stage: Stock JV posted');
+for (const theme of THEME_PRESETS) {
+  for (const surface of theme.surfaces) assert.ok(contrastRatio(surface.background, surface.textColor) >= 4.5,
+    `${theme.presetId}: unreadable surface`);
+}
+assert.ok(THEME_PRESETS.some(theme => theme.presetId === 'black-gold-master'));
+console.log('Unified header, selection, status labels and preset surface contrast checks passed.');

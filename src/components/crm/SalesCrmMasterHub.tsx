@@ -1,3 +1,5 @@
+import { InlineOrderRow, PipelineSplitPane } from '../dashboard/CleanPipelineCard';
+import { CompactOrderHeading } from '../dashboard/CompactOrderHeading';
 
 /** Read all pages for the existing CRM registers without truncating their data. */
 async function fetchCrmRegister(url: string, headers: HeadersInit): Promise<Response> {
@@ -690,45 +692,14 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
             <h3 className="text-sm font-black text-slate-900">Calling Register</h3>
             <button type="button" onClick={() => { setCallForm(createCallForm()); setEditingCallId(null); setShowCallModal(true); }} className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-sky-700 px-3 py-1.5 text-xs font-bold text-white"><Plus className="h-3.5 w-3.5" /> Log Call</button>
           </div>
-          <div className="overflow-x-auto rounded-xl border border-slate-200">
-            <table className="w-full min-w-[1550px] table-fixed border-collapse text-left text-xs">
-              <colgroup>
-                <col className="w-[220px]" />
-                <col className="w-[145px]" />
-                <col className="w-[145px]" />
-                <col className="w-[150px]" />
-                <col className="w-[150px]" />
-                <col className="w-[180px]" />
-                <col className="w-[180px]" />
-                <col className="w-[130px]" />
-                <col className="w-[240px]" />
-              </colgroup>
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-100 text-slate-700">
-                  <th className="whitespace-nowrap px-3 py-3 font-bold">Shop / Customer</th>
-                  <th className="whitespace-nowrap px-3 py-3 font-bold">Mobile Number</th>
-                  <th className="whitespace-nowrap px-3 py-3 font-bold">City / State</th>
-                  <th className="whitespace-nowrap px-3 py-3 font-bold">Purpose</th>
-                  <th className="whitespace-nowrap px-3 py-3 font-bold">Outcome</th>
-                  <th className="whitespace-nowrap px-3 py-3 font-bold">Product Interest</th>
-                  <th className="whitespace-nowrap px-3 py-3 font-bold">Logged By</th>
-                  <th className="whitespace-nowrap px-3 py-3 font-bold">Date &amp; Time</th>
-                  <th className="whitespace-nowrap px-3 py-3 font-bold">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {calls.length === 0 ? <tr><td colSpan={9} className="px-4 py-6 text-center text-slate-400">No call records found.</td></tr> : calls.filter((c, index, rows) => rows.findIndex(row => activityPartyKey(row) === activityPartyKey(c)) === index).map(c => <tr key={c.id} className="h-14 hover:bg-slate-50">
-                  <td className="whitespace-nowrap px-3 py-3 font-bold text-slate-900"><span className="block max-w-[205px] truncate" title={c.shopName}>{c.shopName}</span></td>
-                  <td className="whitespace-nowrap px-3 py-3 text-slate-600">{c.mobileNumber || '—'}</td>
-                  <td className="whitespace-nowrap px-3 py-3 text-slate-600">{[c.city, c.state].filter(Boolean).join(', ') || '—'}</td>
-                  <td className="whitespace-nowrap px-3 py-3 font-semibold text-blue-700"><span className="block max-w-[135px] truncate" title={c.purpose}>{c.purpose}</span></td>
-                  <td className="whitespace-nowrap px-3 py-3"><span className="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700">{normalizeCallOutcome(c.outcome)}</span></td>
-                  <td className="whitespace-nowrap px-3 py-3 text-slate-600"><span className="block max-w-[165px] truncate" title={c.productInterest || '—'}>{c.productInterest || '—'}</span></td>
-                  <td className="whitespace-nowrap px-3 py-3 text-slate-600"><span className="block max-w-[115px] truncate" title={c.userName}>{c.userName || '—'}</span></td>
-                  <td className="whitespace-nowrap px-3 py-3 text-slate-500">{new Date(c.timestamp).toLocaleString('en-IN')}</td>
-                  <td className="whitespace-nowrap px-1 py-3"><div className="flex items-center gap-1">
+          <PipelineSplitPane>
+            {calls.length === 0 ? <p className="p-4 text-sm">No Call records found.</p> : calls.filter((row, index, rows) => rows.findIndex(item => activityPartyKey(item) === activityPartyKey(row)) === index).map(c =>
+              <article key={c.id} data-theme-order-card="true">
+                <InlineOrderRow summary={<CompactOrderHeading name={c.shopName} city={c.city} reference={String(c.id)} timestamp={new Date(c.timestamp).toLocaleString('en-IN')} stage={<span data-order-stage-badge>Call</span>} />}>
+                  <dl className="grid gap-2 text-sm sm:grid-cols-2">{([['Mobile', c.mobileNumber], ['Purpose', c.purpose], ['Outcome', normalizeCallOutcome(c.outcome)], ['Products', c.productInterest], ['Logged by', c.userName], ['Notes', c.notes]] as [string, unknown][]).filter(([, value]) => Boolean(value)).map(([label, value]) => <div key={label}><dt className="text-xs opacity-70">{label}</dt><dd>{String(value)}</dd></div>)}</dl>
+                  <div className="flex flex-wrap items-center gap-2">
                     <button type="button" onClick={() => { setEditingCallId(c.id); setCallForm({ ...createCallForm(), customerId: c.customerId || '', shopName: c.shopName || '', mobileNumber: c.mobileNumber || '', city: c.city || '', state: c.state || '', purpose: c.purpose || '', outcome: normalizeCallOutcome(c.outcome), notes: c.notes || '', productInterestRows: splitInterestRows(c.productInterest), nextFollowUpDate: c.nextFollowUpDate || '' }); setShowCallModal(true); }} aria-label="Edit call" className="rounded-lg p-1.5 text-blue-700 hover:bg-blue-50"><Pencil className="h-4 w-4" /></button>
-                    <details className="relative">
+                    <details data-command-menu className="relative">
                       <summary className="cursor-pointer list-none rounded-lg border border-slate-300 px-1 py-1.5 text-xs font-bold text-slate-700">+ Add</summary>
                       <div className="absolute right-0 z-20 mt-1 grid min-w-36 gap-1 rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
                         <button type="button" onClick={() => { setCallForm({...createCallForm(),customerId:c.customerId||'',shopName:c.shopName||'',mobileNumber:c.mobileNumber||''});setEditingCallId(null);setShowCallModal(true); }} className="rounded px-3 py-2 text-left hover:bg-slate-100">Log call</button>
@@ -739,11 +710,11 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
                     </details>
                     <button type="button" onClick={() => setTimelineSelection({ kind: 'call', row: c })} className="whitespace-nowrap rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50">Timeline ({calls.filter(row=>activityPartyKey(row)===activityPartyKey(c)).length + visits.filter(row=>activityPartyKey(row)===activityPartyKey(c)).length + followups.filter(row=>activityPartyKey(row)===activityPartyKey(c)).length})</button>
                     <button type="button" onClick={() => void deleteActivity('calls', c.id)} aria-label="Delete call" className="rounded-lg p-1.5 text-rose-700 hover:bg-rose-50"><Trash2 className="h-4 w-4" /></button>
-                  </div></td>
-                </tr>)}
-              </tbody>
-            </table>
-          </div>
+                  </div>
+                </InlineOrderRow>
+              </article>
+            )}
+          </PipelineSplitPane>
         </div>
       )}
 
@@ -754,51 +725,17 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
             <h3 className="text-sm font-black text-slate-900">Shop Visit Register</h3>
             <button onClick={() => setShowVisitModal(true)} className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-violet-600 px-3 py-1.5 text-xs font-bold text-white"><Plus className="h-3.5 w-3.5" /> Log Visit</button>
           </div>
-          <div className="overflow-x-auto rounded-xl border border-slate-200">
-            <table className="w-full min-w-[1680px] table-fixed border-collapse text-left text-xs">
-              <colgroup>
-                <col className="w-[175px]" />
-                <col className="w-[135px]" />
-                <col className="w-[135px]" />
-                <col className="w-[180px]" />
-                <col className="w-[140px]" />
-                <col className="w-[150px]" />
-                <col className="w-[220px]" />
-                <col className="w-[130px]" />
-                <col className="w-[180px]" />
-                <col className="w-[210px]" />
-              </colgroup>
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-100 text-slate-700">
-                  <th className="whitespace-nowrap px-3 py-3 font-bold">Shop Name</th>
-                  <th className="whitespace-nowrap px-3 py-3 font-bold">Contact Person</th>
-                  <th className="whitespace-nowrap px-3 py-3 font-bold">Mobile Number</th>
-                  <th className="whitespace-nowrap px-3 py-3 font-bold">Area / City / State</th>
-                  <th className="whitespace-nowrap px-3 py-3 font-bold">Purpose</th>
-                  <th className="whitespace-nowrap px-3 py-3 font-bold">Response</th>
-                  <th className="whitespace-nowrap px-3 py-3 font-bold">Notes / Instructions</th>
-                  <th className="whitespace-nowrap px-3 py-3 font-bold">Sales Rep</th>
-                  <th className="whitespace-nowrap px-3 py-3 font-bold">Date &amp; Time</th>
-                  <th className="whitespace-nowrap px-3 py-3 font-bold">Photo / Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {visits.length === 0 ? <tr><td colSpan={10} className="px-4 py-6 text-center text-slate-400">No shop visits recorded.</td></tr> : visits.filter((v, index, rows) => rows.findIndex(row => activityPartyKey(row) === activityPartyKey(v)) === index).map(v => <tr key={v.id} className="h-14 hover:bg-slate-50">
-                  <td className="whitespace-nowrap px-3 py-3 font-bold text-slate-900"><span className="block max-w-[175px] truncate" title={v.shopName}>{v.shopName}</span></td>
-                  <td className="whitespace-nowrap px-3 py-3 text-slate-600"><span className="block max-w-[135px] truncate" title={v.contactPerson || '—'}>{v.contactPerson || '—'}</span></td>
-                  <td className="whitespace-nowrap px-3 py-3 text-slate-600">{v.mobileNumber || '—'}</td>
-                  <td className="whitespace-nowrap px-3 py-3 text-slate-600"><span className="block max-w-[155px] truncate" title={[v.area, v.city, v.state].filter(Boolean).join(', ')}>{[v.area, v.city, v.state].filter(Boolean).join(', ') || '—'}</span></td>
-                  <td className="whitespace-nowrap px-3 py-3 font-semibold text-violet-700"><span className="block max-w-[125px] truncate" title={v.purpose}>{v.purpose}</span></td>
-                  <td className="whitespace-nowrap px-3 py-3"><div className="flex max-w-[145px] flex-col items-start gap-1"><span className="inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">{v.response || '—'}</span>{v.interestStatus && <span className="text-[10px] text-slate-600">{v.interestStatus} · {v.orderStatus || 'Order unknown'}</span>}{v.nextVisitRequired === 'Yes' && <span className="text-[10px] font-bold text-amber-700">Next visit needed</span>}</div></td>
-                  <td className="whitespace-nowrap px-3 py-3 text-slate-600"><span className="block max-w-[205px] truncate" title={[v.productInterest && `Products: ${v.productInterest}`, v.notes].filter(Boolean).join(' · ') || '—'}>{[v.productInterest, v.notes].filter(Boolean).join(' · ') || '—'}</span></td>
-                  <td className="whitespace-nowrap px-3 py-3 text-slate-600"><span className="block max-w-[115px] truncate" title={v.userName || '—'}>{v.userName || '—'}</span></td>
-                  <td className="whitespace-nowrap px-3 py-3 text-slate-500">{new Date(v.timestamp).toLocaleString('en-IN')}</td>
-                  <td className="whitespace-nowrap px-1 py-3"><div className="flex items-center gap-1">
+          <PipelineSplitPane>
+            {visits.length === 0 ? <p className="p-4 text-sm">No Visit records found.</p> : visits.filter((row, index, rows) => rows.findIndex(item => activityPartyKey(item) === activityPartyKey(row)) === index).map(v =>
+              <article key={v.id} data-theme-order-card="true">
+                <InlineOrderRow summary={<CompactOrderHeading name={v.shopName} city={v.city} reference={String(v.id)} timestamp={new Date(v.timestamp).toLocaleString('en-IN')} stage={<span data-order-stage-badge>Visit</span>} />}>
+                  <dl className="grid gap-2 text-sm sm:grid-cols-2">{([['Contact', v.contactPerson], ['Mobile', v.mobileNumber], ['Purpose', v.purpose], ['Response', v.response], ['Products', v.productInterest], ['Notes', v.notes], ['Logged by', v.userName]] as [string, unknown][]).filter(([, value]) => Boolean(value)).map(([label, value]) => <div key={label}><dt className="text-xs opacity-70">{label}</dt><dd>{String(value)}</dd></div>)}</dl>
+                  <div className="flex flex-wrap items-center gap-2">
                     <button type="button" onClick={() => setTimelineSelection({ kind: 'visit', row: v })} className="whitespace-nowrap rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50">Timeline ({calls.filter(row=>activityPartyKey(row)===activityPartyKey(v)).length + visits.filter(row=>activityPartyKey(row)===activityPartyKey(v)).length + followups.filter(row=>activityPartyKey(row)===activityPartyKey(v)).length})</button>
                     <button type="button" onClick={() => void deleteActivity('visits', v.id)} aria-label="Delete shop visit" className="rounded-lg p-1.5 text-rose-700 hover:bg-rose-50"><Trash2 className="h-4 w-4" /></button>
                     
                     <button type="button" onClick={() => { setEditingVisitId(v.id); setVisitForm({ ...createVisitForm(), customerId: v.customerId || '', shopName: v.shopName || '', contactPerson: v.contactPerson || '', mobileNumber: v.mobileNumber || '', city: v.city || '', state: v.state || '', area: v.area || '', purpose: v.purpose || '', response: v.response || 'Positive', interestStatus: v.interestStatus || 'Interested', orderStatus: v.orderStatus || (v.response === 'Order Placed' ? 'Placed' : 'Not Placed'), nextVisitRequired: v.nextVisitRequired || 'No', conversationQuality: v.conversationQuality || 'Good', notes: v.notes || '', photoUrl: v.photoUrl || '', productInterestRows: splitInterestRows(v.productInterest), followUpDate: v.followUpDate || '', gpsLocation: v.gpsLocation || null }); setCameraError(''); setShowVisitModal(true); }} aria-label="Edit shop visit" className="rounded-lg p-1.5 text-blue-700 hover:bg-blue-50"><Pencil className="h-4 w-4" /></button>
-                    <details className="relative">
+                    <details data-command-menu className="relative">
                       <summary className="cursor-pointer list-none rounded-lg border border-slate-300 px-1 py-1.5 text-xs font-bold text-slate-700">+ Add</summary>
                       <div className="absolute right-0 z-20 mt-1 grid min-w-36 gap-1 rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
                         <button type="button" onClick={() => { setCallForm({...createCallForm(),customerId:v.customerId||'',shopName:v.shopName||'',mobileNumber:v.mobileNumber||''});setEditingCallId(null);setShowCallModal(true); }} className="rounded px-3 py-2 text-left hover:bg-slate-100">Log call</button>
@@ -807,11 +744,11 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
                         <button type="button" onClick={() => { setFollowupForm({customerId:v.customerId||'',shopName:v.shopName||'',title:'Instruction',dueDate:indianDateKey(),type:'instruction',description:''});setShowFollowupModal(true); }} className="rounded px-3 py-2 text-left hover:bg-slate-100">Add instruction</button>
                       </div>
                     </details>
-                  </div></td>
-                </tr>)}
-              </tbody>
-            </table>
-          </div>
+                  </div>
+                </InlineOrderRow>
+              </article>
+            )}
+          </PipelineSplitPane>
         </div>
       )}
 
@@ -825,24 +762,19 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
           <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Filter follow-ups by due date">
             {(['all', 'overdue', 'today', 'upcoming'] as const).map(view => <button key={view} type="button" onClick={() => setFollowupView(view)} aria-pressed={followupView === view} className={`rounded-lg px-3 py-1.5 text-xs font-bold border ${followupView === view ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200'}`}>{view.charAt(0).toUpperCase() + view.slice(1)} ({followups.filter(f => matchesFollowupView(f, view, localToday)).length})</button>)}
           </div>
-          <div className="space-y-3">
-            {filteredFollowups.length === 0 ? <div className="p-6 text-center text-slate-400">No follow-ups in this category.</div> : filteredFollowups.map(f => <div key={f.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <div className="col-span-2 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2">
-                <div className="col-start-1 row-start-1 flex min-w-0 flex-wrap items-center gap-2">
-                  <span className="truncate font-bold text-slate-900">{f.shopName}</span>
-                  <span className="rounded bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-800">{f.type}</span>
-                  <span className={`rounded px-2 py-0.5 text-[10px] font-bold ${isClosedFollowup(f.status) ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>{f.status}</span>
-                </div>
-                <div className="col-span-2 row-start-2 mt-1 truncate text-xs text-slate-600">{f.title}{f.description ? ` — ${f.description}` : ''}</div>
-                <div className="col-start-2 row-start-1 text-right text-[11px] font-semibold text-slate-500">Due {f.dueDate}</div>
-              </div>
+          <PipelineSplitPane>
+            {filteredFollowups.length === 0 ? <div className="p-6 text-center text-slate-400">No follow-ups in this category.</div> : filteredFollowups.map(f => <article key={f.id} data-theme-order-card="true">
+              <InlineOrderRow summary={<CompactOrderHeading name={f.shopName} reference={f.id} timestamp={`Due ${f.dueDate}`}
+                stage={<span data-order-stage-badge>{f.status}</span>} badges={<span className="text-xs">{f.type}</span>} />}>
+              <p className="text-sm">{f.title}{f.description ? ` · ${f.description}` : ''}</p>
               {!isClosedFollowup(f.status) && <div className="col-span-2 flex flex-wrap items-center gap-2"><input type="date" aria-label={`Reschedule ${f.shopName}`} value={rescheduleDates[f.id] || ''} onChange={e => setRescheduleDates(prev => ({ ...prev, [f.id]: e.target.value }))} className="rounded border border-slate-300 p-2 text-xs" /><button type="button" onClick={() => void handleReschedule(f.id)} className="rounded bg-blue-100 px-3 py-2 text-xs font-bold text-blue-900">Reschedule</button></div>}
               {f.history?.length > 0 && <details className="text-xs text-slate-500"><summary>Change history ({f.history.length})</summary>{f.history.map((entry: any, index: number) => <div key={index}>{entry.previousDueDate} → {entry.dueDate} · {entry.status} · {entry.actorName || entry.actorId} · {entry.timestamp}</div>)}</details>}
               {!isClosedFollowup(f.status) && <button onClick={() => void handleCompleteFollowup(f.id)} className="col-span-2 inline-flex w-fit items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-500">
                 <Check className="h-4 w-4" /> Complete
               </button>}
-            </div>)}
-          </div>
+              </InlineOrderRow>
+            </article>)}
+          </PipelineSplitPane>
         </div>
       )}
 

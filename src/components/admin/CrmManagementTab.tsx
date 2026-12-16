@@ -1,5 +1,6 @@
+import { OrderRouteBadge } from '../dashboard/OrderRouteBadge';
 import { InlineOrderRow, PipelineSplitPane } from '../dashboard/CleanPipelineCard';
-import { CompactOrderHeading } from '../dashboard/CompactOrderHeading';
+import { CompactOrderHeading, formatCardQuantity, OrderCardUrgency } from '../dashboard/CompactOrderHeading';
 import { CustomerPartyPicker } from '../common/CustomerPartyPicker';
 import { UniversalActionButton } from '../common/UniversalActionButton';
 import { matchesCustomerSearch } from '../../utils/partySearch';
@@ -2457,8 +2458,9 @@ export const CrmManagementTab: React.FC = () => {
                   >
                     <InlineOrderRow summary={<CompactOrderHeading name={orderShopName || ord.customerName || ord.customerMobile}
   city={ord.customerCity || ord.city} reference={ord.masterOrderId || ord.id}
+  quantity={formatCardQuantity(ord.items, ord.totalOrderedQty)} urgent={<OrderCardUrgency order={ord} />} stage={<span data-order-stage-badge className={statusPresentation.className}>{statusPresentation.label}</span>}
   timestamp={[ord.date, ord.time].filter(Boolean).join(' · ')}
-  badges={<span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${statusPresentation.className}`}>{statusPresentation.label}</span>} />} controls={<div className="flex flex-wrap items-center gap-1">
+  badges={<OrderRouteBadge order={ord} />} />} controls={<div className="flex flex-wrap items-center gap-1">
                       {isOrderCancelled(ord) ? (
                         <>
                           <span className="rounded bg-rose-100 px-2 py-1 text-[9px] font-bold text-rose-800">CANCELLED — ACTIONS DISABLED</span>

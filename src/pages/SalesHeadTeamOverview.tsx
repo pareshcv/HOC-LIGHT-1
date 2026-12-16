@@ -1,3 +1,35 @@
+import { InlineOrderRow, PipelineSplitPane } from '../components/dashboard/CleanPipelineCard';
+import { CompactOrderHeading, formatCardQuantity } from '../components/dashboard/CompactOrderHeading';
+import { OrderCardItemMatrix } from '../components/dashboard/OrderCardItemMatrix';
+import { OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
+import { UniversalActionButton } from '../components/common/UniversalActionButton';
+import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
+import { Clock } from 'lucide-react';
+
+function SalesTeamOrderList({ orders, onEdit, onTimeline }: {
+  orders: any[]; onEdit: (order: any) => void; onTimeline: (order: any) => void;
+}) {
+  return <PipelineSplitPane>{orders.map(order => {
+    const status = getOrderStatusPresentation(order);
+    const locked = isOrderCancelled(order) || ['packing','packed','parcel_packed','dispatch','completed'].includes(order.factoryStage || '') ||
+      ['dispatched','completed'].includes(order.orderStatus || '');
+    return <article key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id}
+      data-theme-order-card="true" className="rounded-xl border">
+      <InlineOrderRow summary={<CompactOrderHeading name={order.customerShopName || order.shopName || order.customerName}
+        city={order.customerCity || order.city} reference={order.masterOrderId || order.id}
+        timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
+        quantity={formatCardQuantity(order.items, order.totalOrderedQty)}
+        stage={<span data-order-stage-badge data-theme-foreground="fixed" className={status.className}>{status.label}</span>}
+        badges={<OrderRouteBadge order={order} />} />}
+        controls={<>{!locked && <UniversalActionButton action="edit" label="Edit order" onClick={() => onEdit(order)} />}
+          <button type="button" data-clean-timeline title="View order timeline" aria-label="View order timeline" onClick={() => onTimeline(order)}><Clock size={19} /></button></>}>
+        <OrderCardItemMatrix order={order} compact showItemsImmediately />
+        {order.salesRepName && <p className="text-xs">Assigned rep: {order.salesRepName}</p>}
+      </InlineOrderRow>
+    </article>;
+  })}</PipelineSplitPane>;
+}
+
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { reportBackgroundAction } from '../components/BackgroundActionNotice';
@@ -30,7 +62,7 @@ const STAGE_LABELS: Record<string, string> = {
 };
 
 /** Team-only view embedded inside the standard Sales Rep dashboard shell. */
-export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, slug?: string) => void }> = () => {
+export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, slug?: string) => void }> = ({ setCurrentView }) => {
   const [data, setData] = useDashboardSnapshotState<TeamData | null>('sales-head:team-dashboard-summary-v2', null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -129,6 +161,11 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
     }
   };
   const [orderEditError, setOrderEditError] = useState('');
+  const openOrderTimeline = (order: any) => {
+    if (setCurrentView) setCurrentView('order-detail', order.id);
+    else window.location.hash = 'order-detail/' + encodeURIComponent(String(order.id));
+  };
+
   const startOrderEdit = (order: any) => {
     if (isOrderCancelled(order)) return;
     setEditingOrder(order);
@@ -341,7 +378,17 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
 
         {activeTab === 'inquiries' && <table className={tableClass}><thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500"><tr>{['Inquiry','Customer / Shop','Item','Stage','Assigned Rep','Updated'].map(label => <th key={label} className={thClass}>{label}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{filterRows(detailData?.inquiries || [],['id','customerShopName','shopName','customerName','name','productName','modelNumber','status','salesRepName','createdByName']).map(item => <tr key={item.id}><td className={`${tdClass} font-mono font-bold whitespace-nowrap`}>#{formatShortInquiryId(item)}</td><td className={tdClass}>{item.customerShopName || item.shopName || item.customerName || item.name || '—'}<div className="text-slate-500">{item.customerName && item.customerName.toLowerCase() !== (item.customerShopName || item.shopName || '').toLowerCase() ? `${item.customerName} · ` : ''}{item.createdByName ? `Creator: ${item.createdByName} · ` : ''}{item.customerMobile || item.phone || ''}</div></td><td className={tdClass}>{item.productName || item.modelNumber || item.productModel || '—'}</td><td className={tdClass}><span className="rounded-full bg-blue-50 px-2 py-1 font-bold text-blue-700">{STAGE_LABELS[item.status] || item.status || 'New'}</span></td><td className={tdClass}>{item.salesRepName || repNames.get(item.salesRepId) || '—'}</td><td className={tdClass}>{item.date || item.updatedAt || item.createdAt || '—'}</td></tr>)}</tbody></table>}
 
-        {activeTab === 'orders' && <div className="min-w-[850px] p-4"><div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Sales Head order scope">{([{id:'personal',label:'Personal Orders'},{id:'team',label:'Team Orders'}] as const).map(scope => <button key={scope.id} type="button" role="tab" aria-selected={orderScope === scope.id} data-theme-stage-tab="true" onClick={() => setOrderScope(scope.id)} className="rounded-lg border px-4 py-2 text-xs font-bold cursor-pointer">{scope.label}</button>)}<span className="ml-auto self-center text-xs font-semibold text-slate-500">{scopedOrders.length} orders</span></div><table className={tableClass}><thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500"><tr>{['Order','Customer','Items','Status','Assigned Rep','Date','Action'].map(label => <th key={label} className={thClass}>{label}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{filterRows(scopedOrders,['id','shopName','customerName','orderStatus','salesRepName']).map(order => <tr key={order.id} className={isOrderCancelled(order) ? 'cancelled-order-row' : ''}><td className={`${tdClass} font-bold`}><span className={isOrderCancelled(order) ? 'cancelled-order-id' : ''}>{order.masterOrderId || order.id}</span></td><td className={tdClass}>{order.customerShopName || order.shopName || order.customerName || '—'}<div className="text-slate-500">{order.customerMobile || ''}</div></td><td className={tdClass}>{order.items?.length || order.productName || order.modelNumber || '—'}</td><td className={tdClass}>{isOrderCancelled(order) ? <span className="cancelled-status-badge">CANCELLED</span> : order.orderStatus || order.status || order.factoryStage || '—'}</td><td className={tdClass}>{order.salesRepName || repNames.get(order.salesRepId) || '—'}</td><td className={tdClass}>{order.date || order.createdAt || '—'}</td><td className={tdClass}><button type="button" onClick={() => startOrderEdit(order)} disabled={isOrderCancelled(order) || ['packing','packed','parcel_packed','dispatch','completed'].includes(order.factoryStage || '') || ['dispatched','completed'].includes(order.orderStatus || '')} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1.5 font-bold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"><Pencil className="h-3.5 w-3.5" />{isOrderCancelled(order) ? 'Cancelled' : 'Edit'}</button></td></tr>)}{scopedOrders.length === 0 && <tr><td colSpan={7} className="p-8 text-center text-sm text-slate-500">No {orderScope} orders found.</td></tr>}</tbody></table></div>}
+        {activeTab === 'orders' && <div className="min-w-0 space-y-3 p-2 sm:p-4">
+          <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Sales Head order scope">
+            {([{id:'personal',label:'Personal Orders'},{id:'team',label:'Team Orders'}] as const).map(scope =>
+              <button key={scope.id} type="button" role="tab" aria-selected={orderScope === scope.id} data-theme-stage-tab="true"
+                onClick={() => setOrderScope(scope.id)} className="rounded-lg border px-4 py-2 text-xs font-bold">{scope.label}</button>)}
+            <span className="ml-auto text-xs">{scopedOrders.length} orders</span>
+          </div>
+          <SalesTeamOrderList key={orderScope} orders={filterRows(scopedOrders,['id','shopName','customerName','orderStatus','salesRepName'])}
+            onEdit={startOrderEdit} onTimeline={openOrderTimeline} />
+          {scopedOrders.length === 0 && <p className="text-sm">No {orderScope} orders found.</p>}
+        </div>}
       </div>}
     </section>
     {selectedRep && data && (() => {
@@ -530,47 +577,7 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
               {/* Sub-Tab 2: Running Orders */}
               {drillDownTab === 'running_orders' && (
                 <div className="space-y-3">
-                  {repRunningOrders.map(order => (
-                    <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2 text-xs">
-                      <div className="flex items-center justify-between flex-wrap gap-2">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono font-bold text-slate-900 bg-white px-2 py-0.5 rounded border border-slate-200">
-                            Order #{order.masterOrderId || order.id}
-                          </span>
-                          <span className="font-semibold text-slate-800">{order.customerShopName || order.shopName || order.customerName}</span>
-                          <span className="text-slate-400">({order.customerCity || 'Territory'})</span>
-                        </div>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-100 text-amber-900 border border-amber-300">
-                          {order.factoryStage || order.orderStatus || 'Running'}
-                        </span>
-                      </div>
-
-                      {/* Items Matrix with Quoted Price */}
-                      <div data-theme-surface-level="3" className="bg-white rounded-lg p-2 border border-slate-200 divide-y divide-slate-100">
-                        {(order.items || []).map((it: any, idx: number) => (
-                          <div key={idx} className="py-1 flex items-center justify-between text-xs gap-2">
-                            <span className="font-medium text-slate-800 truncate">
-                              Model {it.modelNumber} {it.productName ? `· ${it.productName}` : ''} {it.variant ? `(${it.variant})` : ''}
-                            </span>
-                            <div className="flex items-center gap-2 shrink-0">
-                              <span className="font-mono font-bold text-slate-900">
-                                {it.quantity} {it.unit || 'Pcs'}
-                              </span>
-                              {it.quotedPrice !== undefined && it.quotedPrice !== null && String(it.quotedPrice).trim() !== '' ? (
-                                <span className="rounded-md border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-indigo-800">
-                                  Price: ₹{it.quotedPrice}
-                                </span>
-                              ) : (
-                                <span className="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
-                                  Price: —
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
+                  <SalesTeamOrderList orders={repRunningOrders} onEdit={startOrderEdit} onTimeline={openOrderTimeline} />
                   {repRunningOrders.length === 0 && (
                     <div data-theme-surface-level="3" className="p-8 text-center text-slate-500 bg-slate-50 rounded-xl border border-dashed">
                       No active running orders for this representative.
@@ -582,47 +589,7 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
               {/* Sub-Tab 3: Completed Orders */}
               {drillDownTab === 'completed_orders' && (
                 <div className="space-y-3">
-                  {repCompletedOrders.map(order => (
-                    <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2 text-xs">
-                      <div className="flex items-center justify-between flex-wrap gap-2">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono font-bold text-slate-900 bg-white px-2 py-0.5 rounded border border-slate-200">
-                            Order #{order.masterOrderId || order.id}
-                          </span>
-                          <span className="font-semibold text-slate-800">{order.customerShopName || order.shopName || order.customerName}</span>
-                          <span className="text-slate-400 text-[11px]">{order.date || order.createdAt}</span>
-                        </div>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-100 text-emerald-900 border border-emerald-300">
-                          Completed ✓
-                        </span>
-                      </div>
-
-                      {/* Items Matrix with Quoted Price */}
-                      <div data-theme-surface-level="3" className="bg-white rounded-lg p-2 border border-slate-200 divide-y divide-slate-100">
-                        {(order.items || []).map((it: any, idx: number) => (
-                          <div key={idx} className="py-1 flex items-center justify-between text-xs gap-2">
-                            <span className="font-medium text-slate-800 truncate">
-                              Model {it.modelNumber} {it.productName ? `· ${it.productName}` : ''}
-                            </span>
-                            <div className="flex items-center gap-2 shrink-0">
-                              <span className="font-mono font-bold text-slate-900">
-                                {it.quantity} {it.unit || 'Pcs'}
-                              </span>
-                              {it.quotedPrice !== undefined && it.quotedPrice !== null && String(it.quotedPrice).trim() !== '' ? (
-                                <span className="rounded-md border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-indigo-800">
-                                  Price: ₹{it.quotedPrice}
-                                </span>
-                              ) : (
-                                <span className="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
-                                  Price: —
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
+                  <SalesTeamOrderList orders={repCompletedOrders} onEdit={startOrderEdit} onTimeline={openOrderTimeline} />
                   {repCompletedOrders.length === 0 && (
                     <div data-theme-surface-level="3" className="p-8 text-center text-slate-500 bg-slate-50 rounded-xl border border-dashed">
                       No completed orders yet for this representative.

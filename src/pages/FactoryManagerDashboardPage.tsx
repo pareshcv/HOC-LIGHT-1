@@ -1,5 +1,5 @@
 import { InlineOrderRow, PipelineSplitPane } from '../components/dashboard/CleanPipelineCard';
-import { CompactOrderHeading } from '../components/dashboard/CompactOrderHeading';
+import { CompactOrderHeading, formatCardQuantity, OrderCardUrgency } from '../components/dashboard/CompactOrderHeading';
 import { classifyFactoryOrderTab } from '../utils/crmOrderStatusUtils';
 import { currentReportMonth } from '../utils/reportMonth';
 import { getYearMonth } from '../utils/pipelineDateUtils';
@@ -951,11 +951,10 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                   className={`${getAlternatingOrderCardClass(orderIndex)} rounded-xl sm:rounded-2xl p-2 sm:p-3 hover:border-amber-400 hover:shadow-xs transition-all space-y-2 relative overflow-hidden`}
                 >
 <InlineOrderRow summary={<CompactOrderHeading name={order.customerShopName || order.shopName || order.customerName}
-  city={order.city || order.customerCity} reference={order.masterOrderId || order.id}
+  city={order.city || order.customerCity} reference={order.masterOrderId || order.id} quantity={formatCardQuantity(order.items, order.totalOrderedQty)}
   timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
-  badges={<><OrderRouteBadge order={order} />{isOrderCompleted
-    ? <span className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${perfInfo.badgeColorClass}`}>{isOrderCancelled(order) ? 'Cancelled' : perfInfo.label}</span>
-    : <span data-theme-foreground="fixed" className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${getMobileCircleDaysBadge(order).badgeColorClass}`}>{getMobileCircleDaysBadge(order).label}</span>}</>} />} controls={!order.factoryDivision && !isOrderCancelled(order) ? <div className="flex flex-wrap items-center gap-1">
+  stage={<span data-order-stage-badge data-theme-foreground="fixed" className={getOrderStatusPresentation(order).className}>{getOrderStatusPresentation(order).label}</span>}
+  urgent={<OrderCardUrgency order={order} />} badges={<OrderRouteBadge order={order} />} />} controls={!order.factoryDivision && !isOrderCancelled(order) ? <div className="flex flex-wrap items-center gap-1">
   <button type="button" data-theme-button="primary" className="rounded-lg px-2 py-1 text-xs font-bold" onClick={() => {
     setRoutingOrder(order); setSelectedDivision(order.orderSource === 'DIRECT_SKD' ? 'RAW_MATERIAL' : 'PRODUCTION_LINE'); setRoutingNotes(order.factoryInstructions || '');
   }}>Where to Send</button>

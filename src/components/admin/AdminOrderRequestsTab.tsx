@@ -1,3 +1,5 @@
+import { InlineOrderRow, PipelineSplitPane } from '../dashboard/CleanPipelineCard';
+import { CompactOrderHeading } from '../dashboard/CompactOrderHeading';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../../utils/appDataRefresh';
 import React, { useState, useEffect } from 'react';
 import { useDashboardSnapshotState } from '../../utils/dashboardSnapshotState';
@@ -486,77 +488,19 @@ export const AdminOrderRequestsTab: React.FC = () => {
                 </h3>
               </div>
 
-              <div className="space-y-4">
+              <PipelineSplitPane>
                 {filteredRequests.map(req => {
                   const matchedOrder = orders.find(o => o.id === req.masterOrderId || o.masterOrderId === req.masterOrderId);
 
                   return (
-                    <div 
-                      key={req.id}
-                      data-order-id={req.masterOrderId}
-                      data-theme-order-card="true"
-                      className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4 hover:border-slate-300 transition-all"
-                    >
-                      {/* Header row */}
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
-                        <div>
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className={`px-2.5 py-0.5 rounded text-[11px] font-black uppercase tracking-wider ${
-                              req.requestType === 'CANCELLATION'
-                                ? 'bg-rose-100 text-rose-800 border border-rose-300'
-                                : 'bg-amber-100 text-amber-800 border border-amber-300'
-                            }`}>
-                              {req.requestType} REQUEST
-                            </span>
-
-                            <span className="font-mono font-bold text-sm text-slate-900">
-                              Order <span className={matchedOrder && isOrderCancelled(matchedOrder) ? 'cancelled-order-id' : ''}>#{req.masterOrderId}</span>
-                            </span>
-
-                            {matchedOrder && (
-                              <span className="text-xs font-bold text-slate-700">
-                                • {matchedOrder.shopName || matchedOrder.customerShopName}
-                              </span>
-                            )}
-
-                            {req.priority === 'URGENT' && (
-                              <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-red-600 text-white animate-bounce">
-                                URGENT
-                              </span>
-                            )}
-                          </div>
-
-                          <p className="text-[11px] text-slate-500 mt-1 flex items-center gap-1.5 flex-wrap">
-                            <User className="w-3 h-3 text-slate-500" />
-                            <span>Submitted by: <strong>{req.requesterName}</strong> ({req.requesterRole})</span>
-                            <span>•</span>
-                            <span>{new Date(req.createdAt).toLocaleString()}</span>
-                          </p>
-                        </div>
-
-                        {/* Status Badge & Timeline Link */}
-                        <div className="flex items-center gap-2">
-                          <span className={`px-3 py-1 rounded-xl text-xs font-black uppercase ${
-                            req.status === 'PENDING'
-                              ? 'bg-amber-100 text-amber-900 border border-amber-300'
-                              : req.status === 'APPROVED'
-                              ? 'bg-emerald-100 text-emerald-900 border border-emerald-300'
-                              : 'bg-rose-100 text-rose-900 border border-rose-300'
-                          }`}>
-                            Status: {req.status}
-                          </span>
-
-                          <a
-                            href={`#order-detail/${matchedOrder?.id || req.masterOrderId}`}
-                            className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl border border-slate-300 flex items-center gap-1"
-                            title="Inspect Master Order Timeline & Specs"
-                          >
-                            <Clock className="w-3 h-3 text-amber-600" />
-                            <span>Timeline</span>
-                          </a>
-                        </div>
-                      </div>
-
+                    <div key={req.id} data-order-id={req.masterOrderId} data-theme-order-card="true">
+                      <InlineOrderRow summary={<CompactOrderHeading
+                        name={matchedOrder?.shopName || matchedOrder?.customerShopName || 'Order request'}
+                        reference={req.masterOrderId} timestamp={new Date(req.createdAt).toLocaleString()}
+                        stage={<span data-order-stage-badge>{req.status}</span>}
+                        badges={<span className="rounded-full border px-2 py-0.5 text-xs">{req.requestType} request</span>}
+                      />} controls={<a href={`#order-detail/${matchedOrder?.id || req.masterOrderId}`} className="order-expand-button" title="Inspect Master Order Timeline & Specs"><Clock size={14} /> Timeline</a>}>
+                      <p className="text-xs">Submitted by <strong>{req.requesterName}</strong> ({req.requesterRole}) {req.priority === 'URGENT' && <strong> · Urgent</strong>}</p>
                       {/* SIDE-BY-SIDE / STACKED COMPARISON */}
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                         {/* Left Column: Current Order Data */}
@@ -648,10 +592,11 @@ export const AdminOrderRequestsTab: React.FC = () => {
                           {req.adminNotes && <span>Admin Note: "{req.adminNotes}"</span>}
                         </div>
                       )}
+                      </InlineOrderRow>
                     </div>
                   );
                 })}
-              </div>
+              </PipelineSplitPane>
             </div>
           )}
         </div>
