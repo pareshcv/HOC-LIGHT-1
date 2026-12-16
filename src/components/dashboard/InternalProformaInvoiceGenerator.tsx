@@ -5,6 +5,7 @@ import { sanitizePiRateDraft } from '../../utils/piRateInput';
 import { getDefaultItemTaxPercentage, parseItemTaxPercentage, type ItemTaxPercentage } from '../../utils/orderItemTax';
 import { compressImageDataUrlForUpload } from '../../utils/imageCompression';
 import { PiPaymentSummary } from './PiPaymentSummary';
+import { formatOrderItemLine, getOrderItemSupplyLabel } from '../../utils/universalOrderItemUtils';
 
 type BankDetails = {
   accountHolder: string;
@@ -25,25 +26,26 @@ type Props = {
   customerCity?: string;
   items: any[];
   initialSnapshot?: Record<string, any> | null;
+  onDraftChange?: () => void;
   onGenerated: (image: string, filename: string, paymentBreakdown?: Record<string, number | string>, photo?: File) => void;
 };
 
 const asMoney = (n: number) => '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const isRejectedPiItem = (item: any) => Boolean(item?.isRejected || item?.status === 'rejected' || item?.rejected);
 
-const initialLines = (items: any[]): PiLineInput[] => items
+const initialLines = (items: any[], accounting = false): PiLineInput[] => items
   .filter(i => !isRejectedPiItem(i))
   .map((item, index) => ({
     id: String(item.id || index),
-    description: String(item.productName || item.itemName || item.description || item.modelNumber || 'Item'),
+    description: accounting && (item.modelNumber || item.orderLine || item.supplyType || item.itemType) ? formatOrderItemLine(item, { includeSupplyType: false }) : String(item.productName || item.itemName || item.description || item.modelNumber || 'Item'),
     quantity: Number(item.quantity || 0),
     unitRate: Number(item.quotedPrice ?? item.rate ?? item.unitRate ?? item.price ?? 0) || 0,
     gstRate: parseItemTaxPercentage(item.taxPercentage ?? item.gstRate ?? item.taxPercent) ?? getDefaultItemTaxPercentage(item.productName || item.modelNumber || item.description),
     taxMode: item.taxMode === 'inclusive' ? 'inclusive' : 'exclusive',
   }));
 
-const initialPiLines = (items: any[], snapshot?: Record<string, any> | null): PiLineInput[] => {
-  if (!Array.isArray(snapshot?.lines)) return initialLines(items);
+const initialPiLines = (items: any[], snapshot?: Record<string, any> | null, accounting = false): PiLineInput[] => {
+  if (!Array.isArray(snapshot?.lines)) return initialLines(items, accounting);
 
   const rejected = items.filter(isRejectedPiItem);
   const rejectedIds = new Set(rejected.flatMap((item: any) => item?.id ? [String(item.id)] : []));
@@ -77,8 +79,8 @@ const GUJARAT_CITY_NAMES = ['Ahmedabad','Surat','Vadodara','Baroda','Rajkot','Bh
 const isGujaratParty = (state: string, city: string) =>
   /\bgujarat\b/i.test(state) || GUJARAT_CITY_NAMES.some(name => new RegExp(`\\b${name}\\b`, 'i').test(city));
 
-export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ layout = 'default', referenceId, party, mobile, customerState = '', customerCity = '', items, initialSnapshot, onGenerated }) => {
-  const [lines, setLines] = useState<PiLineInput[]>(() => initialPiLines(items, initialSnapshot));
+export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ layout = 'default', referenceId, party, mobile, customerState = '', customerCity = '', items, initialSnapshot, onGenerated, onDraftChange }) => {
+  const [lines, setLines] = useState<PiLineInput[]>(() => initialPiLines(items, initialSnapshot, layout === 'accounting'));
   // Keep the editable text separately from numeric calculation values so a
   // trailing decimal (for example, "6.") survives React rerenders as typed.
   const [rateDrafts, setRateDrafts] = useState<string[]>(() => lines.map(line => line.unitRate ? String(line.unitRate) : ''));
@@ -100,6 +102,18 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ layout = 'de
   const previewRef = useRef<HTMLDivElement>(null);
   const previewScrollRef = useRef<HTMLDivElement>(null);
 
+  const draftChangeRef = useRef(onDraftChange);
+  draftChangeRef.current = onDraftChange;
+  const draftInitialized = useRef(false);
+  useEffect(() => {
+    if (!draftInitialized.current) { draftInitialized.current = true; return; }
+    draftChangeRef.current?.();
+  }, [lines, paymentMode, forceGenerate, bankPercent, transportation, roundOff, oldBankAmount, oldCashAmount, bankRoundOff, cashRoundOff]);
+
+  const draftSignature = JSON.stringify([lines, paymentMode, forceGenerate, bankPercent, transportation, roundOff, oldBankAmount, oldCashAmount, bankRoundOff, cashRoundOff]);
+  const latestDraftSignature = useRef(draftSignature);
+  latestDraftSignature.current = draftSignature;
+
   const hasBankPayment = paymentMode === 'bank' || (paymentMode === 'split' && bankPercent > 0);
 
   useEffect(() => {
@@ -114,7 +128,12 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ layout = 'de
 
   const roundOffAmount = parseSignedMoneyDraft(roundOff);
   const bankRoundOffAmount = parseSignedMoneyDraft(bankRoundOff);
-  const calculationLines = useMemo(() => paymentMode === 'bank' ? lines : lines.map(line => ({ ...line, taxMode: 'exclusive' as const })), [lines, paymentMode]);
+  const calculationLines = useMemo(() => layout === 'accounting' || paymentMode === 'bank' ? lines : lines.map(line => ({ ...line, taxMode: 'exclusive' as const })), [lines, paymentMode, layout]);
+  const sourceLines = items.filter(item => !isRejectedPiItem(item));
+  const lineType = (line: PiLineInput, index: number) => {
+    const item = sourceLines.find((entry, position) => String(entry.id || position) === line.id) || sourceLines[index];
+    return item ? getOrderItemSupplyLabel(item) : '—';
+  };
   const cashRoundOffAmount = parseSignedMoneyDraft(cashRoundOff);
   const totals = useMemo(() => {
     try {
@@ -206,7 +225,7 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ layout = 'de
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}`, 'x-auth-token': token } : {})
         },
-        body: JSON.stringify({ dataUrl: image, name: filename }),
+        body: JSON.stringify({ dataUrl: image, name: filename, referenceId }),
       });
       const uploadData = await uploadResponse.json().catch(() => null);
       if (!uploadResponse.ok || !uploadData?.url) {
@@ -235,8 +254,13 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ layout = 'de
         if (!previewReady && attempt < 2) await new Promise(resolve => window.setTimeout(resolve, 250 * (attempt + 1)));
       }
       if (!previewReady) throw new Error('The generated PI was saved, but its preview is not available yet. Please retry before submitting.');
+      if (latestDraftSignature.current !== draftSignature) {
+        setError('The PI changed while it was being generated. Generate it again to attach the latest values.');
+        return;
+      }
       const photo = new File([preparedImage.blob], filename, { type: preparedImage.mimeType });
       onGenerated(uploadData.url, filename, {
+        generatedPiReceipt: uploadData.generatedPiReceipt || '',
         paymentMode, bankPercent: paymentMode === 'bank' ? 100 : paymentMode === 'cash' ? 0 : bankPercent,
         bankAmount: totals.bankPayableTotal, cashAmount: totals.cashPayableTotal,
         totalAmount: totals.grandTotal, piDisplayTotal: documentTotal ?? 0, billingComparableTotal: totals.billingComparableTotal,
@@ -259,52 +283,25 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ layout = 'de
 
   return <section className={layout === 'accounting' ? "min-w-0 space-y-3 rounded-xl border border-current/20 p-3" : "min-w-0 space-y-1.5 rounded-xl border p-1.5 sm:space-y-2 sm:p-2"} data-theme-surface-level="3">
     <h4 className="text-sm font-bold">{layout === 'accounting' ? 'PI items and payment' : 'Generate PI – Editable Lines'}</h4>
-    {layout === 'accounting' && <div className="space-y-2 sm:hidden">
-      <label className="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" checked={needTaxChange} onChange={event => setNeedTaxChange(event.target.checked)} /> Edit tax rates</label>
-      {lines.map((line, index) => <div key={line.id + '-' + index} className="space-y-2 rounded-xl border border-current/20 p-2.5">
-        <label className="block text-xs font-semibold">Item {index + 1}
-          <input className="mt-1 w-full rounded-lg border bg-white px-2 py-2 text-sm text-slate-900" value={line.description} onChange={event => updateLine(index, { description: event.target.value })}/>
-        </label>
-        <div className="grid grid-cols-2 gap-2">
-          <label className="text-xs font-semibold">Quantity
-            <input type="text" inputMode="numeric" maxLength={4} className="mt-1 w-full rounded-lg border bg-white px-2 py-2 text-sm text-slate-900" value={line.quantity || ''} onChange={event => updateLine(index, { quantity: Number(event.target.value.replace(/\D/g, '').slice(0, 4)) || 0 })}/>
-          </label>
-          <label className="text-xs font-semibold">Rate (₹)
-            <input type="text" inputMode="decimal" className="mt-1 w-full rounded-lg border bg-white px-2 py-2 text-sm text-slate-900" value={rateDrafts[index] ?? (line.unitRate || '')} onChange={event => { const draft = sanitizePiRateDraft(event.target.value); setRateDrafts(current => current.map((value, i) => i === index ? draft : value)); updateLine(index, { unitRate: Number(draft) || 0 }); }}/>
-          </label>
-          <label className="text-xs font-semibold">Tax
-            {needTaxChange ? <select className="mt-1 w-full rounded-lg border bg-white px-2 py-2 text-sm text-slate-900" value={line.gstRate} onChange={event => updateLine(index, { gstRate: Number(event.target.value) as ItemTaxPercentage })}>{[0, 5, 12, 18, 28].map(rate => <option key={rate} value={rate}>{rate}%</option>)}</select> : <span className="mt-1 block py-2">{line.gstRate}%</span>}
-          </label>
-          {paymentMode === 'bank' && <label className="text-xs font-semibold">Tax mode
-            <select className="mt-1 w-full rounded-lg border bg-white px-2 py-2 text-sm text-slate-900" value={line.taxMode} onChange={event => updateLine(index, { taxMode: event.target.value as PiLineInput['taxMode'] })}><option value="exclusive">Excluding</option><option value="inclusive">Including</option></select>
-          </label>}
-        </div>
-      </div>)}
-    </div>}
-    <div className={layout === 'accounting' ? "hidden overflow-x-auto touch-pan-x sm:block" : "overflow-x-auto touch-pan-x"}>
-      <table className="min-w-[480px] w-full table-fixed text-xs text-left">
+    <div className={"min-w-0 max-w-full overflow-x-auto overscroll-x-contain touch-pan-x"}>
+      <table className={layout === 'accounting' ? "min-w-[700px] w-full text-xs text-left border-collapse" : "min-w-[480px] w-full table-fixed text-xs text-left"}>
         <thead>
           <tr>
-            <th className="p-0.5 align-middle">Item</th>
-            <th className="w-[9%] p-0.5 align-middle">Qty</th>
-            <th className="w-[15%] p-0.5 align-middle">Rate</th>
-            <th className="w-14 p-0.5 align-middle">
-              <label className="inline-flex items-center gap-1 whitespace-nowrap"><input type="checkbox" aria-label="Edit line tax rates" checked={needTaxChange} onChange={event => setNeedTaxChange(event.target.checked)} />Tax</label>
-            </th>
-            <th className="w-24 p-0.5 align-middle">
-                <select aria-label="Apply tax mode to all lines" className="h-6 w-full rounded border px-1 py-0.5 text-[10px] text-slate-900 bg-white" disabled={paymentMode !== 'bank'} value=""
-                  onChange={event => setLines(current => current.map(line => ({ ...line, taxMode: event.target.value as PiLineInput['taxMode'] })))}>
-                  <option value="" disabled>Mode</option><option value="exclusive">Excluding</option><option value="inclusive">Including</option>
-                </select>
-            </th>
+            <th className="p-2 align-middle">Description</th>
+            {layout === 'accounting' && <th className="p-2 whitespace-nowrap">Line Type</th>}
+            <th className="p-2 whitespace-nowrap align-middle">Order Qty</th>
+            <th className="p-2 whitespace-nowrap align-middle">Rate (₹)</th>
+            <th className="p-2 whitespace-nowrap align-middle">{layout === 'accounting' ? 'Tax' : <label className="inline-flex items-center gap-1"><input type="checkbox" aria-label="Edit line tax rates" checked={needTaxChange} onChange={event => setNeedTaxChange(event.target.checked)} />Tax</label>}</th>
+            <th className="p-2 whitespace-nowrap align-middle">{layout === 'accounting' ? 'Tax Mode' : <select aria-label="Apply tax mode to all lines" disabled={paymentMode !== 'bank'} value="" onChange={event => setLines(current => current.map(line => ({ ...line, taxMode: event.target.value as PiLineInput['taxMode'] })))}><option value="" disabled>Mode</option><option value="exclusive">Excluding</option><option value="inclusive">Including</option></select>}</th>
           </tr>
         </thead>
         <tbody>{lines.map((line, index) => <tr key={line.id + '-' + index}>
-          <td className="p-0.5"><input aria-label="Item" className="h-6 w-full min-w-0 rounded border px-1.5 py-0.5 text-[11px] text-slate-900 bg-white" value={line.description} onChange={event => updateLine(index, { description: event.target.value })}/></td>
-          <td className="p-0.5"><input aria-label="Quantity" type="text" inputMode="numeric" maxLength={4} className="h-6 w-full rounded border px-1 py-0.5 text-[11px] text-slate-900 bg-white" value={line.quantity || ''} onChange={event => updateLine(index, { quantity: Number(event.target.value.replace(/\D/g, '').slice(0, 4)) || 0 })}/></td>
-          <td className="p-0.5"><input aria-label="Rate" type="text" inputMode="decimal" className="h-6 w-full rounded border px-1 py-0.5 text-[11px] text-slate-900 bg-white" value={rateDrafts[index] ?? (line.unitRate || '')} onChange={event => { const draft = sanitizePiRateDraft(event.target.value); setRateDrafts(current => current.map((value, i) => i === index ? draft : value)); updateLine(index, { unitRate: Number(draft) || 0 }); }}/></td>
-          <td className="p-0.5 text-center">{needTaxChange ? <select aria-label="Tax percentage" className="h-6 w-full rounded border px-0.5 py-0.5 text-[10px] text-slate-900 bg-white" value={line.gstRate} onChange={event => updateLine(index, { gstRate: Number(event.target.value) as ItemTaxPercentage })}>{[0, 5, 12, 18, 28].map(rate => <option key={rate} value={rate}>{rate}%</option>)}</select> : <span aria-label={`Tax percentage ${line.gstRate}%`}>{line.gstRate}%</span>}</td>
-          <td className="p-0.5"><select aria-label="Tax mode" disabled={paymentMode !== 'bank'} className="h-6 w-full rounded border px-0.5 py-0.5 text-[10px] text-slate-900 bg-white" value={paymentMode === 'bank' ? line.taxMode : 'exclusive'} onChange={event => updateLine(index, { taxMode: event.target.value as PiLineInput['taxMode'] })}><option value="exclusive">Excluding</option><option value="inclusive">Including</option></select></td>
+          <td className="p-1"><input aria-label="Description" autoComplete="off" className="h-7 w-full min-w-[180px] rounded border px-1.5 py-0.5 text-[11px] text-slate-900 bg-white" value={line.description} onChange={event => updateLine(index, { description: event.target.value })}/></td>
+          {layout === 'accounting' && <td className="p-2 whitespace-nowrap">{lineType(line, index)}</td>}
+          <td className="p-0.5">{layout === 'accounting' ? <span className="block px-2 tabular-nums">{line.quantity}</span> : <input aria-label="Quantity" type="text" inputMode="numeric" maxLength={4} className="h-6 w-full rounded border px-1 py-0.5 text-[11px] text-slate-900 bg-white" value={line.quantity || ''} onChange={event => updateLine(index, { quantity: Number(event.target.value.replace(/\D/g, '').slice(0, 4)) || 0 })}/>}</td>
+          <td className="p-0.5"><input aria-label="Rate" autoComplete="off" type="text" inputMode="decimal" className="h-6 w-full rounded border px-1 py-0.5 text-[11px] text-slate-900 bg-white" value={rateDrafts[index] ?? (line.unitRate || '')} onChange={event => { const draft = sanitizePiRateDraft(event.target.value); setRateDrafts(current => current.map((value, i) => i === index ? draft : value)); updateLine(index, { unitRate: Number(draft) || 0 }); }}/></td>
+          <td className="p-0.5 text-center">{(layout === 'accounting' || needTaxChange) ? <select aria-label="Tax percentage" className="h-6 w-full rounded border px-0.5 py-0.5 text-[10px] text-slate-900 bg-white" value={line.gstRate} onChange={event => updateLine(index, { gstRate: Number(event.target.value) as ItemTaxPercentage })}>{[0, 5, 12, 18, 28].map(rate => <option key={rate} value={rate}>{rate}%</option>)}</select> : <span aria-label={`Tax percentage ${line.gstRate}%`}>{line.gstRate}%</span>}</td>
+          <td className="p-0.5"><select aria-label="Tax mode" disabled={layout !== 'accounting' && paymentMode !== 'bank'} className="h-7 w-full min-w-[100px] rounded border px-1 py-0.5 text-xs text-slate-900 bg-white" value={layout === 'accounting' || paymentMode === 'bank' ? line.taxMode : 'exclusive'} onChange={event => updateLine(index, { taxMode: event.target.value as PiLineInput['taxMode'] })}><option value="exclusive">Excluding</option><option value="inclusive">Including</option></select></td>
         </tr>)}</tbody>
       </table>
     </div>
