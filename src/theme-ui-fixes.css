@@ -3033,8 +3033,15 @@ html[data-theme-preset] body #root#root [data-order-heading-indicator-badges] {
   display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .5rem; min-width: 0;
 }
 @media (max-width: 1023px) {
-  html[data-theme-preset] body #root#root [data-stage-full] { display: none; }
-  html[data-theme-preset] body #root#root [data-stage-short] { display: inline; }
+  html[data-theme-preset] body #root#root [data-compact-stage] [data-stage-full] { display: none; }
+  html[data-theme-preset] body #root#root [data-compact-stage] [data-stage-short] { display: inline; }
+  html[data-theme-preset] body #root#root [data-order-heading-indicator-badges] {
+    flex-wrap: nowrap;
+  }
+  html[data-theme-preset] body #root#root [data-order-heading-indicator-badges] > * { flex-shrink: 0; }
+  html[data-theme-preset] body #root#root [data-order-heading-indicator-badges][data-wrap-badges] {
+    flex-wrap: wrap;
+  }
   html[data-theme-preset] body #root#root [data-order-heading-identity] {
     column-gap: .4rem;
     flex-wrap: nowrap;
@@ -3044,7 +3051,7 @@ html[data-theme-preset] body #root#root [data-order-heading-indicator-badges] {
     width: max-content;
     max-width: none;
     white-space: nowrap;
-    font-size: calc(1.1rem - var(--party-font-reduction, 0px));
+    font-size: var(--party-fit-size, 1.1rem);
   }
   html[data-theme-preset] body #root#root [data-order-heading-city] {
     flex: 0 0 auto;
@@ -3052,14 +3059,7 @@ html[data-theme-preset] body #root#root [data-order-heading-indicator-badges] {
     max-width: none;
     white-space: nowrap;
     margin-left: auto !important;
-    font-size: calc(.75rem - var(--city-font-reduction, 0px));
-  }
-  html[data-theme-preset] body #root#root [data-order-heading-identity][data-identity-wrap] {
-    flex-wrap: wrap;
-  }
-  html[data-theme-preset] body #root#root [data-identity-wrap] :is(h3, [data-order-heading-city]),
-  html[data-theme-preset] body #root#root [data-order-heading-identity]:not(:has([data-order-heading-city])) h3 {
-    max-width: 100%; white-space: normal; overflow-wrap: anywhere;
+    font-size: var(--city-fit-size, .75rem);
   }
   html[data-theme-preset] body #root#root [data-order-heading-indicators] {
     display: grid;
@@ -3073,5 +3073,34 @@ html[data-theme-preset] body #root#root [data-order-heading-indicator-badges] {
     justify-self: end;
     margin-left: 0;
     white-space: nowrap;
+  }
+}
+
+
+/* The count occupies the former expand control slot on every screen. */
+html[data-theme-preset] body #root#root .order-pending-count {
+  background: #fecaca !important;
+  color: #171717 !important;
+  border: 1px solid #fca5a5 !important;
+  border-radius: .5rem;
+  padding: .3rem .5rem !important;
+  font-size: .7rem !important;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-align: center;
+}
+html[data-theme-preset] body #root#root .order-pending-count:focus-visible {
+  outline: 2px solid var(--theme-surface-text-3);
+  outline-offset: 2px;
+}
+@media (max-width: 1023px) {
+  html[data-theme-preset] body #root#root [data-equal-order-actions] .order-pending-count {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 2rem !important;
+    margin: 0 !important;
+    padding: 0 .05rem !important;
+    font-size: .62rem !important;
   }
 }

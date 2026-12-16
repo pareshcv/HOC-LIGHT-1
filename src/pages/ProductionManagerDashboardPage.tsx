@@ -1008,7 +1008,20 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
                 return (
                   <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className={`${getAlternatingOrderCardClass(orderIndex)} p-2 sm:p-4 md:p-6 transition-colors relative overflow-hidden rounded-2xl`}>
-<InlineOrderRow summary={<CompactOrderHeading name={order.customerShopName || order.shopName || order.customerName}
+<InlineOrderRow noticeOrder={order} pendingActions={cancelled ? [] : [
+  ...((order.factoryStage === 'order_confirmed' || (!order.readyStockQty && !order.materialRequestedQty))
+    ? [{ key: 'workflow' as const, label: 'Check ready stock & request material' }] : []),
+  ...((order.factoryStage === 'material_issued' || order.productionStatus === 'MATERIAL_ISSUED')
+    ? [{ key: 'workflow' as const, label: 'Accept material & start production' }] : []),
+  ...((order.factoryStage === 'in_production' || order.productionStatus === 'STARTED')
+    ? [{ key: 'workflow' as const, label: 'Complete production' }] : []),
+  ...(order.factoryStage === 'qc_inspection' ? [{ key: 'workflow' as const, label: 'QC inspection' }] : []),
+  ...(order.factoryStage === 'packing' && !order.mixedPackingReady && !order.mixedPartCode
+    ? [{ key: 'workflow' as const, label: 'Upload packing photo' }] : []),
+  ...(order.factoryStage === 'dispatch' && order.mixedPartCode !== 'B'
+    ? [{ key: 'workflow' as const, label: 'Dispatch' }] : [])
+]}
+  summary={<CompactOrderHeading name={order.customerShopName || order.shopName || order.customerName}
   city={order.city || order.customerCity} reference={order.masterOrderId || order.id} quantity={formatCardQuantity(order.items, order.totalOrderedQty)}
   timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
   stage={<span data-order-stage-badge data-theme-foreground="fixed" className={getOrderStatusPresentation(order).className}>{getOrderStatusPresentation(order).label}</span>}

@@ -880,7 +880,11 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                   data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)}
                   className={`${getAlternatingOrderCardClass(orderIndex)} rounded-xl sm:rounded-2xl p-2 sm:p-4 hover:border-amber-400 hover:shadow-xs transition-all space-y-2.5 sm:space-y-3 relative overflow-hidden`}
                 >
-<InlineOrderRow summary={<CompactOrderHeading name={order.customerShopName || order.shopName || order.customerName}
+<InlineOrderRow noticeOrder={order} pendingActions={[
+  ...(canIssue ? [{ key: 'workflow' as const, label: 'Issue material' }] : []),
+  ...(canPack ? [{ key: 'workflow' as const, label: 'Packing' }] : []),
+  ...(canDispatch ? [{ key: 'workflow' as const, label: 'Dispatch' }] : [])
+]} summary={<CompactOrderHeading name={order.customerShopName || order.shopName || order.customerName}
   city={order.city || order.customerCity} reference={order.masterOrderId || order.id} quantity={formatCardQuantity(order.items, order.totalOrderedQty)}
   timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
   stage={<span data-order-stage-badge data-theme-foreground="fixed" className={getOrderStatusPresentation(order).className}>{getOrderStatusPresentation(order).label}</span>}

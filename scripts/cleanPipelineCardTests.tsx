@@ -6,11 +6,12 @@ import { CleanPipelineCard } from '../src/components/dashboard/CleanPipelineCard
 const html = renderToStaticMarkup(<CleanPipelineCard name="Noble Electricals" city="Delhi" reference="#EN1"
   stage="Contacted" quantity={30} actions={[{ key: 'inquiry-pi', label: 'Review inquiry PI' }]}
   onAction={() => {}} onEdit={() => {}}><p>Item details</p></CleanPipelineCard>);
-assert.match(html, /1 pending/);
+assert.match(html, /1 Pending/);
 assert.match(html, /aria-expanded="false"/);
 assert.match(html, /hidden=""/);
 assert.match(html, /30 Pcs/);
-assert.match(html, /Expand/);
+assert.match(html, /aria-label="Expand details, 1 pending actions"/);
+assert.doesNotMatch(html, />Expand(?:<| )/);
 assert.match(html, /data-clean-pipeline-toggle/);
 assert.doesNotMatch(html, /ClipboardList/);
 assert.match(html, /Review inquiry PI/);
@@ -181,7 +182,7 @@ console.log('Four-line order header and equal contact actions checks passed.');
 import { getMobileOrderStageLabel } from '../src/utils/mobileOrderStageLabel';
 for (const [full, short] of [
   ['MATERIAL / SKD', 'MAT / SKD'], ['DISPATCHED', 'DISP'],
-  ['MATERIAL REQUESTED', 'MAT REQ'], ['ACCEPTED', 'ACCEPT'],
+  ['MATERIAL REQUESTED', 'MAT REQST'], ['ACCEPTED', 'ACCEPT'],
   ['QC INSPECTION', 'QC'], ['IN PRODUCTION', 'PROD'], ['PACKING', 'PACK']
 ]) assert.equal(getMobileOrderStageLabel(full), short);
 assert.equal(getMobileOrderStageLabel('DISPATCHED · PI / STOCK JV / BILLING PENDING'), 'DISP · PI / JV / BILL PEND');
@@ -194,3 +195,15 @@ assert.match(responsiveStage, /data-stage-short="true" aria-hidden="true">DISP/)
 assert.match(responsiveStage, /aria-label="DISPATCHED"/);
 assert.match(responsiveStage, /data-order-heading-indicator-badges/);
 console.log('Mobile stage abbreviations and full accessible labels checks passed.');
+
+for (const count of [0, 1, 2, 3]) {
+  const actions = Array.from({ length: count }, (_, index) => ({
+    key: 'notification' as const, noticeId: String(index), label: 'Review update ' + index
+  }));
+  const card = renderToStaticMarkup(<CleanPipelineCard name="Party" city="City" reference="OD1"
+    stage="ACCEPTED" quantity={1} actions={actions} onAction={() => {}}><p>Details</p></CleanPipelineCard>);
+  assert.match(card, new RegExp('>' + count + ' Pending<'));
+  assert.match(card, /data-clean-pipeline-toggle="true"|data-clean-pipeline-toggle=""/);
+  assert.match(card, /aria-expanded="false"/);
+}
+console.log('Pending count control checks passed.');

@@ -1,11 +1,12 @@
-import React, { createContext, useContext, useId, useState } from 'react';
-import { Maximize2, Minimize2 } from 'lucide-react';
+import React, { createContext, useContext, useId, useState, useSyncExternalStore } from 'react';
 import { UniversalActionButton } from '../common/UniversalActionButton';
 import { CompactOrderHeading } from './CompactOrderHeading';
-import type { SalesPendingAction } from '../../utils/salesPendingActions';
+import { getSalesCardNotices, subscribeSalesCardNotices, noticesForOrder, orderPendingActions, type SalesPendingAction } from '../../utils/salesPendingActions';
+import type { OrderRecord } from '../../types';
 
 type ListState = { selected: string | null; select: (id: string | null) => void };
 const OrderListContext = createContext<ListState | null>(null);
+const subscribeNoNotices = () => () => {};
 
 export function toggleOrderSelection(selected: string | null, id: string): string | null {
   return selected === id ? null : id;
@@ -40,20 +41,47 @@ function isContactActionBar(node: React.ReactNode): boolean {
     (action.type === 'button' && Boolean((action.props as Record<string, unknown>)['data-clean-timeline'])));
 }
 
-export function InlineOrderRow({ summary, controls, children, open: controlledOpen, onToggle }: { summary: React.ReactNode; controls?: React.ReactNode; children: React.ReactNode; open?: boolean; onToggle?: () => void }) {
+export function InlineOrderRow({ summary, controls, children, open: controlledOpen, onToggle, pendingActions = [], pendingOrder, noticeOrder, onPendingAction }: {
+  summary: React.ReactNode; controls?: React.ReactNode; children: React.ReactNode; open?: boolean; onToggle?: () => void;
+  pendingActions?: SalesPendingAction[]; pendingOrder?: OrderRecord; noticeOrder?: OrderRecord; onPendingAction?: (action: SalesPendingAction) => void;
+}) {
   const id = useId();
   const list = useContext(OrderListContext);
   const [localOpen, setLocalOpen] = useState(false);
   const open = controlledOpen ?? (list ? list.selected === id : localOpen);
   const toggle = () => onToggle ? onToggle() : list ? list.select(toggleOrderSelection(list.selected, id)) : setLocalOpen(!open);
-  const toggleButton = <button type="button" data-clean-pipeline-toggle aria-expanded={open} aria-controls={id} onClick={toggle}
-    className="order-expand-button">{open ? 'Collapse' : 'Expand'} {open ? <Minimize2 size={14} /> : <Maximize2 size={14} />}</button>;
+  const notices = useSyncExternalStore(pendingOrder || noticeOrder ? subscribeSalesCardNotices : subscribeNoNotices, getSalesCardNotices, getSalesCardNotices);
+  const relatedOrder = pendingOrder || noticeOrder;
+  const actions = [
+    ...(pendingOrder ? orderPendingActions(pendingOrder) : []),
+    ...pendingActions,
+    ...(relatedOrder ? noticesForOrder(notices, relatedOrder) : [])
+  ];
+  const count = actions.length;
+  const toggleButton = <button type="button" data-clean-pipeline-toggle aria-expanded={open} aria-controls={id}
+    aria-label={`${open ? 'Collapse' : 'Expand'} details, ${count} pending actions`}
+    onClick={toggle} className="order-expand-button order-pending-count">
+    {count} Pending
+  </button>;
+  const runPendingAction = (action: SalesPendingAction) => {
+    if (onPendingAction) onPendingAction(action);
+    else if (action.key === 'notification') window.dispatchEvent(new Event('hoc-open-notification-shade'));
+    else if (pendingOrder) window.location.hash = 'order-detail/' + encodeURIComponent(String(pendingOrder.id));
+  };
   const header = React.isValidElement<React.ComponentProps<typeof CompactOrderHeading>>(summary) && summary.type === CompactOrderHeading
     ? React.cloneElement(summary, { controls, toggle: toggleButton, equalActions: isContactActionBar(controls) })
     : <div data-inline-order-summary><div className="min-w-0 flex-1">{summary}</div>{controls}{toggleButton}</div>;
   return <section data-inline-order-row data-clean-selected={open ? 'true' : undefined} className="min-w-0">
     <div data-order-click-region onClick={event => { if (!isInteractiveTarget(event.target)) toggle(); }}>{header}</div>
-    <div id={id} data-clean-detail-panel hidden={!open} className="min-w-0 space-y-2 border-t px-3 py-2">{children}</div>
+    <div id={id} data-clean-detail-panel hidden={!open} className="min-w-0 space-y-2 border-t px-3 py-2">
+      {actions.length > 0 && <div className="space-y-1" aria-label="Pending actions">
+        {actions.map((action, index) => (onPendingAction || pendingOrder || action.key === 'notification')
+          ? <button key={action.noticeId || `${action.key}-${index}`} type="button" data-theme-button={index === 0 ? 'info' : undefined}
+              className="block w-full rounded-lg border px-2.5 py-1.5 text-left text-xs font-semibold"
+              onClick={() => runPendingAction(action)}>{action.label} →</button>
+          : <p key={action.noticeId || `${action.key}-${index}`} className="text-xs font-semibold">{action.label}</p>)}
+      </div>}
+      {children}</div>
   </section>;
 }
 
@@ -78,21 +106,11 @@ type Props = {
 /** Compact, consistently sized header; operational details remain available on expansion. */
 export function CleanPipelineCard({ name, city, reference, stage, quantity, quantityUnit = 'Pcs', badges, urgent, timestamp, headerActions, showStage = !headerActions, actions, onAction, onEdit, children }: Props) {
   // Use the same row and selection context as operational cards.
-  const pending = actions.length > 0 ? <button type="button" data-theme-button="warning" className="order-pending-badge"
-    aria-label={actions.length + ' pending actions'} onClick={event => {
-      event.currentTarget.closest('[data-inline-order-row]')?.querySelector<HTMLButtonElement>('[data-clean-pipeline-toggle][aria-expanded="false"]')?.click();
-    }}>{actions.length} pending</button> : undefined;
   const unit = String(quantityUnit || 'Pcs').replace(/\b(\w+)\s+\1\b/gi, '$1').trim();
   const stageBadge = showStage && stage ? <span data-order-stage-badge data-theme-foreground="fixed">{stage.replace(/_/g, ' ')}</span> : undefined;
   return <InlineOrderRow summary={<CompactOrderHeading name={name} city={city} reference={reference} timestamp={timestamp}
-    stage={stageBadge} urgent={urgent} quantity={`${quantity} ${unit}`} badges={badges} pending={pending} />}
+    stage={stageBadge} urgent={urgent} quantity={`${quantity} ${unit}`} badges={badges} />} pendingActions={actions} onPendingAction={onAction}
     controls={<>{onEdit && <UniversalActionButton action="edit" label="Edit" onClick={onEdit} />}{headerActions}</>}>
-    {actions.length > 0 && <div className="space-y-1" aria-label="Pending actions">
-      <p className="text-xs font-bold">Pending actions</p>
-      {actions.map((action, index) => <button key={action.noticeId || action.key} type="button"
-        data-theme-button={index === 0 ? 'info' : undefined} className="block w-full rounded-lg border px-2.5 py-1.5 text-left text-xs font-semibold"
-        onClick={() => onAction(action)}>{action.label} →</button>)}
-    </div>}
     {children}
   </InlineOrderRow>;
 }

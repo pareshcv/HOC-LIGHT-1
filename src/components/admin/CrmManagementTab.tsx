@@ -1,3 +1,4 @@
+import { inquiryPendingActions } from '../../utils/salesPendingActions';
 import { OrderRouteBadge } from '../dashboard/OrderRouteBadge';
 import { InlineOrderRow, PipelineSplitPane } from '../dashboard/CleanPipelineCard';
 import { CompactOrderHeading, formatCardQuantity, OrderCardUrgency } from '../dashboard/CompactOrderHeading';
@@ -2131,7 +2132,7 @@ export const CrmManagementTab: React.FC = () => {
 
                 return (
                   <article key={inq.id} data-theme-order-card="true" className={"rounded-xl border border-slate-200 space-y-1.5 p-2.5 shadow-sm " + getAlternatingOrderCardClass(inquiryIndex)}>
-                    <InlineOrderRow summary={<CompactOrderHeading name={shopDisplayName || contactName} city={inquiryCity}
+                    <InlineOrderRow pendingActions={inquiryPendingActions(inq, todayStr)} summary={<CompactOrderHeading name={shopDisplayName || contactName} city={inquiryCity}
   reference={formatShortInquiryId(inq)} timestamp={[inq.date || inq.createdAt?.slice(0, 10), inq.time].filter(Boolean).join(' · ')}
   badges={<span className={"rounded-full px-2 py-0.5 text-[10px] font-bold uppercase " + statusClass}>{inq.status || 'pending'}</span>} />}>
 
@@ -2456,7 +2457,8 @@ export const CrmManagementTab: React.FC = () => {
                     {...getOrderCardStateAttributes(ord)}
                     className={`rounded-xl border border-slate-200 space-y-1.5 p-2.5 shadow-sm ${getAlternatingOrderCardClass(orderIndex)}`}
                   >
-                    <InlineOrderRow summary={<CompactOrderHeading name={orderShopName || ord.customerName || ord.customerMobile}
+                    <InlineOrderRow pendingOrder={ord}
+                      summary={<CompactOrderHeading name={orderShopName || ord.customerName || ord.customerMobile}
   city={ord.customerCity || ord.city} reference={ord.masterOrderId || ord.id}
   quantity={formatCardQuantity(ord.items, ord.totalOrderedQty)} urgent={<OrderCardUrgency order={ord} />} stage={<span data-order-stage-badge className={statusPresentation.className}>{statusPresentation.label}</span>}
   timestamp={[ord.date, ord.time].filter(Boolean).join(' · ')}

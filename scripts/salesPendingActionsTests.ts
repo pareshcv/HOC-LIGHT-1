@@ -6,6 +6,7 @@ assert.deepEqual(inquiryPendingActions({ ...inquiry, wonOrderId: 'od1' }, '2026-
 assert.deepEqual(inquiryPendingActions({ ...inquiry, status: 'contacted', inquiryPiStatus: 'PENDING', reminderStatus: 'completed' }, '2026-12-16'), []);
 const order = { id: 'od1', masterOrderId: 'master1', piRequired: true, piStatus: 'PI_CREATED', orderStatus: 'confirmed' } as any;
 assert.equal(orderPendingActions(order)[0].key, 'order-pi');
+assert.equal(orderPendingActions({ ...order, piStatus: 'PI_REVISION_REQUIRED' })[0].label, 'Review PI revision');
 assert.deepEqual(orderPendingActions({ ...order, orderStatus: 'cancelled' }), []);
 publishSalesCardNotices([
   { id: 'n1', eventId: 'e1', orderId: 'od1', requiresAcknowledgement: true },

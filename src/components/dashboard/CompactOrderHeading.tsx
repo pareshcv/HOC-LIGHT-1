@@ -18,7 +18,7 @@ export function OrderCardUrgency({ order }: { order: OrderRecord }) {
   return info.isUrgent ? <UrgentStamp inline isEmergency={info.isEmergency} isTodayUrgent={info.isTodayUrgent} remainingDays={info.remainingDays} /> : null;
 }
 
-/** Fit mobile identity text before allowing a natural wrap for exceptional names. */
+/** Fit the complete identity on one mobile line. */
 function OrderHeadingIdentity({ name, city }: { name?: string | null; city?: string | null }) {
   const identity = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -30,20 +30,27 @@ function OrderHeadingIdentity({ name, city }: { name?: string | null; city?: str
     let lastWidth = -1;
     const fit = () => {
       if (!active) return;
-      element.removeAttribute('data-identity-wrap');
-      element.style.removeProperty('--party-font-reduction');
-      element.style.removeProperty('--city-font-reduction');
-      if (!media.matches) return;
-      const party = element.querySelector('h3');
+      for (const prop of ['--party-fit-size', '--city-fit-size']) element.style.removeProperty(prop);
+      if (!media.matches || !element.clientWidth) return;
+      const party = element.querySelector<HTMLElement>('h3');
       const location = element.querySelector<HTMLElement>('[data-order-heading-city]');
-      if (!party || !location) return;
-      const gap = parseFloat(getComputedStyle(element).columnGap) || 0;
-      const fits = () => party.getBoundingClientRect().width + location.getBoundingClientRect().width + gap <= element.clientWidth + 0.5;
-      for (let step = 1; step <= 3 && !fits(); step++) {
-        element.style.setProperty('--party-font-reduction', step + 'px');
-        element.style.setProperty('--city-font-reduction', Math.min(step, 2) + 'px');
+      if (!party) return;
+      const gap = location ? parseFloat(getComputedStyle(element).columnGap) || 0 : 0;
+      const partySize = parseFloat(getComputedStyle(party).fontSize);
+      const citySize = location ? parseFloat(getComputedStyle(location).fontSize) : 0;
+      const width = () => party.getBoundingClientRect().width + (location?.getBoundingClientRect().width || 0);
+      const available = Math.max(1, element.clientWidth - gap - 1);
+      for (let step = 1; step <= 3 && width() > available; step++) {
+        element.style.setProperty('--party-fit-size', Math.max(8, partySize - step) + 'px');
+        if (location) element.style.setProperty('--city-fit-size', Math.max(8, citySize - Math.min(step, 2)) + 'px');
       }
-      if (!fits()) element.setAttribute('data-identity-wrap', 'true');
+      if (width() > available) {
+        const scale = available / width();
+        const currentParty = parseFloat(getComputedStyle(party).fontSize);
+        const currentCity = location ? parseFloat(getComputedStyle(location).fontSize) : 0;
+        element.style.setProperty('--party-fit-size', currentParty * scale + 'px');
+        if (location) element.style.setProperty('--city-fit-size', currentCity * scale + 'px');
+      }
     };
     const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(fit); };
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => {
@@ -68,6 +75,54 @@ function OrderHeadingIdentity({ name, city }: { name?: string | null; city?: str
   </div>;
 }
 
+/** Keep full stage labels unless the badge line cannot fit. */
+function AdaptiveIndicators({ urgent, stage, badges, quantity }: {
+  urgent?: React.ReactNode; stage?: React.ReactNode; badges?: React.ReactNode; quantity?: React.ReactNode;
+}) {
+  const badgeLine = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = badgeLine.current;
+    if (!element) return;
+    const media = window.matchMedia('(max-width: 1023px)');
+    let frame = 0;
+    let active = true;
+    let lastWidth = -1;
+    const fit = () => {
+      if (!active) return;
+      element.removeAttribute('data-compact-stage');
+      element.removeAttribute('data-wrap-badges');
+      if (!media.matches || !element.clientWidth) return;
+      if (element.scrollWidth > element.clientWidth + 1 && element.querySelector('[data-stage-short]')) {
+        element.setAttribute('data-compact-stage', 'true');
+      }
+      if (element.scrollWidth > element.clientWidth + 1) element.setAttribute('data-wrap-badges', 'true');
+    };
+    const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(fit); };
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => {
+      if (element.clientWidth !== lastWidth) { lastWidth = element.clientWidth; schedule(); }
+    }) : undefined;
+    observer?.observe(element);
+    media.addEventListener('change', schedule);
+    window.addEventListener('resize', schedule);
+    void document.fonts?.ready.then(() => { if (active) schedule(); });
+    fit();
+    return () => {
+      active = false;
+      cancelAnimationFrame(frame);
+      observer?.disconnect();
+      media.removeEventListener('change', schedule);
+      window.removeEventListener('resize', schedule);
+    };
+  }, [urgent, stage, badges, quantity]);
+  return <div data-order-heading-indicators>
+    <div data-order-heading-indicator-badges ref={badgeLine}>
+      <div data-order-heading-status>{urgent}<ResponsiveStage stage={stage} /></div>
+      <div data-order-heading-badges>{badges}</div>
+    </div>
+    {quantity && <span data-order-heading-quantity>{quantity}</span>}
+  </div>;
+}
+
 function ResponsiveStage({ stage }: { stage: React.ReactNode }) {
   if (!React.isValidElement<{ children?: React.ReactNode; title?: string; 'aria-label'?: string }>(stage) ||
       typeof stage.props.children !== 'string') return <>{stage}</>;
@@ -80,10 +135,10 @@ function ResponsiveStage({ stage }: { stage: React.ReactNode }) {
 }
 
 /** Shared responsive header for sales and operational order cards. */
-export function CompactOrderHeading({ name, city, reference, timestamp, badges, stage, quantity, urgent, controls, toggle, pending, equalActions }: {
+export function CompactOrderHeading({ name, city, reference, timestamp, badges, stage, quantity, urgent, controls, toggle, equalActions }: {
   name?: string | null; city?: string | null; reference: string; timestamp?: string;
   badges?: React.ReactNode; stage?: React.ReactNode; quantity?: React.ReactNode; urgent?: React.ReactNode;
-  controls?: React.ReactNode; toggle?: React.ReactNode; pending?: React.ReactNode; equalActions?: boolean;
+  controls?: React.ReactNode; toggle?: React.ReactNode; equalActions?: boolean;
 }) {
   return <header data-compact-order-heading data-equal-order-actions={equalActions || undefined} className="order-header">
     <div data-order-heading-party>
@@ -93,13 +148,7 @@ export function CompactOrderHeading({ name, city, reference, timestamp, badges, 
       <CopyReference reference={reference.startsWith('#') ? reference : '#' + reference} />
       {timestamp && <time>{timestamp}</time>}
     </div>
-    <div data-order-heading-indicators>
-      <div data-order-heading-indicator-badges>
-        <div data-order-heading-status>{urgent}<ResponsiveStage stage={stage} />{pending}</div>
-        <div data-order-heading-badges>{badges}</div>
-      </div>
-      {quantity && <span data-order-heading-quantity>{quantity}</span>}
-    </div>
+    <AdaptiveIndicators urgent={urgent} stage={stage} badges={badges} quantity={quantity} />
     <div data-order-heading-actions>
       <div data-order-heading-controls>{controls}</div>
       {toggle}

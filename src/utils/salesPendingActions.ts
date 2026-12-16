@@ -1,7 +1,7 @@
 import type { EnquiryRecord, OrderRecord } from '../types';
 
 export type SalesPendingAction = {
-  key: 'contact' | 'inquiry-pi' | 'followup' | 'order-pi' | 'notification';
+  key: 'contact' | 'inquiry-pi' | 'followup' | 'order-pi' | 'notification' | 'workflow';
   noticeId?: string;
   label: string;
 };
@@ -19,6 +19,7 @@ export function inquiryPendingActions(inquiry: EnquiryRecord, today: string): Sa
 
 export function orderPendingActions(order: OrderRecord): SalesPendingAction[] {
   if (['cancelled', 'completed', 'dispatched'].includes(String(order.orderStatus).toLowerCase())) return [];
+  if (order.piRequired && String(order.piStatus) === 'PI_REVISION_REQUIRED') return [{ key: 'order-pi', label: 'Review PI revision' }];
   return order.piRequired && ['PI_CREATED', 'PI_VERIFICATION_PENDING'].includes(String(order.piStatus))
     ? [{ key: 'order-pi', label: 'Review order PI' }] : [];
 }
