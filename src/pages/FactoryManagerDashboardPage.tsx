@@ -955,11 +955,11 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   city={order.city || order.customerCity} reference={order.masterOrderId || order.id} quantity={formatCardQuantity(order.items, order.totalOrderedQty)}
   timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
   stage={<span data-order-stage-badge data-theme-foreground="fixed" className={getOrderStatusPresentation(order).className}>{getOrderStatusPresentation(order).label}</span>}
-  urgent={<OrderCardUrgency order={order} />} badges={<OrderRouteBadge order={order} />} />} controls={!order.factoryDivision && !isOrderCancelled(order) ? <div className="flex flex-wrap items-center gap-1">
-  <button data-theme-foreground="fixed" data-workflow-action="factory-route" type="button" data-theme-button="primary" className="w-full py-2.5 px-3 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 hover:from-blue-500 hover:to-indigo-500 active:scale-[0.99] text-white font-black text-xs sm:text-sm rounded-xl shadow-xs cursor-pointer flex items-center justify-center gap-1.5 transition-all" onClick={() => {
+  urgent={<OrderCardUrgency order={order} />} badges={<OrderRouteBadge order={order} />} />} controls={!order.factoryDivision && !isOrderCancelled(order) ? <div data-operational-pair className="flex flex-wrap items-center gap-1">
+  <button data-theme-foreground="fixed" data-workflow-action="factory-route" type="button" data-theme-button="primary" className="w-full py-2 px-3 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 hover:from-blue-500 hover:to-indigo-500 active:scale-[0.99] text-white font-black text-xs rounded-xl shadow-xs cursor-pointer flex items-center justify-center gap-1.5 transition-all" onClick={() => {
     setRoutingOrder(order); setSelectedDivision(order.orderSource === 'DIRECT_SKD' ? 'RAW_MATERIAL' : 'PRODUCTION_LINE'); setRoutingNotes(order.factoryInstructions || '');
   }}><Send className="h-4 w-4 shrink-0" aria-hidden="true" /><span>Where to Send</span></button>
-  <button type="button" data-operational-reject data-theme-foreground="fixed" data-theme-button="danger" className="w-full py-2.5 px-3 bg-rose-600 hover:bg-rose-700 active:scale-[0.99] text-white border border-rose-700 font-bold text-xs sm:text-sm rounded-xl shadow-2xs cursor-pointer flex items-center justify-center gap-1.5 transition-all" onClick={() => {
+  <button type="button" data-operational-reject data-theme-foreground="fixed" data-theme-button="danger" className="w-full py-2 px-3 bg-rose-600 hover:bg-rose-700 active:scale-[0.99] text-white border border-rose-700 font-bold text-xs rounded-xl shadow-2xs cursor-pointer flex items-center justify-center gap-1.5 transition-all" onClick={() => {
     setCancellingOrder(order); setCancellationReason('');
   }}><XCircle className="w-4 h-4 shrink-0" aria-hidden="true" /><span>Reject Order</span></button>
 </div> : undefined}>

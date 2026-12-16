@@ -1014,8 +1014,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   city={order.city || order.customerCity} reference={order.masterOrderId || order.id} quantity={formatCardQuantity(order.items, order.totalOrderedQty)}
   timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
   stage={<span data-order-stage-badge data-theme-foreground="fixed" className={getOrderStatusPresentation(order).className}>{getOrderStatusPresentation(order).label}</span>}
-  urgent={<OrderCardUrgency order={order} />} badges={<OrderRouteBadge order={order} />} />} controls={<div className="flex flex-wrap items-center justify-end gap-2   ">
-                        <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
+  urgent={<OrderCardUrgency order={order} />} badges={<OrderRouteBadge order={order} />} />} controls={<div data-operational-control-group className="flex flex-wrap items-center justify-end gap-2">
+                        <div data-operational-control-group className="flex flex-wrap items-center justify-end gap-2 ml-auto">
                           {/* 1. If in order_confirmed or needs stock check */}
                           {!cancelled && (order.factoryStage === 'order_confirmed' || (!order.readyStockQty && !order.materialRequestedQty)) && (
                             <button data-theme-foreground="fixed" data-workflow-action="production-stock"

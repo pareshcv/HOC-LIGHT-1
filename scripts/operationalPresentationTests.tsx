@@ -81,16 +81,18 @@ const mixedTrack = renderToStaticMarkup(<MixedPipelineTrack
   partB={['material', 'jv', 'production', 'qc'].map(key => milestone(key, key))}
   cancelled={false} completed={false} />);
 const partAX = mixedTrack.match(/data-mixed-part="A"[^>]*style="left:([^;]+);top:/)?.[1];
-const partBX = mixedTrack.match(/data-mixed-part="B"[^>]*style="left:([^;]+);top:/)?.[1];
 assert.ok(partAX, 'Part A node is rendered');
-assert.equal(partAX, partBX, 'Part A SKD is aligned with the Part B material start');
+assert.ok(Math.abs(parseFloat(partAX) - (255 + 620) / 2 / 900 * 100) < 0.01,
+  'Part A SKD is centered between the fork and join');
 assert.match(mixedTrack, /data-mixed-pipeline-width="880"/);
 assert.match(mixedTrack, /min-w-\[880px\]/);
+assert.match(mixedTrack, /h-\[180px\]/);
 
 const css = readFileSync(new URL('../src/theme-ui-fixes.css', import.meta.url), 'utf8');
-assert.ok(css.includes('min-height: 1.9rem !important;'));
+assert.ok(css.includes('min-height: 1.75rem !important;'));
 assert.match(css, /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
 assert.match(css, /\[data-operational-actions\] \[data-workflow-action="factory-route"\]/);
+assert.match(css, /\[data-operational-pair\] > \*,[\s\S]*?\[data-operational-status\]/);
 
 for (const [file, expectedHiddenCount] of [
   ['../src/components/admin/CrmManagementTab.tsx', 2],

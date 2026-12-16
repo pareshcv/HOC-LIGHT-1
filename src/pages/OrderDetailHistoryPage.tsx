@@ -1248,18 +1248,18 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 <>
                   <details className="rounded-lg border border-slate-200 bg-white/80 px-2 py-1.5">
                     <summary className="cursor-pointer text-[11px] font-black text-slate-800">
-                      Billing details · {order.invoiceNumber ? `#${order.invoiceNumber}` : 'Invoice pending'}
+                      Billing details · {order.invoiceNumber ? `#${order.invoiceNumber}` : billingDone ? 'Invoice recorded' : isCancelled ? 'Cancelled' : 'Invoice pending'}
                     </summary>
                     <div className="mt-2 space-y-1">
   <p className="text-sm font-mono font-black text-slate-900 truncate">
-                      {order.invoiceNumber ? `#${order.invoiceNumber}` : isCancelled ? 'Cancelled — no further billing' : 'Pending Invoice'}
+                      {order.invoiceNumber ? `#${order.invoiceNumber}` : isCancelled ? 'Cancelled — no further billing' : billingDone ? 'Invoice recorded' : 'Pending Invoice'}
                     </p>
                     <div className="pt-1 border-t border-slate-200 flex items-center justify-between">
                       <span className="text-[10px] text-slate-500">Bill Amount:</span>
                       <span className="text-xs font-mono font-black text-emerald-700">
                         {order.invoiceAmount || order.billedAmount || order.finalInvoiceAmount || order.amount
                           ? `₹${Number(order.invoiceAmount || order.billedAmount || order.finalInvoiceAmount || order.amount).toLocaleString('en-IN')}`
-                          : 'Pending Billing'}
+                          : billingDone ? 'Amount unavailable' : 'Pending Billing'}
                       </span>
                     </div>
                     </div>
@@ -1267,7 +1267,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 </>
               ) : (
                 <p className="text-xs font-medium text-slate-500 pt-1 border-t border-slate-200">
-                  Processing in Accounting
+                  {isCancelled ? 'Cancelled — no further billing' : billingDone ? 'Billing completed' : 'Processing in Accounting'}
                 </p>
               )}
             </div>
@@ -1444,7 +1444,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                   </div>
                   {canViewFullHistoryAndFinancials && (
                     <div className="mt-1 flex items-center justify-between gap-2 border-t border-slate-100 pt-1">
-                      <span className="min-w-0 truncate font-mono text-slate-700">{order.invoiceNumber ? `#${order.invoiceNumber}` : 'No bill number yet'}</span>
+                      <span className="min-w-0 truncate font-mono text-slate-700">{order.invoiceNumber ? `#${order.invoiceNumber}` : billingDone ? 'Invoice recorded' : 'No bill number yet'}</span>
                       <strong className="shrink-0 font-mono text-emerald-700">
                         {order.invoiceAmount || order.billedAmount || order.finalInvoiceAmount || order.amount ? `₹${Number(order.invoiceAmount || order.billedAmount || order.finalInvoiceAmount || order.amount).toLocaleString('en-IN')}` : '—'}
                       </strong>

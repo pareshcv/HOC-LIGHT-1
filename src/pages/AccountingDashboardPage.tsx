@@ -1478,6 +1478,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
         setOrders(prev => prev.map(o => o.id === selectedOrderForBilling.id ? {
           ...o,
           billingStatus: data.billingStatus || 'BILLING_COMPLETED',
+          billingDisplayState: data.billingStatus || 'BILLING_COMPLETED',
           invoiceNumber: data.invoiceNumber || invoiceNumber.trim(),
           invoiceAmount: Number(data.invoiceAmount ?? numAmt),
           invoicePdfUrl: invoicePdfUrl.trim() || undefined,
@@ -1607,6 +1608,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
         invoiceDate: editInvoiceDate || undefined,
         billingNotes: editBillingNotes.trim() || undefined,
         billingStatus: data.billingStatus || 'BILLING_COMPLETED',
+        billingDisplayState: data.billingStatus || 'BILLING_COMPLETED',
         billingReviewRequired: false,
         billingReconciliation: data.billingReconciliation || o.billingReconciliation
       } : o));

@@ -5,7 +5,7 @@ export const monthlySummaryFields = [
   'mixedPartCode', 'orderType', 'toManufactureQty', 'readyStockQty', 'materialAcceptedByFactory',
   'storeCompleted', 'billingReviewRequired', 'accountingQueue', 'billingStatus',
   'invoiceNumber', 'invoiceAmount', 'finalInvoiceAmount', 'billedAmount',
-  'deliveryParts', 'orderStatus', 'cancellationStatus', 'approvalPendingStatus',
+  'deliveryParts', 'totalDeliverableQty', 'billingReconciliationProgress', 'orderStatus', 'cancellationStatus', 'approvalPendingStatus',
   'isCancelled', 'cancelled', 'canceled'
 ] as const;
 

@@ -2,7 +2,9 @@ import { projectMixedOrderWorkflow } from '../src/utils/mixedOrderWorkflow';
 import assert from 'node:assert/strict';
 import { collectOrderAuditEvents, filterOrderHistoryTimeline } from '../src/utils/orderHistoryTimeline';
 import { getPipelineStageStates, pipelineStroke } from '../src/utils/mixedPipelineProgress';
-import { isAccountingBillingCompletedOrder, isAccountingBillingPendingOrder, isOperationalBillingPendingOrder } from '../src/utils/accountingBillingQueue';
+import { getBillingDisplayState, isAccountingBillingCompletedOrder, isAccountingBillingPendingOrder, isOperationalBillingPendingOrder } from '../src/utils/accountingBillingQueue';
+import { sanitizeCustomerOrderNestedFinancials } from '../server/customerOrderSanitizer';
+import { getOrderStatusDistribution, getOrderStatusPresentation } from '../src/utils/crmOrderStatusUtils';
 import { isAccountingBillingHistory, isAccountingBillingPending } from '../src/utils/accountingOrderQueuePredicates';
 
 const event = (id: string, stage: string, title: string) => ({
@@ -57,6 +59,8 @@ for (const record of [
   { billingStatus: 'BILLING_PENDING', invoiceNumber: 'INV', finalInvoiceAmount: 1200, billingReviewRequired: true },
   { billingStatus: 'BILLING_PENDING', invoiceNumber: 'INV', finalInvoiceAmount: 1200, billingReconciliationProgress: { pending: true } },
   { billingStatus: 'BILLING_IN_PROGRESS', invoiceNumber: 'INV', finalInvoiceAmount: 1200 },
+  { billingStatus: 'BILLING_PENDING', invoiceNumber: 'PART-1', finalInvoiceAmount: 1200, totalDeliverableQty: 20,
+    deliveryParts: [{ status: 'billed', quantity: 10 }] },
   { billingStatus: 'BILLING_PENDING', invoiceNumber: 'INV', orderAuditTrail: [{ stage: 'BILLING_COMPLETED', title: 'Split Delivery Invoice Recorded' }] }
 ]) {
   assert.equal(isAccountingBillingCompletedOrder(record), false);
@@ -65,6 +69,24 @@ for (const record of [
 assert.equal(isOperationalBillingPendingOrder({ billingStatus: 'BILLING_PENDING', mixedParentBillingStatus: 'BILLING_COMPLETED' }), false);
 assert.equal(isOperationalBillingPendingOrder({ billingStatus: 'BILLING_COMPLETED', mixedParentBillingStatus: 'BILLING_PENDING' }), true);
 assert.equal(isOperationalBillingPendingOrder({ billingStatus: 'BILLING_PENDING', invoiceNumber: 'FINAL', finalInvoiceAmount: 100 }), false);
+// Staff responses retain only the shared status after financial redaction.
+for (const [master, expected] of [
+  [{ billingStatus: 'BILLING_PENDING', invoiceNumber: 'FINAL', finalInvoiceAmount: 100 }, 'BILLING_COMPLETED'],
+  [{ billingStatus: 'BILLING_PENDING', invoiceNumber: 'OLD', finalInvoiceAmount: 100, billingReviewRequired: true }, 'BILLING_PENDING'],
+  [{ billingStatus: 'BILLING_IN_PROGRESS', invoiceNumber: 'PART' }, 'BILLING_IN_PROGRESS']
+] as const) {
+  const safe = { ...sanitizeCustomerOrderNestedFinancials(master), billingDisplayState: getBillingDisplayState(master) };
+  assert.equal(safe.billingDisplayState, expected);
+  assert.equal('invoiceNumber' in safe && Boolean(safe.invoiceNumber), false);
+  assert.equal(isOperationalBillingPendingOrder(safe), expected !== 'BILLING_COMPLETED');
+  assert.equal(isAccountingBillingCompletedOrder(safe), expected === 'BILLING_COMPLETED');
+  assert.equal(getOrderStatusPresentation({ ...safe, factoryStage: 'billing' } as any).label,
+    expected === 'BILLING_COMPLETED' ? 'BILLING CLEARED' : 'BILLING PENDING');
+}
+assert.match(getOrderStatusPresentation({ dispatchSubmittedAt: '2026-12-16', billingDisplayState: 'BILLING_IN_PROGRESS' } as any).label, /BILLING PENDING/);
+assert.equal(getOrderStatusPresentation({ dispatchSubmittedAt: '2026-12-16', billingDisplayState: 'BILLING_COMPLETED' } as any).label, 'DISPATCHED · ACCOUNTING CLEAR');
+assert.equal(getOrderStatusDistribution([{ id: 'M', factoryStage: 'billing', billingDisplayState: 'BILLING_COMPLETED' } as any])
+  .find(item => item.statusKey === 'billing_completed')?.value, 1);
 const mixed = [
   { id: 'M', factoryDivision: 'MIXED', billingStatus: 'BILLING_PENDING', invoiceNumber: 'INV', finalInvoiceAmount: 100,
     mixedPartOrderIds: { A: 'M__PART_A', B: 'M__PART_B' }, items: [] },

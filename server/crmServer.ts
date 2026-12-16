@@ -19,7 +19,7 @@ import { cancelMixedPart, getMixedBillingReadiness, isMixedOrderCancelled, isMix
 import { auditDateTime, auditDepartment } from '../src/utils/orderAuditUtils';
 import { getYearMonth, isItemInSelectedMonth } from '../src/utils/pipelineDateUtils';
 import { getOrderPartyDisplayName } from '../src/utils/orderNotificationUtils';
-import { isAccountingBillingPendingOrder, isAccountingBillingCompletedOrder } from '../src/utils/accountingBillingQueue';
+import { getBillingDisplayState, isAccountingBillingPendingOrder, isAccountingBillingCompletedOrder } from '../src/utils/accountingBillingQueue';
 import {
   isAccountingBillingHistory, isAccountingBillingPending, isAccountingDispatch,
   isAccountingDispatchWithBill, isAccountingDispatchWithBillInMonth, isAccountingDispatchWithoutBill,
@@ -1041,6 +1041,9 @@ function presentStaffOrder(db: any, user: any, order: any, authRole: string, all
         includeInstructionHistory: ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
       });
   const visible = redactOrderTimelineData(withAccounting, hasOrderHistoryTimelinePermission(db, user));
+  // Operational roles need the shared bill state without receiving invoice
+  // numbers, amounts, or billing history removed by the financial sanitizer.
+  const billingDisplayState = getBillingDisplayState(order || {});
   const piForApproval = (revision: any) => {
       if (!revision) return undefined;
       const { id, revisionNumber, piFileUrl, piFileName, verified, isCurrentApproved, accountingMessage, paymentBreakdown } = revision;
@@ -1060,7 +1063,7 @@ function presentStaffOrder(db: any, user: any, order: any, authRole: string, all
     const revisions = Array.isArray(order.piRevisions) ? order.piRevisions : [];
     const approved = piForApproval(order.currentApprovedPi);
     const latest = piForApproval(revisions.at(-1));
-    return { ...visible, currentApprovedPi: approved, piRevisions: [approved, latest].filter((revision, index, rows) =>
+    return { ...visible, billingDisplayState, currentApprovedPi: approved, piRevisions: [approved, latest].filter((revision, index, rows) =>
       revision && rows.findIndex(candidate => candidate?.id === revision.id) === index) };
   }
   // Give Accounting the non-sensitive flags needed to classify queues without
@@ -1072,6 +1075,7 @@ function presentStaffOrder(db: any, user: any, order: any, authRole: string, all
       : undefined;
     return {
       ...visible,
+      billingDisplayState,
       // Queue classification metadata is operational, not financial. The
       // customer-facing sanitizer removes revision/history payloads and the
       // finished-stock request object, so re-expose only the safe fields the
@@ -1090,7 +1094,7 @@ function presentStaffOrder(db: any, user: any, order: any, authRole: string, all
       version: Number(order?.version) || 1
     };
   }
-  return { ...visible, version: Number(order?.version) || 1 };
+  return { ...visible, billingDisplayState, version: Number(order?.version) || 1 };
 }
 
 
