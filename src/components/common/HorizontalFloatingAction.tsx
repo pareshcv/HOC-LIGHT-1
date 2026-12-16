@@ -18,6 +18,7 @@ export function HorizontalFloatingAction({ bottomNavigation, children }: { botto
   });
   const [width, setWidth] = useState(0);
   const [dragging, setDragging] = useState(false);
+  const [navigationInset, setNavigationInset] = useState<number | null>(null);
   const save = (value: number) => {
     const next = clamp(value);
     setPosition(next);
@@ -30,10 +31,30 @@ export function HorizontalFloatingAction({ bottomNavigation, children }: { botto
     setWidth(element.current.offsetWidth);
     return () => observer.disconnect();
   }, []);
+  useEffect(() => {
+    const nav = bottomNavigation ? document.getElementById('mobile-bottom-nav') : null;
+    const measure = () => {
+      const rect = nav?.getBoundingClientRect();
+      setNavigationInset(rect && rect.height > 0 ? Math.max(0, window.innerHeight - rect.top) + 8 : null);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    if (nav) observer.observe(nav);
+    window.addEventListener('resize', measure);
+    window.visualViewport?.addEventListener('resize', measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+      window.visualViewport?.removeEventListener('resize', measure);
+    };
+  }, [bottomNavigation]);
   return <div ref={element} data-floating-placement="true"
-    className={`fixed ${bottomNavigation ? 'bottom-[calc(5rem+env(safe-area-inset-bottom))]' : 'bottom-[calc(0.75rem+env(safe-area-inset-bottom))]'} sm:bottom-6 z-30 select-none`}
-    style={position === null ? { right: 'max(8px, env(safe-area-inset-right))' } :
-      { left: `calc(${position * 100}% - ${position * width}px)` }}
+    className="fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] sm:bottom-6 z-30 select-none"
+    style={{
+      ...(navigationInset !== null ? { bottom: navigationInset } : {}),
+      ...(position === null ? { right: 'max(8px, env(safe-area-inset-right))' } :
+        { left: `calc(${position * 100}% - ${position * width}px)` })
+    }}
     onPointerDown={event => {
       if (event.button !== 0) return;
       const target = event.target as HTMLElement;

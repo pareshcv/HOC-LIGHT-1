@@ -1611,7 +1611,6 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                         {ordQty}{it.unit ? ` ${it.unit}` : ' pcs'}
                       </td>
                       {canViewQuotedPrice && <td className="p-3 text-right font-mono font-bold">{quotedPrice !== undefined && quotedPrice !== null && quotedPrice !== '' ? `₹${quotedPrice}` : '—'}</td>}
-                      {canViewQuotedPrice && <td aria-label="Quoted Price has no quantity total" className="p-3 text-right text-slate-500">—</td>}
                       <td data-theme-metric="physical" data-theme-foreground="fixed" className="p-3 font-mono font-bold text-emerald-700 text-right">
                         {isRej ? '-' : `${readyQty} pcs`}
                       </td>
@@ -1647,7 +1646,6 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                       <td data-theme-metric="order" data-theme-foreground="fixed" className="p-3 font-mono font-bold text-right text-slate-900">
                         {sumOrdered} pcs
                       </td>
-                      {canViewQuotedPrice && <td aria-label="Quoted Price has no quantity total" className="p-3 text-right text-slate-500">—</td>}
                       <td data-theme-metric="physical" data-theme-foreground="fixed" className="p-3 font-mono font-bold text-emerald-700 text-right">
                         {sumReady} pcs
                       </td>

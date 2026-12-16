@@ -66,3 +66,16 @@ const sharedMatrix = renderToStaticMarkup(<OrderItemMatrixTable items={[{ quanti
 for (const label of ['Order QTY', 'Ready STK', 'Produce QTY', 'Bill QTY']) assert.ok(sharedMatrix.includes(label));
 assert.doesNotMatch(sharedMatrix, /Actual Produce Quantity|Total Bill Quantity/);
 console.log('Compact shared matrix heading checks passed.');
+
+import { getLoginLandingView } from '../src/utils/loginLanding';
+import { calculateItemQuantities } from '../src/utils/orderQuantityUtils';
+for (const [role, destination] of Object.entries({
+  MAIN_ADMIN: 'admin-panel', SALES_HEAD: 'sales-head-dashboard',
+  SALES_REPRESENTATIVE: 'rep-dashboard', sales_rep: 'rep-dashboard',
+  CUSTOMER: 'home', ACCOUNTING: 'accounting-dashboard',
+  FACTORY_MANAGER: 'factory-manager', PRODUCTION_TEAM: 'production-manager',
+  STORE_KEEPER_WAREHOUSE: 'store-keeper', PCB_JOB_WORK_PARTY: 'mounting-pcb-party-dashboard'
+})) assert.equal(getLoginLandingView(role), destination);
+const quantities = calculateItemQuantities({ quantity: 80, readyStockQty: 30, issuedQuantity: 50 });
+assert.deepEqual([quantities.ordQty, quantities.readyQty, quantities.issuedQty, quantities.deliverableQty], [80, 30, 50, 80]);
+console.log('Login landing and distinct order quantity checks passed.');

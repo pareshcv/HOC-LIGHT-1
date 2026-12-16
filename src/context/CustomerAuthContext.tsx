@@ -415,7 +415,7 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
         localStorage.setItem('hoc_customer_user', JSON.stringify(cust));
         if (rep) localStorage.setItem('hoc_customer_rep', JSON.stringify(rep));
         localStorage.setItem('hoc_member_role', 'customer');
-        window.location.hash = '';
+
       } else if (mRole === 'MAIN_ADMIN') {
         setMemberUser(member);
         setMemberRole('MAIN_ADMIN');
@@ -424,7 +424,7 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
         localStorage.setItem('hoc_member_token', token);
         localStorage.setItem('hoc_member_user', JSON.stringify(member));
         localStorage.setItem('hoc_member_role', 'MAIN_ADMIN');
-        window.location.hash = '#admin';
+
       } else if (mRole === 'SALES_REPRESENTATIVE' || mRole === 'SALES_HEAD') {
         const repData: SalesRepresentative = {
           ...(rep || {}),
@@ -446,42 +446,42 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
         localStorage.setItem('hoc_member_token', token);
         localStorage.setItem('hoc_member_user', JSON.stringify(member));
         localStorage.setItem('hoc_member_role', mRole);
-        window.location.hash = mRole === 'SALES_HEAD' ? '#sales-head-dashboard' : '#rep-dashboard';
+
       } else if (mRole === 'FACTORY_MANAGER') {
         setMemberUser(member);
         setMemberRole('FACTORY_MANAGER');
         localStorage.setItem('hoc_member_token', token);
         localStorage.setItem('hoc_member_user', JSON.stringify(member));
         localStorage.setItem('hoc_member_role', 'FACTORY_MANAGER');
-        window.location.hash = '#factory-manager';
+
       } else if (mRole === 'STORE_KEEPER_WAREHOUSE') {
         setMemberUser(member);
         setMemberRole('STORE_KEEPER_WAREHOUSE');
         localStorage.setItem('hoc_member_token', token);
         localStorage.setItem('hoc_member_user', JSON.stringify(member));
         localStorage.setItem('hoc_member_role', 'STORE_KEEPER_WAREHOUSE');
-        window.location.hash = '#store-keeper';
+
       } else if (mRole === 'PRODUCTION_TEAM') {
         setMemberUser(member);
         setMemberRole('PRODUCTION_TEAM');
         localStorage.setItem('hoc_member_token', token);
         localStorage.setItem('hoc_member_user', JSON.stringify(member));
         localStorage.setItem('hoc_member_role', 'PRODUCTION_TEAM');
-        window.location.hash = '#production-manager';
+
       } else if (mRole === 'ACCOUNTING') {
         setMemberUser(member);
         setMemberRole('ACCOUNTING');
         localStorage.setItem('hoc_member_token', token);
         localStorage.setItem('hoc_member_user', JSON.stringify(member));
         localStorage.setItem('hoc_member_role', 'ACCOUNTING');
-        window.location.hash = '#accounting-dashboard';
+
       } else if (mRole === 'PCB_JOB_WORK_PARTY') {
         setMemberUser(member);
         setMemberRole('PCB_JOB_WORK_PARTY');
         localStorage.setItem('hoc_member_token', token);
         localStorage.setItem('hoc_member_user', JSON.stringify(member));
         localStorage.setItem('hoc_member_role', 'PCB_JOB_WORK_PARTY');
-        window.location.hash = '#mounting-pcb-party-dashboard';
+
       } else {
         setMemberUser(member);
         setMemberRole(mRole);
