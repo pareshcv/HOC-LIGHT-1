@@ -1,5 +1,6 @@
 import { OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
-import { InlineOrderRow, OrderListSelectionProvider } from '../components/dashboard/CleanPipelineCard';
+import { OrderListSelectionProvider } from '../components/dashboard/CleanPipelineCard';
+import { AccountingOrderRow } from '../components/dashboard/AccountingOrderRow';
 import { CompactOrderHeading, formatCardQuantity } from '../components/dashboard/CompactOrderHeading';
 import { matchesPartySearch } from '../utils/partySearch';
 import { hasInquiryPiInMonth, hasOrderPiInMonth } from '../utils/accountingHistoryMonth';
@@ -35,32 +36,32 @@ import { OrderRecord, PIRevision, DeliveryPart, StockJvRecord, EnquiryRecord } f
 import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
 import { getYearMonth, sortByOldestFirst, sortByNewestFirst } from '../utils/pipelineDateUtils';
 import { formatOrderItemLine, getCleanOrderInstructionEntries, getCleanOrderInstructions, getAlternatingOrderCardClass, isOrderCancelled, getOrderCardStateAttributes } from '../utils/universalOrderItemUtils';
-import { 
-  FileText, 
-  Receipt, 
-  CheckCircle2, 
-  Clock, 
-  AlertCircle, 
-  Search, 
-  Upload, 
-  ExternalLink, 
-  Plus, 
-  RefreshCw, 
-  Layers, 
-  DollarSign, 
-  Send, 
-  Eye, 
-  ShieldCheck, 
-  ChevronRight, 
-  Filter, 
-  Paperclip, 
-  Check, 
-  Boxes, 
-  Printer, 
-  Calendar, 
-  Building2, 
-  Download, 
-  ArrowUpRight, 
+import {
+  FileText,
+  Receipt,
+  CheckCircle2,
+  Clock,
+  AlertCircle,
+  Search,
+  Upload,
+  ExternalLink,
+  Plus,
+  RefreshCw,
+  Layers,
+  DollarSign,
+  Send,
+  Eye,
+  ShieldCheck,
+  ChevronRight,
+  Filter,
+  Paperclip,
+  Check,
+  Boxes,
+  Printer,
+  Calendar,
+  Building2,
+  Download,
+  ArrowUpRight,
   FileDown,
   Truck,
   X,
@@ -153,7 +154,7 @@ const getPiShareMessageContext = (record: any) => ({
   salesRepName: record?.salesRepName,
 });
 
-const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = ({ 
+const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = ({
   setCurrentView,
   embeddedInAdmin = false,
   initialNavTab = 'inquiry_pi'
@@ -255,8 +256,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const handleScanSuccess = (scannedText: string) => {
     setIsScannerOpen(false);
     const q = scannedText.toLowerCase().trim();
-    const matched = orders.find(o => 
-      String(o.id).toLowerCase() === q || 
+    const matched = orders.find(o =>
+      String(o.id).toLowerCase() === q ||
       String(o.masterOrderId).toLowerCase() === q ||
       String((o as any).orderNumber || '').toLowerCase() === q ||
       q.includes(String(o.id).toLowerCase()) ||
@@ -955,8 +956,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const allInquiryPisForQueues = inquiryPis.slice().sort(sortByNewestFirst);
 
   // Dataset calculations (Converted/Won inquiries move to Order PI and are excluded from Inquiry PI Pending)
-  const pendingInquiryPis = pendingInquiryPiRecords.filter(i => 
-    i.inquiryPiRequired && 
+  const pendingInquiryPis = pendingInquiryPiRecords.filter(i =>
+    i.inquiryPiRequired &&
     i.status !== 'converted' &&
     !i.wonOrderId &&
     (i.inquiryPiStatus === 'PENDING' || !i.inquiryPiStatus || i.inquiryPiStatus === 'NONE' || i.inquiryPiStatus === 'REJECTED')
@@ -964,7 +965,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const doneInquiryPis = allInquiryPisForQueues.filter(i =>
     i.inquiryPiRequired && hasInquiryPiInMonth(i, orderMonth)
   );
-  
+
   const getPiRevisionCount = (order: OrderRecord) =>
     Math.max(Number((order as any).piRevisionCount) || 0, Array.isArray(order.piRevisions) ? order.piRevisions.length : 0);
 
@@ -1461,7 +1462,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
         })
       });
 
-  
+
     if (!res.ok || !data.success) {
         if (res.status === 409 && data.requiresForceSave && data.billingReconciliation) {
           setForceBillingSave(false);
@@ -1683,7 +1684,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           staffName={memberUser?.name || 'Accounting'}
         />
       ) : activeNavTab === 'company_running_orders' ? (
-        <CompanyRunningOrdersTab />
+        <CompanyRunningOrdersTab hidePendingActions />
       ) : activeNavTab === 'manage_customers' ? (
         <AccountingCustomerManagementPage />
       ) : activeNavTab === 'mounting_pcb' ? (
@@ -1862,7 +1863,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                     .map((inq) => {
                       const isRejected = inq.inquiryPiStatus === 'REJECTED';
                       return (
-                        <div key={inq.id} id={`enquiry-card-${inq.id}`} data-enquiry-id={inq.id} data-theme-order-card="true" data-vista-accounting-inquiry-card="true" className="accounting-card-neutral rounded-xl border border-slate-200 px-3 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><InlineOrderRow summary={<CompactOrderHeading name={inq.customerShopName || inq.customerName || inq.companyName} city={inq.city} reference={inq.id} badges={<span className="text-xs font-bold">{isRejected ? "Revision requested" : "Inquiry PI"}</span>} />} controls={<button
+                        <div key={inq.id} id={`enquiry-card-${inq.id}`} data-enquiry-id={inq.id} data-theme-order-card="true" data-vista-accounting-inquiry-card="true" className="accounting-card-neutral rounded-xl border border-slate-200 px-3 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><AccountingOrderRow summary={<CompactOrderHeading name={inq.customerShopName || inq.customerName || inq.companyName} city={inq.city} reference={inq.id} badges={<span className="text-xs font-bold">{isRejected ? "Revision requested" : "Inquiry PI"}</span>} />} controls={<button
                             onClick={() => {
                               setSelectedInquiryForPi(inq);
                               setInquiryPiFile('');
@@ -1879,7 +1880,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                             <span>{isRejected ? 'Upload Revised Estimate PI' : 'Upload & Issue Estimate PI'}</span>
                           </button>}>
                           <div className="space-y-1">
-                            
+
                             {isRejected && inq.inquiryPiRejectionReason && (
                               <p className="text-xs text-rose-700 font-medium bg-rose-50 px-2 py-1 rounded border border-rose-200">
                                 <strong>Rejection Reason:</strong> "{inq.inquiryPiRejectionReason}"
@@ -1889,8 +1890,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                             <span className="text-[10px] text-slate-400">Assigned Rep: {inq.salesRepName || 'Head of Sales'}</span>
                           </div>
 
-                          
-                        </InlineOrderRow></div>
+
+                        </AccountingOrderRow></div>
                       );
                     })}
                   {pendingInquiryPiLoadError && <p role="alert" className="text-center text-xs font-semibold text-rose-700">{pendingInquiryPiLoadError}</p>}
@@ -1931,14 +1932,23 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                     .map((order, orderIndex) => {
                       const activeItems = (order.items || []).filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected);
                       const rejectedItems = (order.items || []).filter(i => Boolean(i.isRejected || i.status === 'rejected' || i.rejected));
-                      const totalQty = activeItems.length > 0 
-                        ? activeItems.reduce((a, b) => a + (Number(b.quantity) || 0), 0) 
+                      const totalQty = activeItems.length > 0
+                        ? activeItems.reduce((a, b) => a + (Number(b.quantity) || 0), 0)
                         : (order.totalOrderedQty || 0);
 
                       return (
-                        <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className={`${getAlternatingOrderCardClass(orderIndex)} accounting-card-neutral p-2.5 sm:p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2 rounded-xl`}><InlineOrderRow summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.shopName || order.customerName} city={order.customerCity || order.city}
+                        <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className={`${getAlternatingOrderCardClass(orderIndex)} accounting-card-neutral p-2.5 sm:p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2 rounded-xl`}><AccountingOrderRow expandDetails={Boolean((((order.piStatus as string) === 'PI_REVISION_REQUIRED' || (order.piStatus as string) === 'PI_REJECTED') && (order as any).piRejectionReason) || (order as any).accountingReviewNotice)}
+  summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.shopName || order.customerName} city={order.customerCity || order.city}
   reference={order.masterOrderId || order.id} quantity={formatCardQuantity(order.items, order.totalOrderedQty)} timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
-  badges={<span className="rounded-full border px-2 py-0.5 text-[10px] font-bold">{getPiRevisionCount(order) > 0 ? `Rev #${getPiRevisionCount(order)}` : 'New PI Required'}</span>} />} controls={<div className="flex items-center gap-2 shrink-0">
+  badges={<span className="rounded-full border px-2 py-0.5 text-[10px] font-bold">{getPiRevisionCount(order) > 0 ? `Rev #${getPiRevisionCount(order)}` : 'New PI Required'}</span>} />} preview={<div className="flex items-center gap-4 text-xs font-medium text-slate-500 flex-wrap">
+                              <span>Deliverable Qty: <strong className="text-slate-900 font-mono font-bold">{totalQty} pcs</strong></span>
+                              {rejectedItems.length > 0 && (
+                                <span className="text-rose-600 font-medium">({rejectedItems.length} rejected excluded)</span>
+                              )}
+                              <span>Order Type: <strong className="font-mono">{order.orderType || 'SKD'}</strong></span>
+                              <OrderRouteBadge order={order} />
+                              <span>Sales Rep: <strong className="text-slate-900">{order.salesRepName || 'Paresh V'}</strong></span>
+                            </div>} controls={<div className="flex items-center gap-2 shrink-0">
                             {getPiRevisionCount(order) > 0 && (
                               <button
                                 onClick={() => void openOrderRevisionHistory(order)}
@@ -1970,7 +1980,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                           </div>}>
                           <div className="space-y-2 flex-1">
                             {/* Primary Card Title: Shop Logo + Big Shop Name */}
-                            
+
                             {((order.piStatus as string) === 'PI_REVISION_REQUIRED' || (order.piStatus as string) === 'PI_REJECTED') && (order as any).piRejectionReason && (
                               <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">
                                 <strong>Sales representative requested:</strong> {(order as any).piRejectionReason}
@@ -1982,18 +1992,11 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                               </div>
                             )}
 
-                            <div className="flex items-center gap-4 text-xs font-medium text-slate-500 flex-wrap">
-                              <span>Deliverable Qty: <strong className="text-slate-900 font-mono font-bold">{totalQty} pcs</strong></span>
-                              {rejectedItems.length > 0 && (
-                                <span className="text-rose-600 font-medium">({rejectedItems.length} rejected excluded)</span>
-                              )}
-                              <OrderRouteBadge order={order} />
-                              <span>Sales Rep: <strong className="text-slate-900">{order.salesRepName || 'Paresh V'}</strong></span>
-                            </div>
+
                           </div>
 
-                          
-                        </InlineOrderRow></div>
+
+                        </AccountingOrderRow></div>
                       );
                     })}
                 </div>
@@ -2054,11 +2057,23 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
                       return (
                         <article key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} aria-label={`Stock journal pending order ${order.masterOrderId || order.id}`} className="w-full min-w-0 rounded-xl border accounting-card-neutral p-2.5 sm:p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2">
-                          <InlineOrderRow summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.customerName} city={order.customerCity || order.city}
+                          <AccountingOrderRow expandDetails={Boolean(rejectedItems.length || ((order as any).mixedPartOrderIds && (order as any).mixedBillingReady !== true) || (order as any).stockJournalReviewRequired || order.productionRequisitionNotes)}
+  summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.customerName} city={order.customerCity || order.city}
   reference={order.masterOrderId || order.id} quantity={formatCardQuantity(order.items, order.totalOrderedQty)} timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
-  badges={<span className="rounded-full px-2 py-0.5 text-[10px] font-bold">Issued · {issuedQty} units</span>} />}>
+  badges={<span className="rounded-full px-2 py-0.5 text-[10px] font-bold">Issued · {issuedQty} units</span>} />}
+                            preview={<div data-theme-surface-level="3" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/60 bg-slate-50 p-2 text-xs font-medium">
+                              <span>Store Keeper: <strong>{getRecordedStorekeeperName(order as any)}</strong></span>
+                              <span>Target Quantity for Stock Ledger: <strong className="font-mono">{issuedQty} units</strong></span>
+                            </div>} controls={<button
+                            onClick={() => handleOpenJvModal(order)}
+                            disabled={jvSubmitting && jvPostingId === order.id}
+                            className="px-4 py-2.5 text-xs font-bold bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl shadow-xs cursor-pointer disabled:opacity-50 flex items-center gap-1.5 shrink-0"
+                          >
+                            <Boxes className="w-3.5 h-3.5" />
+                            <span>Post Stock Journal (JV)</span>
+                          </button>}>
 <div className="space-y-1.5 min-w-0 flex-1">
-                            
+
 {rejectedItems.length > 0 && <span className="text-xs">{rejectedItems.length} rejected excluded</span>}
                             {(order as any).mixedPartOrderIds && (order as any).mixedBillingReady !== true && (
                               <div role="status" className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-950">
@@ -2066,7 +2081,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                               </div>
                             )}
 
-                            <div className="text-xs">Store Keeper: <strong>{getRecordedStorekeeperName(order as any)}</strong></div>
+
                             {(order as any).stockJournalReviewRequired && (
                               <div role="alert" className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-950">
                                 <strong>Order changed — review this voucher before posting again.</strong>
@@ -2082,15 +2097,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                             )}
                           </div>
 
-                          <button
-                            onClick={() => handleOpenJvModal(order)}
-                            disabled={jvSubmitting && jvPostingId === order.id}
-                            className="px-4 py-2.5 text-xs font-bold bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl shadow-xs cursor-pointer disabled:opacity-50 flex items-center gap-1.5 shrink-0"
-                          >
-                            <Boxes className="w-3.5 h-3.5" />
-                            <span>Post Stock Journal (JV)</span>
-                          </button>
-                        </InlineOrderRow>
+
+                        </AccountingOrderRow>
                         </article>
                       );
                     })}
@@ -2104,11 +2112,11 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                     const request = order.finishedStockChangeRequest!;
                     const changedQty = Number(request.changeQuantity ?? request.items?.reduce((sum, item) => sum + (Number(item.changeQuantity ?? item.quantity) || 0), 0) ?? request.readyStockQty) || 0;
                     return (
-                      <article key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className="w-full min-w-0 rounded-2xl border-2 border-amber-300 accounting-card-neutral p-3 sm:p-4 text-slate-900 flex flex-col lg:flex-row lg:items-center justify-between gap-3 lg:gap-4"><InlineOrderRow summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.customerName} city={order.customerCity || order.city} reference={order.masterOrderId || order.id} quantity={formatCardQuantity(order.items, order.totalOrderedQty)} timestamp={[order.date, order.time].filter(Boolean).join(" · ")} badges={<span className="text-xs font-bold">Finished Stock Change</span>} />} controls={<button type="button" onClick={() => { setSelectedFinishedStockOrder(order); setFinishedJvNumberInput(''); setFinishedJvError(''); }} className="inline-flex shrink-0 items-center justify-center self-end rounded-xl bg-amber-700 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-amber-800 lg:self-center">
+                      <article key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className="w-full min-w-0 rounded-2xl border-2 border-amber-300 accounting-card-neutral p-3 sm:p-4 text-slate-900 flex flex-col lg:flex-row lg:items-center justify-between gap-3 lg:gap-4"><AccountingOrderRow summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.customerName} city={order.customerCity || order.city} reference={order.masterOrderId || order.id} quantity={formatCardQuantity(order.items, order.totalOrderedQty)} timestamp={[order.date, order.time].filter(Boolean).join(" · ")} badges={<span className="text-xs font-bold">Finished Stock Change</span>} />} controls={<button type="button" onClick={() => { setSelectedFinishedStockOrder(order); setFinishedJvNumberInput(''); setFinishedJvError(''); }} className="inline-flex shrink-0 items-center justify-center self-end rounded-xl bg-amber-700 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-amber-800 lg:self-center">
                           Verify &amp; Post Finished Stock JV
                         </button>}>
                         <div className="space-y-2 min-w-0 flex-1">
-                          
+
                           <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-slate-900">
                             <div className="flex flex-wrap gap-x-4 gap-y-1">
                               <span className="font-semibold">Ready stock: <strong className="font-mono font-black">{request.readyStockQty} pcs</strong></span>
@@ -2122,8 +2130,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                             <span className="whitespace-pre-wrap break-words text-slate-800">{request.notes || 'No finish-stock change note provided.'}</span>
                           </div>
                         </div>
-                        
-                      </InlineOrderRow></article>
+
+                      </AccountingOrderRow></article>
                     );
                   })}
                 </section>
@@ -2174,20 +2182,12 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
                       return (
                         <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} accounting-card-neutral p-2.5 sm:p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2 rounded-xl`}>
-                          <InlineOrderRow summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.customerName} city={order.customerCity || order.city}
+                          <AccountingOrderRow summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.customerName} city={order.customerCity || order.city}
   reference={order.masterOrderId || order.id} quantity={formatCardQuantity(order.items, order.totalOrderedQty)} timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
-  badges={<span className="rounded-full px-2 py-0.5 text-[10px] font-bold">Billing pending · {deliverableQty} units</span>} />}>
-<div className="space-y-1.5 flex-1">
-                            
-{rejectedItems.length > 0 && <span className="text-xs">{rejectedItems.length} rejected excluded</span>}
-                            {(order as any).accountingReviewNotice && (
-                              <div role="status" className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-950">
-                                <strong>Order revision requires review:</strong> {(order as any).accountingReviewNotice}
-                              </div>
-                            )}
-
-                            <>
-                            <div data-theme-surface-level="3" className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs bg-slate-50 p-2.5 rounded-xl border border-slate-200/60 font-medium">
+  badges={<span className="rounded-full px-2 py-0.5 text-[10px] font-bold">Billing pending · {deliverableQty} units</span>} />}
+                            kind="billing" expandDetails={Boolean(rejectedItems.length || (order as any).accountingReviewNotice || order.productionRequisitionNotes || order.assemblyNotes)}
+                            preview={<div className="space-y-2">
+                              <div data-theme-surface-level="3" className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs bg-slate-50 p-2.5 rounded-xl border border-slate-200/60 font-medium">
                               <div>Source: <strong className="text-slate-900">{order.factoryDivision === 'RAW_MATERIAL' || order.orderType === 'SKD' ? 'SKD Line (Packing)' : 'Production Line (QC)'}</strong></div>
                               <div>Ready Stock: <strong className="text-blue-700">{readyStockDisplayQty}</strong></div>
                               <div>Produced: <strong className="text-purple-700">{producedDisplayQty}</strong></div>
@@ -2203,22 +2203,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                                 <div className="col-span-2 sm:col-span-1">Billing Check: <strong className="font-mono font-black text-blue-950">{money(approvedPayment.billingComparableTotal)}</strong></div>
                               </div>
                             )}
-                            {order.productionRequisitionNotes && (
-                            <div className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
-                              <strong className="inline text-[10px] uppercase tracking-wide">{order.productionRequisitionNoteBy || getInstructionAuthor(order, order.productionRequisitionNotes, 'PRODUCTION_STOCK_CHECK') || 'Legacy record'} (Stock): </strong>
-                              <span className="whitespace-pre-wrap break-words">{order.productionRequisitionNotes}</span>
-                            </div>
-                          )}
-                          {order.assemblyNotes && (
-                              <div className="rounded-xl border border-indigo-300 bg-indigo-50 px-3 py-2 text-xs text-indigo-950">
-                                <strong className="inline text-[10px] uppercase tracking-wide">{getInstructionAuthor(order, order.assemblyNotes, 'PRODUCTION_TO_QC') || 'Legacy record'} (Production): </strong>
-                                <span className="whitespace-pre-wrap break-words">{order.assemblyNotes}</span>
-                              </div>
-                            )}
-                            </>
-                          </div>
-
-                          <button
+</div>} controls={<button
                             disabled={mixedBillingBlocked}
                             onClick={() => {
                               setSelectedOrderForBilling(order);
@@ -2242,8 +2227,34 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                           >
                             <DollarSign className="w-3.5 h-3.5" />
                             <span>{mixedBillingBlocked ? 'Waiting for Both Parts' : 'View Matrix & Add Invoice'}</span>
-                          </button>
-                        </InlineOrderRow>
+                          </button>}>
+<div className="space-y-1.5 flex-1">
+
+{rejectedItems.length > 0 && <span className="text-xs">{rejectedItems.length} rejected excluded</span>}
+                            {(order as any).accountingReviewNotice && (
+                              <div role="status" className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-950">
+                                <strong>Order revision requires review:</strong> {(order as any).accountingReviewNotice}
+                              </div>
+                            )}
+
+                            <>
+                            {order.productionRequisitionNotes && (
+                            <div className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+                              <strong className="inline text-[10px] uppercase tracking-wide">{order.productionRequisitionNoteBy || getInstructionAuthor(order, order.productionRequisitionNotes, 'PRODUCTION_STOCK_CHECK') || 'Legacy record'} (Stock): </strong>
+                              <span className="whitespace-pre-wrap break-words">{order.productionRequisitionNotes}</span>
+                            </div>
+                          )}
+                          {order.assemblyNotes && (
+                              <div className="rounded-xl border border-indigo-300 bg-indigo-50 px-3 py-2 text-xs text-indigo-950">
+                                <strong className="inline text-[10px] uppercase tracking-wide">{getInstructionAuthor(order, order.assemblyNotes, 'PRODUCTION_TO_QC') || 'Legacy record'} (Production): </strong>
+                                <span className="whitespace-pre-wrap break-words">{order.assemblyNotes}</span>
+                              </div>
+                            )}
+                            </>
+                          </div>
+
+
+                        </AccountingOrderRow>
                         </div>
                       );
                     })}
@@ -2287,7 +2298,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                         const isVerified = inq.inquiryPiStatus === 'VERIFIED' || inq.inquiryPiStatus === 'ACCEPTED';
                         const isRejected = inq.inquiryPiStatus === 'REJECTED';
                         return (
-                          <div key={inq.id} id={`inquiry-pi-card-${inq.id}`} data-theme-order-card="true" data-vista-accounting-inquiry-card="true" className="rounded-xl border border-amber-300 accounting-card-neutral px-2.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2"><InlineOrderRow summary={<CompactOrderHeading name={inq.customerShopName || inq.customerName} city={inq.city} reference={inq.id} badges={<span className="text-xs font-bold">{isVerified ? "Accepted" : isRejected ? "Returned for revision" : "Review pending"}</span>} />} controls={<div className="flex w-full sm:w-auto items-center gap-1.5 sm:gap-2 shrink-0">
+                          <div key={inq.id} id={`inquiry-pi-card-${inq.id}`} data-theme-order-card="true" data-vista-accounting-inquiry-card="true" className="rounded-xl border border-amber-300 accounting-card-neutral px-2.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2"><AccountingOrderRow summary={<CompactOrderHeading name={inq.customerShopName || inq.customerName} city={inq.city} reference={inq.id} badges={<span className="text-xs font-bold">{isVerified ? "Accepted" : isRejected ? "Returned for revision" : "Review pending"}</span>} />} controls={<div className="flex w-full sm:w-auto items-center gap-1.5 sm:gap-2 shrink-0">
                               <button
                                 type="button"
                                 onClick={() => {
@@ -2314,11 +2325,11 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                               </button>
                             </div>}>
                             <div className="min-w-0 flex-1">
-                              
+
                              </div>
 
-                            
-                          </InlineOrderRow></div>
+
+                          </AccountingOrderRow></div>
                         );
                       })}
                   </div>
@@ -2348,7 +2359,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                           const isApproved = order.piStatus === 'PI_APPROVED';
                           return (
                             <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className="accounting-card-neutral rounded-xl">
-                              <InlineOrderRow summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.customerName} city={order.customerCity || order.city}
+                              <AccountingOrderRow summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.customerName} city={order.customerCity || order.city}
                                 reference={order.masterOrderId || order.id} timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
                                 stage={<span data-order-stage-badge>{isApproved ? 'Accepted by sales rep' : 'Review pending'}</span>} />} >
                               <div className="flex w-full sm:w-auto items-center gap-1.5 sm:gap-2 shrink-0">
@@ -2373,14 +2384,14 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                                   type="button"
                                   onClick={() => void openOrderRevisionHistory(order)}
                                   disabled={revisionHistoryLoadingOrderId === order.id}
-                                  className="flex flex-1 sm:flex-none justify-center items-center whitespace-nowrap px-2 sm:px-3.5 py-1.5 sm:py-2 text-[10px] sm:text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg sm:rounded-xl 
+                                  className="flex flex-1 sm:flex-none justify-center items-center whitespace-nowrap px-2 sm:px-3.5 py-1.5 sm:py-2 text-[10px] sm:text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg sm:rounded-xl
 shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                                 >
                                   <Layers className="w-3.5 h-3.5" />
                                   <span>{revisionHistoryLoadingOrderId === order.id ? 'Loading revisions…' : 'View Full Revision Chain'}</span>
                                 </button>
                               </div>
-                              </InlineOrderRow>
+                              </AccountingOrderRow>
                             </div>
                           );
                         })}
@@ -2439,7 +2450,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                     })
                     .map((jv) => (
                       <div key={jv.id} data-theme-order-card="true" data-vista-accounting-ledger-card="true" className="accounting-card-neutral rounded-xl">
-                        <InlineOrderRow summary={<CompactOrderHeading name={jv.customerShopName || jv.masterOrderId || 'Stock journal'} city={jv.customerCity}
+                        <AccountingOrderRow summary={<CompactOrderHeading name={jv.customerShopName || jv.masterOrderId || 'Stock journal'} city={jv.customerCity}
                           reference={jv.jvNumber || jv.id} timestamp={jv.formattedDate || jv.date} quantity={`${jv.totalQuantity} pcs`}
                           stage={<span data-order-stage-badge>{jv.recordType === 'FINISHED_STOCK_CHANGE' ? 'Finished stock change' : jv.recordType === 'PCB_MOUNTING_USAGE' ? 'PCB mounting usage' : 'Material issue'}</span>} />} >
                         <div className="space-y-1">
@@ -2471,7 +2482,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                           <Eye className="w-3.5 h-3.5 shrink-0" />
                           <span>View JV Voucher</span>
                         </button>
-                        </InlineOrderRow>
+                        </AccountingOrderRow>
                       </div>
                     ))}
                 </div>
@@ -2659,7 +2670,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                     .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.invoiceNumber))
                     .map((order, orderIndex) => (
                       <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className="accounting-card-neutral rounded-xl">
-                        <InlineOrderRow summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.customerName} city={order.customerCity || order.city}
+                        <AccountingOrderRow summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.customerName} city={order.customerCity || order.city}
                           reference={order.masterOrderId || order.id} timestamp={order.date}
                           stage={<span data-order-stage-badge>{order.invoiceNumber ? 'Invoiced' : 'Invoice pending'}</span>} />} >
                         <div className="space-y-1.5">
@@ -2732,7 +2743,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                             <span>Details</span>
                           </button>
                         </div>
-                        </InlineOrderRow>
+                        </AccountingOrderRow>
                       </div>
                     ))}
                 </div>
@@ -2828,7 +2839,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                     onChange={(e) => setInquiryPiNotes(e.target.value)}
                     placeholder="e.g. Valid for 15 days, GST extra at 18%"
                     className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl text-slate-900"
-                  
+
 />
                 </div>
 
@@ -2991,8 +3002,8 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
           ? `Cash / Bank Split · Bank ${Number(approvedPayment?.bankPercent ?? 50)}% / Cash ${100 - Number(approvedPayment?.bankPercent ?? 50)}%`
           : paymentMode ? paymentMode.charAt(0).toUpperCase() + paymentMode.slice(1) : 'Not recorded on approved PI';
         const billingMoney = (value: unknown) => `₹${(Number(value) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-        const billingItems = selectedOrderForBilling.items && selectedOrderForBilling.items.length > 0 
-          ? selectedOrderForBilling.items 
+        const billingItems = selectedOrderForBilling.items && selectedOrderForBilling.items.length > 0
+          ? selectedOrderForBilling.items
           : [{
               modelNumber: selectedOrderForBilling.modelNumber || 'Assembly',
               productName: selectedOrderForBilling.customerProductTitle || `${selectedOrderForBilling.orderType || 'SKD'} Assembly Units`,
@@ -3039,9 +3050,9 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                     </div>
                   </div>
                 </div>
-                <button 
+                <button
                   type="button"
-                  onClick={() => setSelectedOrderForBilling(null)} 
+                  onClick={() => setSelectedOrderForBilling(null)}
                   data-theme-button="close"
                   aria-label="Close Billing & Invoice modal"
                   className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-xl cursor-pointer shrink-0"
@@ -3137,7 +3148,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                             <time className="text-[10px] text-slate-500">{entry.createdAt ? new Date(entry.createdAt).toLocaleString() : 'Time not recorded'}</time>
                           </div>
                           <p className="mt-1 whitespace-pre-wrap break-words text-xs text-slate-700">{entry.instruction}</p>
-                          
+
                         </article>
                       ))}
                     </div>
@@ -3467,7 +3478,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                 </div>
 
                 <OrderItemMatrixTable
-                  
+
                   items={jvVerifiedItems.map(item => ({ ...(item.rawItem || item), readyStockQty: item.readyStockQty, isRejected: item.isRejected }))}
                   factoryDivision={selectedOrderForJvPosting.factoryDivision}
                   showQuotedPrice showTitleHeader={false}
@@ -3847,7 +3858,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
             </div>
 
             <div className="p-3.5 pb-10 sm:p-5 sm:pb-6 space-y-4 overflow-y-auto overflow-x-auto min-h-0 flex-1 text-xs">
-  
+
             <div className="grid grid-cols-2 gap-2 sm:gap-3 text-xs">
                 <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200">
                   <span className="text-[10px] font-bold text-slate-400 block uppercase">Customer</span>
@@ -3959,8 +3970,8 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                     )}
 
                     {/* All Packaging, Parcel, Bilty & Stage Photos in Multi-Photo Grid with Stage Badges */}
-                    <OrderStagePhotosGrid 
-                      order={inspectingOrder} 
+                    <OrderStagePhotosGrid
+                      order={inspectingOrder}
                       showTitle={true}
                     />
                   </div>

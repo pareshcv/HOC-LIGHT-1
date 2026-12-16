@@ -153,10 +153,10 @@ export function CompactOrderHeading({ name, city, reference, timestamp, badges, 
       {timestamp && <time>{timestamp}</time>}
     </div>
     <AdaptiveIndicators urgent={urgent} stage={stage} timingBadge={timingBadge} badges={badges} quantity={quantity} />
-    {operationalActions ? toggle : <div data-order-heading-actions>
+    {operationalActions ? toggle : (controls || toggle) ? <div data-order-heading-actions>
       <div data-order-heading-controls>{controls}</div>
       {toggle}
-    </div>}
+    </div> : null}
   </header>;
 }
 

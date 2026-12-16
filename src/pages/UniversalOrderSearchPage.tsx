@@ -542,7 +542,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
                   {...getOrderCardStateAttributes(ord)}
                   className={`rounded-xl border overflow-hidden ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}
                 >
-                  <InlineOrderRow hidePending={!shouldShowPendingActionCount(effectiveRole)} summary={<CompactOrderHeading deliveryOrder={ord} name={shopDisplayName} city={ord.customerCity || (ord as any).city}
+                  <InlineOrderRow hidePending={String(effectiveRole).trim().toUpperCase() === 'ACCOUNTING' || !shouldShowPendingActionCount(effectiveRole)} summary={<CompactOrderHeading deliveryOrder={ord} name={shopDisplayName} city={ord.customerCity || (ord as any).city}
                     reference={ord.masterOrderId || ord.id} timestamp={timestamp} quantity={formatCardQuantity(ord.items, totalPieces)} stage={<span data-order-stage-badge className={badge.bg}>{badge.label}</span>}
                     badges={<><OrderRouteBadge order={ord} />{ord.holdStatus === 'ON_HOLD' && <span className="text-xs font-bold">On hold</span>}
                       </>} />}

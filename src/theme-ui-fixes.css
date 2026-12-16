@@ -3180,3 +3180,15 @@ html[data-theme-preset] body #root#root .order-pending-count:focus-visible {
 
 /* Hide the action row when this order has no available controls. */
 [data-operational-controls]:not(:has(button, span, svg, a)) { display: none; }
+
+/* Keep Accounting workflow controls in the card, outside the compact heading. */
+html[data-theme-preset] body #root#root [data-accounting-card-row] > [data-compact-order-heading] {
+  grid-template-columns: minmax(0, 1fr);
+}
+[data-accounting-card-controls] > button { max-width: 100%; }
+[data-accounting-card-details]:empty { display: none; }
+@media (max-width: 639px) {
+  [data-accounting-card-row="billing"] > [data-accounting-card-controls] > button { width: 100%; }
+}
+
+[data-accounting-card-details][hidden] { display: none !important; }

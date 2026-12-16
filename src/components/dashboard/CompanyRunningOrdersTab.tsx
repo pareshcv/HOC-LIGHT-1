@@ -12,9 +12,10 @@ import { getMobileCircleDaysBadge, getOrderTimelineLabel } from '../../utils/urg
 export interface CompanyRunningOrdersTabProps {
   embedded?: boolean;
   isSalesHead?: boolean;
+  hidePendingActions?: boolean;
 }
 
-export const CompanyRunningOrdersTab: React.FC<CompanyRunningOrdersTabProps> = ({ embedded = false }) => {
+export const CompanyRunningOrdersTab: React.FC<CompanyRunningOrdersTabProps> = ({ embedded = false, hidePendingActions = false }) => {
   const [data, setData] = useState<{
     totalRunningOrders: number;
     totalRunningUnits: number;
@@ -324,7 +325,7 @@ export const CompanyRunningOrdersTab: React.FC<CompanyRunningOrdersTabProps> = (
             <PipelineSplitPane>
               {filteredOrders.map(ord => (
                 <article key={ord.id} data-theme-order-card="true" className="min-w-0 rounded-xl border">
-                  <InlineOrderRow pendingOrder={ord} summary={<CompactOrderHeading deliveryOrder={ord}
+                  <InlineOrderRow pendingOrder={ord} hidePending={hidePendingActions} summary={<CompactOrderHeading deliveryOrder={ord}
                     name={ord.customerShopName || ord.shopName || ord.customerName}
                     city={ord.customerCity} reference={ord.masterOrderId || ord.id}
                     timestamp={[ord.date, ord.time].filter(Boolean).join(' · ')}

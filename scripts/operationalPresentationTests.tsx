@@ -6,6 +6,7 @@ import { collectOrderAuditEvents, filterOrderHistoryTimeline } from '../src/util
 import { MixedPartFilter } from '../src/components/dashboard/MixedPartFilter';
 import { OrderSupplyTypeBadges } from '../src/components/dashboard/OrderRouteBadge';
 import { InlineOrderRow } from '../src/components/dashboard/CleanPipelineCard';
+import { AccountingOrderRow } from '../src/components/dashboard/AccountingOrderRow';
 import { MixedPipelineTrack } from '../src/components/dashboard/MixedPipelineTrack';
 import { shouldShowPendingActionCount } from '../src/utils/salesPendingActions';
 import type { OrderAuditTrailItem, OrderRecord } from '../src/types';
@@ -56,6 +57,30 @@ assert.match(operational, /aria-label="Expand order details"/);
 assert.match(operational, /data-workflow-action="store-issue"/);
 assert.ok(operational.indexOf('data-operational-controls') > operational.indexOf('data-clean-detail-panel'),
   'Operational controls remain visible outside the collapsed details panel');
+const accounting = renderToStaticMarkup(<AccountingOrderRow summary={<strong>Order</strong>}
+  preview={<p>Source: SKD</p>} controls={<button>View Matrix &amp; Add Invoice</button>} expandDetails>
+  <p>Production instructions</p>
+</AccountingOrderRow>);
+assert.doesNotMatch(accounting, /Pending|pending actions|order-pending-count/);
+assert.match(accounting, /aria-expanded="false"/);
+assert.match(accounting, /data-accounting-card-details="true" hidden=""/);
+assert.ok(accounting.indexOf('View Matrix') < accounting.indexOf('data-accounting-card-details'),
+  'Accounting actions remain visible above supplementary notes');
+
+const accountingSource = readFileSync(new URL('../src/pages/AccountingDashboardPage.tsx', import.meta.url), 'utf8');
+assert.doesNotMatch(accountingSource, /<InlineOrderRow|pendingActions=/);
+assert.match(accountingSource, /<CompanyRunningOrdersTab hidePendingActions/);
+const accountingSearch = readFileSync(new URL('../src/pages/UniversalOrderSearchPage.tsx', import.meta.url), 'utf8');
+assert.match(accountingSearch, /=== 'ACCOUNTING' \|\| !shouldShowPendingActionCount/);
+const accountingButtons = accountingSource.match(/<button\b[\s\S]*?<\/button>/g) || [];
+const accountingLive = JSON.parse(readFileSync(new URL('./fixtures/accountingLiveButtons.json', import.meta.url), 'utf8')) as
+  Record<string, { className: string; icon: [string, string] }>;
+for (const [label, expected] of Object.entries(accountingLive)) {
+  const button = accountingButtons.find(item => item.includes(label));
+  assert.ok(button, 'Missing accounting button: ' + label);
+  assert.equal(button.match(/className="([^"]+)"/)?.[1], expected.className, 'Live class changed: ' + label);
+  assert.deepEqual(button.match(/<([A-Z][A-Za-z0-9]*) className="([^"]+)"/)?.slice(1), expected.icon, 'Live icon changed: ' + label);
+}
 const hidden = renderToStaticMarkup(<InlineOrderRow hidePending summary={<strong>Order</strong>}
   pendingActions={[{ key: 'workflow', workflowAction: 'store-issue', label: 'Issue material' }]}>
   <p>Details</p>
