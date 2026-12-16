@@ -273,7 +273,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       if (!isBackground && orders.length === 0) {
         setLoading(true);
       }
-      const res = await fetchOrderWrite(`/api/orders?window=initial&pendingFirst=1&orderMonth=${currentReportMonth()}`, {
+      const res = await fetchOrderWrite(`/api/orders?window=initial&pendingFirst=1&orderMonth=${currentReportMonth()}&queueScope=production`, {
         headers: getAuthHeaders(),
         credentials: 'same-origin'
       });
@@ -319,7 +319,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     if (loadingOlderOrders) return null;
     setLoadingOlderOrders(true);
     try {
-      const params = new URLSearchParams({ window: 'older', limit: '20', pendingFirst: '1', orderMonth: currentReportMonth() });
+      const params = new URLSearchParams({ window: 'older', limit: '20', pendingFirst: '1', orderMonth: currentReportMonth(), queueScope: 'production' });
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
       const res = await fetchOrderWrite(`/api/orders?${params.toString()}`, {
         headers: getAuthHeaders(),
@@ -1094,7 +1094,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                           )}
 
                           {/* 6. If Packing */}
-                          {!cancelled && order.factoryStage === 'packing' && !order.mixedPackingReady && !order.mixedPartCode && (
+                          {!cancelled && order.factoryStage === 'packing' && !order.mixedPackingReady &&
+                            (!order.mixedPartCode || (embeddedInAdmin && order.mixedPartCode === 'B' && order.mixedCounterpartReadyForPacking)) && (
                             <button
                               onClick={() => setPackingOrder(order)}
                               className="px-3 sm:px-3.5 py-2 text-xs font-bold bg-pink-600 hover:bg-pink-500 text-white rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
@@ -1103,15 +1104,18 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                               <span>Upload Packing Photo</span>
                             </button>
                           )}
-                          {!cancelled && order.mixedPartCode === 'B' && order.factoryStage === 'packing' && !order.mixedPackingReady && (
+                          {!cancelled && order.mixedPartCode === 'B' && order.factoryStage === 'packing' && !order.mixedPackingReady &&
+                            !(embeddedInAdmin && order.mixedCounterpartReadyForPacking) && (
                             <span className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">Part B ready · Store Keeper confirms the shared parcel after both parts are ready</span>
                           )}
-                          {!cancelled && order.mixedPartCode === 'B' && order.mixedBothPacked && (
+                          {!cancelled && order.mixedPartCode === 'B' && order.mixedBothPacked && !embeddedInAdmin && (
                             <span className="rounded-xl border border-blue-300 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-900">Both parts packed · Store Keeper completes the shared dispatch</span>
                           )}
 
                           {/* 7. If Dispatch */}
-                          {!cancelled && order.factoryStage === 'dispatch' && order.mixedPartCode !== 'B' && (
+                          {!cancelled && order.factoryStage === 'dispatch' &&
+                            (order.mixedPartCode !== 'B' || (embeddedInAdmin && order.mixedBothPacked)) &&
+                            !(order as any).dispatchSubmittedAt && !(order as any).dispatchCompletedAt && (
                             <button
                               onClick={() => {
                                 setDispatchOrder(order);

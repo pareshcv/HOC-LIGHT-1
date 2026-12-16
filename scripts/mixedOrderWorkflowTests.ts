@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { isReadyForMixedPacking, canDispatchMixedOrder, getMixedLineParentId, getMixedLinePartCode, isMixedLineParent, projectMixedOrderWorkflow, selectMixedOrderMasters, matchesOrderAssignee } from '../src/utils/mixedOrderWorkflow';
+import { isReadyForMixedPacking, canDispatchMixedOrder, getMixedBillingReadiness, isMixedPipelineScopeOrder, getMixedLineParentId, getMixedLinePartCode, isMixedLineParent, projectMixedOrderWorkflow, selectMixedOrderMasters, matchesOrderAssignee } from '../src/utils/mixedOrderWorkflow';
 import {
   isAccountingBillingPending,
   isAccountingOrderPiPending,
   isAccountingStockJournalPending, isAccountingMixedStockQueuePart
 } from '../src/utils/accountingOrderQueuePredicates';
 import { stripMatchingSupplyTypePrefix } from '../src/utils/universalOrderItemUtils';
+import { buildOrderEditReviewRows, getOrderEditReviewRecipients, normalizeOrderReviewSpecification } from '../src/utils/orderEditReview';
 
 const parent: any = {
   id: 'MIX-1', mixedPartOrderIds: { A: 'MIX-1__PART_A', B: 'MIX-1__PART_B' },
@@ -34,8 +35,8 @@ assert.equal(parent.factoryAcceptanceStatus, 'FULL_ACCEPTED');
 assert.equal(partA.factoryAcceptanceStatus, 'FULL_ACCEPTED');
 assert.equal(partB.factoryAcceptanceStatus, 'FULL_ACCEPTED');
 assert.equal(parent.mixedPartBilling.A, true);
-assert.equal(parent.mixedPartBilling.B, true);
-assert.equal(parent.mixedBillingReady, true);
+assert.equal(parent.mixedPartBilling.B, false);
+assert.equal(parent.mixedBillingReady, false, 'final billing waits for both parts to reach dispatch');
 assert.equal(parent.stockJournalStatus, 'PENDING');
 assert.equal(parent.items[0].mixedPartCode, 'A');
 assert.equal(parent.items[0].readyStockQty, 0);
@@ -65,6 +66,7 @@ partB.mixedPackingReady = true;
 projectMixedOrderWorkflow([parent, partA, partB]);
 assert.equal(parent.mixedPackingReady, true);
 assert.equal(canDispatchMixedOrder(parent, partA, partB), true, 'shared dispatch opens after both packing confirmations even when accounting is pending');
+assert.equal(parent.mixedBillingReady, true);
 assert.equal(isAccountingStockJournalPending(partB), true, 'pending Stock JV remains in Accounting after operational dispatch becomes available');
 
 const legacyParent: any = {
@@ -89,6 +91,47 @@ assert.equal(legacyParent.mixedPartOrderIds.A, legacyPartA.id);
 assert.equal(legacyParent.mixedPartOrderIds.B, legacyPartB.id);
 assert.equal(isAccountingStockJournalPending(legacyPartB), true, 'legacy Part B remains eligible for Accounting Stock Journal');
 assert.equal(isAccountingStockJournalPending(legacyPartA), false, 'legacy Part A remains excluded from finished Stock Journal');
+
+assert.equal(getMixedBillingReadiness(legacyPartA, legacyPartB).ready, true, 'dispatch-stage parts can be billed without legacy packing flags');
+assert.equal(canDispatchMixedOrder(legacyParent, legacyPartA, legacyPartB), true);
+assert.equal(getMixedBillingReadiness(legacyPartA, { factoryStage: 'qc_inspection' }).message, 'Part B is still required before final billing.');
+assert.equal(getMixedBillingReadiness({ factoryStage: 'material_skd' }, legacyPartB).message, 'Part A is still required before final billing.');
+assert.equal(isMixedPipelineScopeOrder(legacyPartA, 'store'), true);
+assert.equal(isMixedPipelineScopeOrder(legacyPartB, 'production'), true);
+assert.equal(isMixedPipelineScopeOrder(legacyParent, 'store'), false);
+const cancelledFamily = structuredClone([legacyParent, legacyPartA, legacyPartB]);
+cancelledFamily[0].orderStatus = 'cancelled';
+cancelledFamily[0].cancellationStatus = 'APPROVED';
+projectMixedOrderWorkflow(cancelledFamily);
+assert.equal(cancelledFamily[1].factoryStage, 'cancelled');
+assert.equal(cancelledFamily[2].factoryStage, 'cancelled');
+assert.equal(getMixedBillingReadiness(cancelledFamily[1], cancelledFamily[2]).ready, false);
+assert.equal(canDispatchMixedOrder(cancelledFamily[0], cancelledFamily[1], cancelledFamily[2]), false);
+
+const reviewBefore = { id: 'review', factoryDivision: 'MIXED', items: [{ id: 'a', quantity: 1 }, { id: 'b', quantity: 2 }] };
+const reviewAfter = { ...reviewBefore, items: [{ id: 'a', quantity: 3 }, { id: 'b', quantity: 2 }] };
+const reviewParts = [
+  { mixedPartCode: 'A', responsibleMemberId: 'member-1', items: [{ mixedSourceItemId: 'a' }] },
+  { mixedPartCode: 'B', responsibleMemberId: 'member-2', items: [{ mixedSourceItemId: 'b' }] }
+];
+const reviewMembers = [
+  { id: '1', role: 'STORE_KEEPER_WAREHOUSE' }, { id: '2', role: 'PRODUCTION_TEAM' },
+  { id: '3', role: 'FACTORY_MANAGER' }
+];
+assert.equal(buildOrderEditReviewRows(reviewBefore, reviewAfter, false, reviewParts)[0].division, 'RAW_MATERIAL');
+assert.deepEqual(getOrderEditReviewRecipients(reviewMembers, reviewBefore, reviewAfter, reviewParts).map(member => member.id).sort(), ['1', '3']);
+
+const repeatedSpec = 'Finish · 205 3W G.BK 3K · Custom · Finish · 205 3W G.BK 3K';
+assert.equal(normalizeOrderReviewSpecification(repeatedSpec, 'Finish'), '205 3W G.BK 3K');
+const repeatedBefore = { items: [{ id: 'row', supplyType: 'Finish', orderLine: repeatedSpec, quantity: 5, unit: 'Pcs' }] };
+const repeatedAfter = { items: [{ ...repeatedBefore.items[0], quantity: 10 }] };
+const repeatedRows = buildOrderEditReviewRows(repeatedBefore, repeatedAfter);
+assert.equal(repeatedRows.length, 1);
+assert.equal(repeatedRows[0].oldLine?.specification, '205 3W G.BK 3K');
+assert.equal(repeatedRows[0].newLine?.specification, '205 3W G.BK 3K');
+assert.equal(repeatedRows[0].oldLine?.quantity, '5');
+assert.equal(repeatedRows[0].newLine?.quantity, '10');
+assert.equal(normalizeOrderReviewSpecification('Finish Driver · 12W', 'Driver'), 'Finish Driver · 12W');
 
 console.log('Mixed Line workflow regression checks passed.');
 
