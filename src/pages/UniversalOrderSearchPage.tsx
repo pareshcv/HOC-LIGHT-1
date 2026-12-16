@@ -545,8 +545,12 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
                     reference={ord.masterOrderId || ord.id} timestamp={timestamp} quantity={formatCardQuantity(ord.items, totalPieces)} stage={<span data-order-stage-badge className={badge.bg}>{badge.label}</span>}
                     badges={<><OrderRouteBadge order={ord} />{ord.holdStatus === 'ON_HOLD' && <span className="text-xs font-bold">On hold</span>}
                       </>} />}
-                    controls={<button type="button" data-theme-button="primary" onClick={() => handleOpenOrderDetail(ord.id)}
-                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold"><Eye size={15} /> Timeline</button>}>
+                    controls={<button type="button" data-theme-button="primary" data-universal-timeline
+                      onClick={() => handleOpenOrderDetail(ord.id)}
+                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold"><Eye size={15} />
+                      <span data-universal-timeline-desktop>Timeline</span>
+                      <span data-universal-timeline-mobile>Timeline and Order History</span>
+                    </button>}>
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
                       {ord.customerName && <span>{ord.customerName}</span>}
                       {ord.customerMobile && <a href={`tel:+91${ord.customerMobile}`}>{ord.customerMobile}</a>}

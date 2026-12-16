@@ -3104,3 +3104,40 @@ html[data-theme-preset] body #root#root .order-pending-count:focus-visible {
     font-size: .62rem !important;
   }
 }
+
+
+#universal-order-search-page [data-universal-timeline-mobile] { display: none; }
+@media (max-width: 767px) {
+  html[data-theme-preset] body #root#root #universal-order-search-page [data-order-heading-actions]:has([data-universal-timeline]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .4rem;
+  }
+  html[data-theme-preset] body #root#root #universal-order-search-page [data-order-heading-controls]:has([data-universal-timeline]) {
+    min-width: 0;
+    width: 100%;
+  }
+  html[data-theme-preset] body #root#root #universal-order-search-page [data-universal-timeline] {
+    width: 100%;
+    min-width: 0;
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: .4rem .25rem !important;
+  }
+  html[data-theme-preset] body #root#root #universal-order-search-page [data-universal-timeline-desktop] {
+    display: none;
+  }
+  html[data-theme-preset] body #root#root #universal-order-search-page [data-universal-timeline-mobile] {
+    display: inline;
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
+    border: 0;
+  }
+}
