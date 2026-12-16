@@ -1,3 +1,4 @@
+import { CompactOrderHeading, CompactCardDetails } from '../components/dashboard/CompactOrderHeading';
 import { ITEM_MATRIX_LABELS } from '../utils/itemMatrixLabels';
 import { classifyFactoryOrderTab } from '../utils/crmOrderStatusUtils';
 import { currentReportMonth } from '../utils/reportMonth';
@@ -60,7 +61,6 @@ import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { useDocumentViewer } from '../context/DocumentViewerContext';
 import { calculateItemQuantities } from '../utils/orderQuantityUtils';
 import { sortOrdersByUrgency, getOrderUrgencyInfo, getOrderTimelineLabel, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge, DUE_DAYS_OPTIONS, filterOrdersByDueDays } from '../utils/urgencyUtils';
-import { UrgentStamp } from '../components/dashboard/UrgentStamp';
 import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
 import { getThumbnailMediaUrl } from '../utils/privateMedia';
@@ -868,7 +868,6 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
               const canIssue = !isOrderCancelled(order) && (order.materialStatus === 'PENDING' || order.materialStatus === 'REQUESTED' || !order.materialStatus) && order.factoryStage !== 'packing' && order.factoryStage !== 'dispatch' && order.factoryStage !== 'completed';
               const canPack = !isOrderCancelled(order) && isDirectSkd && order.factoryStage === 'packing' && (!order.mixedPartCode || (order.mixedPartCode === 'A' && order.mixedCounterpartReadyForPacking === true && !order.mixedPackingReady));
       const canDispatch = !isOrderCancelled(order) && !((order as any).dispatchSubmittedAt || (order as any).dispatchCompletedAt) && isDirectSkd && order.factoryStage === 'dispatch';
-              const uInfo = getOrderUrgencyInfo(order);
               const perfInfo = getCompletedOrderPerformanceInfo(order);
               const isOrderCompleted = isOrderCancelled(order) || perfInfo.isCompleted;
 
@@ -879,17 +878,6 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                   data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)}
                   className={`${getAlternatingOrderCardClass(orderIndex)} rounded-xl sm:rounded-2xl p-2 sm:p-4 hover:border-amber-400 hover:shadow-xs transition-all space-y-2.5 sm:space-y-3 relative overflow-hidden`}
                 >
-                  {/* Urgency Overlapping Stamp (Only for active running orders) */}
-                  {!isOrderCompleted && (
-                    <UrgentStamp isEmergency={uInfo.isEmergency} isTodayUrgent={uInfo.isTodayUrgent} remainingDays={uInfo.remainingDays} />
-                  )}
-                  {/* Big CANCELED stamp watermark if order is cancelled */}
-                  {isOrderCancelled(order) && (
-                    <div data-cancelled-stamp="true" className="absolute top-6 right-6 z-20 pointer-events-none select-none rotate-[-12deg] border-4 border-rose-600/95 bg-rose-50/95 text-rose-700 px-5 py-2 rounded-xl shadow-xl font-black font-mono tracking-widest text-lg sm:text-2xl uppercase">
-                      ❌ CANCELLED ORDER
-                    </div>
-                  )}
-
                   {/* Pending Cancellation Warning Banner */}
                   {order.approvalPendingStatus === 'PENDING_CANCELLATION' && (
                     <div className="bg-amber-50 border border-amber-300 p-2 sm:p-2.5 rounded-xl text-xs flex items-center gap-2 text-amber-900 font-bold mb-2">
@@ -898,98 +886,21 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                     </div>
                   )}
 
-                  {/* Primary Card Title: Shop Logo + Big Shop Name */}
-                  <div className="pb-2 border-b border-slate-100">
-                    <ShopCardTitle
-                      shopName={order.customerShopName || order.shopName}
-                      shopLogoUrl={order.shopLogoUrl || (order as any).customerPhotoUrl}
-                      city={order.city || order.customerCity}
-                    />
-                  </div>
-
-                  {/* Top Bar: Desktop (1 Row) vs Mobile (Single Row) */}
-                  <div className="pb-2 border-b border-slate-100">
-                    {/* MOBILE VIEW (Single Row: Order ID -> SKD/Finish Tag -> Circular Days Badge -> Date/Time) */}
-                    <div className="sm:hidden flex flex-col items-start gap-1 w-full">
-                      <div className="flex items-center gap-1.5 w-full flex-nowrap overflow-x-auto scrollbar-none">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            const oid = String(order.id);
-                            navigator.clipboard.writeText(oid);
-                            setCopyToast(`Order ID #${oid} copied!`);
-                            setTimeout(() => setCopyToast(''), 2000);
-                          }}
-                          title="Tap to copy Order ID"
-                          className={`font-mono font-black text-xs text-amber-800 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 px-2 py-0.5 rounded-md border border-amber-300 shrink-0 whitespace-nowrap cursor-pointer transition-colors ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}
-                        >
-                          #{order.id}
-                        </button>
-                        <span className="hidden sm:contents"><OrderRouteBadge order={order} /></span>
-                        {(() => {
-                          const mobileBadge = getMobileCircleDaysBadge(order);
-                          return (
-                            <span
-                              title={getOrderTimelineLabel(order)}
-                              data-order-timeline-badge
-                              data-theme-foreground="fixed"
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-black tracking-tight shrink-0 shadow-2xs ${mobileBadge.badgeColorClass}`}
-                            >
-                              {mobileBadge.label}
-                            </span>
-                          );
-                        })()}
-                      </div>
-                      <div className={`font-mono text-[10px] text-slate-500 shrink-0 leading-tight ${!isOrderCompleted && (uInfo.isEmergency || uInfo.isTodayUrgent || (uInfo.remainingDays ?? 4) <= 1) ? 'flex items-center gap-1.5 text-left' : 'text-right'}`}>
-                        <span className="font-bold text-slate-700 block">{order.date}</span>
-                        <span className="text-[9px] text-slate-400 block">{order.time}</span>
-                      </div>
-                    </div>
-
-                    {/* DESKTOP VIEW (1 Single Row: Order ID -> SKD/Finish Logo -> Date/Time -> Delivery Timeline / Performance Tag) */}
-                    <div className="hidden sm:flex sm:items-center gap-3 flex-nowrap overflow-x-auto scrollbar-none">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          const oid = String(order.id);
-                          navigator.clipboard.writeText(oid);
-                          setCopyToast(`Order ID #${oid} copied!`);
-                          setTimeout(() => setCopyToast(''), 2000);
-                        }}
-                        title="Tap to copy Order ID"
-                        className={`font-mono font-black text-sm text-amber-800 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 px-2.5 py-0.5 rounded-lg border border-amber-300 shrink-0 cursor-pointer transition-colors ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}
-                      >
-                        #{order.id}
-                      </button>
-                      <span className="hidden sm:contents"><OrderRouteBadge order={order} /></span>
-                      <div className="font-mono text-xs text-slate-500 shrink-0 leading-tight flex items-center gap-1.5">
-                        <span className="font-bold text-slate-700">{order.date}</span>
-                        <span className="text-[10px] text-slate-400">{order.time}</span>
-                      </div>
-                      {isOrderCompleted ? (
-                        <span className={`text-xs font-black font-sans px-2.5 py-0.5 rounded-md uppercase tracking-wide shrink-0 ${perfInfo.badgeColorClass}`}>
-                          {perfInfo.label}
-                        </span>
-                      ) : (
-                        <span data-theme-foreground="fixed" className={`text-xs font-black font-mono px-2 py-0.5 rounded-md shrink-0 ${getMobileCircleDaysBadge(order).badgeColorClass}`}>
-                          {getOrderTimelineLabel(order)}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-
-
-                  {/* Multi-Item Specifications Breakdown Matrix */}
+                  <CompactOrderHeading name={order.customerShopName || order.shopName}
+  city={order.city || order.customerCity} reference={order.masterOrderId || order.id}
+  timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
+  badges={<><OrderRouteBadge order={order} />{isOrderCompleted
+    ? <span className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${perfInfo.badgeColorClass}`}>{isOrderCancelled(order) ? 'Cancelled' : perfInfo.label}</span>
+    : <span data-theme-foreground="fixed" className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${getMobileCircleDaysBadge(order).badgeColorClass}`}>{getMobileCircleDaysBadge(order).label}</span>}</>} />
+{/* Multi-Item Specifications Breakdown Matrix */}
                   <div className="mt-2">
-                    <OrderItemMatrixTable
+                    <CompactCardDetails label={`Items · ${(order.items || []).length} lines`}>
+<OrderItemMatrixTable
                       items={order.items || []}
                       isSkdOrder={isDirectSkd}
                       quantityResolver={(item) => calculatePipelineItemQuantities(item, isDirectSkd, hasRecordedMaterialIssue(order))}
                       hideMatrixTitle={true}
-                        mobileMiddleBadge={<OrderRouteBadge order={order} />}
+                        
                       headerAction={
                         <button
                           type="button"
@@ -1005,6 +916,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                         </button>
                       }
                     />
+                      </CompactCardDetails>
                   </div>
 
                   {!isDirectSkd && order.productionRequisitionNotes && (

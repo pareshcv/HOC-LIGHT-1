@@ -104,3 +104,14 @@ for (const initialView of ['home', 'products', 'product-detail', 'auth']) {
 }
 assert.equal(getStaffStartupLanding({ initialView: 'order-detail', adminAuthenticated: true, repAuthenticated: false }), null);
 console.log('History column alignment and saved staff landing checks passed.');
+
+import { CompactOrderHeading, CompactCardDetails } from '../src/components/dashboard/CompactOrderHeading';
+const compactSummary = renderToStaticMarkup(<CompactOrderHeading name="Maurix Light" city="Surat" reference="OD123" timestamp="16 Dec · 12:26 pm" badges={<span>SKD LINE</span>} />);
+assert.equal((compactSummary.match(/Maurix Light/g) || []).length, 1);
+assert.match(compactSummary, /Copy OD123/);
+assert.match(compactSummary, /#OD123/);
+const compactDetails = renderToStaticMarkup(<CompactCardDetails label="Items · 1 line"><p>Item specification</p></CompactCardDetails>);
+assert.match(compactDetails, /<details/);
+assert.doesNotMatch(compactDetails, /<details[^>]*open/);
+assert.match(compactDetails, /Item specification/);
+console.log('Compact operational card rendering checks passed.');

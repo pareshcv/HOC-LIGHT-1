@@ -1,3 +1,4 @@
+import { CompactOrderHeading, CompactCardDetails } from '../dashboard/CompactOrderHeading';
 import { CustomerPartyPicker } from '../common/CustomerPartyPicker';
 import { UniversalActionButton } from '../common/UniversalActionButton';
 import { matchesCustomerSearch } from '../../utils/partySearch';
@@ -2127,34 +2128,14 @@ export const CrmManagementTab: React.FC = () => {
                   : 'bg-amber-100 text-amber-800';
 
                 return (
-                  <article key={inq.id} data-theme-order-card="true" className={"rounded-xl border border-slate-200 p-3 shadow-sm " + getAlternatingOrderCardClass(inquiryIndex)}>
-                    <div className="flex min-w-0 items-start justify-between gap-2">
-                      <div className="min-w-0 break-all font-mono text-sm font-extrabold text-blue-700">
-                        #{formatShortInquiryId(inq)}
-                      </div>
-                      <div className="shrink-0 text-right">
-                        <span className={"inline-block rounded px-2 py-1 text-[9px] font-bold uppercase " + statusClass}>
-                          {inq.status || 'pending'}
-                        </span>
-                        <div className="mt-1 whitespace-nowrap font-mono text-[9px] text-slate-500">
-                          {inq.date || inq.createdAt?.slice(0, 10)} {inq.time}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="mt-1.5 min-w-0">
-                      <div className="break-words text-sm font-extrabold leading-snug text-slate-900 [overflow-wrap:anywhere]">
-                        {shopDisplayName || contactName || 'B2B Client'}
-                        {inquiryCity && <span className="font-semibold text-slate-600"> - {inquiryCity}</span>}
-                      </div>
-                      {(contactName || contactMobile) && (
-                        <div className="mt-0.5 break-words text-[11px] text-slate-600 [overflow-wrap:anywhere]">
-                          {contactName || 'Contact'}{contactMobile ? ` - +91 ${contactMobile}` : ''}
-                        </div>
-                      )}
-                    </div>
-
-                    <OrderCardItemMatrix order={inq} items={inquiryItems} compact showQuotedPrice />
+                  <article key={inq.id} data-theme-order-card="true" className={"rounded-xl border border-slate-200 space-y-1.5 p-2.5 shadow-sm " + getAlternatingOrderCardClass(inquiryIndex)}>
+                    <CompactOrderHeading name={shopDisplayName || contactName} city={inquiryCity}
+  reference={formatShortInquiryId(inq)} timestamp={[inq.date || inq.createdAt?.slice(0, 10), inq.time].filter(Boolean).join(' · ')}
+  badges={<span className={"rounded-full px-2 py-0.5 text-[10px] font-bold uppercase " + statusClass}>{inq.status || 'pending'}</span>} />
+{(contactName || contactMobile) && <div className="text-xs opacity-80">{contactName || 'Contact'}{contactMobile ? ` · +91 ${contactMobile}` : ''}</div>}
+<CompactCardDetails label={`Items · ${inquiryItems.length} lines`}>
+  <OrderCardItemMatrix order={inq} items={inquiryItems} compact showItemsImmediately showQuotedPrice />
+</CompactCardDetails>
                     {!inq.inquiryItems?.some(item => item.quotedPrice !== undefined && item.quotedPrice !== null && item.quotedPrice !== '') &&
                       Number((inq as any).quotedAmount) > 0 && (
                         <div className="mt-1 flex items-center justify-end gap-1 text-xs font-bold" style={{ color: 'var(--theme-surface-heading-4, var(--theme-surface-text-4, #172033))' }}>
@@ -2602,54 +2583,16 @@ export const CrmManagementTab: React.FC = () => {
                     data-theme-order-card="true"
                     data-order-id={ord.masterOrderId || ord.id}
                     {...getOrderCardStateAttributes(ord)}
-                    className={`rounded-xl border border-slate-200 p-2.5 shadow-sm ${getAlternatingOrderCardClass(orderIndex)}`}
+                    className={`rounded-xl border border-slate-200 space-y-1.5 p-2.5 shadow-sm ${getAlternatingOrderCardClass(orderIndex)}`}
                   >
-                    <div className="flex min-w-0 items-start justify-between gap-2">
-                      <a
-                        href={`#order-detail/${ord.id}`}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          window.location.hash = `
-order-detail/${ord.id}`;
-                        }}
-                        className="min-w-0 break-all font-mono text-xs font-bold text-blue-700 hover:underline"
-                        title="Open full timeline, audit history and details"
-                      >
-                        #{ord.masterOrderId || ord.id}
-                      </a>
-                      <div className="shrink-0 text-right">
-                        <span
-                          className={`block max-w-[48vw] break-words rounded px-2 py-1 text-right text-[9px] font-bold uppercase leading-tight ${statusPresentation.className}`}
-                          title={ord.factoryStage ? `Factory stage: ${ord.factoryStage.replace(/_/g, ' ')}` : `Order status: ${ord.orderStatus}`}
-                        >
-                          {statusPresentation.label}
-                        </span>
-                        <div className="mt-1 whitespace-nowrap font-mono text-[9px] text-slate-500">
-                          {ord.date} {ord.time}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="mt-2 min-w-0">
-                      <div className="text-[9px] font-bold uppercase tracking-wide text-slate-500">Customer / Shop</div>
-                      <div className="break-words text-sm font-bold leading-snug text-slate-900 [overflow-wrap:anywhere]">
-                        {orderShopName || ord.customerName || ord.customerMobile || 'Customer Shop'}
-                      </div>
-                    </div>
-
-                    <OrderCardItemMatrix order={ord} compact showQuotedPrice />
-
-                    <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-slate-200 pt-2 text-xs">
-                      <div className="min-w-0">
-                        <div className="text-[9px] font-bold uppercase tracking-wide text-slate-500">Total Qty</div>
-                        <div className="break-words font-bold text-slate-900">{ord.totalQuantity} Units</div>
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-[9px] font-bold uppercase tracking-wide text-slate-500">Assigned Sales Rep</div>
-                        <div className="break-words text-slate-800 [overflow-wrap:anywhere]">{ord.salesRepName || '—'}</div>
-                      </div>
-                    </div>
-
+                    <CompactOrderHeading name={orderShopName || ord.customerName || ord.customerMobile}
+  city={ord.customerCity || ord.city} reference={ord.masterOrderId || ord.id}
+  timestamp={[ord.date, ord.time].filter(Boolean).join(' · ')}
+  badges={<span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${statusPresentation.className}`}>{statusPresentation.label}</span>} />
+<CompactCardDetails label={`Items · ${(ord.items || []).length} lines · ${ord.totalQuantity || 0} units`}>
+  <OrderCardItemMatrix order={ord} compact showItemsImmediately showQuotedPrice />
+</CompactCardDetails>
+<div className="mt-1 text-xs opacity-80">{ord.salesRepName || 'Unassigned'}</div>
                     <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3">
                       {isOrderCancelled(ord) ? (
                         <>
