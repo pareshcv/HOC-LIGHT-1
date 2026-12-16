@@ -1,3 +1,5 @@
+import { matchesOrderAssignee } from './mixedOrderWorkflow';
+
 const ORDER_FIELDS: Array<[string, string]> = [
   ['customerId', 'Customer ID'], ['customerName', 'Customer name'], ['customerShopName', 'Party name'],
   ['customerMobile', 'Customer mobile'], ['customerCity', 'Customer city'],
@@ -98,7 +100,7 @@ function reviewLine(item: any, includePrice: boolean) {
 }
 
 /** Returns row-level old/new snapshots for changed order lines, without derived order totals. */
-export function buildOrderEditReviewRows(before: any, after: any, includePrice = false): OrderEditReviewRow[] {
+export function buildOrderEditReviewRows(before: any, after: any, includePrice = false, parts: any[] = []): OrderEditReviewRow[] {
   const oldItems: any[] = Array.isArray(before?.items) ? before.items : [];
   const newItems: any[] = Array.isArray(after?.items) ? after.items : [];
   const oldById = new Map(oldItems.filter(item => item?.id != null).map((item, index) => [String(item.id), { item, index }]));
@@ -134,7 +136,16 @@ export function buildOrderEditReviewRows(before: any, after: any, includePrice =
       changedFields: ['Removed']
     });
   });
-  return rows;
+  const divisions = new Map<string, string>();
+  for (const part of parts) {
+    const division = part.mixedPartCode === 'A' ? 'RAW_MATERIAL' : part.mixedPartCode === 'B' ? 'PRODUCTION_LINE' : '';
+    for (const item of part.items || []) if (item.mixedSourceItemId) divisions.set(String(item.mixedSourceItemId), division);
+  }
+  return rows.map(row => {
+    const item = (row.newLine ? newItems : oldItems)[row.rowNumber - 1];
+    const linkedDivision = divisions.get(String(item?.id || ''));
+    return { ...row, division: ['RAW_MATERIAL', 'PRODUCTION_LINE'].includes(row.division || '') ? row.division : linkedDivision || row.division || '' };
+  });
 }
 
 /** Distinguishes a price-only edit from changes to order lines or other business fields. */
@@ -279,7 +290,7 @@ const isAccountingRelated = (order: any): boolean => {
 };
 
 /** Resolve only active staff assigned to or operationally responsible for this order. */
-export function getOrderEditReviewRecipients(members: any[], before: any, after: any): Array<{ id: string; role: string; name: string }> {
+export function getOrderEditReviewRecipients(members: any[], before: any, after: any, parts: any[] = []): Array<{ id: string; role: string; name: string }> {
   const division = String(after?.factoryDivision || before?.factoryDivision || after?.division || '').toUpperCase();
   const source = String(after?.orderSource || before?.orderSource || '').toUpperCase();
   const stage = String(after?.factoryStage || before?.factoryStage || '').toLowerCase();
@@ -287,10 +298,20 @@ export function getOrderEditReviewRecipients(members: any[], before: any, after:
   const priceOnly = isOrderEditPriceOnly(before, after);
   const priceChanged = hasOrderEditPriceChange(before, after);
   const relatedRoles = new Set<string>(priceOnly ? [] : ['FACTORY_MANAGER']); // Price-only edits remain Accounting-only.
-  const isMixed = division === 'MIXED' || [before, after].some((order: any) => Array.isArray(order?.items) && order.items.some((item: any) => ['RAW_MATERIAL', 'PRODUCTION_LINE'].includes(String(item?.workflowDivision || item?.factoryDivision || '').toUpperCase())));
+  const isMixed = division === 'MIXED' || Boolean(after?.mixedPartOrderIds?.A && after?.mixedPartOrderIds?.B) ||
+    [before, after].some((order: any) => {
+      const divisions = new Set((Array.isArray(order?.items) ? order.items : [])
+        .map((item: any) => String(item?.workflowDivision || item?.factoryDivision || '').toUpperCase()));
+      return divisions.has('RAW_MATERIAL') && divisions.has('PRODUCTION_LINE');
+    });
   if (isMixed && !priceOnly) {
     relatedRoles.add('FACTORY_MANAGER');
-    for (const row of buildOrderEditReviewRows(before, after, true)) {
+    const changedRows = buildOrderEditReviewRows(before, after, true, parts);
+    if (!changedRows.length) {
+      relatedRoles.add('STORE_KEEPER_WAREHOUSE');
+      relatedRoles.add('PRODUCTION_TEAM');
+    }
+    for (const row of changedRows) {
       if (row.division === 'RAW_MATERIAL') relatedRoles.add('STORE_KEEPER_WAREHOUSE');
       if (row.division === 'PRODUCTION_LINE') relatedRoles.add('PRODUCTION_TEAM');
     }
@@ -308,10 +329,14 @@ export function getOrderEditReviewRecipients(members: any[], before: any, after:
     .filter(member => {
       const role = normalizedRole(member);
       if (role === 'FACTORY_MANAGER' || role === 'ACCOUNTING') return true;
+      const part = isMixed ? parts.find(p => p.mixedPartCode === (role === 'STORE_KEEPER_WAREHOUSE' ? 'A' : 'B')) : undefined;
+      if (part && ['STORE_KEEPER_WAREHOUSE', 'PRODUCTION_TEAM'].includes(role) &&
+          (part.mixedPartStatus === 'MERGED' || part.isCancelled || part.dispatchSubmittedAt ||
+            ['completed', 'cancelled'].includes(String(part.factoryStage || '').toLowerCase()))) return false;
       const assignedId = role === 'STORE_KEEPER_WAREHOUSE'
-        ? String(after?.materialStoreKeeperId || (division === 'RAW_MATERIAL' ? after?.responsibleMemberId : '') || '')
-        : String(after?.responsibleMemberId || '');
-      return !assignedId || String(member.id) === assignedId;
+        ? String(part?.materialStoreKeeperId || part?.responsibleMemberId || after?.materialStoreKeeperId || (division === 'RAW_MATERIAL' ? after?.responsibleMemberId : '') || '')
+        : String(part?.responsibleMemberId || after?.responsibleMemberId || '');
+      return !assignedId || matchesOrderAssignee(assignedId, member);
     })
     .map(member => ({ id: String(member.id), role: String(member.role), name: String(member.name || member.memberId || member.id) }))
     .filter(member => member.id);
