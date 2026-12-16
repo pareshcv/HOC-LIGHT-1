@@ -44,3 +44,10 @@ assert.match(runningChart, /My Running Order Status/);
 assert.match(runningChart, /Confirmed · 3/);
 assert.doesNotMatch(runningChart, /Interactive Pie|Click on any chart/);
 console.log('Running order chart visibility checks passed.');
+
+const longMatrix = renderToStaticMarkup(<OrderCardItemMatrix compact showItemsImmediately showQuotedPrice
+  order={{ items: [{ productName: 'Long model specification 1200MA HPF', quantity: 16, unit: 'Pcs', quotedPrice: 90 }] }} />);
+assert.match(longMatrix, /data-universal-item-matrix-scroll="true"/);
+assert.match(longMatrix, /whitespace-nowrap/);
+assert.match(longMatrix, /₹90/);
+console.log('Universal item matrix scroll rendering checks passed.');

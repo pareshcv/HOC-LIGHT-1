@@ -5,8 +5,8 @@ import { formatOrderItemLine, deduplicateItemDisplayText, getOrderItemSupplyLabe
 export function EnquiryItemTable({ items = [] }: { items: any[] }) {
   const money = (value: any) => value !== undefined && value !== null && value !== '' && Number.isFinite(Number(value)) ? `₹${value}` : '—';
   return <div className="w-full min-w-0 max-w-full overflow-hidden rounded-xl border border-slate-200 bg-white">
-    <MatrixScrollContainer maxHeightClass="max-h-64" minWidth="min-w-[760px]">
-    <table className="w-full min-w-[760px] text-left text-xs whitespace-nowrap border-collapse">
+    <MatrixScrollContainer itemMatrix maxHeightClass="max-h-64">
+    <table className="text-left text-xs whitespace-nowrap border-collapse">
       <thead className="sticky top-0 z-10 bg-slate-100 text-slate-900"><tr>
         {['#', 'Requested Item / Specification', 'Additional Details', 'Quantity', 'Quoted Unit Rate', 'Recorded Amount', 'Status'].map(label => <th key={label} className="px-3 py-2 font-bold">{label}</th>)}
       </tr></thead>

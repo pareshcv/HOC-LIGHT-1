@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { MatrixScrollContainer } from '../common/MatrixScrollContainer';
 import {
   formatOrderItemLine,
   getCleanOrderInstructionEntries,
@@ -69,12 +70,10 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
       )}
       {(showItemsImmediately || itemsExpanded) && <div
         data-theme-order-item-matrix-body="true"
-        data-scroll-container
-        className="min-w-0 overflow-x-auto overflow-y-visible rounded-lg border border-slate-200 bg-white scrollbar-thin"
-        style={{ touchAction: 'pan-x pan-y pinch-zoom', overscrollBehaviorX: 'contain', overscrollBehaviorY: 'auto', WebkitOverflowScrolling: 'touch', scrollBehavior: 'auto' }}
-        aria-label="Scrollable item rows"
+        className="min-w-0 rounded-lg border border-slate-200 bg-white"
       >
-        <table className={compact ? "w-full table-fixed border-collapse text-left text-[14px]" : "w-max min-w-full border-collapse text-left text-[14px]"}>
+        <MatrixScrollContainer itemMatrix label="Scrollable order item rows">
+        <table className="border-collapse text-left text-[14px]">
           <thead className="sticky top-0 z-10 bg-slate-100 text-[12px] font-bold uppercase tracking-wide text-slate-600 shadow-[0_1px_0_#e2e8f0]">
             <tr>
               <th scope="col" className="w-8 px-1 py-1.5 text-right">#</th>
@@ -102,7 +101,7 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
                   className={`border-b border-slate-100 last:border-b-0 ${rejected ? 'bg-rose-950/45 text-rose-50' : 'text-slate-800'}`}
                 >
                   <td className="whitespace-nowrap px-1 py-1.5 text-right font-mono text-[13px] font-bold text-slate-500">#{index + 1}</td>
-                  <td className={compact ? "break-words px-1.5 py-1.5 font-semibold" : "whitespace-nowrap px-1.5 py-1.5 font-semibold"}>
+                  <td className="whitespace-nowrap px-1.5 py-1.5 font-semibold">
                     <span data-order-supply-type={getSupplyTypeBadgeKey(supplyType)} data-theme-foreground="fixed" className="order-supply-badge mr-1.5 inline-block rounded-full px-1.5 py-px align-middle text-[9px] font-black uppercase tracking-wide">{supplyType}</span>
                     <span
                       className={`align-middle ${rejected ? 'line-through decoration-rose-300 text-rose-50' : 'text-slate-900'}`}
@@ -119,6 +118,7 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
             })}
           </tbody>
         </table>
+        </MatrixScrollContainer>
       </div>}
 
       {(!compact || instructions.length > 0) && <div data-theme-recorded-instructions className="mt-1.5 min-w-0 rounded-lg border border-amber-200 bg-amber-50/70">

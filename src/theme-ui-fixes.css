@@ -2593,3 +2593,43 @@ html[data-theme-preset] body #root#root [data-clean-detail-panel] [data-theme-or
   touch-action: pan-y !important; -webkit-user-select: none; user-select: none;
 }
 [data-floating-placement][data-dragging="true"] { cursor: grabbing; }
+
+/* Order matrices use the longest row to size columns. Both axes remain native
+   scroll targets, with vertical scrolling handed back to the page at the ends. */
+html body #root [data-universal-item-matrix-scroll="true"] {
+  overflow: auto !important;
+  overscroll-behavior-x: contain !important;
+  overscroll-behavior-y: auto !important;
+  touch-action: pan-x pan-y pinch-zoom !important;
+  -webkit-overflow-scrolling: touch !important;
+  min-width: 0;
+  max-width: 100%;
+}
+html body #root [data-universal-item-matrix-scroll="true"]:not([data-matrix-height-limited="true"]) {
+  max-height: min(55vh, 24rem);
+  max-height: min(55dvh, 24rem);
+}
+html body #root [data-universal-item-matrix-scroll="true"] table {
+  table-layout: auto !important;
+  width: max-content !important;
+  min-width: 100% !important;
+  max-width: none !important;
+  border-collapse: collapse;
+}
+html body #root [data-universal-item-matrix-scroll="true"] :is(th, td) {
+  white-space: nowrap !important;
+  overflow-wrap: normal !important;
+  word-break: normal !important;
+}
+html body #root [data-universal-item-matrix-scroll="true"] :is(th, td) :is(span, div) {
+  white-space: nowrap !important;
+  overflow-wrap: normal !important;
+  word-break: normal !important;
+}
+
+@media print {
+  html body #root [data-universal-item-matrix-scroll="true"] {
+    overflow: visible !important;
+    max-height: none !important;
+  }
+}

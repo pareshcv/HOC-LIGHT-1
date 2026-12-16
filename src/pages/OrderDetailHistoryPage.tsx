@@ -18,6 +18,7 @@ import { formatOrderItemLine, getSupplyTypeBadgeKey, isOrderCancelled, parseToUn
 import { formatInstructionByline, getOrderInstructionHistory } from '../utils/instructionHistoryUtils';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
+import { MatrixScrollContainer } from '../components/common/MatrixScrollContainer';
 import { OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
 import { ReplaceDispatchPhotosModal } from '../components/dashboard/ReplaceDispatchPhotosModal';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
@@ -1550,8 +1551,8 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
             </div>
           </div>
 
-          <div data-scroll-container className="overflow-x-auto scrollbar-thin w-full">
-            <table data-theme-order-matrix className="w-full min-w-[640px] text-left border-collapse text-xs">
+          <MatrixScrollContainer itemMatrix label="Scrollable order history item matrix">
+            <table data-theme-order-matrix className="text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50 text-slate-700 border-b border-slate-200">
                   <th className="p-2.5 w-10 text-center font-semibold">#</th>
@@ -1660,7 +1661,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 })()}
               </tfoot>
             </table>
-          </div>
+          </MatrixScrollContainer>
         </div>
 
         {/* DOCUMENTS & MEDIA VAULT */}

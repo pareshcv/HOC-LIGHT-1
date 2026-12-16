@@ -1181,8 +1181,8 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                       <span className="text-[10px] text-slate-500 font-semibold shrink-0">Swipe for Qty →</span>
                     </div>
                     <div className="border border-slate-200/90 rounded-2xl overflow-hidden bg-white shadow-2xs">
-                      <MatrixScrollContainer minWidth="min-w-[640px]" maxHeightClass="max-h-64">
-                        <table className="w-full text-left text-xs border-collapse min-w-[640px]">
+                      <MatrixScrollContainer itemMatrix maxHeightClass="max-h-64">
+                        <table className="text-left text-xs border-collapse">
                         <thead className="bg-slate-200/90 text-slate-950 font-black text-[10px] uppercase border-b-2 border-slate-300 sticky top-0 z-10 shadow-2xs">
                           <tr>
                             <th className="p-2 text-slate-950 font-black">Supply Type & Order Line</th>

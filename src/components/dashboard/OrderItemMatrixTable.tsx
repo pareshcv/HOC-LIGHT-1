@@ -116,8 +116,8 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
 
       <div data-theme-order-matrix data-theme-surface-level="2" className="theme-token-surface border rounded-2xl overflow-hidden shadow-2xs dashboard-card-outline">
         {/* Unified Scroll-Fix Container ensuring seamless mobile page scroll with ~2x desktop scaling */}
-        <MatrixScrollContainer maxHeightClass={maxHeightClass} minWidth="min-w-[620px] md:min-w-[920px]">
-          <table className={`w-full ${showQuotedPrice ? 'min-w-[720px] md:min-w-[980px]' : 'min-w-[620px] md:min-w-[920px]'} text-left border-collapse text-xs md:text-base`}>
+        <MatrixScrollContainer itemMatrix maxHeightClass={maxHeightClass}>
+          <table className="text-left border-collapse text-xs md:text-base">
             <thead>
               <tr className="bg-slate-200/95 text-slate-950 font-black uppercase tracking-wider text-[10px] md:text-sm border-b-2 border-slate-300 sticky top-0 z-10 shadow-2xs">
                 {selection && <th className="px-2"><input type="checkbox" aria-label="Verify all active items" checked={processedItems.some(i => !i.isRej) && processedItems.every((i, index) => i.isRej || selection.checked[index])} onChange={e => selection.onToggleAll(e.target.checked)} /></th>}

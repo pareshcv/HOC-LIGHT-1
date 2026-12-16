@@ -1335,8 +1335,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 </div>
 
                 <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white shadow-2xs">
-                  <MatrixScrollContainer minWidth="min-w-[700px]" maxHeightClass="max-h-60">
-                    <table className="w-full text-left text-xs min-w-[700px]">
+                  <MatrixScrollContainer itemMatrix maxHeightClass="max-h-60">
+                    <table className="text-left text-xs">
                     <thead className="bg-slate-100 text-[10px] uppercase font-bold text-slate-600 border-b border-slate-200 sticky top-0">
                       <tr>
                         <th className="p-2.5">Supply Type & Product</th>
