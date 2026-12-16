@@ -2463,12 +2463,7 @@ export const CrmManagementTab: React.FC = () => {
   quantity={formatCardQuantity(ord.items, ord.totalOrderedQty)} urgent={<OrderCardUrgency order={ord} />} stage={<span data-order-stage-badge className={statusPresentation.className}>{statusPresentation.label}</span>}
   timestamp={[ord.date, ord.time].filter(Boolean).join(' · ')}
   badges={<OrderRouteBadge order={ord} />} />} controls={<div className="flex flex-wrap items-center gap-1">
-                      {isOrderCancelled(ord) ? (
-                        <>
-                          <span className="rounded bg-rose-100 px-2 py-1 text-[9px] font-bold text-rose-800">CANCELLED — ACTIONS DISABLED</span>
-                          
-                        </>
-                      ) : isOrderLocked(ord) ? (
+                      {isOrderCancelled(ord) ? null : isOrderLocked(ord) ? (
                         <>
                           <button type="button" onClick={() => handleStartEditOrderItems(ord)} data-order-card-action="modify" className="inline-flex min-h-9 items-center justify-center gap-1 rounded-xl border border-amber-500 bg-amber-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 shadow-2xs" title="Admin: edit completed order lines"><Wrench className="h-3.5 w-3.5" /> Modify Items</button>
                           <a

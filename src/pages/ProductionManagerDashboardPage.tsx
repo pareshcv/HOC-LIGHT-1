@@ -1028,9 +1028,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   urgent={<OrderCardUrgency order={order} />} badges={<OrderRouteBadge order={order} />} />} controls={<div className="flex flex-wrap items-center justify-end gap-2   ">
                         <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
                           {/* 1. If in order_confirmed or needs stock check */}
-                          {cancelled ? (
-                            <div className="px-3 py-2 text-xs font-black uppercase bg-rose-100 border border-rose-300 text-rose-800 rounded-xl flex items-center gap-2"><X className="w-4 h-4" /><span>Cancelled — material issue and production stopped</span></div>
-                          ) : (order.factoryStage === 'order_confirmed' || (!order.readyStockQty && !order.materialRequestedQty)) && (
+                          {!cancelled && (order.factoryStage === 'order_confirmed' || (!order.readyStockQty && !order.materialRequestedQty)) && (
                             <button
                               onClick={() => handleOpenStockCheck(order)}
                               className="px-3 sm:px-3.5 py-2 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"

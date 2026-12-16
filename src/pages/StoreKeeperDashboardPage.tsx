@@ -919,12 +919,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                       )}
 
                       {/* Completed Badge for Production Orders */}
-                      {isOrderCancelled(order) ? (
-                        <span className="text-rose-700 bg-rose-50 border border-rose-200 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs">
-                          <XCircle className="w-3.5 h-3.5 text-rose-600" />
-                          <span>Order Cancelled — Material Issue Blocked</span>
-                        </span>
-                      ) : !isDirectSkd && isStoreCompleted(order) && (
+                      {!isOrderCancelled(order) && !isDirectSkd && isStoreCompleted(order) && (
                         <span className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs">
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                           <span>✓ Material Accepted by Factory (Store Completed)</span>
@@ -932,7 +927,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                       )}
 
                       {/* Production Material Forwarded / Awaiting Factory Acceptance */}
-                      {!isDirectSkd && !isStoreCompleted(order) && (order.materialStatus === 'FULL_ISSUED' || order.materialStatus === 'PARTIAL_ISSUED' || order.factoryStage === 'material_issued') && (
+                      {!isOrderCancelled(order) && !isDirectSkd && !isStoreCompleted(order) && (order.materialStatus === 'FULL_ISSUED' || order.materialStatus === 'PARTIAL_ISSUED' || order.factoryStage === 'material_issued') && (
                         <span className="text-blue-700 bg-blue-50 border border-blue-200 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs">
                           <Clock className="w-3.5 h-3.5 text-blue-600" />
                           <span>Material Issued • Awaiting Factory Acceptance</span>
