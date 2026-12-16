@@ -1,6 +1,7 @@
 import { OrderCardItemMatrix } from '../src/components/dashboard/OrderCardItemMatrix';
 import React from 'react';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { CleanPipelineCard } from '../src/components/dashboard/CleanPipelineCard';
 const html = renderToStaticMarkup(<CleanPipelineCard name="Noble Electricals" city="Delhi" reference="#EN1"
@@ -229,3 +230,11 @@ assert.match(timingCard, /2 Days Late/);
 assert.ok(timingCard.indexOf('COMPLETED') < timingCard.indexOf('2 Days Late'));
 assert.ok(timingCard.indexOf('2 Days Late') < timingCard.indexOf('SKD LINE'));
 console.log('Completed delivery timing checks passed.');
+
+const universalTimingBadge = renderToStaticMarkup(<CompactOrderHeading name="Party" reference="OD1"
+  deliveryOrder={{ ...completed, completedAt: '2026-12-18' }} />);
+assert.match(universalTimingBadge, /data-delivery-timing="late"[^>]*data-theme-foreground="fixed"/);
+const themeUiFixesCss = readFileSync(new URL('../src/theme-ui-fixes.css', import.meta.url), 'utf8');
+assert.match(themeUiFixesCss, /:not\(\[class\*="theme-urgency-"\]\):not\(\[data-delivery-timing\]\):not\(button\)/);
+assert.match(themeUiFixesCss, /\[data-delivery-timing\] \{\s*display: inline-flex;/s);
+console.log('Theme-independent delivery badge contrast checks passed.');

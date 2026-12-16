@@ -148,7 +148,7 @@ html[data-theme-preset] body #root#root :is([data-theme-order-card], [id^="order
   border-color: var(--theme-surface-border-3, #cbd5e1) !important;
 }
 #root#root :is([data-theme-order-card], [id^="order-card-"][data-order-id], [data-vista-accounting-inquiry-card="true"], [data-vista-accounting-ledger-card="true"])
-  :is([class~="text-slate-400"], [class~="text-slate-500"], [class~="text-slate-600"], [class~="text-slate-700"], [class~="text-slate-800"], [class~="text-slate-900"], [class~="text-blue-700"], [class~="text-indigo-700"], h2, h3, h4, strong, p, span, time):not([data-theme-foreground="fixed"]):not([data-theme-metric]):not([data-theme-metric] *):not([data-order-supply-type]):not([data-order-supply-type] *):not([data-theme-order-total-row]):not([data-theme-order-total-row] *):not([data-theme-order-total-label]):not([data-theme-order-total-label] *):not([data-order-timeline-badge]):not([class*="theme-urgency-"]):not(button):not(button *):not(a):not(a *):not([class*="bg-"]):not(.cancelled-order-id) {
+  :is([class~="text-slate-400"], [class~="text-slate-500"], [class~="text-slate-600"], [class~="text-slate-700"], [class~="text-slate-800"], [class~="text-slate-900"], [class~="text-blue-700"], [class~="text-indigo-700"], h2, h3, h4, strong, p, span, time):not([data-theme-foreground="fixed"]):not([data-theme-metric]):not([data-theme-metric] *):not([data-order-supply-type]):not([data-order-supply-type] *):not([data-theme-order-total-row]):not([data-theme-order-total-row] *):not([data-theme-order-total-label]):not([data-theme-order-total-label] *):not([data-order-timeline-badge]):not([class*="theme-urgency-"]):not([data-delivery-timing]):not(button):not(button *):not(a):not(a *):not([class*="bg-"]):not(.cancelled-order-id) {
   color: var(--theme-surface-text-3, var(--theme-page-text, #172033)) !important;
   -webkit-text-fill-color: var(--theme-surface-text-3, var(--theme-page-text, #172033)) !important;
 }
@@ -3149,7 +3149,7 @@ html[data-theme-preset] body #root#root .order-pending-count:focus-visible {
 [data-delivery-timing="on-time"] { --delivery-bg: #dbeafe; --delivery-fg: #1e3a8a; --delivery-border: #93c5fd; }
 [data-delivery-timing="late"] { --delivery-bg: #fee2e2; --delivery-fg: #7f1d1d; --delivery-border: #fca5a5; }
 [data-delivery-timing="unknown"] { --delivery-bg: #e2e8f0; --delivery-fg: #1e293b; --delivery-border: #94a3b8; }
-html[data-theme-preset] body #root#root [data-delivery-timing] {
+[data-delivery-timing] {
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;

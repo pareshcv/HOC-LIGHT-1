@@ -142,7 +142,7 @@ export function CompactOrderHeading({ name, city, reference, timestamp, badges, 
   controls?: React.ReactNode; toggle?: React.ReactNode; equalActions?: boolean; deliveryOrder?: OrderRecord;
 }) {
   const timing = deliveryOrder ? getDeliveryTiming(deliveryOrder) : null;
-  const timingBadge = timing ? <span data-delivery-timing={timing.kind} title={timing.title}>{timing.label}</span> : undefined;
+  const timingBadge = timing ? <span data-delivery-timing={timing.kind} data-theme-foreground="fixed" title={timing.title}>{timing.label}</span> : undefined;
   return <header data-compact-order-heading data-equal-order-actions={equalActions || undefined} className="order-header">
     <div data-order-heading-party>
       <OrderHeadingIdentity name={name} city={city} />
