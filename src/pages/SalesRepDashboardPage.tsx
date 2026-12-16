@@ -146,6 +146,14 @@ export interface SalesRepDashboardPageProps {
 }
 
 // 8 CRM Pipeline Stages Definition + All Inquiries at position 9
+function formatInquiryCardTimestamp(inquiry: EnquiryRecord): string {
+  const date = inquiry.createdAt ? new Date(inquiry.createdAt) : null;
+  if (date && Number.isFinite(date.getTime())) {
+    return new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }).format(date);
+  }
+  return [inquiry.date, inquiry.time].filter(Boolean).join(' · ') || 'Date not recorded';
+}
+
 export const PIPELINE_STAGES: { id: EnquiryStatus | 'all'; labelEn: string; labelGu: string; color: string; bg: string }[] = [
   { id: 'pending', labelEn: '1. New', labelGu: '1. New', color: 'text-amber-700', bg: 'bg-amber-100' },
   { id: 'contacted', labelEn: '2. Contacted', labelGu: '2. Contacted', color: 'text-blue-700', bg: 'bg-blue-100' },
@@ -452,6 +460,9 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   }, [inquiries]);
   const [inquiryStageCounts, setInquiryStageCounts] = useState<Record<string, number>>({});
   const [allTimeInquiryStageCounts, setAllTimeInquiryStageCounts] = useState<Record<string, number>>({});
+  const [inquiryRevision, setInquiryRevision] = useState(0);
+  const inquiryMutationRevision = useRef(0);
+  const inquiryLoadSequence = useRef(0);
   const [monthlyOrderSummaries, setMonthlyOrderSummaries] = useState<Array<{ month: string; count: number; billedAmount: number; completedCount: number }>>([]);
   const [monthlyCrmAnalytics, setMonthlyCrmAnalytics] = useState<any>(null);
   const [availableDashboardMonths, setAvailableDashboardMonths] = useState<string[]>([]);
@@ -495,18 +506,19 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     const params = new URLSearchParams({ salesRepId: salesRepUser.id, limit: '1', month: selectedMonth });
     if (searchQuery.trim()) params.set('q', searchQuery.trim());
     let active = true;
+    const revision = inquiryMutationRevision.current;
     fetch(`/api/crm/enquiries?${params.toString()}`)
       .then(response => response.ok ? response.json() : null)
-      .then(payload => { if (active && payload?.statusCounts) setInquiryStageCounts(payload.statusCounts); })
-      .catch(() => { if (active) setInquiryStageCounts({}); });
+      .then(payload => { if (active && revision === inquiryMutationRevision.current && payload?.statusCounts) setInquiryStageCounts(payload.statusCounts); })
+      .catch(() => { if (active && revision === inquiryMutationRevision.current) setInquiryStageCounts({}); });
     const allTimeParams = new URLSearchParams({ salesRepId: salesRepUser.id, limit: '1' });
     if (searchQuery.trim()) allTimeParams.set('q', searchQuery.trim());
     fetch(`/api/crm/enquiries?${allTimeParams.toString()}`)
       .then(response => response.ok ? response.json() : null)
-      .then(payload => { if (active && payload?.statusCounts) setAllTimeInquiryStageCounts(payload.statusCounts); })
-      .catch(() => { if (active) setAllTimeInquiryStageCounts({}); });
+      .then(payload => { if (active && revision === inquiryMutationRevision.current && payload?.statusCounts) setAllTimeInquiryStageCounts(payload.statusCounts); })
+      .catch(() => { if (active && revision === inquiryMutationRevision.current) setAllTimeInquiryStageCounts({}); });
     return () => { active = false; };
-  }, [salesRepUser?.id, selectedMonth, searchQuery]);
+  }, [salesRepUser?.id, selectedMonth, searchQuery, inquiryRevision]);
   useEffect(() => {
     if (!salesRepUser?.id) return;
     let active = true;
@@ -1179,6 +1191,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const loadRepData = async (isInitial = false) => {
     if (!salesRepUser) return;
     const month = orderMonthRef.current;
+    const inquiryRevisionAtRequest = inquiryMutationRevision.current;
+    const inquiryRequest = ++inquiryLoadSequence.current;
     const request = ++orderRequestSequence.current;
     if (isInitial) setLoading(true);
     try {
@@ -1205,9 +1219,12 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       if (inqRes) {
         const inquiryPayload = await safeJson(inqRes);
         const inqData: EnquiryRecord[] = Array.isArray(inquiryPayload) ? inquiryPayload : inquiryPayload?.records || [];
-        setInquiryCursor(inquiryPayload?.nextCursor || null);
-        setHasMoreInquiries(Boolean(inquiryPayload?.hasMore));
-        if (inqData) {
+        if (inquiryRevisionAtRequest === inquiryMutationRevision.current && inquiryRequest === inquiryLoadSequence.current && inquiryPayload) {
+          setInquiryCursor(inquiryPayload?.nextCursor || null);
+          setHasMoreInquiries(Boolean(inquiryPayload?.hasMore));
+          if (inquiryPayload.statusCounts) setAllTimeInquiryStageCounts(inquiryPayload.statusCounts);
+        }
+        if (inqData && inquiryRevisionAtRequest === inquiryMutationRevision.current && inquiryRequest === inquiryLoadSequence.current) {
           // Detect new incoming inquiries
           if (!searchQuery.trim() && hasInitializedRef.current && prevInquiryCountRef.current !== null && inqData.length > prevInquiryCountRef.current) {
             const newest = inqData[0];
@@ -1361,6 +1378,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
         })
       });
       if (res.ok) {
+        inquiryMutationRevision.current += 1;
+        setInquiryRevision(current => current + 1);
         setInquiries(prev => prev.map(inq => 
           inq.id === inquiryId 
             ? { 
@@ -1374,11 +1393,17 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
         const previousStage = String(targetInq?.status || 'pending').toLowerCase();
         const nextStage = String(status || 'pending').toLowerCase();
         if (previousStage !== nextStage) {
-          setInquiryStageCounts(current => ({
+          const moveCount = (current: Record<string, number>) => ({
             ...current,
             [previousStage]: Math.max(0, (current[previousStage] || 0) - 1),
             [nextStage]: (current[nextStage] || 0) + 1
-          }));
+          });
+          setAllTimeInquiryStageCounts(moveCount);
+          const created = targetInq?.createdAt || targetInq?.date;
+          const date = created ? new Date(created) : null;
+          if (date && Number.isFinite(date.getTime()) && date.toISOString().slice(0, 7) === selectedMonth) {
+            setInquiryStageCounts(moveCount);
+          }
         }
       } else {
         const d = await res.json();
@@ -1874,7 +1899,6 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
   const filteredInquiries = inquiries
     .filter(inq => {
-      if (searchQuery.trim() && ![inq.id, inq.customerName, inq.customerShopName, inq.companyName, inq.city].some(value => String(value || '').toLowerCase().includes(searchQuery.toLowerCase()))) return false;
       if (inquiryStatusFilter === 'all') return true;
       if (inquiryStatusFilter === 'pending') return inq.status === 'pending' || !inq.status;
       return inq.status === inquiryStatusFilter;
@@ -2483,7 +2507,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
           {/* TAB 1: 8-STAGE INQUIRIES PIPELINE */}
           {activeTab === 'inquiries' && (
-            <div className="space-y-3">
+            <div data-theme-pipeline-container="true" className="space-y-3">
               {/* Clean compact header with Month Filter */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-200">
                 <div>
@@ -2609,7 +2633,6 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                       inq.shareInstructions ? `Instructions: ${inq.shareInstructions}` : ''
                     ].filter(Boolean).join('\n');
                     const currentStatus = (inq.status || 'pending') as EnquiryStatus;
-                    const isNewInquiry = currentStatus === 'pending' || !inq.status;
 
                     const shortInqId = formatShortInquiryId(inq);
 
@@ -2617,11 +2640,45 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                       <div 
                         key={inq.id} 
                         id={`enquiry-card-${inq.id}`}
+                        data-theme-inquiry-card="true"
                         className={`${getAlternatingOrderCardClass(inquiryIndex)} rounded-2xl overflow-hidden shadow-xs`}
                       >
                         <CleanPipelineCard
                           name={inq.customerShopName || inq.shopName || inq.companyName || inq.customerName || inq.visitorName || 'Trade Buyer Shop'}
                           city={inq.city} reference={'#' + shortInqId}
+                          timestamp={formatInquiryCardTimestamp(inq)}
+                          headerActions={<>
+                            <button type="button" data-theme-whatsapp-pill="true"
+                              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-700 text-white"
+                              aria-label="Share inquiry on WhatsApp" title="Share inquiry"
+                              onClick={() => {
+                                if (cleanPhone?.length === 10) {
+                                  window.open(`https://wa.me/91${cleanPhone}?text=${encodeURIComponent(waText)}`, '_blank', 'noopener,noreferrer');
+                                } else {
+                                  void shareContent({ title: `Inquiry #${shortInqId}`, text: waText });
+                                }
+                                if (currentStatus === 'pending') void updateInquiryStatus(inq.id, 'contacted');
+                              }}><svg aria-hidden="true" viewBox="0 0 32 32" className="h-5 w-5" fill="currentColor">
+                                <path d="M23.4 8.6A10.4 10.4 0 0 0 6.9 21.1L5.5 26.5l5.5-1.4A10.4 10.4 0 0 0 23.4 8.6ZM16 24.7a8.6 8.6 0 0 1-4.4-1.2l-.3-.2-3.3.9.9-3.2-.2-.3A8.6 8.6 0 1 1 16 24.7Zm4.7-6.4c-.3-.1-1.6-.8-1.9-.9-.3-.1-.5-.1-.7.2l-.9 1.1c-.2.2-.3.2-.6.1a7 7 0 0 1-2.1-1.3 7.7 7.7 0 0 1-1.5-1.9c-.2-.3 0-.4.1-.6l.4-.5.3-.5c.1-.2 0-.4 0-.5l-.8-1.9c-.2-.5-.5-.5-.7-.5h-.6c-.2 0-.6.1-.8.4s-1 1-1 2.3 1 2.6 1.1 2.8c.2.2 2 3 4.2 4.2 1.8.8 2.5.9 3.4.8.5-.1 1.6-.7 1.8-1.3.2-.6.2-1.1.2-1.3-.1-.2-.3-.3-.5-.4Z" />
+                              </svg></button>
+                            {cleanPhone && <a href={`tel:+91${cleanPhone}`} aria-label={`Call +91 ${cleanPhone}`}
+                              title="Call" className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border"><Phone size={15} /></a>}
+                            {currentStatus === 'converted' || inq.wonOrderId ? <span className="text-xs font-bold">Won</span> :
+                              <select aria-label="Change inquiry stage" value={currentStatus}
+                                className="h-8 min-w-0 max-w-[112px] rounded-lg border px-1 text-xs font-semibold"
+                                onChange={e => {
+                                  const val = e.target.value as EnquiryStatus;
+                                  if (inq.inquiryPiRequired && !['VERIFIED', 'ACCEPTED'].includes(String(inq.inquiryPiStatus || '')) && !['pending', 'contacted', 'rejected'].includes(val)) {
+                                    alert('Stage Locked: Verify and accept the Estimate PI first.'); return;
+                                  }
+                                  if (val === 'rejected') handleOpenRejectModal(inq);
+                                  else if (val === 'converted') setConvertingInquiry(inq);
+                                  else void updateInquiryStatus(inq.id, val);
+                                }}>
+                                {PIPELINE_STAGES.filter(st => st.id !== 'all').map(st =>
+                                  <option key={st.id} value={st.id} disabled={Boolean(inq.inquiryPiRequired && !['VERIFIED', 'ACCEPTED'].includes(String(inq.inquiryPiStatus || '')) && !['pending', 'contacted', 'rejected'].includes(st.id))}>{st.labelEn}</option>)}
+                              </select>}
+                          </>}
                           stage={PIPELINE_STAGES.find(stage => stage.id === currentStatus)?.labelEn || currentStatus}
                           {...summarizeSalesCardQuantity(inq.inquiryItems || [], inq.quantity)} actions={inquiryPendingActions(inq, todayStr)}
                           onEdit={currentStatus !== 'converted' && !inq.wonOrderId && !inq.convertedOrderId ? () => setEditingInquiry({
@@ -2633,157 +2690,12 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                             else if (action.key === 'followup') { setReminderInquiry(inq); setIsReminderModalOpen(true); }
                             else if (action.key === 'inquiry-pi') revealPipelinePanel('inquiry-pi-review-' + inq.id);
                           }}>
-                        <details className="rounded-lg border px-2 py-1.5">
-                          <summary className="cursor-pointer text-xs font-semibold">More inquiry actions</summary>
-                        {/* 1. SECOND ROW: [New round badge] -> [Short Inquiry ID Badge #EN...] -> [WhatsApp Icon] -> [Call Icon] -> [Stage Dropdown] -> [Matrix] */}
-                        <div className="flex items-center gap-1 md:gap-1.5 flex-wrap pb-1 md:pb-1.5 border-b border-slate-300">
-                          {/* Small round green "New" badge / button */}
-                          {isNewInquiry && (
-                            <button
-                              type="button"
-                              onClick={() => updateInquiryStatus(inq.id, 'contacted')}
-                              className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[10px] sm:text-[11px] shadow-xs shrink-0 flex items-center justify-center cursor-pointer transition-transform active:scale-95 ring-2 ring-emerald-200"
-                              title="New - Click to mark Contacted"
-                            >
-                              new
-                            </button>
-                          )}
-
-                          {/* Short Inquiry ID Label (#EN...) */}
-                          <div className="inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg bg-slate-200 text-slate-800 font-mono font-extrabold text-[11px] sm:text-xs border border-slate-300 shrink-0 whitespace-nowrap" title={`Inquiry ID: #${shortInqId}`}>
-                            <span>#{shortInqId}</span>
-                          </div>
-
-                          {/* WhatsApp Reply Icon Button */}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              void shareContent({ title: `Inquiry #${shortInqId}`, text: waText });
-                              if (currentStatus === 'pending') {
-                                updateInquiryStatus(inq.id, 'contacted');
-                              }
-                            }}
-                            className="w-7 h-7 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg flex items-center justify-center shadow-xs cursor-pointer transition-colors shrink-0"
-                            title="Share this inquiry on WhatsApp"
-                            aria-label={`Share inquiry ${shortInqId} on WhatsApp`}
-                          >
-                            <svg aria-hidden="true" viewBox="0 0 32 32" className="h-4.5 w-4.5">
-                              <circle cx="16" cy="16" r="15" fill="#25D366" />
-                              <path fill="#fff" d="M23.4 8.6A10.4 10.4 0 0 0 6.9 21.1L5.5 26.5l5.5-1.4A10.4 10.4 0 0 0 23.4 8.6ZM16 24.7a8.6 8.6 0 0 1-4.4-1.2l-.3-.2-3.3.9.9-3.2-.2-.3A8.6 8.6 0 1 1 16 24.7Zm4.7-6.4c-.3-.1-1.6-.8-1.9-.9-.3-.1-.5-.1-.7.2l-.9 1.1c-.2.2-.3.2-.6.1a7 7 0 0 1-2.1-1.3 7.7 7.7 0 0 1-1.5-1.9c-.2-.3 0-.4.1-.6l.4-.5.3-.5c.1-.2 0-.4 0-.5l-.8-1.9c-.2-.5-.5-.4-.7-.4h-.6c-.2 0-.5.1-.8.4s-1 1-1 2.3 1 2.6 1.1 2.8c.1.2 2 3 4.8 4.2 1.8.8 2.5.9 3.4.8.5-.1 1.6-.7 1.8-1.3.2-.6.2-1.1.2-1.3-.1-.2-.3-.3-.5-.4Z" />
-                            </svg>
+                        {['pricing_shared', 'followup_1', 'followup_2', 'followup_3'].includes(currentStatus) && (
+                          <button type="button" data-theme-button="secondary" className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold"
+                            onClick={() => { setReminderInquiry(inq); setIsReminderModalOpen(true); }}>
+                            <Bell size={14} /> {inq.reminderDate ? `Follow-up: ${inq.reminderDate}` : 'Set follow-up reminder'}
                           </button>
-
-                          {/* Call Icon Button */}
-                          {cleanPhone && (
-                            <a
-                              href={`tel:+91${cleanPhone}`}
-                              data-theme-button="success"
-                              className="w-7 h-7 bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-600 rounded-lg flex items-center justify-center shadow-xs transition-colors shrink-0"
-                              title={`Call +91 ${cleanPhone}`}
-                              aria-label={`Call +91 ${cleanPhone}`}
-                            >
-                              <Phone className="w-3.5 h-3.5 text-white" />
-                            </a>
-                          )}
-
-                          {/* Stage Dropdown Selector OR Locked Converted Badge */}
-                          {currentStatus === 'converted' || inq.wonOrderId ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-1 text-[11px] sm:text-xs font-black bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-lg shadow-2xs shrink-0">
-                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                              <span>✓ Won</span>
-                            </span>
-                          ) : (
-                            <select
-                              value={currentStatus}
-                              onChange={(e) => {
-                                const val = e.target.value as EnquiryStatus;
-                                if (inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED') {
-                                  if (val !== 'pending' && val !== 'contacted' && val !== 'rejected') {
-                                    alert('Stage Locked: This inquiry requires an Estimate PI. It is locked in Contacted stage until Account Department shares the PI and you verify/accept it.');
-                                    return;
-                                  }
-                                }
-                                if (val === 'rejected') {
-                                  handleOpenRejectModal(inq);
-                                } else if (val === 'converted') {
-                                  setConvertingInquiry(inq);
-                                } else {
-                                  updateInquiryStatus(inq.id, val);
-                                }
-                              }}
-                              className="text-[11px] sm:text-xs px-1.5 py-1 border border-slate-300 rounded-lg bg-white font-semibold outline-none cursor-pointer max-w-[100px] sm:max-w-none truncate shrink-0"
-                            >
-                              <option value="pending" className="text-[11px] sm:text-xs py-0.5">1. New</option>
-                              <option value="contacted" className="text-[11px] sm:text-xs py-0.5">2. Contacted</option>
-                              <option value="pricing_shared" disabled={inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED'} className="text-[11px] sm:text-xs py-0.5">
-                                3. Pricing Shared {inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED' ? '🔒' : ''}
-                              </option>
-                              <option value="followup_1" disabled={inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED'} className="text-[11px] sm:text-xs py-0.5">
-                                4. Follow-up 1 {inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED' ? '🔒' : ''}
-                              </option>
-                              <option value="followup_2" disabled={inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED'} className="text-[11px] sm:text-xs py-0.5">
-                                5. Follow-up 2 {inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED' ? '🔒' : ''}
-                              </option>
-                              <option value="followup_3" disabled={inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED'} className="text-[11px] sm:text-xs py-0.5">
-                                6. Follow-up 3 {inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED' ? '🔒' : ''}
-                              </option>
-                              <option value="converted" disabled={inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED'} className="text-[11px] sm:text-xs py-0.5">
-                                7. Won / Converted ✓ {inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED' ? '🔒' : ''}
-                              </option>
-                              <option value="rejected" className="text-[11px] sm:text-xs py-0.5">8. Rejected ✗</option>
-                            </select>
-                          )}
-
-                          {/* RELOCATED Itemized Matrix Button: Placed in top right header next to stage dropdown */}
-                          <button
-                            type="button"
-                            onClick={() => setViewingPiInquiry(inq)}
-                            className="px-2 py-1 sm:px-2.5 sm:py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] sm:text-xs rounded-lg shadow-2xs flex items-center gap-1 cursor-pointer transition-colors shrink-0"
-                            title="View Itemized Matrix"
-                          >
-                            <FileText className="w-3.5 h-3.5 shrink-0" />
-                            <span className="hidden xs:inline sm:inline">Itemized</span>
-                            <span>Matrix</span>
-                          </button>
-
-                          {/* 🔔 Follow-up Alarm / Reminder Button: ONLY in pricing_shared, followup_1, followup_2, followup_3 */}
-                          {['pricing_shared', 'followup_1', 'followup_2', 'followup_3'].includes(currentStatus) && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setReminderInquiry(inq);
-                                setIsReminderModalOpen(true);
-                              }}
-                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold rounded-lg border shadow-2xs transition-all cursor-pointer ${
-                                inq.reminderDate && inq.reminderStatus !== 'completed'
-                                  ? inq.reminderDate <= todayStr
-                                    ? 'bg-rose-600 hover:bg-rose-700 text-white border-rose-700 animate-pulse ring-2 ring-rose-300'
-                                    : 'bg-amber-100 hover:bg-amber-200 text-amber-950 border-amber-300 ring-1 ring-amber-400'
-                                  : inq.reminderStatus === 'completed'
-                                  ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300'
-                                  : 'bg-white hover:bg-amber-50 text-slate-700 hover:text-amber-900 border-slate-300'
-                              }`}
-                              title={inq.reminderDate ? `Follow-up set for: ${inq.reminderDate}. Click to view or edit notes` : 'Set Follow-up Alarm & Notes'}
-                            >
-                              <Bell className={`w-3.5 h-3.5 ${
-                                inq.reminderDate && inq.reminderStatus !== 'completed'
-                                  ? inq.reminderDate <= todayStr ? 'text-white' : 'text-amber-600'
-                                  : 'text-amber-600'
-                              }`} />
-                              <span>
-                                {inq.reminderDate && inq.reminderStatus !== 'completed'
-                                  ? inq.reminderDate <= todayStr
-                                    ? `🔔 Due Today: ${inq.reminderDate.slice(5)}`
-                                    : `🔔 Alarm: ${inq.reminderDate.slice(5)}`
-                                  : inq.reminderStatus === 'completed'
-                                  ? `✓ Done (${inq.reminderDate?.slice(5)})`
-                                  : '🔔 Set Alarm'}
-                              </span>
-                            </button>
-                          )}
-                        </div>
-
-                        </details>
+                        )}
                         {/* 2. Structured Items & Full-Width Single-Row Item Table */}
                         {(() => {
                           const rawItems = inq.inquiryItems && inq.inquiryItems.length > 0
@@ -3102,12 +3014,11 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                         )}
 
                         {/* Footer Timestamp */}
-                        <div className="text-[11px] text-slate-400 flex items-center gap-2 pt-1 border-t border-slate-200/60">
-                          <span>Received: {inq.date || inq.createdAt?.slice(0, 10)} {inq.time}</span>
+                        {inq.lastFollowupDate && <div className="text-[11px] text-slate-400 flex items-center gap-2 pt-1 border-t border-slate-200/60">
                           {inq.lastFollowupDate && (
                             <span>• Last Follow-up: {inq.lastFollowupDate}</span>
                           )}
-                        </div>
+                        </div>}
                         </CleanPipelineCard>
                       </div>
                     );

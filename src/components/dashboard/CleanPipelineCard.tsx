@@ -36,6 +36,8 @@ type Props = {
   quantity: number;
   actions: SalesPendingAction[];
   badges?: React.ReactNode;
+  timestamp?: string;
+  headerActions?: React.ReactNode;
   quantityUnit?: string;
   onAction: (action: SalesPendingAction) => void;
   onEdit?: () => void;
@@ -43,7 +45,7 @@ type Props = {
 };
 
 /** Compact, consistently sized header; operational details remain available on expansion. */
-export function CleanPipelineCard({ name, city, reference, stage, quantity, quantityUnit = 'Pcs', badges, actions, onAction, onEdit, children }: Props) {
+export function CleanPipelineCard({ name, city, reference, stage, quantity, quantityUnit = 'Pcs', badges, timestamp, headerActions, actions, onAction, onEdit, children }: Props) {
   const [expanded, setExpanded] = useState(false);
   const panelId = useId();
   const pane = useContext(SplitPaneContext);
@@ -54,7 +56,7 @@ export function CleanPipelineCard({ name, city, reference, stage, quantity, quan
     if (inDesktopPane) pane?.select(open ? panelId : null);
   };
   return <section data-theme-clean-pipeline="true" data-clean-selected={isExpanded ? "true" : undefined} className="min-w-0 overflow-hidden">
-    <div className="flex h-[120px] min-w-0 flex-col justify-between gap-1 px-3 py-2.5 sm:px-4">
+    <div className="flex h-[144px] min-w-0 flex-col justify-between gap-1 px-3 py-2.5 sm:px-4">
       <div className="flex min-w-0 items-center gap-2">
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-sm font-bold sm:text-base" title={name}>{name}</h3>
@@ -66,16 +68,19 @@ export function CleanPipelineCard({ name, city, reference, stage, quantity, quan
       </div>
       <div className="flex min-w-0 items-center gap-2 text-[11px]">
         <span className="min-w-0 flex-1 truncate font-mono" title={reference}>{reference}</span>
-        <span data-clean-pipeline-stage="true" className="max-w-[42%] truncate rounded-full border px-2 py-0.5 font-semibold" title={stage}>{stage}</span>
+        {!headerActions && <span data-clean-pipeline-stage="true" className="max-w-[42%] truncate rounded-full border px-2 py-0.5 font-semibold" title={stage}>{stage}</span>}
         <span className="shrink-0 font-semibold">{quantity} {quantityUnit}</span>
       </div>
-      <div className="flex min-w-0 items-center justify-between gap-2">
-        {onEdit ? <button type="button" onClick={onEdit} data-theme-button="secondary"
-          className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-bold"><Pencil size={14} /> Edit</button> : <span />}
+      {timestamp && <time className="truncate text-[11px] opacity-80">{timestamp}</time>}
+      <div className="flex min-w-0 items-center justify-between gap-1">
+        {onEdit && <button type="button" onClick={onEdit} data-theme-button="secondary" aria-label="Edit"
+          className="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs font-bold"><Pencil size={14} /> Edit</button>}
+        {headerActions && <div data-clean-header-actions="true" className="flex min-w-0 flex-1 items-center gap-1">{headerActions}</div>}
         {badges && <div className="flex min-w-0 flex-1 items-center gap-1">{badges}</div>}
         <button type="button" data-clean-pipeline-toggle="true" onClick={() => setOpen(!isExpanded)} aria-expanded={isExpanded} aria-controls={panelId}
-          className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-bold">
-          <ClipboardList size={14} /> {isExpanded ? 'Collapse' : 'Details'} <ChevronDown size={14} className={isExpanded ? 'rotate-180' : ''} />
+          aria-label={isExpanded ? 'Collapse details' : 'Open details'}
+          className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-bold">
+          <ClipboardList size={14} /> <span data-clean-detail-label="true">{isExpanded ? 'Collapse' : 'Details'}</span> <ChevronDown size={14} className={isExpanded ? 'rotate-180' : ''} />
         </button>
       </div>
     </div>

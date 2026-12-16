@@ -10,4 +10,11 @@ assert.match(html, /aria-expanded="false"/);
 assert.match(html, /hidden=""/);
 assert.match(html, /30 Pcs/);
 assert.match(html, /Review inquiry PI/);
+const inquiry = renderToStaticMarkup(<CleanPipelineCard name="Space For You" reference="#EN2" stage="Contacted"
+  quantity={5} timestamp="15 Dec 2026, 10:30 am" headerActions={<select aria-label="Change inquiry stage"><option>Contacted</option></select>}
+  actions={[]} onAction={() => {}} onEdit={() => {}}><p>Matrix</p></CleanPipelineCard>);
+assert.match(inquiry, /15 Dec 2026/);
+assert.match(inquiry, /Change inquiry stage/);
+assert.match(inquiry, /data-clean-header-actions/);
+assert.doesNotMatch(inquiry, /data-clean-pipeline-stage/);
 console.log('Clean pipeline card rendering checks passed.');

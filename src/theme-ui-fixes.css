@@ -2327,3 +2327,49 @@ html[data-theme-preset] body #root#root [data-theme-clean-pipeline] [data-clean-
     box-shadow: inset 3px 0 0 var(--theme-link, #2563eb);
   }
 }
+
+/* Pipeline surfaces follow the active theme while keeping workflow colors intact. */
+html[data-theme-preset] body #root#root [data-theme-pipeline-container] {
+  --pipeline-panel: color-mix(in srgb, var(--theme-surface-2, #e2e8f0) 88%, var(--theme-canvas-color, #fff));
+  --pipeline-card: color-mix(in srgb, var(--theme-surface-3, #f1f5f9) 87%, var(--theme-surface-text-3, #172033));
+  background-color: var(--pipeline-panel);
+  border-radius: 1rem;
+  padding: clamp(0.5rem, 1.5vw, 1rem);
+}
+html[data-theme-preset] body #root#root [data-theme-pipeline-container] [data-theme-inquiry-card],
+html[data-theme-preset] body #root#root :is([data-theme-order-card="true"], [id^="order-card-"][data-order-id]):not([data-order-edit-actor]):not([data-order-cancelled="true"]):not([data-order-rejected="true"]) {
+  background: color-mix(in srgb, var(--theme-order-normal-bg, var(--theme-surface-3, #f1f5f9)) 87%, var(--theme-surface-text-3, #172033)) !important;
+  color: var(--theme-surface-text-3, #172033) !important;
+  border: 1px solid color-mix(in srgb, var(--theme-surface-border-3, #cbd5e1) 75%, var(--theme-surface-text-3, #172033)) !important;
+  box-shadow: 0 3px 5px rgb(0 0 0 / 16%), 0 9px 18px rgb(0 0 0 / 12%), inset 0 1px 0 rgb(255 255 255 / 12%) !important;
+}
+html[data-theme-preset] body #root#root [data-theme-pipeline-container] [data-theme-inquiry-card] {
+  background: var(--pipeline-card) !important;
+}
+html[data-theme-preset] body #root#root [data-theme-pipeline-container] [data-theme-clean-pipeline] > [id] {
+  background: var(--theme-surface-4, #e2e8f0);
+  color: var(--theme-surface-text-4, #172033);
+}
+html[data-theme-preset] body #root#root [data-theme-stage-tab="true"] .pipeline-stage-tab-count {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 1.65rem !important;
+  height: 1.65rem !important;
+  min-height: 1.65rem !important;
+  padding: 0 0.35rem !important;
+  line-height: 1 !important;
+  font-size: 0.75rem !important;
+  font-variant-numeric: tabular-nums;
+  vertical-align: middle;
+}
+html[data-theme-preset] body #root#root [data-theme-clean-pipeline] select {
+  background: var(--theme-input, var(--theme-surface-4, #fff)) !important;
+  color: var(--theme-input-text, var(--theme-surface-text-4, #172033)) !important;
+  border-color: var(--theme-input-border, var(--theme-surface-border-4, #cbd5e1)) !important;
+}
+[data-clean-header-actions] select { flex: 1 1 0; width: 0; }
+@media (max-width: 480px) {
+  [data-theme-clean-pipeline]:has([data-clean-header-actions]) [data-clean-detail-label] { display: none; }
+  [data-theme-clean-pipeline]:has([data-clean-header-actions]) [aria-label="Edit"] { padding-inline: 0.45rem; font-size: 0; gap: 0; }
+}
