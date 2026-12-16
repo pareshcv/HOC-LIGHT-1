@@ -28,6 +28,18 @@ function isInteractiveTarget(target: EventTarget | null) {
   return target instanceof Element && Boolean(target.closest('button, a, select, input, textarea, summary, [role="button"]'));
 }
 
+// Only icon-only contact actions share the equal-width mobile action bar.
+function isContactActionBar(node: React.ReactNode): boolean {
+  const flatten = (children: React.ReactNode): React.ReactElement[] => React.Children.toArray(children).flatMap(child =>
+    React.isValidElement<{ children?: React.ReactNode }>(child)
+      ? child.type === React.Fragment ? flatten(child.props.children) : [child]
+      : []
+  );
+  const actions = flatten(node);
+  return actions.length > 0 && actions.every(action => action.type === UniversalActionButton ||
+    (action.type === 'button' && Boolean((action.props as Record<string, unknown>)['data-clean-timeline'])));
+}
+
 export function InlineOrderRow({ summary, controls, children, open: controlledOpen, onToggle }: { summary: React.ReactNode; controls?: React.ReactNode; children: React.ReactNode; open?: boolean; onToggle?: () => void }) {
   const id = useId();
   const list = useContext(OrderListContext);
@@ -37,7 +49,7 @@ export function InlineOrderRow({ summary, controls, children, open: controlledOp
   const toggleButton = <button type="button" data-clean-pipeline-toggle aria-expanded={open} aria-controls={id} onClick={toggle}
     className="order-expand-button">{open ? 'Collapse' : 'Expand'} {open ? <Minimize2 size={14} /> : <Maximize2 size={14} />}</button>;
   const header = React.isValidElement<React.ComponentProps<typeof CompactOrderHeading>>(summary) && summary.type === CompactOrderHeading
-    ? React.cloneElement(summary, { controls, toggle: toggleButton })
+    ? React.cloneElement(summary, { controls, toggle: toggleButton, equalActions: isContactActionBar(controls) })
     : <div data-inline-order-summary><div className="min-w-0 flex-1">{summary}</div>{controls}{toggleButton}</div>;
   return <section data-inline-order-row data-clean-selected={open ? 'true' : undefined} className="min-w-0">
     <div data-order-click-region onClick={event => { if (!isInteractiveTarget(event.target)) toggle(); }}>{header}</div>

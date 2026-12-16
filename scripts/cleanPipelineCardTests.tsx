@@ -162,3 +162,18 @@ assert.match(longIdentity, />#OD1340151226_638<\/button>/);
 console.log('Full party, city and copyable reference checks passed.');
 assert.match(longIdentity, /data-order-heading-reference-line/);
 assert.match(longIdentity, /data-order-heading-meta/);
+
+import { UniversalActionButton } from '../src/components/common/UniversalActionButton';
+const contactHeader = renderToStaticMarkup(<InlineOrderRow
+  summary={<CompactOrderHeading name="Trident lights" city="Surat" reference="OD1239161226_650"
+    timestamp="16 Dec 2026, 12:39 pm" quantity="138 Pcs" badges={<span>SKD LINE</span>}
+    stage={<span>Material / SKD</span>} />}
+  controls={<><UniversalActionButton action="edit" label="Edit" />
+    <UniversalActionButton action="whatsapp" label="WhatsApp" />
+    <UniversalActionButton action="call" label="Call" />
+    <button data-clean-timeline>Timeline</button></>}><p>Details</p></InlineOrderRow>);
+assert.match(contactHeader, /data-equal-order-actions="true"/);
+const headerSlots = ['data-order-heading-party', 'data-order-heading-meta', 'data-order-heading-indicators', 'data-order-heading-actions'];
+assert.ok(headerSlots.every((slot, index) => contactHeader.indexOf(slot) >= 0 &&
+  (index === 0 || contactHeader.indexOf(slot) > contactHeader.indexOf(headerSlots[index - 1]))));
+console.log('Four-line order header and equal contact actions checks passed.');

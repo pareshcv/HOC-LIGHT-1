@@ -2889,7 +2889,10 @@ html[data-theme-preset] body #root#root [data-compact-order-heading] :is(h3, tim
   -webkit-text-fill-color: currentColor;
 }
 
-/* Keep identity and reference text readable at every card width. */
+/* Shared four-line mobile order header. Each line owns its available width. */
+html[data-theme-preset] body #root#root [data-compact-order-heading] {
+  min-width: 0;
+}
 html[data-theme-preset] body #root#root [data-order-heading-identity] {
   overflow: visible;
   flex-wrap: wrap;
@@ -2906,14 +2909,12 @@ html[data-theme-preset] body #root#root [data-order-heading-reference-line] {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: .35rem .5rem;
+  gap: .25rem .5rem;
   min-width: 0;
-  width: 100%;
 }
 html[data-theme-preset] body #root#root [data-order-heading-reference-line] > span:first-child {
   flex: 0 0 auto;
   width: max-content;
-  max-width: 100%;
   min-width: 0;
 }
 html[data-theme-preset] body #root#root [data-order-heading-reference-line] > span:first-child button {
@@ -2924,56 +2925,105 @@ html[data-theme-preset] body #root#root [data-order-heading-reference-line] > sp
   overflow: visible;
   text-overflow: clip;
 }
-html[data-theme-preset] body #root#root [data-order-heading-meta] {
+html[data-theme-preset] body #root#root [data-order-heading-indicators] {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .3rem .5rem;
   min-width: 0;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: .15rem;
+}
+@media (min-width: 1024px) {
+  html[data-theme-preset] body #root#root [data-compact-order-heading] {
+    grid-template-columns: minmax(130px, 1fr) minmax(0, auto) minmax(0, auto) auto;
+  }
 }
 @media (max-width: 1023px) {
   html[data-theme-preset] body #root#root [data-compact-order-heading] {
-    grid-template-columns: minmax(0, 1fr) minmax(0, auto);
-    gap: .35rem .45rem;
-    align-items: center;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .35rem;
+    padding: .6rem .8rem;
   }
-  html[data-theme-preset] body #root#root :is([data-order-heading-party], [data-order-heading-identity], [data-order-heading-meta]) {
-    display: contents;
+  html[data-theme-preset] body #root#root [data-order-heading-identity] {
+    width: 100%;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: .4rem;
   }
   html[data-theme-preset] body #root#root [data-order-heading-identity] h3 {
-    grid-column: 1 / -1;
-    grid-row: 1;
+    flex: 1 1 0;
+    min-width: 0;
     font-size: 1.1rem;
-    line-height: 1.25;
+    line-height: 1.2;
   }
   html[data-theme-preset] body #root#root [data-order-heading-identity] > span {
-    grid-column: 1;
-    grid-row: 2;
-    font-size: .8rem;
+    flex: 0 1 auto;
+    max-width: 35%;
+    text-align: right;
+    font-size: .75rem;
   }
-  html[data-theme-preset] body #root#root [data-order-heading-meta] time {
-    grid-column: 2;
-    grid-row: 2;
+  html[data-theme-preset] body #root#root [data-order-heading-reference-line] {
+    width: 100%;
+    justify-content: space-between;
+  }
+  html[data-theme-preset] body #root#root [data-order-heading-reference-line] time {
+    font-size: .65rem;
     white-space: normal;
     overflow: visible;
     text-align: right;
-    font-size: .7rem;
   }
-  html[data-theme-preset] body #root#root [data-order-heading-reference-line] {
-    grid-column: 1 / -1;
-    grid-row: 3;
+  html[data-theme-preset] body #root#root [data-order-heading-indicators] {
+    width: 100%;
+    gap: .25rem .4rem;
   }
   html[data-theme-preset] body #root#root [data-order-heading-status] {
     flex: 0 1 auto;
     flex-wrap: wrap;
     min-width: 0;
   }
-  html[data-theme-preset] body #root#root [data-order-heading-actions] {
-    grid-column: 1 / -1;
-    grid-row: 4;
+  html[data-theme-preset] body #root#root [data-order-heading-indicators] [data-order-stage-badge] {
+    font-size: .58rem;
+    padding: .18rem .35rem;
   }
-}
-@media (min-width: 1024px) {
-  html[data-theme-preset] body #root#root [data-order-heading-identity] {
-    flex-basis: 100%;
+  html[data-theme-preset] body #root#root [data-order-heading-indicators] [data-order-route-badge] {
+    font-size: .56rem;
+    padding-inline: .4rem;
+  }
+  html[data-theme-preset] body #root#root [data-order-heading-indicators] .urgent-stamp-mark {
+    font-size: .5rem;
+    padding: .2rem .3rem;
+  }
+  html[data-theme-preset] body #root#root [data-order-heading-actions] {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  html[data-theme-preset] body #root#root [data-compact-order-heading][data-equal-order-actions] [data-order-heading-actions] {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: .35rem;
+  }
+  html[data-theme-preset] body #root#root [data-equal-order-actions] [data-order-heading-controls] {
+    display: contents;
+  }
+  html[data-theme-preset] body #root#root [data-equal-order-actions] [data-order-heading-controls] > :is(button, a),
+  html[data-theme-preset] body #root#root [data-equal-order-actions] .order-expand-button {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 2rem !important;
+    min-height: 2rem !important;
+    margin: 0 !important;
+    justify-content: center;
+    padding: 0 .1rem !important;
+  }
+  html[data-theme-preset] body #root#root [data-equal-order-actions] .order-expand-button {
+    font-size: .65rem;
+    gap: .1rem;
+  }
+  html[data-theme-preset] body #root#root [data-equal-order-actions] .order-expand-button svg {
+    width: .75rem;
+    height: .75rem;
+    flex-shrink: 0;
   }
 }

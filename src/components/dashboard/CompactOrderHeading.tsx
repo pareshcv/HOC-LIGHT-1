@@ -18,28 +18,28 @@ export function OrderCardUrgency({ order }: { order: OrderRecord }) {
 }
 
 /** Shared responsive header for sales and operational order cards. */
-export function CompactOrderHeading({ name, city, reference, timestamp, badges, stage, quantity, urgent, controls, toggle, pending }: {
+export function CompactOrderHeading({ name, city, reference, timestamp, badges, stage, quantity, urgent, controls, toggle, pending, equalActions }: {
   name?: string | null; city?: string | null; reference: string; timestamp?: string;
   badges?: React.ReactNode; stage?: React.ReactNode; quantity?: React.ReactNode; urgent?: React.ReactNode;
-  controls?: React.ReactNode; toggle?: React.ReactNode; pending?: React.ReactNode;
+  controls?: React.ReactNode; toggle?: React.ReactNode; pending?: React.ReactNode; equalActions?: boolean;
 }) {
-  return <header data-compact-order-heading className="order-header">
+  return <header data-compact-order-heading data-equal-order-actions={equalActions || undefined} className="order-header">
     <div data-order-heading-party>
       <div data-order-heading-identity>
         <h3 title={name || undefined}>{name || 'Customer Shop'}</h3>
         {city && <span title={city}>{city}</span>}
       </div>
     </div>
-    <div data-order-heading-meta>
-      <div data-order-heading-reference-line>
-        <CopyReference reference={reference.startsWith('#') ? reference : '#' + reference} />
-        <div data-order-heading-status>{urgent}{stage}{pending}</div>
-        {quantity && <span data-order-heading-quantity>{quantity}</span>}
-      </div>
+    <div data-order-heading-meta data-order-heading-reference-line>
+      <CopyReference reference={reference.startsWith('#') ? reference : '#' + reference} />
       {timestamp && <time>{timestamp}</time>}
     </div>
-    <div data-order-heading-actions>
+    <div data-order-heading-indicators>
+      <div data-order-heading-status>{urgent}{stage}{pending}</div>
       <div data-order-heading-badges>{badges}</div>
+      {quantity && <span data-order-heading-quantity>{quantity}</span>}
+    </div>
+    <div data-order-heading-actions>
       <div data-order-heading-controls>{controls}</div>
       {toggle}
     </div>
