@@ -160,3 +160,5 @@ assert.match(longIdentity, />ULHASNAGAR<\/span>/);
 assert.match(longIdentity, /aria-label="Copy OD1340151226_638"/);
 assert.match(longIdentity, />#OD1340151226_638<\/button>/);
 console.log('Full party, city and copyable reference checks passed.');
+assert.match(longIdentity, /data-order-heading-reference-line/);
+assert.match(longIdentity, /data-order-heading-meta/);
