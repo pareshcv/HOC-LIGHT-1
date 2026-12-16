@@ -222,7 +222,10 @@ assert.equal(getDeliveryTiming({ ...completed, orderStatus: 'cancelled' }), null
 assert.equal(getDeliveryTiming({ ...completed, orderStatus: 'processing', factoryStage: 'dispatch' }), null);
 assert.equal(getDeliveryTiming({ ...completed, dueDate: '2026-02-30', completedAt: '2026-03-01' })?.kind, 'unknown');
 const timingCard = renderToStaticMarkup(<CompactOrderHeading name="Party" reference="OD1"
+  stage={<span data-order-stage-badge>COMPLETED</span>} badges={<span>SKD LINE</span>}
   deliveryOrder={{ ...completed, completedAt: '2026-12-18' }} />);
 assert.match(timingCard, /data-delivery-timing="late"/);
 assert.match(timingCard, /2 Days Late/);
+assert.ok(timingCard.indexOf('COMPLETED') < timingCard.indexOf('2 Days Late'));
+assert.ok(timingCard.indexOf('2 Days Late') < timingCard.indexOf('SKD LINE'));
 console.log('Completed delivery timing checks passed.');

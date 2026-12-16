@@ -77,8 +77,8 @@ function OrderHeadingIdentity({ name, city }: { name?: string | null; city?: str
 }
 
 /** Keep full stage labels unless the badge line cannot fit. */
-function AdaptiveIndicators({ urgent, stage, badges, quantity }: {
-  urgent?: React.ReactNode; stage?: React.ReactNode; badges?: React.ReactNode; quantity?: React.ReactNode;
+function AdaptiveIndicators({ urgent, stage, timingBadge, badges, quantity }: {
+  urgent?: React.ReactNode; stage?: React.ReactNode; timingBadge?: React.ReactNode; badges?: React.ReactNode; quantity?: React.ReactNode;
 }) {
   const badgeLine = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -114,10 +114,10 @@ function AdaptiveIndicators({ urgent, stage, badges, quantity }: {
       media.removeEventListener('change', schedule);
       window.removeEventListener('resize', schedule);
     };
-  }, [urgent, stage, badges, quantity]);
+  }, [urgent, stage, timingBadge, badges, quantity]);
   return <div data-order-heading-indicators>
     <div data-order-heading-indicator-badges ref={badgeLine}>
-      <div data-order-heading-status>{urgent}<ResponsiveStage stage={stage} /></div>
+      <div data-order-heading-status>{urgent}<ResponsiveStage stage={stage} />{timingBadge}</div>
       <div data-order-heading-badges>{badges}</div>
     </div>
     {quantity && <span data-order-heading-quantity>{quantity}</span>}
@@ -142,7 +142,7 @@ export function CompactOrderHeading({ name, city, reference, timestamp, badges, 
   controls?: React.ReactNode; toggle?: React.ReactNode; equalActions?: boolean; deliveryOrder?: OrderRecord;
 }) {
   const timing = deliveryOrder ? getDeliveryTiming(deliveryOrder) : null;
-  const displayBadges = timing ? <>{badges}<span data-delivery-timing={timing.kind} title={timing.title}>{timing.label}</span></> : badges;
+  const timingBadge = timing ? <span data-delivery-timing={timing.kind} title={timing.title}>{timing.label}</span> : undefined;
   return <header data-compact-order-heading data-equal-order-actions={equalActions || undefined} className="order-header">
     <div data-order-heading-party>
       <OrderHeadingIdentity name={name} city={city} />
@@ -151,7 +151,7 @@ export function CompactOrderHeading({ name, city, reference, timestamp, badges, 
       <CopyReference reference={reference.startsWith('#') ? reference : '#' + reference} />
       {timestamp && <time>{timestamp}</time>}
     </div>
-    <AdaptiveIndicators urgent={urgent} stage={stage} badges={displayBadges} quantity={quantity} />
+    <AdaptiveIndicators urgent={urgent} stage={stage} timingBadge={timingBadge} badges={badges} quantity={quantity} />
     <div data-order-heading-actions>
       <div data-order-heading-controls>{controls}</div>
       {toggle}
