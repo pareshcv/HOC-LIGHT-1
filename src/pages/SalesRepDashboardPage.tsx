@@ -3312,7 +3312,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
                     return (
                       <div key={ord.id} id={`order-card-${ord.id}`} data-order-id={ord.masterOrderId || ord.id} data-theme-order-card="true" {...getOrderCardStateAttributes(ord)} className={`rounded-xl border border-slate-200 shadow-sm relative overflow-hidden xl:rounded-2xl ${getAlternatingOrderCardClass(orderIndex)}`}>
-                        <CleanPipelineCard name={ord.shopName || ord.customerShopName || ord.customerName || 'Trade Buyer Shop'}
+                        <CleanPipelineCard deliveryOrder={ord} name={ord.shopName || ord.customerShopName || ord.customerName || 'Trade Buyer Shop'}
                           city={ord.customerCity} reference={'#' + (ord.masterOrderId || ord.id)}
                           timestamp={formatInquiryCardTimestamp(ord)} showStage
                           stage={getOrderStatusPresentation(ord).label}

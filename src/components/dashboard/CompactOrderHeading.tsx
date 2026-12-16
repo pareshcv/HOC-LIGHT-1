@@ -3,6 +3,7 @@ import { ChevronDown } from 'lucide-react';
 import { CopyReference } from '../common/CopyReference';
 import { UrgentStamp } from './UrgentStamp';
 import { getOrderUrgencyInfo } from '../../utils/urgencyUtils';
+import { getDeliveryTiming } from '../../utils/deliveryPerformance';
 import type { OrderRecord } from '../../types';
 import { summarizeSalesCardQuantity } from '../../utils/salesPendingActions';
 import { getMobileOrderStageLabel } from '../../utils/mobileOrderStageLabel';
@@ -135,11 +136,13 @@ function ResponsiveStage({ stage }: { stage: React.ReactNode }) {
 }
 
 /** Shared responsive header for sales and operational order cards. */
-export function CompactOrderHeading({ name, city, reference, timestamp, badges, stage, quantity, urgent, controls, toggle, equalActions }: {
+export function CompactOrderHeading({ name, city, reference, timestamp, badges, stage, quantity, urgent, controls, toggle, equalActions, deliveryOrder }: {
   name?: string | null; city?: string | null; reference: string; timestamp?: string;
   badges?: React.ReactNode; stage?: React.ReactNode; quantity?: React.ReactNode; urgent?: React.ReactNode;
-  controls?: React.ReactNode; toggle?: React.ReactNode; equalActions?: boolean;
+  controls?: React.ReactNode; toggle?: React.ReactNode; equalActions?: boolean; deliveryOrder?: OrderRecord;
 }) {
+  const timing = deliveryOrder ? getDeliveryTiming(deliveryOrder) : null;
+  const displayBadges = timing ? <>{badges}<span data-delivery-timing={timing.kind} title={timing.title}>{timing.label}</span></> : badges;
   return <header data-compact-order-heading data-equal-order-actions={equalActions || undefined} className="order-header">
     <div data-order-heading-party>
       <OrderHeadingIdentity name={name} city={city} />
@@ -148,7 +151,7 @@ export function CompactOrderHeading({ name, city, reference, timestamp, badges, 
       <CopyReference reference={reference.startsWith('#') ? reference : '#' + reference} />
       {timestamp && <time>{timestamp}</time>}
     </div>
-    <AdaptiveIndicators urgent={urgent} stage={stage} badges={badges} quantity={quantity} />
+    <AdaptiveIndicators urgent={urgent} stage={stage} badges={displayBadges} quantity={quantity} />
     <div data-order-heading-actions>
       <div data-order-heading-controls>{controls}</div>
       {toggle}

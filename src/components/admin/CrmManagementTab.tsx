@@ -2458,7 +2458,7 @@ export const CrmManagementTab: React.FC = () => {
                     className={`rounded-xl border border-slate-200 space-y-1.5 p-2.5 shadow-sm ${getAlternatingOrderCardClass(orderIndex)}`}
                   >
                     <InlineOrderRow pendingOrder={ord}
-                      summary={<CompactOrderHeading name={orderShopName || ord.customerName || ord.customerMobile}
+                      summary={<CompactOrderHeading deliveryOrder={ord} name={orderShopName || ord.customerName || ord.customerMobile}
   city={ord.customerCity || ord.city} reference={ord.masterOrderId || ord.id}
   quantity={formatCardQuantity(ord.items, ord.totalOrderedQty)} urgent={<OrderCardUrgency order={ord} />} stage={<span data-order-stage-badge className={statusPresentation.className}>{statusPresentation.label}</span>}
   timestamp={[ord.date, ord.time].filter(Boolean).join(' · ')}

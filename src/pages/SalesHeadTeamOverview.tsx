@@ -19,7 +19,7 @@ function SalesTeamOrderList({ orders, onEdit, onTimeline }: {
         if (action.key === 'notification') window.dispatchEvent(new Event('hoc-open-notification-shade'));
         else onTimeline(order);
       }}
-        summary={<CompactOrderHeading name={order.customerShopName || order.shopName || order.customerName}
+        summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.shopName || order.customerName}
         city={order.customerCity || order.city} reference={order.masterOrderId || order.id}
         timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
         quantity={formatCardQuantity(order.items, order.totalOrderedQty)}

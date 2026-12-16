@@ -324,7 +324,7 @@ export const CompanyRunningOrdersTab: React.FC<CompanyRunningOrdersTabProps> = (
             <PipelineSplitPane>
               {filteredOrders.map(ord => (
                 <article key={ord.id} data-theme-order-card="true" className="min-w-0 rounded-xl border">
-                  <InlineOrderRow pendingOrder={ord} summary={<CompactOrderHeading
+                  <InlineOrderRow pendingOrder={ord} summary={<CompactOrderHeading deliveryOrder={ord}
                     name={ord.customerShopName || ord.shopName || ord.customerName}
                     city={ord.customerCity} reference={ord.masterOrderId || ord.id}
                     timestamp={[ord.date, ord.time].filter(Boolean).join(' · ')}

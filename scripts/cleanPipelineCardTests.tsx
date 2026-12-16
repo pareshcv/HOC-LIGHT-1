@@ -207,3 +207,22 @@ for (const count of [0, 1, 2, 3]) {
   assert.match(card, /aria-expanded="false"/);
 }
 console.log('Pending count control checks passed.');
+
+
+import { getDeliveryTiming } from '../src/utils/deliveryPerformance';
+const completed = { orderStatus: 'completed', factoryStage: 'completed', dueDate: '2026-12-16' } as any;
+assert.equal(getDeliveryTiming({ ...completed, dispatchSubmittedAt: '2026-12-13T12:00:00Z' })?.label, '3 Days Early');
+assert.equal(getDeliveryTiming({ ...completed, dispatchSubmittedAt: '2026-12-16T19:00:00Z' })?.label, '1 Day Late');
+assert.equal(getDeliveryTiming({ ...completed, deliveredAt: '2026-12-20' })?.label, '4 Days Late');
+assert.equal(getDeliveryTiming({ ...completed, completedAt: '2026-12-16T06:00:00Z' })?.label, 'On Time');
+assert.equal(getDeliveryTiming({ ...completed, completedAt: '2026-12-15' })?.label, '1 Day Early');
+assert.equal(getDeliveryTiming({ ...completed, dueDate: '', createdAt: '2026-12-12', deliveryTimeline: 0, completedAt: '2026-12-13' })?.label, '1 Day Late');
+assert.equal(getDeliveryTiming({ ...completed, completedAt: undefined })?.kind, 'unknown');
+assert.equal(getDeliveryTiming({ ...completed, orderStatus: 'cancelled' }), null);
+assert.equal(getDeliveryTiming({ ...completed, orderStatus: 'processing', factoryStage: 'dispatch' }), null);
+assert.equal(getDeliveryTiming({ ...completed, dueDate: '2026-02-30', completedAt: '2026-03-01' })?.kind, 'unknown');
+const timingCard = renderToStaticMarkup(<CompactOrderHeading name="Party" reference="OD1"
+  deliveryOrder={{ ...completed, completedAt: '2026-12-18' }} />);
+assert.match(timingCard, /data-delivery-timing="late"/);
+assert.match(timingCard, /2 Days Late/);
+console.log('Completed delivery timing checks passed.');

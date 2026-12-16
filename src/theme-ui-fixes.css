@@ -3141,3 +3141,24 @@ html[data-theme-preset] body #root#root .order-pending-count:focus-visible {
     border: 0;
   }
 }
+
+
+[data-delivery-timing] {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: .16rem .45rem;
+  font-size: .65rem;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+[data-delivery-timing="early"] { background: #d1fae5; color: #065f46; border-color: #6ee7b7; }
+[data-delivery-timing="on-time"] { background: #dbeafe; color: #1e40af; border-color: #93c5fd; }
+[data-delivery-timing="late"] { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+[data-delivery-timing="unknown"] {
+  background: var(--theme-surface-3);
+  color: var(--theme-surface-text-3);
+  border-color: var(--theme-surface-border-3);
+}

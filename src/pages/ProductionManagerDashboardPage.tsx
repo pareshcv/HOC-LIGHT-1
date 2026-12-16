@@ -1021,7 +1021,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   ...(order.factoryStage === 'dispatch' && order.mixedPartCode !== 'B'
     ? [{ key: 'workflow' as const, label: 'Dispatch' }] : [])
 ]}
-  summary={<CompactOrderHeading name={order.customerShopName || order.shopName || order.customerName}
+  summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.shopName || order.customerName}
   city={order.city || order.customerCity} reference={order.masterOrderId || order.id} quantity={formatCardQuantity(order.items, order.totalOrderedQty)}
   timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
   stage={<span data-order-stage-badge data-theme-foreground="fixed" className={getOrderStatusPresentation(order).className}>{getOrderStatusPresentation(order).label}</span>}

@@ -789,7 +789,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
 
                     return (
                       <div key={ord.id} id={`order-card-${ord.id}`} data-order-id={ord.masterOrderId || ord.id} data-theme-order-card="true" {...getOrderCardStateAttributes(ord)} className={`p-2.5 sm:p-4 rounded-2xl border shadow-2xs space-y-2.5 sm:space-y-3 relative overflow-hidden ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}>
-                        <InlineOrderRow summary={<CompactOrderHeading name={ord.customerShopName || ord.shopName || ord.customerName}
+                        <InlineOrderRow summary={<CompactOrderHeading deliveryOrder={ord} name={ord.customerShopName || ord.shopName || ord.customerName}
                           city={ord.customerCity || ord.city} reference={ord.masterOrderId || ord.id}
                           timestamp={[ord.date, ord.time].filter(Boolean).join(' · ')} quantity={formatCardQuantity(ord.items, ord.totalOrderedQty)}
                           stage={<span data-order-stage-badge data-theme-foreground="fixed" className={getOrderStatusPresentation(ord).className}>{getOrderStatusPresentation(ord).label}</span>}
