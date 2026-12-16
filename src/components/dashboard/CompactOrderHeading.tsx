@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { CopyReference } from '../common/CopyReference';
 import { UrgentStamp } from './UrgentStamp';
 import { getOrderUrgencyInfo } from '../../utils/urgencyUtils';
 import type { OrderRecord } from '../../types';
 import { summarizeSalesCardQuantity } from '../../utils/salesPendingActions';
+import { getMobileOrderStageLabel } from '../../utils/mobileOrderStageLabel';
 
 export function formatCardQuantity(items: any[] | undefined, fallback?: number | string) {
   const { quantity, quantityUnit } = summarizeSalesCardQuantity(items || [], fallback);
@@ -17,6 +18,67 @@ export function OrderCardUrgency({ order }: { order: OrderRecord }) {
   return info.isUrgent ? <UrgentStamp inline isEmergency={info.isEmergency} isTodayUrgent={info.isTodayUrgent} remainingDays={info.remainingDays} /> : null;
 }
 
+/** Fit mobile identity text before allowing a natural wrap for exceptional names. */
+function OrderHeadingIdentity({ name, city }: { name?: string | null; city?: string | null }) {
+  const identity = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = identity.current;
+    if (!element) return;
+    const media = window.matchMedia('(max-width: 1023px)');
+    let frame = 0;
+    let active = true;
+    let lastWidth = -1;
+    const fit = () => {
+      if (!active) return;
+      element.removeAttribute('data-identity-wrap');
+      element.style.removeProperty('--party-font-reduction');
+      element.style.removeProperty('--city-font-reduction');
+      if (!media.matches) return;
+      const party = element.querySelector('h3');
+      const location = element.querySelector<HTMLElement>('[data-order-heading-city]');
+      if (!party || !location) return;
+      const gap = parseFloat(getComputedStyle(element).columnGap) || 0;
+      const fits = () => party.getBoundingClientRect().width + location.getBoundingClientRect().width + gap <= element.clientWidth + 0.5;
+      for (let step = 1; step <= 3 && !fits(); step++) {
+        element.style.setProperty('--party-font-reduction', step + 'px');
+        element.style.setProperty('--city-font-reduction', Math.min(step, 2) + 'px');
+      }
+      if (!fits()) element.setAttribute('data-identity-wrap', 'true');
+    };
+    const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(fit); };
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => {
+      if (element.clientWidth !== lastWidth) { lastWidth = element.clientWidth; schedule(); }
+    }) : undefined;
+    observer?.observe(element);
+    media.addEventListener('change', schedule);
+    window.addEventListener('resize', schedule);
+    void document.fonts?.ready.then(() => { if (active) schedule(); });
+    fit();
+    return () => {
+      active = false;
+      cancelAnimationFrame(frame);
+      observer?.disconnect();
+      media.removeEventListener('change', schedule);
+      window.removeEventListener('resize', schedule);
+    };
+  }, [name, city]);
+  return <div data-order-heading-identity ref={identity}>
+    <h3 title={name || undefined}>{name || 'Customer Shop'}</h3>
+    {city && <span data-order-heading-city title={city}>{city}</span>}
+  </div>;
+}
+
+function ResponsiveStage({ stage }: { stage: React.ReactNode }) {
+  if (!React.isValidElement<{ children?: React.ReactNode; title?: string; 'aria-label'?: string }>(stage) ||
+      typeof stage.props.children !== 'string') return <>{stage}</>;
+  const label = stage.props.children;
+  const shortLabel = getMobileOrderStageLabel(label);
+  if (shortLabel === label) return stage;
+  return React.cloneElement(stage, { title: label, 'aria-label': label, children: <>
+    <span data-stage-full>{label}</span><span data-stage-short aria-hidden="true">{shortLabel}</span>
+  </> });
+}
+
 /** Shared responsive header for sales and operational order cards. */
 export function CompactOrderHeading({ name, city, reference, timestamp, badges, stage, quantity, urgent, controls, toggle, pending, equalActions }: {
   name?: string | null; city?: string | null; reference: string; timestamp?: string;
@@ -25,18 +87,17 @@ export function CompactOrderHeading({ name, city, reference, timestamp, badges, 
 }) {
   return <header data-compact-order-heading data-equal-order-actions={equalActions || undefined} className="order-header">
     <div data-order-heading-party>
-      <div data-order-heading-identity>
-        <h3 title={name || undefined}>{name || 'Customer Shop'}</h3>
-        {city && <span title={city}>{city}</span>}
-      </div>
+      <OrderHeadingIdentity name={name} city={city} />
     </div>
     <div data-order-heading-meta data-order-heading-reference-line>
       <CopyReference reference={reference.startsWith('#') ? reference : '#' + reference} />
       {timestamp && <time>{timestamp}</time>}
     </div>
     <div data-order-heading-indicators>
-      <div data-order-heading-status>{urgent}{stage}{pending}</div>
-      <div data-order-heading-badges>{badges}</div>
+      <div data-order-heading-indicator-badges>
+        <div data-order-heading-status>{urgent}<ResponsiveStage stage={stage} />{pending}</div>
+        <div data-order-heading-badges>{badges}</div>
+      </div>
       {quantity && <span data-order-heading-quantity>{quantity}</span>}
     </div>
     <div data-order-heading-actions>

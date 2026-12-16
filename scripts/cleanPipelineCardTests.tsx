@@ -177,3 +177,20 @@ const headerSlots = ['data-order-heading-party', 'data-order-heading-meta', 'dat
 assert.ok(headerSlots.every((slot, index) => contactHeader.indexOf(slot) >= 0 &&
   (index === 0 || contactHeader.indexOf(slot) > contactHeader.indexOf(headerSlots[index - 1]))));
 console.log('Four-line order header and equal contact actions checks passed.');
+
+import { getMobileOrderStageLabel } from '../src/utils/mobileOrderStageLabel';
+for (const [full, short] of [
+  ['MATERIAL / SKD', 'MAT / SKD'], ['DISPATCHED', 'DISP'],
+  ['MATERIAL REQUESTED', 'MAT REQ'], ['ACCEPTED', 'ACCEPT'],
+  ['QC INSPECTION', 'QC'], ['IN PRODUCTION', 'PROD'], ['PACKING', 'PACK']
+]) assert.equal(getMobileOrderStageLabel(full), short);
+assert.equal(getMobileOrderStageLabel('DISPATCHED · PI / STOCK JV / BILLING PENDING'), 'DISP · PI / JV / BILL PEND');
+assert.equal(getMobileOrderStageLabel('Unrecognized stage'), 'Unrecognized stage');
+const responsiveStage = renderToStaticMarkup(<CompactOrderHeading name="New Mahashakti Electricals"
+  city="Ulhasnagar" reference="OD1340151226_638" quantity="215 Units"
+  stage={<span data-order-stage-badge>DISPATCHED</span>} />);
+assert.match(responsiveStage, /data-stage-full="true">DISPATCHED/);
+assert.match(responsiveStage, /data-stage-short="true" aria-hidden="true">DISP/);
+assert.match(responsiveStage, /aria-label="DISPATCHED"/);
+assert.match(responsiveStage, /data-order-heading-indicator-badges/);
+console.log('Mobile stage abbreviations and full accessible labels checks passed.');
