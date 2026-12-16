@@ -42,7 +42,7 @@ function OrderHeadingIdentity({ name, city }: { name?: string | null; city?: str
       const available = Math.max(1, element.clientWidth - gap - 1);
       for (let step = 1; step <= 3 && width() > available; step++) {
         element.style.setProperty('--party-fit-size', Math.max(8, partySize - step) + 'px');
-        if (location) element.style.setProperty('--city-fit-size', Math.max(8, citySize - Math.min(step, 2)) + 'px');
+        if (location) element.style.setProperty('--city-fit-size', Math.max(8, citySize - 2) + 'px');
       }
       if (width() > available) {
         const scale = available / width();

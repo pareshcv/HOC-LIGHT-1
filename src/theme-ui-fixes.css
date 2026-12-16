@@ -3053,7 +3053,7 @@ html[data-theme-preset] body #root#root [data-order-heading-indicator-badges] {
     white-space: nowrap;
     font-size: var(--party-fit-size, 1.1rem);
   }
-  html[data-theme-preset] body #root#root [data-order-heading-city] {
+  html[data-theme-preset] body #root#root [data-order-heading-identity] > [data-order-heading-city] {
     flex: 0 0 auto;
     width: max-content;
     max-width: none;
