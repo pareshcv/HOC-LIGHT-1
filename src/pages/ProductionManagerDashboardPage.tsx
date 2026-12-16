@@ -1014,11 +1014,11 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   city={order.city || order.customerCity} reference={order.masterOrderId || order.id} quantity={formatCardQuantity(order.items, order.totalOrderedQty)}
   timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
   stage={<span data-order-stage-badge data-theme-foreground="fixed" className={getOrderStatusPresentation(order).className}>{getOrderStatusPresentation(order).label}</span>}
-  urgent={<OrderCardUrgency order={order} />} badges={<OrderRouteBadge order={order} />} />} controls={<div data-operational-control-group className="flex flex-wrap items-center justify-end gap-2">
-                        <div data-operational-control-group className="flex flex-wrap items-center justify-end gap-2 ml-auto">
+  urgent={<OrderCardUrgency order={order} />} badges={<OrderRouteBadge order={order} />} />} controls={<div className="flex flex-wrap items-center justify-end gap-2">
+                        <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
                           {/* 1. If in order_confirmed or needs stock check */}
                           {!cancelled && (order.factoryStage === 'order_confirmed' || (!order.readyStockQty && !order.materialRequestedQty)) && (
-                            <button data-theme-foreground="fixed" data-workflow-action="production-stock"
+                            <button data-workflow-action="production-stock"
                               onClick={() => handleOpenStockCheck(order)}
                               className="px-3 sm:px-3.5 py-2 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
                             >
@@ -1029,7 +1029,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
                           {/* 2. If material requested, awaiting store keeper */}
                           {!cancelled && order.factoryStage === 'material_requested' && (
-                            <div data-operational-status className="px-3 py-1.5 text-xs font-semibold bg-orange-50 border border-orange-200 text-orange-700 rounded-xl flex items-center gap-1.5">
+                            <div className="px-3 py-1.5 text-xs font-semibold bg-orange-50 border border-orange-200 text-orange-700 rounded-xl flex items-center gap-1.5">
                               <Clock className="w-3.5 h-3.5 animate-spin shrink-0" />
                               <span>Awaiting Store Keeper Issue</span>
                             </div>
@@ -1037,7 +1037,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
                           {/* 3. If material issued by store keeper -> Accept Material */}
                           {!cancelled && (order.factoryStage === 'material_issued' || order.productionStatus === 'MATERIAL_ISSUED') && (
-                            <button data-theme-foreground="fixed" data-workflow-action="production-accept"
+                            <button data-workflow-action="production-accept"
                               onClick={() => {
                                 setAcceptingMaterialOrder(order);
                                 setAcceptMaterialNotes('');
@@ -1051,7 +1051,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
                           {/* 4. If In Production -> Complete Production */}
                           {!cancelled && (order.factoryStage === 'in_production' || order.productionStatus === 'STARTED') && (
-                            <button data-theme-foreground="fixed" data-workflow-action="production-complete"
+                            <button data-workflow-action="production-complete"
                               onClick={() => {
                                 setCompletingOrder(order);
                                 setProducedQuantityInput((order.materialIssuedQty || order.toManufactureQty || order.totalOrderedQty || 100).toString());
@@ -1066,7 +1066,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
                           {/* 5. If QC Inspection */}
                           {!cancelled && order.factoryStage === 'qc_inspection' && (
-                            <button data-theme-foreground="fixed" data-workflow-action="production-qc"
+                            <button data-workflow-action="production-qc"
                               onClick={() => {
                                 setQcOrder(order);
                                 setLedCheck(true);
@@ -1085,7 +1085,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                           {/* 6. If Packing */}
                           {!cancelled && order.factoryStage === 'packing' && !order.mixedPackingReady &&
                             (!order.mixedPartCode || (embeddedInAdmin && order.mixedPartCode === 'B' && order.mixedCounterpartReadyForPacking)) && (
-                            <button data-theme-foreground="fixed" data-workflow-action="production-pack"
+                            <button data-workflow-action="production-pack"
                               onClick={() => setPackingOrder(order)}
                               className="px-3 sm:px-3.5 py-2 text-xs font-bold bg-pink-600 hover:bg-pink-500 text-white rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
                             >
@@ -1105,7 +1105,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                           {!cancelled && order.factoryStage === 'dispatch' &&
                             (order.mixedPartCode !== 'B' || (embeddedInAdmin && order.mixedBothPacked)) &&
                             !(order as any).dispatchSubmittedAt && !(order as any).dispatchCompletedAt && (
-                            <button data-theme-foreground="fixed" data-workflow-action="production-dispatch"
+                            <button data-workflow-action="production-dispatch"
                               onClick={() => {
                                 setDispatchOrder(order);
                                 setParcelPhotos([]);

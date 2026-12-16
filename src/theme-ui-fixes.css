@@ -3167,109 +3167,6 @@ html[data-theme-preset] body #root#root .order-pending-count:focus-visible {
 }
 
 
-/* Keep operational controls in the live workflow palette across themes. */
-html[data-theme-preset] body #root#root [data-operational-actions],
-html[data-theme-preset] body #root#root [data-operational-actions] [data-order-heading-controls],
-html[data-theme-preset] body #root#root [data-operational-actions] [data-operational-control-group] {
-  display: block !important;
-  width: 100%;
-  min-width: 0;
-}
-html[data-theme-preset] body #root#root [data-operational-actions] [data-operational-control-group] {
-  display: flex !important;
-  flex-direction: column;
-  align-items: stretch;
-  gap: .35rem;
-  width: 100% !important;
-  margin: 0 !important;
-}
-html[data-theme-preset] body #root#root [data-operational-actions] [data-operational-pair] {
-  display: grid !important;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: stretch;
-  gap: .4rem;
-  width: 100%;
-  min-width: 0;
-}
-html[data-theme-preset] body #root#root [data-operational-actions] :is([data-workflow-action], [data-operational-reject]) {
-  display: inline-flex !important;
-  align-items: center;
-  justify-content: center;
-  gap: .375rem;
-  text-align: center;
-  line-height: 1.2;
-  min-width: 0;
-  min-height: 1.75rem !important;
-  height: auto !important;
-  padding: .15rem .65rem !important;
-  margin: 0 !important;
-}
-html[data-theme-preset] body #root#root [data-operational-actions] [data-operational-pair] > *,
-html[data-theme-preset] body #root#root [data-operational-actions] [data-operational-status] {
-  width: 100% !important;
-  min-width: 0 !important;
-}
-html[data-theme-preset] body #root#root [data-operational-actions] :is([data-workflow-action], [data-operational-reject]) svg {
-  flex-shrink: 0;
-}
-html[data-theme-preset] body #root#root [data-operational-actions] :is([data-workflow-action], [data-operational-reject]) span {
-  position: static !important;
-  width: auto !important;
-  height: auto !important;
-  padding: 0 !important;
-  margin: 0 !important;
-  overflow: visible !important;
-  clip: auto !important;
-  white-space: normal !important;
-  border: 0 !important;
-  color: inherit !important;
-  -webkit-text-fill-color: inherit !important;
-}
-html[data-theme-preset] body #root#root [data-operational-actions] [data-workflow-action="factory-route"] {
-  background: linear-gradient(to right, var(--color-blue-600, #2563eb), var(--color-indigo-600, #4f46e5), var(--color-blue-700, #1d4ed8)) !important;
-  color: white !important;
-  -webkit-text-fill-color: white !important;
-}
-html[data-theme-preset] body #root#root [data-operational-actions] [data-workflow-action="factory-route"]:hover {
-  background: linear-gradient(to right, var(--color-blue-500, #3b82f6), var(--color-indigo-600, #4f46e5), var(--color-indigo-500, #6366f1)) !important;
-}
-html[data-theme-preset] body #root#root [data-operational-actions] :is([data-workflow-action="production-stock"], [data-workflow-action="store-issue"]) {
-  background: var(--color-amber-500, #f59e0b) !important;
-  color: #020617 !important;
-  -webkit-text-fill-color: #020617 !important;
-}
-html[data-theme-preset] body #root#root [data-operational-actions] [data-workflow-action="production-accept"] {
-  background: var(--color-cyan-600, #0891b2) !important;
-  color: white !important;
-  -webkit-text-fill-color: white !important;
-}
-html[data-theme-preset] body #root#root [data-operational-actions] :is([data-workflow-action="production-complete"], [data-workflow-action="store-pack"]) {
-  background: var(--color-blue-600, #2563eb) !important;
-  color: white !important;
-  -webkit-text-fill-color: white !important;
-}
-html[data-theme-preset] body #root#root [data-operational-actions] [data-workflow-action="production-qc"] {
-  background: var(--color-indigo-600, #4f46e5) !important;
-  color: white !important;
-  -webkit-text-fill-color: white !important;
-}
-html[data-theme-preset] body #root#root [data-operational-actions] [data-workflow-action="production-pack"] {
-  background: var(--color-pink-600, #db2777) !important;
-  color: white !important;
-  -webkit-text-fill-color: white !important;
-}
-html[data-theme-preset] body #root#root [data-operational-actions] [data-workflow-action="production-dispatch"],
-html[data-theme-preset] body #root#root [data-operational-actions] [data-operational-reject] {
-  background: var(--color-rose-600, #e11d48) !important;
-  color: white !important;
-  -webkit-text-fill-color: white !important;
-}
-html[data-theme-preset] body #root#root [data-operational-actions] [data-workflow-action="store-dispatch"] {
-  background: var(--color-emerald-600, #059669) !important;
-  color: white !important;
-  -webkit-text-fill-color: white !important;
-}
-[data-operational-actions]:not(:has(button, span, svg, a)) { display: none !important; }
 /* Pipeline SVG segments use the same progress colors as the milestone track. */
 @media (prefers-reduced-motion: no-preference) {
   [data-mixed-pipeline] path[data-mixed-line-state="active"],
@@ -3280,3 +3177,6 @@ html[data-theme-preset] body #root#root [data-operational-actions] [data-workflo
 @keyframes mixed-pipeline-pulse {
   50% { opacity: .55; }
 }
+
+/* Hide the action row when this order has no available controls. */
+[data-operational-controls]:not(:has(button, span, svg, a)) { display: none; }

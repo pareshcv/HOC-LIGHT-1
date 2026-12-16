@@ -47,12 +47,15 @@ assert.match(row, /<button[^>]*>Issue material →<\/button>/);
 assert.match(row, /data-order-card-clickable="true"/);
 assert.match(row, /data-order-click-region/);
 const operational = renderToStaticMarkup(<InlineOrderRow operationalActions="workflow"
-  summary={<strong>Order</strong>} pendingActions={[{ key: 'workflow', workflowAction: 'store-issue', label: 'Issue material' }]}>
-  <button data-workflow-action="store-issue">Issue Material</button>
+  summary={<strong>Order</strong>} controls={<button data-workflow-action="store-issue">Issue Material</button>}
+  pendingActions={[{ key: 'workflow', workflowAction: 'store-issue', label: 'Issue material' }]}>
+  <p>Details</p>
 </InlineOrderRow>);
 assert.doesNotMatch(operational, /Pending|pending actions|Issue material →/);
 assert.match(operational, /aria-label="Expand order details"/);
 assert.match(operational, /data-workflow-action="store-issue"/);
+assert.ok(operational.indexOf('data-operational-controls') > operational.indexOf('data-clean-detail-panel'),
+  'Operational controls remain visible outside the collapsed details panel');
 const hidden = renderToStaticMarkup(<InlineOrderRow hidePending summary={<strong>Order</strong>}
   pendingActions={[{ key: 'workflow', workflowAction: 'store-issue', label: 'Issue material' }]}>
   <p>Details</p>
@@ -89,10 +92,27 @@ assert.match(mixedTrack, /min-w-\[880px\]/);
 assert.match(mixedTrack, /h-\[180px\]/);
 
 const css = readFileSync(new URL('../src/theme-ui-fixes.css', import.meta.url), 'utf8');
-assert.ok(css.includes('min-height: 1.75rem !important;'));
-assert.match(css, /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
-assert.match(css, /\[data-operational-actions\] \[data-workflow-action="factory-route"\]/);
-assert.match(css, /\[data-operational-pair\] > \*,[\s\S]*?\[data-operational-status\]/);
+assert.doesNotMatch(css, /\[data-operational-actions\]/, 'Operational button overrides must remain removed');
+assert.match(css, /\[data-operational-controls\]:not\(:has\(button, span, svg, a\)\)/);
+
+// Preserve the live button classes and icons at every breakpoint.
+const liveButtons = JSON.parse(readFileSync(new URL('./fixtures/operationalLiveButtons.json', import.meta.url), 'utf8')) as
+  Record<string, Record<string, { className: string; icon: { name: string; className: string } }[]>>;
+for (const [page, labels] of Object.entries(liveButtons)) {
+  const source = readFileSync(new URL('../src/pages/' + page + '.tsx', import.meta.url), 'utf8');
+  const buttons = source.match(/<button\b[\s\S]*?<\/button>/g) || [];
+  for (const [label, expected] of Object.entries(labels)) {
+    const matches = buttons.filter(button => button.includes('<span>' + label + '</span>'));
+    const actual = matches.map(button => ({
+      className: button.match(/className="([^"]*)"/)?.[1],
+      icon: { name: button.match(/<([A-Z][A-Za-z0-9]*) className="([^"]+)"/)?.[1],
+        className: button.match(/<([A-Z][A-Za-z0-9]*) className="([^"]+)"/)?.[2] }
+    }));
+    assert.deepEqual(actual, expected, page + ': live button presentation changed for ' + label);
+    assert.ok(matches.every(button => !button.includes('data-theme-foreground="fixed"')),
+      page + ': unexpected foreground override for ' + label);
+  }
+}
 
 for (const [file, expectedHiddenCount] of [
   ['../src/components/admin/CrmManagementTab.tsx', 2],
@@ -104,7 +124,7 @@ for (const [file, expectedHiddenCount] of [
 }
 
 for (const [file, expected] of [
-  ['FactoryManagerDashboardPage.tsx', ['factory-route']],
+  ['FactoryManagerDashboardPage.tsx', []],
   ['ProductionManagerDashboardPage.tsx', ['production-stock', 'production-accept', 'production-complete', 'production-qc', 'production-pack', 'production-dispatch']],
   ['StoreKeeperDashboardPage.tsx', ['store-issue', 'store-pack', 'store-dispatch']]
 ] as const) {

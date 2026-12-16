@@ -886,13 +886,13 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
   city={order.city || order.customerCity} reference={order.masterOrderId || order.id} quantity={formatCardQuantity(order.items, order.totalOrderedQty)}
   timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
   stage={<span data-order-stage-badge data-theme-foreground="fixed" className={getOrderStatusPresentation(order).className}>{getOrderStatusPresentation(order).label}</span>}
-  urgent={<OrderCardUrgency order={order} />} badges={<OrderRouteBadge order={order} />} />} controls={<div data-operational-control-group className="flex items-center justify-end gap-2 border-slate-100 flex-wrap">
+  urgent={<OrderCardUrgency order={order} />} badges={<OrderRouteBadge order={order} />} />} controls={<div className="flex items-center justify-end gap-2 border-slate-100 flex-wrap">
 
-                    <div data-operational-control-group className="flex items-center gap-2">
+                    <div className="flex items-center gap-2">
                       {/* Action 1: Material Issue Button */}
                       {canIssue && (
-                        <div data-operational-pair className="flex items-center gap-2">
-                          <button data-theme-foreground="fixed" data-workflow-action="store-issue"
+                        <div className="flex items-center gap-2">
+                          <button data-workflow-action="store-issue"
                             onClick={() => handleOpenMaterialIssue(order)}
                             className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5 active:scale-95 transition-all"
                           >
@@ -900,7 +900,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                             <span>Issue Material (Full / Partial)</span>
                           </button>
 
-                          <button data-theme-foreground="fixed" data-operational-reject
+                          <button data-operational-reject
                             type="button"
                             onClick={() => {
                               setCancellingOrder(order);
@@ -934,7 +934,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
 
                       {/* Action 2: Packing Photo Button (Direct SKD only) */}
                       {isDirectSkd && canPack && order.factoryStage !== 'completed' && (
-                        <button data-theme-foreground="fixed" data-workflow-action="store-pack"
+                        <button data-workflow-action="store-pack"
                           onClick={() => setPackingOrder(order)}
                           className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white font-black text-xs rounded-xl shadow-xs cursor-pointer flex items-center gap-1 active:scale-95 transition-all"
                         >
@@ -951,7 +951,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
 
                       {/* Action 3: Dispatch & Bilty Photo (Direct SKD only) */}
                       {isDirectSkd && canDispatch && order.factoryStage !== 'completed' && (
-                        <button data-theme-foreground="fixed" data-workflow-action="store-dispatch"
+                        <button data-workflow-action="store-dispatch"
                           onClick={() => {
                             setDispatchOrder(order);
                             setParcelPhotos([]);

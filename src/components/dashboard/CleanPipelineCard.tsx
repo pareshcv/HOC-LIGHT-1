@@ -82,13 +82,13 @@ export function InlineOrderRow({ summary, controls, children, open: controlledOp
     if (pendingOrder) window.location.hash = 'order-detail/' + encodeURIComponent(String(pendingOrder.id));
   };
   const header = React.isValidElement<React.ComponentProps<typeof CompactOrderHeading>>(summary) && summary.type === CompactOrderHeading
-    ? React.cloneElement(summary, { controls, toggle: toggleButton, equalActions: isContactActionBar(controls), operationalActions })
-    : <div data-inline-order-summary><div className="min-w-0 flex-1">{summary}</div>{controls}{toggleButton}</div>;
+    ? React.cloneElement(summary, { controls: operationalActions ? undefined : controls, toggle: toggleButton, equalActions: !operationalActions && isContactActionBar(controls), operationalActions })
+    : <div data-inline-order-summary><div className="min-w-0 flex-1">{summary}</div>{!operationalActions && controls}{toggleButton}</div>;
   return <section ref={rowRef} data-inline-order-row data-order-click-region data-order-card-clickable="true"
     data-clean-selected={open ? 'true' : undefined} className="min-w-0"
     onClick={event => {
       const target = event.target;
-      if (isInteractiveTarget(target) || (target instanceof Element && target.closest('[data-clean-detail-panel]'))) return;
+      if (isInteractiveTarget(target) || (target instanceof Element && target.closest('[data-clean-detail-panel], [data-operational-controls]'))) return;
       toggle();
     }}>
     <div>{header}</div>
@@ -101,6 +101,7 @@ export function InlineOrderRow({ summary, controls, children, open: controlledOp
           : <p key={action.noticeId || `${action.key}-${index}`} className="text-xs font-semibold">{action.label}</p>)}
       </div>}
       {children}</div>
+    {operationalActions && controls && <div data-operational-controls className="px-3 pb-2">{controls}</div>}
   </section>;
 }
 
