@@ -1,3 +1,4 @@
+import { ITEM_MATRIX_LABELS } from '../utils/itemMatrixLabels';
 import { classifyFactoryOrderTab } from '../utils/crmOrderStatusUtils';
 import { currentReportMonth } from '../utils/reportMonth';
 import { getYearMonth } from '../utils/pipelineDateUtils';
@@ -1340,10 +1341,10 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                     <thead className="bg-slate-100 text-[10px] uppercase font-bold text-slate-600 border-b border-slate-200 sticky top-0">
                       <tr>
                         <th className="p-2.5">Supply Type & Product</th>
-                        <th className="p-2.5 text-center">Ordered</th>
-                        <th className="p-2.5 text-center">Ready Stock</th>
-                        <th className="p-2.5 text-center">To Manufacture</th>
-                        <th className="p-2.5 text-center">Store Keeper Request</th>
+                        <th className="p-2.5 text-center" title={ITEM_MATRIX_LABELS.order.full}>{ITEM_MATRIX_LABELS.order.short}</th>
+                        <th className="p-2.5 text-center" title={ITEM_MATRIX_LABELS.ready.full}>{ITEM_MATRIX_LABELS.ready.short}</th>
+                        <th className="p-2.5 text-center" title="Quantity to manufacture">To Mfg QTY</th>
+                        <th className="p-2.5 text-center" title="Storekeeper request quantity">Request QTY</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">

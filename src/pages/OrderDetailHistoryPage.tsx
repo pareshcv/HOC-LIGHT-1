@@ -19,6 +19,7 @@ import { formatInstructionByline, getOrderInstructionHistory } from '../utils/in
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { MatrixScrollContainer } from '../components/common/MatrixScrollContainer';
+import { ITEM_MATRIX_LABELS } from '../utils/itemMatrixLabels';
 import { OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
 import { ReplaceDispatchPhotosModal } from '../components/dashboard/ReplaceDispatchPhotosModal';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
@@ -1558,11 +1559,11 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                   <th className="p-2.5 w-10 text-center font-semibold">#</th>
                   <th className="p-2.5 pr-3 min-w-[180px] sm:min-w-[220px] font-semibold">Configuration / CCT</th>
                   <th className="p-2.5 min-w-[96px] font-semibold text-center">Status</th>
-                  <th data-theme-metric="order" data-theme-foreground="fixed" className="p-2.5 min-w-[88px] font-semibold text-right">Ordered Qty</th>
+                  <th data-theme-metric="order" data-theme-foreground="fixed" className="px-2 py-2 font-semibold text-right" title={ITEM_MATRIX_LABELS.order.full}>{ITEM_MATRIX_LABELS.order.short}</th>
                   {canViewQuotedPrice && <th className="p-2.5 min-w-[90px] text-right font-semibold">Quoted Price</th>}
-                  <th data-theme-metric="physical" data-theme-foreground="fixed" className="p-2.5 min-w-[110px] font-semibold text-right text-emerald-700">Total Finished Qty / Ready Stock</th>
-                  <th data-theme-metric="produced" data-theme-foreground="fixed" className="p-2.5 min-w-[110px] font-semibold text-right text-blue-700">Material Issued by Storekeeper</th>
-                  <th data-theme-metric="billed" data-theme-foreground="fixed" className="p-2.5 min-w-[110px] font-semibold text-right text-amber-800 font-extrabold">Total Acceptable Quantity</th>
+                  <th data-theme-metric="physical" data-theme-foreground="fixed" className="px-2 py-2 font-semibold text-right text-emerald-700" title={ITEM_MATRIX_LABELS.ready.full}>{ITEM_MATRIX_LABELS.ready.short}</th>
+                  <th data-theme-metric="produced" data-theme-foreground="fixed" className="px-2 py-2 font-semibold text-right text-blue-700" title={ITEM_MATRIX_LABELS.issued.full}>{ITEM_MATRIX_LABELS.issued.short}</th>
+                  <th data-theme-metric="billed" data-theme-foreground="fixed" className="px-2 py-2 font-semibold text-right text-amber-800 font-extrabold" title={ITEM_MATRIX_LABELS.total.full}>{ITEM_MATRIX_LABELS.total.short}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">

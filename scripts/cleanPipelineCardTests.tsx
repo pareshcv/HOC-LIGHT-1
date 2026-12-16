@@ -60,3 +60,9 @@ const instructionsMatrix = renderToStaticMarkup(<OrderCardItemMatrix order={{
 assert.match(instructionsMatrix, /data-theme-recorded-instructions="true"/);
 assert.match(instructionsMatrix, /data-expanded="false"/);
 console.log('Recorded instructions rounded surface check passed.');
+
+import { OrderItemMatrixTable } from '../src/components/dashboard/OrderItemMatrixTable';
+const sharedMatrix = renderToStaticMarkup(<OrderItemMatrixTable items={[{ quantity: 5, modelNumber: '210' }]} />);
+for (const label of ['Order QTY', 'Ready STK', 'Produce QTY', 'Bill QTY']) assert.ok(sharedMatrix.includes(label));
+assert.doesNotMatch(sharedMatrix, /Actual Produce Quantity|Total Bill Quantity/);
+console.log('Compact shared matrix heading checks passed.');

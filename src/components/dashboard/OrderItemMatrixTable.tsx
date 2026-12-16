@@ -1,5 +1,6 @@
 import { getApprovedPiLinePrice } from '../../utils/accountingProvenance';
 import React from 'react';
+import { ITEM_MATRIX_LABELS } from '../../utils/itemMatrixLabels';
 import { calculateItemQuantities } from '../../utils/orderQuantityUtils';
 import { MatrixScrollContainer } from '../common/MatrixScrollContainer';
 import { formatOrderItemLine, formatQuantityUnit, getSupplyTypeBadgeKey, parseToUniversalItem, getOrderItemSupplyLabel } from '../../utils/universalOrderItemUtils';
@@ -122,14 +123,14 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
               <tr className="bg-slate-200/95 text-slate-950 font-black uppercase tracking-wider text-[10px] md:text-sm border-b-2 border-slate-300 sticky top-0 z-10 shadow-2xs">
                 {selection && <th className="px-2"><input type="checkbox" aria-label="Verify all active items" checked={processedItems.some(i => !i.isRej) && processedItems.every((i, index) => i.isRej || selection.checked[index])} onChange={e => selection.onToggleAll(e.target.checked)} /></th>}
                 <th className="py-2 md:py-3.5 px-1.5 md:px-3 w-8 md:w-12 text-slate-950 font-black text-center">#</th>
-                <th className="py-2 md:py-3.5 px-2.5 md:px-4 min-w-[220px] md:min-w-[320px] text-slate-950 font-black">Universal Item Line Specification</th>
+                <th className="py-2 md:py-3.5 px-2.5 md:px-4 min-w-[220px] md:min-w-[320px] text-slate-950 font-black" title="Universal Item Line Specification">Item Spec</th>
                 <th className="py-2 md:py-3.5 px-2 md:px-3 text-slate-950 font-black">Line / Type</th>
-                <th data-theme-metric="order" data-theme-foreground="fixed" className="py-2 md:py-3.5 px-2 md:px-3 text-right text-slate-950 font-black">Order Quantity</th>
+                <th data-theme-metric="order" data-theme-foreground="fixed" className="py-2 md:py-3.5 px-2 md:px-3 text-right text-slate-950 font-black" title={ITEM_MATRIX_LABELS.order.full}>{ITEM_MATRIX_LABELS.order.short}</th>
                 {showQuotedPrice && <th data-theme-metric="orderPrice" data-theme-foreground="fixed" className="py-2 md:py-3.5 px-2 md:px-3 text-right text-indigo-950 font-black bg-indigo-100/70">Quoted Price</th>}
                 {showApprovedPrices && <><th data-theme-metric="pricing" data-theme-foreground="fixed" className="px-3 text-right bg-indigo-100">Approved PI Rate{approvedPi ? ` · Rev ${approvedPi.revisionNumber}` : ''}</th><th data-theme-metric="pricing" data-theme-foreground="fixed" className="px-3 text-right bg-indigo-100">Approved PI Amount / Qty</th></>}
-                <th data-theme-metric="physical" data-theme-foreground="fixed" className="py-2 md:py-3.5 px-2 md:px-3 text-right text-emerald-950 font-black bg-emerald-100/90">Ready Stock</th>
-                <th data-theme-metric="produced" data-theme-foreground="fixed" className="py-2 md:py-3.5 px-2 md:px-3 text-right text-blue-950 font-black bg-blue-100/90">Actual Produce Quantity</th>
-                <th data-theme-metric="billed" data-theme-foreground="fixed" className="py-2 md:py-3.5 px-2 md:px-3 text-right text-emerald-950 font-black bg-emerald-200/90 border-x border-emerald-300">Total Bill Quantity</th>
+                <th data-theme-metric="physical" data-theme-foreground="fixed" className="py-2 md:py-3.5 px-2 md:px-3 text-right text-emerald-950 font-black bg-emerald-100/90" title={ITEM_MATRIX_LABELS.ready.full}>{ITEM_MATRIX_LABELS.ready.short}</th>
+                <th data-theme-metric="produced" data-theme-foreground="fixed" className="py-2 md:py-3.5 px-2 md:px-3 text-right text-blue-950 font-black bg-blue-100/90" title={ITEM_MATRIX_LABELS.produce.full}>{ITEM_MATRIX_LABELS.produce.short}</th>
+                <th data-theme-metric="billed" data-theme-foreground="fixed" className="py-2 md:py-3.5 px-2 md:px-3 text-right text-emerald-950 font-black bg-emerald-200/90 border-x border-emerald-300" title={ITEM_MATRIX_LABELS.bill.full}>{ITEM_MATRIX_LABELS.bill.short}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 font-medium">

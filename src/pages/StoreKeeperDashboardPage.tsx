@@ -1,3 +1,4 @@
+import { ITEM_MATRIX_LABELS } from '../utils/itemMatrixLabels';
 import { classifyFactoryOrderTab } from '../utils/crmOrderStatusUtils';
 import { currentReportMonth } from '../utils/reportMonth';
 import { getYearMonth } from '../utils/pipelineDateUtils';
@@ -1186,8 +1187,8 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                         <thead className="bg-slate-200/90 text-slate-950 font-black text-[10px] uppercase border-b-2 border-slate-300 sticky top-0 z-10 shadow-2xs">
                           <tr>
                             <th className="p-2 text-slate-950 font-black">Supply Type & Order Line</th>
-                            <th className="p-2 text-center text-slate-950 font-black whitespace-nowrap">Ordered</th>
-                            <th className="p-2 text-center text-slate-950 font-black whitespace-nowrap">Ready Stock</th>
+                            <th className="p-2 text-center text-slate-950 font-black whitespace-nowrap" title={ITEM_MATRIX_LABELS.order.full}>{ITEM_MATRIX_LABELS.order.short}</th>
+                            <th className="p-2 text-center text-slate-950 font-black whitespace-nowrap" title={ITEM_MATRIX_LABELS.ready.full}>{ITEM_MATRIX_LABELS.ready.short}</th>
                             <th className="p-2 text-center text-amber-950 font-black bg-amber-200/80 border-l border-amber-300 whitespace-nowrap">To Issue</th>
                           </tr>
                         </thead>
