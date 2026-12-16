@@ -1,4 +1,4 @@
-import { getLoginLandingView } from './utils/loginLanding';
+import { getLoginLandingView, getStaffStartupLanding } from './utils/loginLanding';
 import React, { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { canGoBackInApp, ensureAppNavigationRoot, getAppNavigationDepth, getAppNavigationSnapshotValue, isAppNavigationState, markCurrentAppNavigation, pushAppNavigation, pushAppNavigationSnapshot, goBackInApp, replaceAppNavigationRoute } from './utils/appNavigationHistory';
 import { CheckCircle2 } from 'lucide-react';
@@ -190,7 +190,15 @@ function CatalogueAppContent() {
     authModalInitialTab
   } = useCustomerAuth();
 
-  const [currentView, setCurrentView] = useState<string>(getInitialViewFromHash);
+  // Authentication providers restore saved identities synchronously. Capture the
+  // landing decision once so the explicit Live Site button still works later.
+  const startupLandingRef = useRef(getStaffStartupLanding({
+    initialView: getInitialViewFromHash(),
+    adminAuthenticated: isAdminAuthenticated,
+    memberRole: isMemberAuthenticated ? memberRole : null,
+    repAuthenticated: isRepAuthenticated
+  }));
+  const [currentView, setCurrentView] = useState<string>(() => startupLandingRef.current || getInitialViewFromHash());
   const [activeProductSlug, setActiveProductSlug] = useState<string>('');
   const [activeOrderId, setActiveOrderId] = useState<string>('');
   const [adminDashboardPreview, setAdminDashboardPreview] = useState<{ view: string; identity: any; identityKind: 'member' | 'customer' | null } | null>(null);
@@ -453,38 +461,6 @@ function CatalogueAppContent() {
     };
   }, [isAdminAuthenticated, isRepAuthenticated, isMemberAuthenticated, memberUser, role, memberRole]);
 
-  // Enforce Member Role Auto-Redirect to Respective Dashboard upon Login
-  useEffect(() => {
-    if (!isMemberAuthenticated || !memberUser) return;
-    const hash = window.location.hash.replace('#', '').trim();
-    if (memberRole === 'FACTORY_MANAGER') {
-      if (!hash || hash === 'home' || hash === 'auth' || hash === 'login') {
-        setCurrentView('factory-manager');
-        window.location.hash = 'factory-manager';
-      }
-    } else if (memberRole === 'STORE_KEEPER_WAREHOUSE') {
-      if (!hash || hash === 'home' || hash === 'auth' || hash === 'login') {
-        setCurrentView('store-keeper');
-        window.location.hash = 'store-keeper';
-      }
-    } else if (memberRole === 'PRODUCTION_TEAM') {
-      if (!hash || hash === 'home' || hash === 'auth' || hash === 'login') {
-        setCurrentView('production-manager');
-        window.location.hash = 'production-manager';
-      }
-    } else if (memberRole === 'ACCOUNTING') {
-      if (!hash || hash === 'home' || hash === 'auth' || hash === 'login') {
-        setCurrentView('accounting-dashboard');
-        window.location.hash = 'accounting-dashboard';
-      }
-    } else if (memberRole === 'PCB_JOB_WORK_PARTY') {
-      if (!hash || hash === 'home' || hash === 'auth' || hash === 'login') {
-        setCurrentView('mounting-pcb-party-dashboard');
-        window.location.hash = 'mounting-pcb-party-dashboard';
-      }
-    }
-  }, [isMemberAuthenticated, memberUser, isRepAuthenticated, role, memberRole]);
-
   const handleAdminTabChange = (tab: string) => {
     if (tab !== adminActiveTab) {
       navigationDepthRef.current = pushAppNavigationSnapshot({ hocView: 'admin-panel', hocAdminTab: tab });
@@ -550,6 +526,14 @@ function CatalogueAppContent() {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
+
+  useEffect(() => {
+    const destination = startupLandingRef.current;
+    if (!destination) return;
+    startupLandingRef.current = null;
+    if (destination === 'admin-panel') setAdminActiveTab('dashboard');
+    navigateTo(destination, undefined, { replaceHistory: true, skipLiveSiteRestore: true });
+  }, []);
 
   const handleLoginSuccess = (roleFromAuth?: string) => {
     const destination = getLoginLandingView(roleFromAuth);

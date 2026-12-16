@@ -19,7 +19,7 @@ import { formatInstructionByline, getOrderInstructionHistory } from '../utils/in
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { MatrixScrollContainer } from '../components/common/MatrixScrollContainer';
-import { ITEM_MATRIX_LABELS } from '../utils/itemMatrixLabels';
+import { OrderHistoryMetricHeaders, OrderHistoryMetricCells } from '../components/dashboard/OrderHistoryMetricColumns';
 import { OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
 import { ReplaceDispatchPhotosModal } from '../components/dashboard/ReplaceDispatchPhotosModal';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
@@ -1559,11 +1559,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                   <th className="p-2.5 w-10 text-center font-semibold">#</th>
                   <th className="p-2.5 pr-3 min-w-[180px] sm:min-w-[220px] font-semibold">Configuration / CCT</th>
                   <th className="p-2.5 min-w-[96px] font-semibold text-center">Status</th>
-                  <th data-theme-metric="order" data-theme-foreground="fixed" className="px-2 py-2 font-semibold text-right" title={ITEM_MATRIX_LABELS.order.full}>{ITEM_MATRIX_LABELS.order.short}</th>
-                  {canViewQuotedPrice && <th className="p-2.5 min-w-[90px] text-right font-semibold">Quoted Price</th>}
-                  <th data-theme-metric="physical" data-theme-foreground="fixed" className="px-2 py-2 font-semibold text-right text-emerald-700" title={ITEM_MATRIX_LABELS.ready.full}>{ITEM_MATRIX_LABELS.ready.short}</th>
-                  <th data-theme-metric="produced" data-theme-foreground="fixed" className="px-2 py-2 font-semibold text-right text-blue-700" title={ITEM_MATRIX_LABELS.issued.full}>{ITEM_MATRIX_LABELS.issued.short}</th>
-                  <th data-theme-metric="billed" data-theme-foreground="fixed" className="px-2 py-2 font-semibold text-right text-amber-800 font-extrabold" title={ITEM_MATRIX_LABELS.total.full}>{ITEM_MATRIX_LABELS.total.short}</th>
+                  <OrderHistoryMetricHeaders showPrice={canViewQuotedPrice} />
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
@@ -1607,19 +1603,10 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                           </span>
                         )}
                       </td>
-                      <td data-theme-metric="order" data-theme-foreground="fixed" className={`p-3 font-mono font-bold text-right ${isRej ? 'text-slate-400' : 'text-slate-900'}`}>
-                        {ordQty}{it.unit ? ` ${it.unit}` : ' pcs'}
-                      </td>
-                      {canViewQuotedPrice && <td className="p-3 text-right font-mono font-bold">{quotedPrice !== undefined && quotedPrice !== null && quotedPrice !== '' ? `₹${quotedPrice}` : '—'}</td>}
-                      <td data-theme-metric="physical" data-theme-foreground="fixed" className="p-3 font-mono font-bold text-emerald-700 text-right">
-                        {isRej ? '-' : `${readyQty} pcs`}
-                      </td>
-                      <td data-theme-metric="produced" data-theme-foreground="fixed" className="p-3 font-mono font-bold text-blue-700 text-right">
-                        {isRej ? '-' : `${issuedQty} pcs`}
-                      </td>
-                      <td data-theme-metric="billed" data-theme-foreground="fixed" className="p-3 font-mono font-black text-amber-800 text-right text-xs">
-                        {isRej ? '-' : `${itemDeliverableQty} pcs`}
-                      </td>
+                      <OrderHistoryMetricCells showPrice={canViewQuotedPrice} values={{
+                        order: ordQty, price: quotedPrice, ready: readyQty, issued: issuedQty,
+                        total: itemDeliverableQty, unit: it.unit, rejected: isRej
+                      }} />
                     </tr>
                   );
                 })}
@@ -1643,18 +1630,9 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                       <td className="p-3 text-center text-slate-600 whitespace-nowrap">
                         {order.factoryStage ? order.factoryStage.toUpperCase().replace('_', ' ') : 'ACTIVE'}
                       </td>
-                      <td data-theme-metric="order" data-theme-foreground="fixed" className="p-3 font-mono font-bold text-right text-slate-900">
-                        {sumOrdered} pcs
-                      </td>
-                      <td data-theme-metric="physical" data-theme-foreground="fixed" className="p-3 font-mono font-bold text-emerald-700 text-right">
-                        {sumReady} pcs
-                      </td>
-                      <td data-theme-metric="produced" data-theme-foreground="fixed" className="p-3 font-mono font-bold text-blue-700 text-right">
-                        {sumProduced} pcs
-                      </td>
-                      <td data-theme-metric="billed" data-theme-foreground="fixed" className="p-3 font-mono font-black text-amber-800 text-right text-xs">
-                        {sumDeliverable} pcs
-                      </td>
+                      <OrderHistoryMetricCells showPrice={canViewQuotedPrice} totalRow values={{
+                        order: sumOrdered, ready: sumReady, issued: sumProduced, total: sumDeliverable
+                      }} />
                     </tr>
                   );
                 })()}

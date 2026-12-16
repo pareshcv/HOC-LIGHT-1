@@ -16,3 +16,18 @@ export function getLoginLandingView(role?: string): string {
     default: return 'home';
   }
 }
+
+/** Resolve the initial route once per app load. Explicit dashboard and order links remain usable. */
+export function getStaffStartupLanding(input: {
+  initialView: string;
+  adminAuthenticated: boolean;
+  memberRole?: string | null;
+  repAuthenticated: boolean;
+}): string | null {
+  const publicViews = new Set(['home', 'products', 'categories', 'about', 'contact', 'privacy', 'terms', 'product-detail', 'auth']);
+  if (!publicViews.has(input.initialView)) return null;
+  const destination = input.adminAuthenticated ? 'admin-panel'
+    : input.memberRole ? getLoginLandingView(input.memberRole)
+    : input.repAuthenticated ? 'rep-dashboard' : 'home';
+  return destination === 'home' ? null : destination;
+}

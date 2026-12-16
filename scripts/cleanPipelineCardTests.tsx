@@ -79,3 +79,28 @@ for (const [role, destination] of Object.entries({
 const quantities = calculateItemQuantities({ quantity: 80, readyStockQty: 30, issuedQuantity: 50 });
 assert.deepEqual([quantities.ordQty, quantities.readyQty, quantities.issuedQty, quantities.deliverableQty], [80, 30, 50, 80]);
 console.log('Login landing and distinct order quantity checks passed.');
+
+import { OrderHistoryMetricHeaders, OrderHistoryMetricCells } from '../src/components/dashboard/OrderHistoryMetricColumns';
+import { getStaffStartupLanding } from '../src/utils/loginLanding';
+for (const showPrice of [true, false]) {
+  const values = { order: 50, price: 40, ready: 0, issued: 50, total: 50 };
+  const header = renderToStaticMarkup(<table><thead><tr><OrderHistoryMetricHeaders showPrice={showPrice} /></tr></thead></table>);
+  const body = renderToStaticMarkup(<table><tbody><tr><OrderHistoryMetricCells showPrice={showPrice} values={values} /></tr></tbody></table>);
+  const footer = renderToStaticMarkup(<table><tfoot><tr><OrderHistoryMetricCells showPrice={showPrice} values={values} totalRow /></tr></tfoot></table>);
+  const keys = (markup: string) => [...markup.matchAll(/data-history-metric="([^"]+)"/g)].map(match => match[1]);
+  const expected = showPrice ? ['order', 'price', 'ready', 'issued', 'total'] : ['order', 'ready', 'issued', 'total'];
+  for (const markup of [header, body, footer]) assert.deepEqual(keys(markup), expected);
+  if (showPrice) assert.match(footer, /<td[^>]*data-history-metric="price"[^>]*><\/td>/);
+  assert.match(footer, /data-history-metric="ready"[^>]*>0 pcs<\/td>/);
+  assert.match(footer, /data-history-metric="issued"[^>]*>50 pcs<\/td>/);
+}
+for (const initialView of ['home', 'products', 'product-detail', 'auth']) {
+  for (const memberRole of ['SALES_HEAD', 'SALES_REPRESENTATIVE', 'FACTORY_MANAGER', 'ACCOUNTING']) {
+    assert.equal(getStaffStartupLanding({ initialView, memberRole, adminAuthenticated: false, repAuthenticated: false }), getLoginLandingView(memberRole));
+  }
+  assert.equal(getStaffStartupLanding({ initialView, adminAuthenticated: true, repAuthenticated: false }), 'admin-panel');
+  assert.equal(getStaffStartupLanding({ initialView, adminAuthenticated: false, repAuthenticated: true }), 'rep-dashboard');
+  assert.equal(getStaffStartupLanding({ initialView, adminAuthenticated: false, repAuthenticated: false }), null);
+}
+assert.equal(getStaffStartupLanding({ initialView: 'order-detail', adminAuthenticated: true, repAuthenticated: false }), null);
+console.log('History column alignment and saved staff landing checks passed.');
