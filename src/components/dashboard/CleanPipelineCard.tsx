@@ -1,33 +1,46 @@
-import React, { createContext, useContext, useEffect, useId, useState } from 'react';
-import { createPortal } from 'react-dom';
+import React, { createContext, useContext, useId, useState } from 'react';
 import { Maximize2, Minimize2 } from 'lucide-react';
 import { UniversalActionButton } from '../common/UniversalActionButton';
 import { CopyReference } from '../common/CopyReference';
 import type { SalesPendingAction } from '../../utils/salesPendingActions';
 
-type SplitPaneState = { desktop: boolean; selected: string | null; select: (id: string | null) => void; target: HTMLDivElement | null };
-const SplitPaneContext = createContext<SplitPaneState | null>(null);
+type ListState = { selected: string | null; select: (id: string | null) => void };
+const OrderListContext = createContext<ListState | null>(null);
 
-/** On desktop the selected card opens in the adjacent detail pane. */
-export function PipelineSplitPane({ children }: { children: React.ReactNode }) {
-  const [desktop, setDesktop] = useState(false);
+/** One expanded row per list, with details directly below the selected row. */
+export function OrderListSelectionProvider({ children }: { children: React.ReactNode }) {
   const [selected, select] = useState<string | null>(null);
-  const [target, setTarget] = useState<HTMLDivElement | null>(null);
-  useEffect(() => {
-    const media = window.matchMedia('(min-width: 1024px)');
-    const update = () => setDesktop(media.matches);
-    update(); media.addEventListener('change', update);
-    return () => media.removeEventListener('change', update);
-  }, []);
-  return <SplitPaneContext.Provider value={{ desktop, selected, select, target }}>
-    <div className="min-w-0 lg:grid lg:grid-cols-[minmax(260px,0.9fr)_minmax(0,1.4fr)] lg:items-start lg:gap-4">
-      <div className="min-w-0">{children}</div>
-      <aside data-theme-surface-level="2" className="hidden min-w-0 rounded-2xl border lg:sticky lg:top-20 lg:block lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto">
-        {!selected && <p className="p-5 text-sm">Select a card to view its details.</p>}
-        <div ref={setTarget} />
-      </aside>
+  return <OrderListContext.Provider value={{ selected, select }}>{children}</OrderListContext.Provider>;
+}
+
+export function PipelineSplitPane({ children }: { children: React.ReactNode }) {
+  const [selected, select] = useState<string | null>(null);
+  return <OrderListContext.Provider value={{ selected, select }}>
+    <div data-order-row-list className="min-w-0 space-y-2">{children}</div>
+  </OrderListContext.Provider>;
+}
+
+function isInteractiveTarget(target: EventTarget | null) {
+  return target instanceof Element && Boolean(target.closest('button, a, select, input, textarea, summary, [role="button"]'));
+}
+
+export function InlineOrderRow({ summary, controls, children }: { summary: React.ReactNode; controls?: React.ReactNode; children: React.ReactNode }) {
+  const id = useId();
+  const list = useContext(OrderListContext);
+  const [localOpen, setLocalOpen] = useState(false);
+  const open = list ? list.selected === id : localOpen;
+  const toggle = () => list ? list.select(open ? null : id) : setLocalOpen(!open);
+  return <section data-inline-order-row data-clean-selected={open ? 'true' : undefined} className="min-w-0">
+    <div data-inline-order-summary onClick={event => { if (!isInteractiveTarget(event.target)) toggle(); }}>
+      <div className="min-w-0 flex-1">{summary}</div>
+      {controls && <div data-inline-order-controls className="flex flex-wrap items-center gap-1">{controls}</div>}
+      <button type="button" data-clean-pipeline-toggle aria-expanded={open} aria-controls={id} onClick={toggle}
+        className="inline-flex shrink-0 items-center gap-1 text-xs font-bold">
+        {open ? 'Collapse' : 'Expand'} {open ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+      </button>
     </div>
-  </SplitPaneContext.Provider>;
+    <div id={id} data-clean-detail-panel hidden={!open} className="min-w-0 space-y-2 border-t px-3 py-2">{children}</div>
+  </section>;
 }
 
 type Props = {
@@ -51,15 +64,11 @@ type Props = {
 export function CleanPipelineCard({ name, city, reference, stage, quantity, quantityUnit = 'Pcs', badges, timestamp, headerActions, showStage = !headerActions, actions, onAction, onEdit, children }: Props) {
   const [expanded, setExpanded] = useState(false);
   const panelId = useId();
-  const pane = useContext(SplitPaneContext);
-  const inDesktopPane = Boolean(pane?.desktop);
-  const isExpanded = inDesktopPane ? pane?.selected === panelId : expanded;
-  const setOpen = (open: boolean) => {
-    setExpanded(open);
-    if (inDesktopPane) pane?.select(open ? panelId : null);
-  };
+  const list = useContext(OrderListContext);
+  const isExpanded = list ? list.selected === panelId : expanded;
+  const setOpen = (open: boolean) => list ? list.select(open ? panelId : null) : setExpanded(open);
   return <section data-theme-clean-pipeline="true" data-clean-selected={isExpanded ? "true" : undefined} className="min-w-0 overflow-hidden">
-    <div data-clean-card-header="true" className={`flex min-w-0 flex-col justify-between gap-1.5 px-3 py-2.5 sm:px-4 ${headerActions ? 'min-h-[112px]' : 'min-h-[120px]'}`}>
+    <div data-clean-card-header="true" onClick={event => { if (!isInteractiveTarget(event.target)) setOpen(!isExpanded); }} className="flex min-w-0 flex-col justify-between gap-1.5 px-3 py-2.5 sm:px-4">
       <div className="flex min-w-0 items-start gap-2">
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-base font-bold sm:text-lg" title={name}>{name}</h3>
@@ -87,16 +96,14 @@ export function CleanPipelineCard({ name, city, reference, stage, quantity, quan
         </button>
       </div>
     </div>
-    {(() => { const panel = <div id={panelId} data-clean-detail-panel="true" hidden={!isExpanded} className="min-w-0 space-y-3 border-t px-3 py-3 sm:px-4">
+    {<div id={panelId} data-clean-detail-panel="true" hidden={!isExpanded} className="min-w-0 space-y-3 border-t px-3 py-3 sm:px-4">
       {actions.length > 0 && <div className="space-y-1" aria-label="Pending actions">
         <p className="text-xs font-bold">Pending actions</p>
         {actions.map((action, index) => <button key={action.noticeId || action.key} type="button" data-theme-button={index === 0 ? "info" : undefined} className="block w-full rounded-lg border px-2.5 py-2 text-left text-xs font-semibold"
           onClick={() => onAction(action)}>{action.label} →</button>)}
       </div>}
       {children}
-    </div>;
-      return inDesktopPane ? (isExpanded && pane?.target ? createPortal(panel, pane.target) : null) : panel;
-    })()}
+    </div>}
   </section>;
 }
 
@@ -105,6 +112,11 @@ export function revealPipelinePanel(id: string) {
   requestAnimationFrame(() => {
     const element = document.getElementById(id);
     if (!element) return;
+    const panel = element.closest<HTMLElement>('[data-clean-detail-panel]');
+    if (panel?.hidden) {
+      const row = panel.parentElement;
+      row?.querySelector<HTMLButtonElement>('[data-clean-pipeline-toggle][aria-expanded="false"]')?.click();
+    }
     let parent: HTMLElement | null = element;
     while (parent) {
       if (parent instanceof HTMLDetailsElement) parent.open = true;

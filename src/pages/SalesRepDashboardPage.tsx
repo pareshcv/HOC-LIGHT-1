@@ -2702,7 +2702,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                           return (
                             <div className="space-y-2 pt-1">
                               {/* Item Rows Container - Full Width Single-Row Items */}
-                              <OrderCardItemMatrix order={inq} items={rawItems} showTotalQuantity showQuotedPrice />
+                              <OrderCardItemMatrix order={inq} items={rawItems} showQuotedPrice />
 
                               {/* Single-Row Order Instructions (With Add & Edit) */}
                               <div className="space-y-1">
@@ -3333,7 +3333,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                           onAction={action => { if (action.key === 'order-pi') revealPipelinePanel('order-pi-review-' + ord.id);
                             else if (action.key === 'notification') window.dispatchEvent(new Event('hoc-open-notification-shade')); }}>
                         {(ord.holdStatus === 'ON_HOLD' || ord.orderStatus === 'HOLD') && <p className="text-xs font-semibold">Hold: {ord.holdReason || 'Operations paused'}</p>}
-                        <OrderCardItemMatrix order={ord} compact showItemsImmediately showTotalQuantity showQuotedPrice />
+                        <OrderCardItemMatrix order={ord} compact showItemsImmediately showQuotedPrice />
 
                         {/* COMMERCIAL DECISION / PI WORKFLOW PANEL */}
                         <details id={'order-pi-review-' + ord.id} open={isPiNeedsVerification ? true : undefined} className="rounded-lg border border-slate-200 bg-slate-50">

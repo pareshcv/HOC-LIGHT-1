@@ -2687,3 +2687,47 @@ html[data-theme-preset] body #root#root [data-theme-recorded-instructions] > [da
   background: transparent !important;
   border-color: var(--theme-surface-border-3, #5b5548) !important;
 }
+
+/* Shared order lists use the full content width and expand in place. */
+[data-order-row-list] { width: 100%; }
+[data-inline-order-summary], [data-clean-card-header] { cursor: pointer; }
+[data-inline-order-summary] {
+  display: flex; align-items: center; gap: .5rem; padding: .625rem .75rem;
+}
+[data-inline-order-summary] [data-compact-order-heading] { flex: 1; }
+[data-inline-order-row] > [data-clean-detail-panel] { background: transparent; }
+@media (min-width: 1024px) {
+  [data-theme-clean-pipeline] > [data-clean-card-header] {
+    flex-direction: row; align-items: center; justify-content: flex-start;
+    gap: .75rem; padding: .625rem .875rem; min-height: 0;
+  }
+  [data-clean-card-header] > :first-child { flex: 1 1 220px; min-width: 130px; }
+  [data-clean-card-header] > :nth-child(2) { flex: 0 1 auto; }
+  [data-clean-card-header] [data-clean-card-controls] { margin-left: auto; flex: 0 0 auto; }
+  [data-inline-order-summary] [data-compact-order-heading] {
+    display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1rem;
+  }
+  [data-inline-order-summary] [data-compact-order-heading] > * { margin: 0; }
+}
+[data-inline-order-summary] { flex-wrap: wrap; }
+[data-inline-order-controls] { min-width: 0; }
+[data-inline-order-summary] > :last-child { margin-left: auto; }
+[data-inline-order-controls] > div { margin: 0 !important; padding-top: 0 !important; border-top: 0 !important; }
+@media (max-width: 1023px) {
+  [data-inline-order-summary] > :first-child { flex: 1 1 100%; }
+  [data-inline-order-summary] > [data-inline-order-controls] { flex: 1 1 auto; }
+}
+@media (min-width: 1024px) {
+  [data-inline-order-summary] { flex-wrap: nowrap; }
+}
+[data-inline-order-row] { width: 100%; }
+[data-inline-order-summary] [data-compact-order-heading] { color: inherit; }
+@media (min-width: 1024px) {
+  [data-clean-card-header] > :first-child > :first-child {
+    display: flex; align-items: center; gap: .5rem; min-width: 0;
+  }
+  [data-clean-card-header] > :first-child > :first-child > :last-child {
+    flex-shrink: 0;
+  }
+  [data-inline-order-summary] [data-compact-order-heading] > * { margin-block: 0 !important; }
+}

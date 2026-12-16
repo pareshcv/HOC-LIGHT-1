@@ -1,4 +1,6 @@
-import { CompactOrderHeading, CompactCardDetails } from '../components/dashboard/CompactOrderHeading';
+import { OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
+import { InlineOrderRow, OrderListSelectionProvider } from '../components/dashboard/CleanPipelineCard';
+import { CompactOrderHeading } from '../components/dashboard/CompactOrderHeading';
 import { matchesPartySearch } from '../utils/partySearch';
 import { hasInquiryPiInMonth, hasOrderPiInMonth } from '../utils/accountingHistoryMonth';
 import { formatPiSplitShareMessage } from '../utils/piShareMessage';
@@ -1637,7 +1639,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const hasBillingHistorySearch = Boolean(searchQuery.trim());
 
   return (
-    <OperationalDashboardLayout
+    <OrderListSelectionProvider><OperationalDashboardLayout
       enableRenderErrorFallback
       departmentTitle="Accounting & Billing Hub"
       departmentCode="HOC-ACC-101"
@@ -1944,48 +1946,9 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                         : (order.totalOrderedQty || 0);
 
                       return (
-                        <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className={`${getAlternatingOrderCardClass(orderIndex)} accounting-card-neutral p-2.5 sm:p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2 rounded-xl`}>
-                          <div className="space-y-2 flex-1">
-                            {/* Primary Card Title: Shop Logo + Big Shop Name */}
-                            <div className="pb-1.5 border-b border-slate-100">
-                              <ShopCardTitle
-                                shopName={order.customerShopName || order.shopName}
-                                shopLogoUrl={order.shopLogoUrl || (order as any).customerPhotoUrl}
-                                city={order.customerCity || order.city}
-                              />
-                            </div>
-
-                            {/* Second Line: Order ID & Status Badges */}
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className={`text-xs font-bold font-mono text-amber-800 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>
-                                #{order.masterOrderId || order.id}
-                              </span>
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
-                                {getPiRevisionCount(order) > 0 ? `Rev #${getPiRevisionCount(order)}` : 'New PI Required'}
-                              </span>
-                            </div>
-                            {((order.piStatus as string) === 'PI_REVISION_REQUIRED' || (order.piStatus as string) === 'PI_REJECTED') && (order as any).piRejectionReason && (
-                              <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">
-                                <strong>Sales representative requested:</strong> {(order as any).piRejectionReason}
-                              </div>
-                            )}
-                            {(order as any).accountingReviewNotice && (
-                              <div role="status" className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-950">
-                                <strong>Order revision requires review:</strong> {(order as any).accountingReviewNotice}
-                              </div>
-                            )}
-
-                            <div className="flex items-center gap-4 text-xs font-medium text-slate-500 flex-wrap">
-                              <span>Deliverable Qty: <strong className="text-slate-900 font-mono font-bold">{totalQty} pcs</strong></span>
-                              {rejectedItems.length > 0 && (
-                                <span className="text-rose-600 font-medium">({rejectedItems.length} rejected excluded)</span>
-                              )}
-                              <span>Order Type: <strong className="text-slate-900 font-mono">{order.orderType || 'SKD'}</strong></span>
-                              <span>Sales Rep: <strong className="text-slate-900">{order.salesRepName || 'Paresh V'}</strong></span>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-2 shrink-0">
+                        <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className={`${getAlternatingOrderCardClass(orderIndex)} accounting-card-neutral p-2.5 sm:p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2 rounded-xl`}><InlineOrderRow summary={<CompactOrderHeading name={order.customerShopName || order.shopName || order.customerName} city={order.customerCity || order.city}
+  reference={order.masterOrderId || order.id} timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
+  badges={<span className="rounded-full border px-2 py-0.5 text-[10px] font-bold">{getPiRevisionCount(order) > 0 ? `Rev #${getPiRevisionCount(order)}` : 'New PI Required'}</span>} />} controls={<div className="flex items-center gap-2 shrink-0">
                             {getPiRevisionCount(order) > 0 && (
                               <button
                                 onClick={() => void openOrderRevisionHistory(order)}
@@ -2014,8 +1977,33 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                               <Plus className="w-3.5 h-3.5" />
                               <span>{getPiRevisionCount(order) > 0 ? 'Create PI Revision' : 'Generate Master Order PI'}</span>
                             </button>
+                          </div>}>
+                          <div className="space-y-2 flex-1">
+                            {/* Primary Card Title: Shop Logo + Big Shop Name */}
+                            
+                            {((order.piStatus as string) === 'PI_REVISION_REQUIRED' || (order.piStatus as string) === 'PI_REJECTED') && (order as any).piRejectionReason && (
+                              <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">
+                                <strong>Sales representative requested:</strong> {(order as any).piRejectionReason}
+                              </div>
+                            )}
+                            {(order as any).accountingReviewNotice && (
+                              <div role="status" className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-950">
+                                <strong>Order revision requires review:</strong> {(order as any).accountingReviewNotice}
+                              </div>
+                            )}
+
+                            <div className="flex items-center gap-4 text-xs font-medium text-slate-500 flex-wrap">
+                              <span>Deliverable Qty: <strong className="text-slate-900 font-mono font-bold">{totalQty} pcs</strong></span>
+                              {rejectedItems.length > 0 && (
+                                <span className="text-rose-600 font-medium">({rejectedItems.length} rejected excluded)</span>
+                              )}
+                              <OrderRouteBadge order={order} />
+                              <span>Sales Rep: <strong className="text-slate-900">{order.salesRepName || 'Paresh V'}</strong></span>
+                            </div>
                           </div>
-                        </div>
+
+                          
+                        </InlineOrderRow></div>
                       );
                     })}
                 </div>
@@ -2076,10 +2064,11 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
                       return (
                         <article key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} aria-label={`Stock journal pending order ${order.masterOrderId || order.id}`} className="w-full min-w-0 rounded-xl border accounting-card-neutral p-2.5 sm:p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2">
-                          <div className="space-y-1.5 min-w-0 flex-1">
-                            <CompactOrderHeading name={order.customerShopName || order.customerName} city={order.customerCity || order.city}
+                          <InlineOrderRow summary={<CompactOrderHeading name={order.customerShopName || order.customerName} city={order.customerCity || order.city}
   reference={order.masterOrderId || order.id} timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
-  badges={<span className="rounded-full px-2 py-0.5 text-[10px] font-bold">Issued · {issuedQty} units</span>} />
+  badges={<span className="rounded-full px-2 py-0.5 text-[10px] font-bold">Issued · {issuedQty} units</span>} />}>
+<div className="space-y-1.5 min-w-0 flex-1">
+                            
 {rejectedItems.length > 0 && <span className="text-xs">{rejectedItems.length} rejected excluded</span>}
                             {(order as any).mixedPartOrderIds && (order as any).mixedBillingReady !== true && (
                               <div role="status" className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-950">
@@ -2111,6 +2100,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                             <Boxes className="w-3.5 h-3.5" />
                             <span>Post Stock Journal (JV)</span>
                           </button>
+                        </InlineOrderRow>
                         </article>
                       );
                     })}
@@ -2198,10 +2188,11 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
                       return (
                         <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} accounting-card-neutral p-2.5 sm:p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2 rounded-xl`}>
-                          <div className="space-y-1.5 flex-1">
-                            <CompactOrderHeading name={order.customerShopName || order.customerName} city={order.customerCity || order.city}
+                          <InlineOrderRow summary={<CompactOrderHeading name={order.customerShopName || order.customerName} city={order.customerCity || order.city}
   reference={order.masterOrderId || order.id} timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
-  badges={<span className="rounded-full px-2 py-0.5 text-[10px] font-bold">Billing pending · {deliverableQty} units</span>} />
+  badges={<span className="rounded-full px-2 py-0.5 text-[10px] font-bold">Billing pending · {deliverableQty} units</span>} />}>
+<div className="space-y-1.5 flex-1">
+                            
 {rejectedItems.length > 0 && <span className="text-xs">{rejectedItems.length} rejected excluded</span>}
                             {(order as any).accountingReviewNotice && (
                               <div role="status" className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-950">
@@ -2209,7 +2200,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                               </div>
                             )}
 
-                            <CompactCardDetails label="Billing details">
+                            <>
                             <div data-theme-surface-level="3" className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs bg-slate-50 p-2.5 rounded-xl border border-slate-200/60 font-medium">
                               <div>Source: <strong className="text-slate-900">{order.factoryDivision === 'RAW_MATERIAL' || order.orderType === 'SKD' ? 'SKD Line (Packing)' : 'Production Line (QC)'}</strong></div>
                               <div>Ready Stock: <strong className="text-blue-700">{readyStockDisplayQty}</strong></div>
@@ -2238,7 +2229,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                                 <span className="whitespace-pre-wrap break-words">{order.assemblyNotes}</span>
                               </div>
                             )}
-                            </CompactCardDetails>
+                            </>
                           </div>
 
                           <button
@@ -2266,6 +2257,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                             <DollarSign className="w-3.5 h-3.5" />
                             <span>{mixedBillingBlocked ? 'Waiting for Both Parts' : 'View Matrix & Add Invoice'}</span>
                           </button>
+                        </InlineOrderRow>
                         </div>
                       );
                     })}
@@ -4434,7 +4426,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
       )}
       {['order_pi', 'pi_revisions', 'billing', 'billing_history', 'delivery_without_bill', 'delivery_with_bill', 'delivery_dispatch', 'stock_jv', 'finished_stock_change'].includes(activeNavTab) && <InlineLoadMoreButton hasMore={hasOlderOrders} loading={loadingOlderOrders} onClick={() => { void loadOlderOrders(); }} label="Load more orders" loadingLabel="Loading orders…" />}
       {['inquiry_pi_revisions', 'jv_history', 'finished_stock_history', 'pcb_mount_history'].includes(activeNavTab) && <InlineLoadMoreButton hasMore={activeNavTab === 'inquiry_pi' || activeNavTab === 'inquiry_pi_revisions' ? inquiryPiHasMore : activeNavTab === 'finished_stock_history' ? finishedStockJvHasMore : activeNavTab === 'pcb_mount_history' ? mountPcbHistoryHasMore : stockJvHasMore} loading={loadingAccountingHistory} onClick={() => { void loadNextAccountingHistoryPage(); }} label="Load more history records" loadingLabel="Loading history…" />}
-    </OperationalDashboardLayout>
+    </OperationalDashboardLayout></OrderListSelectionProvider>
   );
 };
 

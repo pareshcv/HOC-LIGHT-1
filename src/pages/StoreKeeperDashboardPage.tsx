@@ -1,4 +1,5 @@
-import { CompactOrderHeading, CompactCardDetails } from '../components/dashboard/CompactOrderHeading';
+import { InlineOrderRow, PipelineSplitPane } from '../components/dashboard/CleanPipelineCard';
+import { CompactOrderHeading } from '../components/dashboard/CompactOrderHeading';
 import { ITEM_MATRIX_LABELS } from '../utils/itemMatrixLabels';
 import { classifyFactoryOrderTab } from '../utils/crmOrderStatusUtils';
 import { currentReportMonth } from '../utils/reportMonth';
@@ -862,7 +863,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
           </div>
         ) : (
           <div ref={orderListStart} className="space-y-3 pt-1 scroll-mt-20">
-            {visibleOrders.map((order, index) => {
+            <PipelineSplitPane>{visibleOrders.map((order, index) => {
               const orderIndex = index;
               const isDirectSkd = order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL';
               const canIssue = !isOrderCancelled(order) && (order.materialStatus === 'PENDING' || order.materialStatus === 'REQUESTED' || !order.materialStatus) && order.factoryStage !== 'packing' && order.factoryStage !== 'dispatch' && order.factoryStage !== 'completed';
@@ -878,64 +879,12 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                   data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)}
                   className={`${getAlternatingOrderCardClass(orderIndex)} rounded-xl sm:rounded-2xl p-2 sm:p-4 hover:border-amber-400 hover:shadow-xs transition-all space-y-2.5 sm:space-y-3 relative overflow-hidden`}
                 >
-                  {/* Pending Cancellation Warning Banner */}
-                  {order.approvalPendingStatus === 'PENDING_CANCELLATION' && (
-                    <div className="bg-amber-50 border border-amber-300 p-2 sm:p-2.5 rounded-xl text-xs flex items-center gap-2 text-amber-900 font-bold mb-2">
-                      <Clock className="w-4 h-4 text-amber-600 shrink-0 animate-spin" />
-                      <span>⏳ Cancellation Request Pending Admin Approval: "{order.cancellationReason || (order.pendingApproval as any)?.reason}"</span>
-                    </div>
-                  )}
-
-                  <CompactOrderHeading name={order.customerShopName || order.shopName}
+<InlineOrderRow summary={<CompactOrderHeading name={order.customerShopName || order.shopName || order.customerName}
   city={order.city || order.customerCity} reference={order.masterOrderId || order.id}
   timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
   badges={<><OrderRouteBadge order={order} />{isOrderCompleted
     ? <span className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${perfInfo.badgeColorClass}`}>{isOrderCancelled(order) ? 'Cancelled' : perfInfo.label}</span>
-    : <span data-theme-foreground="fixed" className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${getMobileCircleDaysBadge(order).badgeColorClass}`}>{getMobileCircleDaysBadge(order).label}</span>}</>} />
-{/* Multi-Item Specifications Breakdown Matrix */}
-                  <div className="mt-2">
-                    <CompactCardDetails label={`Items · ${(order.items || []).length} lines`}>
-<OrderItemMatrixTable
-                      items={order.items || []}
-                      isSkdOrder={isDirectSkd}
-                      quantityResolver={(item) => calculatePipelineItemQuantities(item, isDirectSkd, hasRecordedMaterialIssue(order))}
-                      hideMatrixTitle={true}
-                        
-                      headerAction={
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setInspectingOrder(order);
-                          }}
-                          className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black rounded-lg flex items-center gap-1.5 cursor-pointer transition-all shadow-2xs active:scale-95 shrink-0"
-                          title="View complete specifications and order details"
-                        >
-                          <Info className="w-3.5 h-3.5 shrink-0" />
-                          <span>View Order</span>
-                        </button>
-                      }
-                    />
-                      </CompactCardDetails>
-                  </div>
-
-                  {!isDirectSkd && order.productionRequisitionNotes && (
-                    <div className="mt-2 rounded-xl border-2 border-amber-400 bg-amber-50 px-3 py-2.5 text-xs text-amber-950 shadow-2xs">
-                      <strong className="inline text-[10px] uppercase tracking-wide">{order.productionRequisitionNoteBy || getInstructionAuthor(order, order.productionRequisitionNotes, 'PRODUCTION_STOCK_CHECK') || 'Legacy record'} (Stock): </strong>
-                      <span className="whitespace-pre-wrap break-words">{order.productionRequisitionNotes}</span>
-                    </div>
-                  )}
-
-                  {/* Attached Packaging, Parcel & Bilty Photos Thumbnails */}
-                  <OrderStagePhotosGrid thumbnailPreviewsOnly 
-                    order={order} 
-                    variant="compact" 
-                    showTitle={false} 
-                    className="pt-1"
-                  />
-
-                  {/* Interactive Store Keeper Actions Bottom Row */}
-                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 flex-wrap">
+    : <span data-theme-foreground="fixed" className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${getMobileCircleDaysBadge(order).badgeColorClass}`}>{getMobileCircleDaysBadge(order).label}</span>}</>} />} controls={<div className="flex items-center justify-end gap-2   border-slate-100 flex-wrap">
 
                     <div className="flex items-center gap-2">
                       {/* Action 1: Material Issue Button */}
@@ -1026,10 +975,65 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                         </span>
                       )}
                     </div>
+                  </div>}>
+
+                  {/* Pending Cancellation Warning Banner */}
+                  {order.approvalPendingStatus === 'PENDING_CANCELLATION' && (
+                    <div className="bg-amber-50 border border-amber-300 p-2 sm:p-2.5 rounded-xl text-xs flex items-center gap-2 text-amber-900 font-bold mb-2">
+                      <Clock className="w-4 h-4 text-amber-600 shrink-0 animate-spin" />
+                      <span>⏳ Cancellation Request Pending Admin Approval: "{order.cancellationReason || (order.pendingApproval as any)?.reason}"</span>
+                    </div>
+                  )}
+
+                  
+{/* Multi-Item Specifications Breakdown Matrix */}
+                  <div className="mt-2">
+                    <>
+<OrderItemMatrixTable
+                      items={order.items || []}
+                      isSkdOrder={isDirectSkd}
+                      quantityResolver={(item) => calculatePipelineItemQuantities(item, isDirectSkd, hasRecordedMaterialIssue(order))}
+                      hideMatrixTitle={true}
+                        
+                      headerAction={
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setInspectingOrder(order);
+                          }}
+                          className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black rounded-lg flex items-center gap-1.5 cursor-pointer transition-all shadow-2xs active:scale-95 shrink-0"
+                          title="View complete specifications and order details"
+                        >
+                          <Info className="w-3.5 h-3.5 shrink-0" />
+                          <span>View Order</span>
+                        </button>
+                      }
+                    />
+                      </>
                   </div>
-                </div>
+
+                  {!isDirectSkd && order.productionRequisitionNotes && (
+                    <div className="mt-2 rounded-xl border-2 border-amber-400 bg-amber-50 px-3 py-2.5 text-xs text-amber-950 shadow-2xs">
+                      <strong className="inline text-[10px] uppercase tracking-wide">{order.productionRequisitionNoteBy || getInstructionAuthor(order, order.productionRequisitionNotes, 'PRODUCTION_STOCK_CHECK') || 'Legacy record'} (Stock): </strong>
+                      <span className="whitespace-pre-wrap break-words">{order.productionRequisitionNotes}</span>
+                    </div>
+                  )}
+
+                  {/* Attached Packaging, Parcel & Bilty Photos Thumbnails */}
+                  <OrderStagePhotosGrid thumbnailPreviewsOnly 
+                    order={order} 
+                    variant="compact" 
+                    showTitle={false} 
+                    className="pt-1"
+                  />
+
+                  {/* Interactive Store Keeper Actions Bottom Row */}
+                  
+                </InlineOrderRow>
+                  </div>
               );
-            })}
+            })}</PipelineSplitPane>
             {isAllOrdersView && visibleOrders.length < displayedOrders.length && (
               <div className="flex flex-col items-center gap-2 py-3 text-xs font-bold">
                 <span role="status">Showing {visibleOrders.length} of {displayedOrders.length} orders</span>

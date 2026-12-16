@@ -1,4 +1,5 @@
-import { CompactOrderHeading, CompactCardDetails } from '../components/dashboard/CompactOrderHeading';
+import { InlineOrderRow, PipelineSplitPane } from '../components/dashboard/CleanPipelineCard';
+import { CompactOrderHeading } from '../components/dashboard/CompactOrderHeading';
 import { classifyFactoryOrderTab } from '../utils/crmOrderStatusUtils';
 import { currentReportMonth } from '../utils/reportMonth';
 import { getYearMonth } from '../utils/pipelineDateUtils';
@@ -936,7 +937,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
           </div>
         ) : (
           <div className="space-y-3 pt-1">
-            {displayedOrders.map((order, orderIndex) => {
+            <PipelineSplitPane>{displayedOrders.map((order, orderIndex) => {
               const masterId = order.id;
               const isNew = !order.factoryDivision || activeNavTab === 'new_orders';
               const perfInfo = getCompletedOrderPerformanceInfo(order);
@@ -949,6 +950,20 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                   data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)}
                   className={`${getAlternatingOrderCardClass(orderIndex)} rounded-xl sm:rounded-2xl p-2 sm:p-3 hover:border-amber-400 hover:shadow-xs transition-all space-y-2 relative overflow-hidden`}
                 >
+<InlineOrderRow summary={<CompactOrderHeading name={order.customerShopName || order.shopName || order.customerName}
+  city={order.city || order.customerCity} reference={order.masterOrderId || order.id}
+  timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
+  badges={<><OrderRouteBadge order={order} />{isOrderCompleted
+    ? <span className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${perfInfo.badgeColorClass}`}>{isOrderCancelled(order) ? 'Cancelled' : perfInfo.label}</span>
+    : <span data-theme-foreground="fixed" className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${getMobileCircleDaysBadge(order).badgeColorClass}`}>{getMobileCircleDaysBadge(order).label}</span>}</>} />} controls={!order.factoryDivision && !isOrderCancelled(order) ? <div className="flex flex-wrap items-center gap-1">
+  <button type="button" data-theme-button="primary" className="rounded-lg px-2 py-1 text-xs font-bold" onClick={() => {
+    setRoutingOrder(order); setSelectedDivision(order.orderSource === 'DIRECT_SKD' ? 'RAW_MATERIAL' : 'PRODUCTION_LINE'); setRoutingNotes(order.factoryInstructions || '');
+  }}>Where to Send</button>
+  <button type="button" data-theme-button="danger" className="rounded-lg px-2 py-1 text-xs font-bold" onClick={() => {
+    setCancellingOrder(order); setCancellationReason('');
+  }}>Reject Order</button>
+</div> : undefined}>
+
                   {/* Pending Cancellation Warning Banner */}
                   {order.approvalPendingStatus === 'PENDING_CANCELLATION' && (
                     <div className="bg-amber-50 border border-amber-300 p-2 sm:p-2.5 rounded-xl text-xs flex items-center gap-2 text-amber-900 font-bold mb-1.5">
@@ -959,123 +974,14 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 
                   {/* Single Unified Header: Shop Title + Metadata / Status */}
                   <div className="pb-1.5 border-b border-slate-100 space-y-1">
-                    <CompactOrderHeading name={order.customerShopName || order.shopName}
-  city={order.city || order.customerCity} reference={order.masterOrderId || order.id}
-  timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
-  badges={<><OrderRouteBadge order={order} />{isOrderCompleted
-    ? <span className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${perfInfo.badgeColorClass}`}>{isOrderCancelled(order) ? 'Cancelled' : perfInfo.label}</span>
-    : <span data-theme-foreground="fixed" className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${getMobileCircleDaysBadge(order).badgeColorClass}`}>{getMobileCircleDaysBadge(order).label}</span>}</>} />
+                    
                   </div>
-                  {/* Multi-Item Specifications Breakdown Matrix Table & Action Buttons */}
-                  {(() => {
-                    const isSkdOrder = order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL';
-
-                    const matrixElement = (
-                      <CompactCardDetails label={`Items · ${(order.items || []).length} lines`}>
-                      <OrderItemMatrixTable
-                        items={order.items || []}
-                        isSkdOrder={isSkdOrder}
-                        factoryDivision={order.factoryDivision}
-                        isAllocated={Boolean(order.factoryDivision)}
-                        showSupplyTypeWhenUnallocated
-                        hideMatrixTitle={true}
-                        
-                        headerAction={
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setInspectingOrder(order);
-                            }}
-                            className="px-2 sm:px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] sm:text-xs font-black rounded-lg flex items-center gap-1 sm:gap-1.5 cursor-pointer transition-all shadow-2xs active:scale-95 shrink-0"
-                            title="View complete specifications and order line items"
-                          >
-                            <Eye className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
-                            <span className="whitespace-nowrap">Order Details</span>
-                          </button>
-                        }
-                      />
-                      </CompactCardDetails>
-                    );
-
-                    if (!order.factoryDivision && !isOrderCancelled(order)) {
-                      return (
-                        <>
-                          {/* Desktop View: Item matrix on left (slightly smaller flex-1), Where to Send & Reject Order stacked on right */}
-                          <div className="hidden sm:flex sm:items-center sm:gap-3.5">
-                            <div className="flex-1 min-w-0">
-                              {matrixElement}
-                            </div>
-                            <div className="w-48 md:w-56 shrink-0 bg-slate-50/80 p-2.5 rounded-xl border border-slate-200/80 flex flex-col justify-center gap-2">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setRoutingOrder(order);
-                                  setSelectedDivision(order.orderSource === 'DIRECT_SKD' ? 'RAW_MATERIAL' : 'PRODUCTION_LINE');
-                                  setRoutingNotes(order.factoryInstructions || '');
-                                }}
-                                className="w-full py-2.5 px-3 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 hover:from-blue-500 hover:to-indigo-500 active:scale-[0.99] text-white font-black text-xs sm:text-sm rounded-xl shadow-xs cursor-pointer flex items-center justify-center gap-1.5 transition-all"
-                              >
-                                <Send className="w-4 h-4 shrink-0" />
-                                <span>Where to Send</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setCancellingOrder(order);
-                                  setCancellationReason('');
-                                }}
-                                data-theme-button="danger"
-                                className="w-full py-2.5 px-3 bg-rose-600 hover:bg-rose-700 active:scale-[0.99] text-white border border-rose-700 font-bold text-xs sm:text-sm rounded-xl shadow-2xs cursor-pointer flex items-center justify-center gap-1.5 transition-all"
-                              >
-                                <XCircle className="w-4 h-4 text-white shrink-0" />
-                                <span>Reject Order</span>
-                              </button>
-                            </div>
-                          </div>
-
-                          {/* Mobile View: Item matrix full width, 2 buttons side-by-side underneath (unchanged) */}
-                          <div className="block sm:hidden space-y-2">
-                            {matrixElement}
-                            <div className="pt-1.5 border-t border-slate-100">
-                              <div className="grid grid-cols-2 gap-2 w-full">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setRoutingOrder(order);
-                                    setSelectedDivision(order.orderSource === 'DIRECT_SKD' ? 'RAW_MATERIAL' : 'PRODUCTION_LINE');
-                                    setRoutingNotes(order.factoryInstructions || '');
-                                  }}
-                                  className="w-full py-2 px-3 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 hover:from-blue-500 hover:to-indigo-500 active:scale-[0.99] text-white font-black text-xs rounded-xl shadow-xs cursor-pointer flex items-center justify-center gap-1.5 transition-all"
-                                >
-                                  <Send className="w-4 h-4 shrink-0" />
-                                  <span>Where to Send</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setCancellingOrder(order);
-                                    setCancellationReason('');
-                                  }}
-                                  data-theme-button="danger"
-                                  className="w-full py-2 px-3 bg-rose-600 hover:bg-rose-700 active:scale-[0.99] text-white border border-rose-700 font-bold text-xs rounded-xl shadow-2xs cursor-pointer flex items-center justify-center gap-1.5 transition-all"
-                                >
-                                  <XCircle className="w-4 h-4 text-white shrink-0" />
-                                  <span>Reject Order</span>
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-                        </>
-                      );
-                    }
-
-                    return (
-                      <div>
-                        {matrixElement}
-                      </div>
-                    );
-                  })()}
+                  <OrderItemMatrixTable items={order.items || []}
+  isSkdOrder={order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL'}
+  factoryDivision={order.factoryDivision} isAllocated={Boolean(order.factoryDivision)}
+  showSupplyTypeWhenUnallocated hideMatrixTitle
+  headerAction={<button type="button" onClick={() => setInspectingOrder(order)} className="rounded-lg px-2 py-1 text-xs font-bold" data-theme-button="secondary">Order Details</button>} />
+                  
 
                   <div className="flex flex-wrap items-center gap-2">
                     {order.factoryDivision !== 'MIXED' && (order as any).responsibleMemberName && <span className="rounded-full border border-cyan-300 bg-cyan-50 px-2 py-1 text-[10px] font-bold text-cyan-900" data-theme-foreground="fixed">Assigned: {(order as any).responsibleMemberName}</span>}
@@ -1147,9 +1053,10 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                     );
                   })()}
                   </div>
-                </div>
+                </InlineOrderRow>
+                  </div>
               );
-            })}
+            })}</PipelineSplitPane>
           </div>
         )}
       </div>

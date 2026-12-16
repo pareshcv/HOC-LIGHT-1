@@ -1,4 +1,5 @@
-import { CompactOrderHeading, CompactCardDetails } from '../components/dashboard/CompactOrderHeading';
+import { InlineOrderRow, PipelineSplitPane } from '../components/dashboard/CleanPipelineCard';
+import { CompactOrderHeading } from '../components/dashboard/CompactOrderHeading';
 import { ITEM_MATRIX_LABELS } from '../utils/itemMatrixLabels';
 import { classifyFactoryOrderTab } from '../utils/crmOrderStatusUtils';
 import { currentReportMonth } from '../utils/reportMonth';
@@ -989,7 +990,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
             </div>
           ) : (
             <div className="divide-y divide-slate-100">
-              {filteredOrders.map((order, orderIndex) => {
+              <PipelineSplitPane>{filteredOrders.map((order, orderIndex) => {
                 const activeItems = (order.items || []).filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected);
                 const rejectedItems = (order.items || []).filter(i => Boolean(i.isRejected || i.status === 'rejected' || i.rejected));
                 const orderedQty = activeItems.length > 0 
@@ -1007,75 +1008,12 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
                 return (
                   <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className={`${getAlternatingOrderCardClass(orderIndex)} p-2 sm:p-4 md:p-6 transition-colors relative overflow-hidden rounded-2xl`}>
-                    <div className="flex flex-col justify-between gap-3">
-                      {/* Top & Middle: Order Info, Customer & Item Matrix */}
-                      <div className="space-y-2 flex-1">
-                        <CompactOrderHeading name={order.customerShopName || order.shopName}
+<InlineOrderRow summary={<CompactOrderHeading name={order.customerShopName || order.shopName || order.customerName}
   city={order.city || order.customerCity} reference={order.masterOrderId || order.id}
   timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
   badges={<><OrderRouteBadge order={order} />{isOrderCompleted
     ? <span className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${perfInfo.badgeColorClass}`}>{isOrderCancelled(order) ? 'Cancelled' : perfInfo.label}</span>
-    : <span data-theme-foreground="fixed" className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${getMobileCircleDaysBadge(order).badgeColorClass}`}>{getMobileCircleDaysBadge(order).label}</span>}</>} />
-{/* Billing Status Badge */}
-                        {!cancelled && order.billingStatus === 'BILLING_PENDING' && (
-                          <div className="mb-1">
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-slate-950">
-                              Billing Pending in Accounting
-                            </span>
-                          </div>
-                        )}
-
-                        {order.productionRequisitionNotes && (
-                          <div className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
-                            <strong className="inline text-[10px] uppercase tracking-wide">{order.productionRequisitionNoteBy || getInstructionAuthor(order, order.productionRequisitionNotes, 'PRODUCTION_STOCK_CHECK') || 'Legacy record'} (Stock): </strong>
-                            <span className="whitespace-pre-wrap break-words">{order.productionRequisitionNotes}</span>
-                          </div>
-                        )}
-                        {order.factoryStage === 'qc_inspection' && order.assemblyNotes && (
-                          <div className="mt-2 rounded-xl border border-indigo-300 bg-indigo-50 px-3 py-2 text-xs text-indigo-950">
-                            <strong className="inline text-[10px] uppercase tracking-wide">{getInstructionAuthor(order, order.assemblyNotes, 'PRODUCTION_TO_QC') || 'Legacy record'} (Production): </strong>
-                            <span className="whitespace-pre-wrap break-words">{order.assemblyNotes}</span>
-                          </div>
-                        )}
-
-                        {/* Multi-Item Specifications Breakdown Matrix Table */}
-                        <div className="mt-2">
-                          <CompactCardDetails label={`Items · ${(order.items || []).length} lines`}>
-<OrderItemMatrixTable
-                            items={order.items || []}
-                            isSkdOrder={order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL' || order.orderType === 'SKD'}
-                            quantityResolver={(item) => calculatePipelineItemQuantities(item, order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL' || order.orderType === 'SKD', hasRecordedMaterialIssue(order))}
-                            hideMatrixTitle={true}
-                        
-                            headerAction={
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setInspectingOrder(order);
-                                }}
-                                className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black rounded-lg flex items-center gap-1.5 cursor-pointer transition-all shadow-2xs active:scale-95 shrink-0"
-                                title="View complete specifications and order details"
-                              >
-                                <Info className="w-3.5 h-3.5 shrink-0" />
-                                <span>View Order</span>
-                              </button>
-                            }
-                          />
-                      </CompactCardDetails>
-                        </div>
-
-                        {/* Attached Operations, Packing & Parcel Photos */}
-                        <OrderStagePhotosGrid thumbnailPreviewsOnly 
-                          order={order} 
-                          variant="compact" 
-                          showTitle={false} 
-                          className="pt-2"
-                        />
-                      </div>
-
-                      {/* Stage actions */}
-                      <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-200/70">
+    : <span data-theme-foreground="fixed" className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${getMobileCircleDaysBadge(order).badgeColorClass}`}>{getMobileCircleDaysBadge(order).label}</span>}</>} />} controls={<div className="flex flex-wrap items-center justify-end gap-2   ">
                         <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
                           {/* 1. If in order_confirmed or needs stock check */}
                           {cancelled ? (
@@ -1178,11 +1116,77 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                             </button>
                           )}
                         </div>
+                      </div>}>
+
+                    <div className="flex flex-col justify-between gap-3">
+                      {/* Top & Middle: Order Info, Customer & Item Matrix */}
+                      <div className="space-y-2 flex-1">
+                        
+{/* Billing Status Badge */}
+                        {!cancelled && order.billingStatus === 'BILLING_PENDING' && (
+                          <div className="mb-1">
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-slate-950">
+                              Billing Pending in Accounting
+                            </span>
+                          </div>
+                        )}
+
+                        {order.productionRequisitionNotes && (
+                          <div className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+                            <strong className="inline text-[10px] uppercase tracking-wide">{order.productionRequisitionNoteBy || getInstructionAuthor(order, order.productionRequisitionNotes, 'PRODUCTION_STOCK_CHECK') || 'Legacy record'} (Stock): </strong>
+                            <span className="whitespace-pre-wrap break-words">{order.productionRequisitionNotes}</span>
+                          </div>
+                        )}
+                        {order.factoryStage === 'qc_inspection' && order.assemblyNotes && (
+                          <div className="mt-2 rounded-xl border border-indigo-300 bg-indigo-50 px-3 py-2 text-xs text-indigo-950">
+                            <strong className="inline text-[10px] uppercase tracking-wide">{getInstructionAuthor(order, order.assemblyNotes, 'PRODUCTION_TO_QC') || 'Legacy record'} (Production): </strong>
+                            <span className="whitespace-pre-wrap break-words">{order.assemblyNotes}</span>
+                          </div>
+                        )}
+
+                        {/* Multi-Item Specifications Breakdown Matrix Table */}
+                        <div className="mt-2">
+                          <>
+<OrderItemMatrixTable
+                            items={order.items || []}
+                            isSkdOrder={order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL' || order.orderType === 'SKD'}
+                            quantityResolver={(item) => calculatePipelineItemQuantities(item, order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL' || order.orderType === 'SKD', hasRecordedMaterialIssue(order))}
+                            hideMatrixTitle={true}
+                        
+                            headerAction={
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setInspectingOrder(order);
+                                }}
+                                className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black rounded-lg flex items-center gap-1.5 cursor-pointer transition-all shadow-2xs active:scale-95 shrink-0"
+                                title="View complete specifications and order details"
+                              >
+                                <Info className="w-3.5 h-3.5 shrink-0" />
+                                <span>View Order</span>
+                              </button>
+                            }
+                          />
+                      </>
+                        </div>
+
+                        {/* Attached Operations, Packing & Parcel Photos */}
+                        <OrderStagePhotosGrid thumbnailPreviewsOnly 
+                          order={order} 
+                          variant="compact" 
+                          showTitle={false} 
+                          className="pt-2"
+                        />
                       </div>
+
+                      {/* Stage actions */}
+                      
                     </div>
+                  </InlineOrderRow>
                   </div>
                 );
-              })}
+              })}</PipelineSplitPane>
             </div>
           )}
         </div>

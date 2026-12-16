@@ -115,3 +115,15 @@ assert.match(compactDetails, /<details/);
 assert.doesNotMatch(compactDetails, /<details[^>]*open/);
 assert.match(compactDetails, /Item specification/);
 console.log('Compact operational card rendering checks passed.');
+
+import { InlineOrderRow, PipelineSplitPane } from '../src/components/dashboard/CleanPipelineCard';
+const inlineList = renderToStaticMarkup(<PipelineSplitPane>
+  <InlineOrderRow summary={<strong>First order</strong>} controls={<button>Action</button>}><p>First details</p></InlineOrderRow>
+  <InlineOrderRow summary={<strong>Second order</strong>}><p>Second details</p></InlineOrderRow>
+</PipelineSplitPane>);
+assert.match(inlineList, /data-order-row-list/);
+assert.equal((inlineList.match(/data-inline-order-row/g) || []).length, 2);
+assert.equal((inlineList.match(/aria-expanded="false"/g) || []).length, 2);
+assert.doesNotMatch(inlineList, /<aside/);
+assert.match(inlineList, /data-inline-order-controls/);
+console.log('Inline order list rendering checks passed.');
