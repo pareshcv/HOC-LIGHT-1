@@ -1,3 +1,4 @@
+import { verifyGeneratedPiReceipt } from './generatedPiReceipt';
 import { resolveInquiryCustomerAssignment } from './inquiryCustomerAssignment';
 import { matchesCustomerSearch, matchesPartySearch } from '../src/utils/partySearch';
 import { pageStockRecords } from './stockRecordPage';
@@ -729,6 +730,12 @@ function hasOrderHistoryTimelinePermission(db: any, user: any): boolean {
   const rep = resolveSalesRepForAuthenticatedUser(db, user);
   if (typeof member?.canViewOrderHistoryTimeline === 'boolean') return member.canViewOrderHistoryTimeline;
   return (rep || (member ? findSalesRepForMember(db, member) : undefined))?.canViewOrderHistoryTimeline === true;
+}
+
+function canSubmitExternalAccountingPi(db: any, actor: any, url: string, reference: string, breakdown: any): boolean {
+  if (String(actor?.role || '').toUpperCase() !== 'ACCOUNTING') return true;
+  const member = resolveMemberForAuthenticatedUser(db, actor);
+  return member?.canUploadExternalPi === true || verifyGeneratedPiReceipt(breakdown?.generatedPiReceipt, url, reference, actor);
 }
 
 function hasOrderAccountingDataPermission(db: any, user: any): boolean {
@@ -4236,6 +4243,7 @@ identifier, password } = req.body;
       canPlaceDirectFactoryOrder: Boolean(canDirect),
       canViewOrderHistoryTimeline: hasOrderHistoryTimelinePermission(db, authUser),
       canViewAccountingData: hasOrderAccountingDataPermission(db, authUser),
+      canUploadExternalPi: String(authUser.role).toUpperCase() === 'ACCOUNTING' && member?.canUploadExternalPi === true,
       canEditOrders: Boolean(member?.canEditOrders ?? rep?.canEditOrders ?? false)
     });
   });
@@ -6190,6 +6198,9 @@ identifier, password } = req.body;
     const enquiry = (db.enquiries || []).find(e => e.id === id);
     if (!enquiry) {
       return res.status(404).json({ error: 'Inquiry not found.' });
+    }
+    if (!canSubmitExternalAccountingPi(db, actor, String(fileUrl || ''), String(enquiry.id), paymentBreakdown)) {
+      return res.status(403).json({ error: 'External PI upload is not enabled for this account. Generate the PI in the system.' });
     }
     const directGenerateRoles = ['SALES_REPRESENTATIVE', 'SALES_HEAD', 'ADMIN', 'MAIN_ADMIN'];
     if (generateHere && !directGenerateRoles.includes(actorRole)) {
@@ -8887,6 +8898,9 @@ identifier, password } = req.body;
     const order = orderResult.order;
     if (!order) {
       return res.status(404).json({ error: 'Master Order not found.' });
+    }
+    if (!canSubmitExternalAccountingPi(db, actor, String(piFileUrl), String(order.masterOrderId || order.id), paymentBreakdown)) {
+      return res.status(403).json({ error: 'External PI upload is not enabled for this account. Generate the PI in the system.' });
     }
     const linePrices: any[] = [];
     if (req.body.linePrices !== undefined) {
@@ -13349,6 +13363,56 @@ identifier, password } = req.body;
   });
 
   // Accounting Stock Journal (JV) History
+  // Lightweight counts for all Accounting tabs, including tabs not yet visited.
+  const accountingCountsCache = createRevisionJsonCache({
+    revision: getReadRevision || (() => 0),
+    eligible: req => Boolean(getReadRevision && (req as any).user),
+    ttlMs: 5000, maxEntries: 32
+  });
+  router.get('/accounting/pipeline-counts', requireRoles('ACCOUNTING'), accountingCountsCache, async (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const month = String(req.query.month || '');
+    const query = String(req.query.q || '').trim().toLowerCase();
+    let records = db.stockJvRecords || [];
+    if (isOrdersSqlCutoverRequested()) {
+      if (!isOrdersSqlCutoverEnabled()) return res.status(503).json({ error: 'Stock journal data is unavailable.' });
+      const sql = await loadOrderSideEffectRecordsForDisplay('stockJvRecords');
+      if (!sql) return res.status(503).json({ error: 'Stock journal data is unavailable.' });
+      records = mergeSqlRowsOverSnapshot(sql, records);
+    }
+    const valid = records.filter((r: any) => r.postedBy !== 'Store Keeper Pending' && !r.orderRevisionReviewRequired &&
+      !['REVERSAL_PENDING', 'REVERSED', 'CANCELLED'].includes(String(r.status || '').toUpperCase()) &&
+      (!month || accountingHistoryMonth(r.postedAt, r.timestamp, r.createdAt, r.date) === month) &&
+      (!query || [r.orderId, r.masterOrderId, r.productName, r.itemName, r.model, r.createdBy, r.postedBy, r.notes]
+        .some(value => String(value || '').toLowerCase().includes(query))));
+    let enquiryRecords = db.enquiries || [];
+    if (isCrmSqlCutoverEnabled()) {
+      const sqlEnquiries: any[] = [];
+      let cursor: string | null = null;
+      do {
+        const page = await listCrmRecords({ collection: 'enquiries', actor: { ...(req as any).user, allowEnquiryPi: true },
+          scopeDatabase: db, limit: 100, cursor, slim: false });
+        sqlEnquiries.push(...page.records);
+        cursor = page.hasMore ? page.nextCursor : null;
+        if (page.hasMore && !cursor) return res.status(503).json({ error: 'Inquiry PI counts are unavailable.' });
+      } while (cursor);
+      enquiryRecords = sqlEnquiries;
+    }
+    const inquiries = enquiryRecords.filter((entry: any) => entry.inquiryPiRequired &&
+      (!query || [entry.customerName, entry.customerShopName, entry.customerMobile, entry.customerEmail, entry.id,
+        entry.items?.map((item: any) => item.description).join(' ')].some(value => String(value || '').toLowerCase().includes(query))));
+    const inquiryPending = inquiries.filter((entry: any) => entry.status !== 'converted' && !entry.wonOrderId &&
+      ['PENDING', 'NONE', 'REJECTED', ''].includes(String(entry.inquiryPiStatus || '').toUpperCase())).length;
+    const inquiryHistory = inquiries.filter(entry => month ? hasInquiryPiInMonth(entry, month) : getInquiryPiHistory(entry).length > 0).length;
+    const pcb = (((db as any).mountingPcbStockJournals || []) as any[]);
+    const pcbPending = pcb.filter(row => ['PENDING', 'REVERSAL_PENDING'].includes(String(row.status).toUpperCase())).length;
+    const pcbHistory = pcb.filter(row => ['POSTED', 'REVERSED', 'CANCELLED'].includes(String(row.status).toUpperCase()) &&
+      (!month || accountingHistoryMonth(row.postedAt, row.reversedAt, row.cancelledAt, row.date, row.createdAt) === month)).length;
+    const finished = valid.filter((r: any) => String(r.recordType || '').toUpperCase() === 'FINISHED_STOCK_CHANGE').length;
+    const material = valid.filter((r: any) => !['FINISHED_STOCK_CHANGE', 'PCB_MOUNTING_USAGE'].includes(String(r.recordType || '').toUpperCase())).length;
+    return res.json({ inquiryPending, inquiryHistory, material, finished, pcbPending, pcbHistory });
+  });
+
   router.get('/accounting/stock-jv-history', requireRoles('ACCOUNTING'), async (req: Request, res: Response) => {
     // F14: a signed-in customer must not view staff financial/audit queues.
     // Staff response shape and customer-owned /orders projections stay unchanged.
@@ -14326,6 +14390,7 @@ identifier, password } = req.body;
       canPlaceCustomOrder: canCustom,
       canPlaceDirectFactoryOrder: canDirect,
       canViewAccountingData: hasOrderAccountingDataPermission(db, session),
+      canUploadExternalPi: String(session.role).toUpperCase() === 'ACCOUNTING' && resolveMemberForAuthenticatedUser(db, session)?.canUploadExternalPi === true,
       role: session.role,
       id: session.id,
       name: session.name
@@ -14426,7 +14491,7 @@ identifier, password } = req.body;
     const { 
       memberId, name, role, mobile, email, department, password, photoUrl, avatarUrl, 
       monthlyTarget, monthlyVisitTarget, monthlyInquiryTarget, monthlyOrderTarget, monthlyAmountTarget,
-      canPlaceDirectFactoryOrder, canPlaceCustomOrder, canViewOrderHistoryTimeline, canViewAccountingData, canEditOrders
+      canPlaceDirectFactoryOrder, canPlaceCustomOrder, canViewOrderHistoryTimeline, canViewAccountingData, canEditOrders, canUploadExternalPi
     } = req.body;
 
     if (String(role || '').toUpperCase() === 'PCB_JOB_WORK_PARTY') {
@@ -14504,6 +14569,7 @@ identifier, password } = req.body;
       canPlaceCustomOrder: Boolean(canPlaceCustomOrder),
       canViewOrderHistoryTimeline: canViewOrderHistoryTimeline !== undefined ? Boolean(canViewOrderHistoryTimeline) : defaultHistoryAccess,
       canViewAccountingData: Boolean(canViewAccountingData),
+      canUploadExternalPi: role === 'ACCOUNTING' && canUploadExternalPi === true,
       canEditOrders: Boolean(canEditOrders),
       createdAt: nowIso,
       monthlyTarget: targetVal,
@@ -16048,7 +16114,7 @@ identifier, password } = req.body;
       memberId, name, role, mobile, email, department, 
       currentPassword, newPassword, password,
       monthlyTarget, monthlyVisitTarget, monthlyInquiryTarget, monthlyOrderTarget, monthlyAmountTarget,
-      canPlaceDirectFactoryOrder, canPlaceCustomOrder, canViewOrderHistoryTimeline, canViewAccountingData, canEditOrders
+      canPlaceDirectFactoryOrder, canPlaceCustomOrder, canViewOrderHistoryTimeline, canViewAccountingData, canEditOrders, canUploadExternalPi
     } = req.body;
 
     const party = (((db as any).mountingPcbParties || []) as any[]).find(record => record.id === id || normalizeMobileDigits(record.memberId || record.phone) === normalizeMobileDigits(id));
@@ -16089,8 +16155,8 @@ identifier, password } = req.body;
     const originalMemberId = String(member.memberId || '').trim();
     const originalMemberMobile = String(member.mobile || '').trim();
     const linkedSalesRep = findSalesRepForMember(db, member);
-    const accountingPermissionChanged = canViewAccountingData !== undefined
-      && Boolean(member.canViewAccountingData) !== Boolean(canViewAccountingData);
+    const accountingPermissionChanged = (canViewAccountingData !== undefined && Boolean(member.canViewAccountingData) !== Boolean(canViewAccountingData))
+      || (canUploadExternalPi !== undefined && Boolean(member.canUploadExternalPi) !== (canUploadExternalPi === true));
 
     const isMainAdmin = member.role === 'MAIN_ADMIN' || member.memberId === 'admin' || member.id === 'member-admin-1';
     const targetPass = newPassword || password;
@@ -16186,6 +16252,7 @@ identifier, password } = req.body;
     if (canPlaceCustomOrder !== undefined) member.canPlaceCustomOrder = Boolean(canPlaceCustomOrder);
     if (canViewOrderHistoryTimeline !== undefined) member.canViewOrderHistoryTimeline = Boolean(canViewOrderHistoryTimeline);
     if (canViewAccountingData !== undefined) member.canViewAccountingData = Boolean(canViewAccountingData);
+    if (canUploadExternalPi !== undefined) member.canUploadExternalPi = member.role === 'ACCOUNTING' && canUploadExternalPi === true;
     if (canEditOrders !== undefined) member.canEditOrders = Boolean(canEditOrders);
     if (monthlyTarget !== undefined) {
       (member as any).monthlyTarget = Number(monthlyTarget) || 0;

@@ -1265,6 +1265,7 @@ export interface MemberUser {
   canPlaceCustomOrder?: boolean;
   canViewOrderHistoryTimeline?: boolean;
   canViewAccountingData?: boolean;
+  canUploadExternalPi?: boolean;
   canEditOrders?: boolean;
   createdAt: string;
   lastLogin?: string;
