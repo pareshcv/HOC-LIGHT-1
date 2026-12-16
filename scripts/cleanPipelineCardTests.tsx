@@ -150,3 +150,13 @@ for (const theme of THEME_PRESETS) {
 }
 assert.ok(THEME_PRESETS.some(theme => theme.presetId === 'black-gold-master'));
 console.log('Unified header, selection, status labels and preset surface contrast checks passed.');
+
+// Long identities remain complete in the shared header and references are copy controls.
+const longIdentity = renderToStaticMarkup(<CompactOrderHeading
+  name="NEW MAHASHAKTI ELECTRICALS" city="ULHASNAGAR"
+  reference="OD1340151226_638" timestamp="15 Dec 2026" quantity="215 Units" />);
+assert.match(longIdentity, />NEW MAHASHAKTI ELECTRICALS<\/h3>/);
+assert.match(longIdentity, />ULHASNAGAR<\/span>/);
+assert.match(longIdentity, /aria-label="Copy OD1340151226_638"/);
+assert.match(longIdentity, />#OD1340151226_638<\/button>/);
+console.log('Full party, city and copyable reference checks passed.');

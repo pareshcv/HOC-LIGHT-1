@@ -2888,3 +2888,83 @@ html[data-theme-preset] body #root#root [data-theme-navigation] :is(a, button)[a
 html[data-theme-preset] body #root#root [data-compact-order-heading] :is(h3, time, [data-order-heading-quantity]) {
   -webkit-text-fill-color: currentColor;
 }
+
+/* Keep complete party and city names visible in the shared order header. */
+html[data-theme-preset] body #root#root [data-order-heading-identity] {
+  overflow: visible;
+  flex-wrap: wrap;
+}
+html[data-theme-preset] body #root#root [data-order-heading-identity] h3,
+html[data-theme-preset] body #root#root [data-order-heading-identity] > span {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+html[data-theme-preset] body #root#root [data-order-heading-meta] > span:first-child button {
+  font-size: 1rem !important;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1023px) {
+  html[data-theme-preset] body #root#root [data-compact-order-heading] {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: .35rem .45rem;
+    align-items: center;
+  }
+  html[data-theme-preset] body #root#root :is([data-order-heading-party], [data-order-heading-identity], [data-order-heading-meta]) {
+    display: contents;
+  }
+  html[data-theme-preset] body #root#root [data-order-heading-identity] h3 {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    font-size: 1.1rem;
+    line-height: 1.25;
+  }
+  html[data-theme-preset] body #root#root [data-order-heading-identity] > span {
+    grid-column: 1 / 3;
+    grid-row: 2;
+    font-size: .8rem;
+  }
+  html[data-theme-preset] body #root#root [data-order-heading-meta] time {
+    grid-column: 3;
+    grid-row: 2;
+    white-space: normal;
+    overflow: visible;
+    text-align: right;
+    font-size: .7rem;
+  }
+  html[data-theme-preset] body #root#root [data-order-heading-meta] > span:first-child {
+    grid-column: 1;
+    grid-row: 3;
+    min-width: 0;
+  }
+  html[data-theme-preset] body #root#root [data-order-heading-status] {
+    grid-column: 2;
+    grid-row: 3;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    min-width: 0;
+  }
+  html[data-theme-preset] body #root#root [data-order-heading-quantity] {
+    grid-column: 3;
+    grid-row: 3;
+  }
+  html[data-theme-preset] body #root#root [data-order-heading-actions] {
+    grid-column: 1 / -1;
+    grid-row: 4;
+  }
+}
+@media (min-width: 1024px) {
+  html[data-theme-preset] body #root#root [data-order-heading-party] {
+    flex-wrap: wrap;
+  }
+  html[data-theme-preset] body #root#root [data-order-heading-identity] {
+    flex-basis: 100%;
+  }
+}
