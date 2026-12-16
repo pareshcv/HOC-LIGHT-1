@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useId, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, ClipboardList, Pencil } from 'lucide-react';
+import { ChevronDown, Pencil } from 'lucide-react';
 import type { SalesPendingAction } from '../../utils/salesPendingActions';
 
 type SplitPaneState = { desktop: boolean; selected: string | null; select: (id: string | null) => void; target: HTMLDivElement | null };
@@ -56,11 +56,14 @@ export function CleanPipelineCard({ name, city, reference, stage, quantity, quan
     if (inDesktopPane) pane?.select(open ? panelId : null);
   };
   return <section data-theme-clean-pipeline="true" data-clean-selected={isExpanded ? "true" : undefined} className="min-w-0 overflow-hidden">
-    <div className="flex h-[144px] min-w-0 flex-col justify-between gap-1 px-3 py-2.5 sm:px-4">
-      <div className="flex min-w-0 items-center gap-2">
+    <div data-clean-card-header="true" className={`flex min-w-0 flex-col justify-between gap-1.5 px-3 py-2.5 sm:px-4 ${headerActions ? 'min-h-[112px]' : 'min-h-[120px]'}`}>
+      <div className="flex min-w-0 items-start gap-2">
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-sm font-bold sm:text-base" title={name}>{name}</h3>
-          <p className="truncate text-[11px]" title={city}>{city || 'Location not recorded'}</p>
+          <div className="flex min-w-0 items-center gap-1.5 text-[11px]">
+            <span className="truncate" title={city}>{city || 'Location not recorded'}</span>
+            {timestamp && <><span aria-hidden="true">·</span><time className="shrink-0 opacity-85">{timestamp}</time></>}
+          </div>
         </div>
         {actions.length > 0 && <button type="button" data-theme-button="warning" className="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold"
           aria-label={actions.length + ' pending actions'} aria-expanded={isExpanded} aria-controls={panelId}
@@ -71,16 +74,14 @@ export function CleanPipelineCard({ name, city, reference, stage, quantity, quan
         {!headerActions && <span data-clean-pipeline-stage="true" className="max-w-[42%] truncate rounded-full border px-2 py-0.5 font-semibold" title={stage}>{stage}</span>}
         <span className="shrink-0 font-semibold">{quantity} {quantityUnit}</span>
       </div>
-      {timestamp && <time className="truncate text-[11px] opacity-80">{timestamp}</time>}
-      <div className="flex min-w-0 items-center justify-between gap-1">
-        {onEdit && <button type="button" onClick={onEdit} data-theme-button="secondary" aria-label="Edit"
-          className="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs font-bold"><Pencil size={14} /> Edit</button>}
-        {headerActions && <div data-clean-header-actions="true" className="flex min-w-0 flex-1 items-center gap-1">{headerActions}</div>}
+      <div className="flex min-w-0 items-center gap-1.5">
+        {onEdit && <button type="button" onClick={onEdit} data-theme-button="secondary" data-clean-edit="true" aria-label="Edit" title="Edit"
+          className={headerActions ? "clean-contact-control" : "inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs font-bold"}><Pencil size={16} />{!headerActions && ' Edit'}</button>}
+        {headerActions && <div data-clean-header-actions="true" className="flex min-w-0 flex-1 items-center gap-1.5">{headerActions}</div>}
         {badges && <div className="flex min-w-0 flex-1 items-center gap-1">{badges}</div>}
         <button type="button" data-clean-pipeline-toggle="true" onClick={() => setOpen(!isExpanded)} aria-expanded={isExpanded} aria-controls={panelId}
-          aria-label={isExpanded ? 'Collapse details' : 'Open details'}
-          className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-bold">
-          <ClipboardList size={14} /> <span data-clean-detail-label="true">{isExpanded ? 'Collapse' : 'Details'}</span> <ChevronDown size={14} className={isExpanded ? 'rotate-180' : ''} />
+          className="ml-auto inline-flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-lg px-2.5 text-xs font-bold">
+          {isExpanded ? 'Collapse' : 'Expand'} <ChevronDown size={15} className={isExpanded ? 'rotate-180' : ''} />
         </button>
       </div>
     </div>

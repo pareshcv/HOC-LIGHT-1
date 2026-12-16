@@ -2649,7 +2649,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                           timestamp={formatInquiryCardTimestamp(inq)}
                           headerActions={<>
                             <button type="button" data-theme-whatsapp-pill="true"
-                              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-700 text-white"
+                              data-clean-contact="whatsapp" className="clean-contact-control"
                               aria-label="Share inquiry on WhatsApp" title="Share inquiry"
                               onClick={() => {
                                 if (cleanPhone?.length === 10) {
@@ -2662,10 +2662,10 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                 <path d="M23.4 8.6A10.4 10.4 0 0 0 6.9 21.1L5.5 26.5l5.5-1.4A10.4 10.4 0 0 0 23.4 8.6ZM16 24.7a8.6 8.6 0 0 1-4.4-1.2l-.3-.2-3.3.9.9-3.2-.2-.3A8.6 8.6 0 1 1 16 24.7Zm4.7-6.4c-.3-.1-1.6-.8-1.9-.9-.3-.1-.5-.1-.7.2l-.9 1.1c-.2.2-.3.2-.6.1a7 7 0 0 1-2.1-1.3 7.7 7.7 0 0 1-1.5-1.9c-.2-.3 0-.4.1-.6l.4-.5.3-.5c.1-.2 0-.4 0-.5l-.8-1.9c-.2-.5-.5-.5-.7-.5h-.6c-.2 0-.6.1-.8.4s-1 1-1 2.3 1 2.6 1.1 2.8c.2.2 2 3 4.2 4.2 1.8.8 2.5.9 3.4.8.5-.1 1.6-.7 1.8-1.3.2-.6.2-1.1.2-1.3-.1-.2-.3-.3-.5-.4Z" />
                               </svg></button>
                             {cleanPhone && <a href={`tel:+91${cleanPhone}`} aria-label={`Call +91 ${cleanPhone}`}
-                              title="Call" className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border"><Phone size={15} /></a>}
+                              title="Call" data-clean-contact="call" className="clean-contact-control"><Phone size={17} /></a>}
                             {currentStatus === 'converted' || inq.wonOrderId ? <span className="text-xs font-bold">Won</span> :
                               <select aria-label="Change inquiry stage" value={currentStatus}
-                                className="h-8 min-w-0 max-w-[112px] rounded-lg border px-1 text-xs font-semibold"
+                                className="h-9 min-w-0 max-w-[112px] rounded-lg border px-1 text-xs font-semibold"
                                 onChange={e => {
                                   const val = e.target.value as EnquiryStatus;
                                   if (inq.inquiryPiRequired && !['VERIFIED', 'ACCEPTED'].includes(String(inq.inquiryPiStatus || '')) && !['pending', 'contacted', 'rejected'].includes(val)) {
