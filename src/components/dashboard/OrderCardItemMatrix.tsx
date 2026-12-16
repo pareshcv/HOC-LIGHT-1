@@ -70,6 +70,7 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
       )}
       {(showItemsImmediately || itemsExpanded) && <div
         data-theme-order-item-matrix-body="true"
+        data-universal-item-matrix-frame="true"
         className="min-w-0 rounded-lg border border-slate-200 bg-white"
       >
         <MatrixScrollContainer itemMatrix label="Scrollable order item rows">

@@ -51,3 +51,5 @@ assert.match(longMatrix, /data-universal-item-matrix-scroll="true"/);
 assert.match(longMatrix, /whitespace-nowrap/);
 assert.match(longMatrix, /₹90/);
 console.log('Universal item matrix scroll rendering checks passed.');
+assert.match(longMatrix, /data-universal-item-matrix-frame="true"/);
+console.log('Rounded item matrix frame rendering check passed.');

@@ -114,7 +114,7 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
         </div>
       )}
 
-      <div data-theme-order-matrix data-theme-surface-level="2" className="theme-token-surface border rounded-2xl overflow-hidden shadow-2xs dashboard-card-outline">
+      <div data-theme-order-matrix data-universal-item-matrix-frame="true" data-theme-surface-level="2" className="theme-token-surface border rounded-2xl overflow-hidden shadow-2xs dashboard-card-outline">
         {/* Unified Scroll-Fix Container ensuring seamless mobile page scroll with ~2x desktop scaling */}
         <MatrixScrollContainer itemMatrix maxHeightClass={maxHeightClass}>
           <table className="text-left border-collapse text-xs md:text-base">

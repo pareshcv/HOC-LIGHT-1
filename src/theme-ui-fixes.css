@@ -2633,3 +2633,20 @@ html body #root [data-universal-item-matrix-scroll="true"] :is(th, td) :is(span,
     max-height: none !important;
   }
 }
+
+/* Clip the header, cells, and scrollbar to the same four rounded corners.
+   Keep scrolling on the inner viewport so the frame never blocks swipes. */
+html body #root [data-universal-item-matrix-frame="true"] {
+  border-radius: 14px !important;
+  overflow: hidden !important;
+  isolation: isolate;
+}
+html body #root [data-universal-item-matrix-scroll="true"] {
+  border-radius: 12px !important;
+  background-clip: padding-box;
+}
+@media print {
+  html body #root [data-universal-item-matrix-frame="true"] {
+    overflow: visible !important;
+  }
+}
