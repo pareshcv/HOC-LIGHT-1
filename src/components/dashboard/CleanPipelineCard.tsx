@@ -41,9 +41,10 @@ function isContactActionBar(node: React.ReactNode): boolean {
     (action.type === 'button' && Boolean((action.props as Record<string, unknown>)['data-clean-timeline'])));
 }
 
-export function InlineOrderRow({ summary, controls, children, open: controlledOpen, onToggle, pendingActions = [], pendingOrder, noticeOrder, onPendingAction }: {
+export function InlineOrderRow({ summary, controls, children, open: controlledOpen, onToggle, pendingActions = [], pendingOrder, noticeOrder, onPendingAction, operationalActions }: {
   summary: React.ReactNode; controls?: React.ReactNode; children: React.ReactNode; open?: boolean; onToggle?: () => void;
   pendingActions?: SalesPendingAction[]; pendingOrder?: OrderRecord; noticeOrder?: OrderRecord; onPendingAction?: (action: SalesPendingAction) => void;
+  operationalActions?: 'routing' | 'workflow';
 }) {
   const id = useId();
   const rowRef = useRef<HTMLElement>(null);
@@ -80,7 +81,7 @@ export function InlineOrderRow({ summary, controls, children, open: controlledOp
     if (pendingOrder) window.location.hash = 'order-detail/' + encodeURIComponent(String(pendingOrder.id));
   };
   const header = React.isValidElement<React.ComponentProps<typeof CompactOrderHeading>>(summary) && summary.type === CompactOrderHeading
-    ? React.cloneElement(summary, { controls, toggle: toggleButton, equalActions: isContactActionBar(controls) })
+    ? React.cloneElement(summary, { controls, toggle: toggleButton, equalActions: isContactActionBar(controls), operationalActions })
     : <div data-inline-order-summary><div className="min-w-0 flex-1">{summary}</div>{controls}{toggleButton}</div>;
   return <section ref={rowRef} data-inline-order-row data-clean-selected={open ? 'true' : undefined} className="min-w-0">
     <div data-order-click-region onClick={event => { if (!isInteractiveTarget(event.target)) toggle(); }}>{header}</div>

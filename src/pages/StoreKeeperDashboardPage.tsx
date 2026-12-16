@@ -880,7 +880,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                   data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)}
                   className={`${getAlternatingOrderCardClass(orderIndex)} rounded-xl sm:rounded-2xl p-2 sm:p-4 hover:border-amber-400 hover:shadow-xs transition-all space-y-2.5 sm:space-y-3 relative overflow-hidden`}
                 >
-<InlineOrderRow noticeOrder={order} pendingActions={[
+<InlineOrderRow operationalActions="workflow" noticeOrder={order} pendingActions={[
   ...(canIssue ? [{ key: 'workflow' as const, workflowAction: 'store-issue' as const, label: 'Issue material' }] : []),
   ...(canPack ? [{ key: 'workflow' as const, workflowAction: 'store-pack' as const, label: 'Packing' }] : []),
   ...(canDispatch ? [{ key: 'workflow' as const, workflowAction: 'store-dispatch' as const, label: 'Dispatch' }] : [])
@@ -902,7 +902,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                             <span>Issue Material (Full / Partial)</span>
                           </button>
 
-                          <button
+                          <button data-operational-reject
                             type="button"
                             onClick={() => {
                               setCancellingOrder(order);

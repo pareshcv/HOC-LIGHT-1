@@ -7,39 +7,48 @@ export type OrderHistoryTimelineEvent = OrderAuditTrailItem & { historyPart?: Hi
 
 const partCode = (value: unknown): 'A' | 'B' | undefined =>
   value === 'A' || value === 'B' ? value : undefined;
+const normalized = (value: unknown) => String(value || '').trim().replace(/\s+/g, ' ').toLowerCase();
+const eventIdentity = (event: OrderAuditTrailItem) => [
+  normalized(event.stage), normalized(event.timestamp),
+  normalized(event.title).replace(/^part [ab] · /, ''), normalized(event.description), normalized(event.actorName)
+].join('|');
 
-const isSharedPlacementEvent = (event: OrderAuditTrailItem) =>
-  ['ORDER_PLACED', 'ORDER_ENTRY_CONTEXT'].includes(String(event.stage || '').toUpperCase()) ||
+// These events belong to the master order even when older child records copied them.
+const isMasterEvent = (event: OrderAuditTrailItem) =>
+  /^(INQUIRY_|PI_|BILLING_)/i.test(String(event.stage || '')) ||
+  ['ORDER_PLACED', 'ORDER_ENTRY_CONTEXT', 'MIXED_LINE_ROUTED', 'MIXED_SHARED_PACKING', 'MIXED_PACKING_CONFIRMED'].includes(String(event.stage || '').toUpperCase()) ||
   /^(direct factory order placed|order entry source recorded)$/i.test(String(event.title || '').trim());
 
-/** Keep each part's recorded work, including its own factory acceptance. */
+/** Ignore inherited child copies while retaining independently recorded part work. */
 export function collectOrderAuditEvents(order: OrderRecord): OrderHistoryTimelineEvent[] {
   const events: OrderHistoryTimelineEvent[] = [];
-  const placement = new Set<string>();
-  const add = (event: OrderAuditTrailItem, childPart?: 'A' | 'B') => {
-    const sharedPlacement = isSharedPlacementEvent(event);
-    if (sharedPlacement) {
-      const key = /entry source recorded/i.test(event.title) || event.stage === 'ORDER_ENTRY_CONTEXT'
-        ? 'ORDER_ENTRY_CONTEXT' : 'ORDER_PLACED';
-      if (placement.has(key)) return;
-      placement.add(key);
-    }
-    const part = sharedPlacement ? undefined : childPart || partCode(event.metadata?.mixedPartCode);
-    if (part) {
-      events.push({
-        ...event,
-        id: `mixed-${part}-${event.id || events.length}`,
-        title: new RegExp(`^Part ${part} · `).test(event.title) ? event.title : `Part ${part} · ${event.title}`,
-        metadata: { ...event.metadata, mixedPartCode: part },
-        historyPart: part
-      });
-    } else {
-      events.push({ ...event, historyPart: 'shared' });
-    }
+  const masterIds = new Set<string>();
+  const masterIdentities = new Set<string>();
+  const sharedKeys = new Set<string>();
+  const addShared = (event: OrderAuditTrailItem) => {
+    const identity = eventIdentity(event);
+    const id = String(event.id || '');
+    if ((id && masterIds.has(id)) || masterIdentities.has(identity)) return;
+    if (isMasterEvent(event) && sharedKeys.has(identity)) return;
+    if (id) masterIds.add(id);
+    masterIdentities.add(identity);
+    sharedKeys.add(identity);
+    events.push({ ...event, historyPart: 'shared' });
   };
-  (order.orderAuditTrail || []).forEach(event => add(event));
-  (order.mixedChildren || []).forEach(child =>
-    (child.orderAuditTrail || []).forEach(event => add(event, partCode(child.mixedPartCode))));
+  (order.orderAuditTrail || []).forEach(addShared);
+  for (const child of order.mixedChildren || []) {
+    const part = partCode(child.mixedPartCode);
+    for (const event of child.orderAuditTrail || []) {
+      // Older splits cloned the complete parent audit array into both children.
+      if ((event.id && masterIds.has(String(event.id))) || masterIdentities.has(eventIdentity(event))) continue;
+      if (!part || isMasterEvent(event)) { addShared(event); continue; }
+      events.push({
+        ...event, id: `mixed-${part}-${event.id || events.length}`,
+        title: new RegExp(`^Part ${part} · `).test(event.title) ? event.title : `Part ${part} · ${event.title}`,
+        metadata: { ...event.metadata, mixedPartCode: part }, historyPart: part
+      });
+    }
+  }
   return deduplicateTimelineEvents(events);
 }
 
@@ -47,6 +56,5 @@ export function collectOrderAuditEvents(order: OrderRecord): OrderHistoryTimelin
 export function filterOrderHistoryTimeline(events: OrderHistoryTimelineEvent[], filter: HistoryPartFilter) {
   if (filter === 'all') return events;
   return events.filter(event => (event.historyPart || 'shared') === filter ||
-    (filter !== 'shared' && !event.historyPart) ||
-    (filter !== 'shared' && event.historyPart === 'shared'));
+    (filter !== 'shared' && (!event.historyPart || event.historyPart === 'shared')));
 }

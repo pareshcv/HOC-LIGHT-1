@@ -136,10 +136,11 @@ function ResponsiveStage({ stage }: { stage: React.ReactNode }) {
 }
 
 /** Shared responsive header for sales and operational order cards. */
-export function CompactOrderHeading({ name, city, reference, timestamp, badges, stage, quantity, urgent, controls, toggle, equalActions, deliveryOrder }: {
+export function CompactOrderHeading({ name, city, reference, timestamp, badges, stage, quantity, urgent, controls, toggle, equalActions, deliveryOrder, operationalActions }: {
   name?: string | null; city?: string | null; reference: string; timestamp?: string;
   badges?: React.ReactNode; stage?: React.ReactNode; quantity?: React.ReactNode; urgent?: React.ReactNode;
   controls?: React.ReactNode; toggle?: React.ReactNode; equalActions?: boolean; deliveryOrder?: OrderRecord;
+  operationalActions?: 'routing' | 'workflow';
 }) {
   const timing = deliveryOrder ? getDeliveryTiming(deliveryOrder) : null;
   const timingBadge = timing ? <span data-delivery-timing={timing.kind} data-theme-foreground="fixed" title={timing.title}>{timing.label}</span> : undefined;
@@ -152,7 +153,7 @@ export function CompactOrderHeading({ name, city, reference, timestamp, badges, 
       {timestamp && <time>{timestamp}</time>}
     </div>
     <AdaptiveIndicators urgent={urgent} stage={stage} timingBadge={timingBadge} badges={badges} quantity={quantity} />
-    <div data-order-heading-actions>
+    <div data-order-heading-actions data-operational-actions={operationalActions}>
       <div data-order-heading-controls>{controls}</div>
       {toggle}
     </div>

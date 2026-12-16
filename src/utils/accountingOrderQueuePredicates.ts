@@ -1,5 +1,5 @@
 import { getYearMonth } from './pipelineDateUtils';
-import { isAccountingBillingPendingOrder } from './accountingBillingQueue';
+import { isAccountingBillingPendingOrder, isAccountingBillingCompletedOrder } from './accountingBillingQueue';
 import { isAccountingStockJvPendingOrder } from './accountingStockJvQueue';
 import { isOrderCancelled } from './universalOrderItemUtils';
 import { isMixedLineParent, isMixedLinePart } from './mixedOrderWorkflow';
@@ -56,9 +56,7 @@ export const isAccountingBillingPending = (order: AccountingOrderQueueRecord): b
   !isMixedLinePart(order) && !isOrderCancelled(order) && isAccountingBillingPendingOrder(normalizedBillingOrder(order));
 
 export const isAccountingBillingHistory = (order: AccountingOrderQueueRecord): boolean =>
-  !isMixedLinePart(order) && !order.billingReviewRequired &&
-  !['BILLING_PENDING', 'BILLING_IN_PROGRESS'].includes(normalizedCode(order.accountingQueue?.billingStatus ?? order.billingStatus)) &&
-  (normalizedCode(order.accountingQueue?.billingStatus ?? order.billingStatus) === 'BILLING_COMPLETED' || Boolean(order.accountingQueue?.hasInvoiceNumber || String(order.invoiceNumber || '').trim()));
+  !isMixedLinePart(order) && isAccountingBillingCompletedOrder(normalizedBillingOrder(order));
 
 export const isAccountingDispatch = (order: AccountingOrderQueueRecord): boolean => {
   const factoryStage = normalizedCode(order.factoryStage);

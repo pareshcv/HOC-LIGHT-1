@@ -1,9 +1,10 @@
+import { MixedPipelineTrack } from '../components/dashboard/MixedPipelineTrack';
 import { displayStatus, displayStatusInText } from '../utils/displayStatus';
 import { getMixedHistoryRows } from '../utils/mixedOrderEdits';
 import { deduplicateTimelineEvents } from '../utils/orderTimeline';
 import { collectOrderAuditEvents, filterOrderHistoryTimeline, type HistoryPartFilter, type OrderHistoryTimelineEvent } from '../utils/orderHistoryTimeline';
 import { MixedPartFilter } from '../components/dashboard/MixedPartFilter';
-import { isAccountingBillingPendingOrder } from '../utils/accountingBillingQueue';
+import { isAccountingBillingPendingOrder, isAccountingBillingCompletedOrder } from '../utils/accountingBillingQueue';
 import { isAccountingStockJvPendingOrder } from '../utils/accountingStockJvQueue';
 import { auditDepartment, formatAuditTimestamp } from '../utils/orderAuditUtils';
 import React, { useState, useEffect, useRef } from 'react';
@@ -382,7 +383,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   const buildMilestones = (record: OrderRecord) => {
   const recordIsSkd = record.factoryDivision === 'RAW_MATERIAL' || record.orderSource === 'DIRECT_SKD' || record.orderType === 'SKD' || (!isMixedLineOrder && isSkdOrHousing);
   const billingPending = isAccountingBillingPendingOrder(record);
-  const billingDone = !billingPending && (record.billingStatus === 'BILLING_COMPLETED' || Boolean(String(record.invoiceNumber || '').trim()));
+  const billingDone = !billingPending && isAccountingBillingCompletedOrder(record);
   const stockJvPending = isAccountingStockJvPendingOrder(record);
   const piApplicable = record.piStatus !== 'PI_NOT_REQUIRED' && Boolean(record.piRequired || record.piFileUrl || record.piRevisions?.length);
   const piPending = piApplicable && record.piStatus !== 'PI_APPROVED';
@@ -471,7 +472,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   return milestones;
   };
   const milestones = buildMilestones(order);
-  const billingDone = !isAccountingBillingPendingOrder(order) && (order.billingStatus === 'BILLING_COMPLETED' || Boolean(String(order.invoiceNumber || '').trim()));
+  const billingDone = !isAccountingBillingPendingOrder(order) && isAccountingBillingCompletedOrder(order);
   const lastDoneMilestoneIndex = milestones.reduce((lastIdx, milestone, index) => (milestone.done ? index : lastIdx), 0);
   const firstApplicableAfterDoneIdx = milestones.findIndex(
     (item, idx) => idx > lastDoneMilestoneIndex && !item.done && !item.notApplicable
@@ -488,33 +489,8 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   const renderMixedPipeline = () => {
     const partA = mixedParts.find(part => part.mixedPartCode === 'A');
     const partB = mixedParts.find(part => part.mixedPartCode === 'B');
-    const a = partA ? buildMilestones(partA) : [];
-    const b = partB ? buildMilestones(partB) : [];
-    const node = (m: ReturnType<typeof buildMilestones>[number], column: number, row: string, shared = false, caption?: string) => {
-      const track = shared ? milestones : row === '1' ? a : b;
-      const lastDone = track.reduce((last, step, index) => step.done ? index : last, -1);
-      const explicit = track.findIndex((step, index) => index > lastDone && !step.done && !step.notApplicable && step.active);
-      const next = explicit >= 0 ? explicit : track.findIndex((step, index) => index > lastDone && !step.done && !step.notApplicable);
-      const active = !isCancelled && !isOrderCompleted && track[next]?.key === m.key;
-      const state = isCancelled ? 'cancelled' : m.done ? 'completed' : m.notApplicable ? 'bounced' : active ? 'active' : 'pending';
-      const color = state === 'cancelled' ? 'bg-rose-600 text-white' : state === 'completed' ? 'bg-[#2fb36c] text-white shadow-sm' : state === 'bounced' ? 'bg-[#14532d] text-white shadow-sm' : state === 'active' ? 'bg-[#f59e0b] text-white motion-safe:animate-pulse' : 'bg-[#7a7a7a] text-white';
-      return <div key={column + '-' + row} style={{ gridColumn: column, gridRow: row }} className={`relative z-10 flex flex-col items-center px-1 text-center ${shared ? 'pt-[70px]' : 'pt-1'}`}>
-        <span data-timeline-stage={state} data-timeline-part="circle" className={`flex h-10 w-10 items-center justify-center rounded-full text-xs font-black ${color}`}>
-          {state === 'pending' ? <span className="h-2 w-2 rounded-full bg-white/70" /> : state === 'bounced' || state === 'cancelled' ? <X className="h-4 w-4" /> : <Check className="h-5 w-5 stroke-[3]" />}
-        </span>
-        <span data-timeline-stage={state} data-timeline-part="label" className={`mt-2 text-[11px] font-bold leading-tight ${state === 'cancelled' ? 'text-rose-700' : state === 'completed' || state === 'active' ? 'text-emerald-700' : state === 'bounced' ? 'text-emerald-900' : 'text-slate-500'}`}>{m.label.replace(/^\d+\.\s*/, '')}</span>
-        {caption && <span className="mt-0.5 text-[10px] font-black text-rose-600 dark:text-rose-300">{caption}</span>}
-      </div>;
-    };
-    return <div className="relative grid min-w-[850px] grid-cols-10 grid-rows-[120px_120px]">
-      <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 1000 240" preserveAspectRatio="none">
-        <path d="M50 90 H250 L350 24 H650 L750 90 H950 M250 90 L350 144 H650 L750 90" fill="none" stroke="currentColor" strokeOpacity=".45" strokeWidth="3" vectorEffect="non-scaling-stroke" />
-      </svg>
-      {milestones.slice(0, 3).map((m, i) => node(m, i + 1, '1 / span 2', true))}
-      {a.filter(m => m.key === 'material').map(m => node(m, 4, '1', false, 'Part A · SKD'))}
-      {b.filter(m => ['material', 'jv', 'production', 'qc'].includes(m.key)).map(m => node(m, milestones.findIndex(x => x.key === m.key) + 1, '2', false, m.key === 'material' ? 'Part B · Production' : undefined))}
-      {milestones.slice(7).map((m, i) => node(m, i + 8, '1 / span 2', true))}
-    </div>;
+    return <MixedPipelineTrack shared={milestones} partA={partA ? buildMilestones(partA) : []}
+      partB={partB ? buildMilestones(partB) : []} cancelled={isCancelled} completed={isOrderCompleted} />;
   };
 
   const renderMilestoneTrack = (track: ReturnType<typeof buildMilestones>) => {
@@ -1816,7 +1792,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               e => e.stage === 'BILLING_COMPLETED' || e.stage === 'BILLING' || e.title?.toLowerCase().includes('billing completed')
             );
 
-            if (order.billingStatus === 'BILLING_COMPLETED' && !hasBillingCompletedEvent) {
+            if (isAccountingBillingCompletedOrder(order) && !hasBillingCompletedEvent) {
               displayAuditTrail.push({
                 id: `synth-billing-${order.id}`,
                 stage: 'BILLING_COMPLETED',
@@ -1827,7 +1803,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 actorName: 'Name not recorded (legacy)',
                 actorRole: 'ACCOUNTING_TEAM'
               });
-            } else if (order.billingStatus === 'BILLING_PENDING') {
+            } else if (isAccountingBillingPendingOrder(order)) {
               const hasBillingPendingEvent = displayAuditTrail.some(
                 e => e.stage === 'BILLING_PENDING' || e.title?.toLowerCase().includes('billing pending')
               );

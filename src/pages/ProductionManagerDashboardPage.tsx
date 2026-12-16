@@ -1008,7 +1008,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
                 return (
                   <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className={`${getAlternatingOrderCardClass(orderIndex)} p-2 sm:p-4 md:p-6 transition-colors relative overflow-hidden rounded-2xl`}>
-<InlineOrderRow noticeOrder={order} pendingActions={cancelled ? [] : [
+<InlineOrderRow operationalActions="workflow" noticeOrder={order} pendingActions={cancelled ? [] : [
   ...((order.factoryStage === 'order_confirmed' || (!order.readyStockQty && !order.materialRequestedQty))
     ? [{ key: 'workflow' as const, workflowAction: 'production-stock' as const, label: 'Check ready stock & request material' }] : []),
   ...((order.factoryStage === 'material_issued' || order.productionStatus === 'MATERIAL_ISSUED')

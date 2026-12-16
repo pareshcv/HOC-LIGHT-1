@@ -9689,6 +9689,8 @@ identifier, password } = req.body;
           mixedPartOrderIds: undefined, mixedPartBilling: undefined, mixedBillingReady: undefined,
           mixedBillingGateMessage: undefined, mixedPackingReady: undefined,
           items: createMixedPartOrderItems(items, code),
+          // The master retains pre-split history. Parts start at their assignment.
+          orderAuditTrail: [],
           version: 1, updatedAt: new Date().toISOString()
         };
         return part;

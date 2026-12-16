@@ -950,7 +950,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                   data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)}
                   className={`${getAlternatingOrderCardClass(orderIndex)} rounded-xl sm:rounded-2xl p-2 sm:p-3 hover:border-amber-400 hover:shadow-xs transition-all space-y-2 relative overflow-hidden`}
                 >
-<InlineOrderRow noticeOrder={order} pendingActions={!order.factoryDivision && !isOrderCancelled(order)
+<InlineOrderRow operationalActions="routing" noticeOrder={order} pendingActions={!order.factoryDivision && !isOrderCancelled(order)
   ? [{ key: 'workflow', workflowAction: 'factory-route', label: 'Where to send' }] : []}
   summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.shopName || order.customerName}
   city={order.city || order.customerCity} reference={order.masterOrderId || order.id} quantity={formatCardQuantity(order.items, order.totalOrderedQty)}
@@ -959,8 +959,8 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   urgent={<OrderCardUrgency order={order} />} badges={<OrderRouteBadge order={order} />} />} controls={!order.factoryDivision && !isOrderCancelled(order) ? <div className="flex flex-wrap items-center gap-1">
   <button data-workflow-action="factory-route" type="button" data-theme-button="primary" className="rounded-lg px-2 py-1 text-xs font-bold" onClick={() => {
     setRoutingOrder(order); setSelectedDivision(order.orderSource === 'DIRECT_SKD' ? 'RAW_MATERIAL' : 'PRODUCTION_LINE'); setRoutingNotes(order.factoryInstructions || '');
-  }}>Where to Send</button>
-  <button type="button" data-theme-button="danger" className="rounded-lg px-2 py-1 text-xs font-bold" onClick={() => {
+  }}><Send className="h-4 w-4 shrink-0" aria-hidden="true" /><span>Where to Send</span></button>
+  <button type="button" data-operational-reject data-theme-button="danger" className="rounded-lg px-2 py-1 text-xs font-bold" onClick={() => {
     setCancellingOrder(order); setCancellationReason('');
   }}>Reject Order</button>
 </div> : undefined}>
