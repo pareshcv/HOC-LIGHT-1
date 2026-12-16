@@ -1860,31 +1860,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                     .map((inq) => {
                       const isRejected = inq.inquiryPiStatus === 'REJECTED';
                       return (
-                        <div key={inq.id} id={`enquiry-card-${inq.id}`} data-enquiry-id={inq.id} data-theme-order-card="true" data-vista-accounting-inquiry-card="true" className="accounting-card-neutral rounded-xl border border-slate-200 px-3 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                          <div className="space-y-1">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-xs font-bold text-slate-900">{inq.customerShopName || inq.customerName || inq.companyName}</span>
-                              <span className="text-[11px] text-slate-500 font-mono">📍 {inq.city || 'Surat'}</span>
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
-                                {inq.source === 'whatsapp' ? 'WhatsApp Lead' : 'Trade Enquiry'}
-                              </span>
-                              {isRejected && (
-                                <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-300 flex items-center gap-1">
-                                  <AlertTriangle className="w-3 h-3 text-rose-600" />
-                                  <span>Revision Requested by Sales Rep</span>
-                                </span>
-                              )}
-                            </div>
-                            {isRejected && inq.inquiryPiRejectionReason && (
-                              <p className="text-xs text-rose-700 font-medium bg-rose-50 px-2 py-1 rounded border border-rose-200">
-                                <strong>Rejection Reason:</strong> "{inq.inquiryPiRejectionReason}"
-                              </p>
-                            )}
-                            <p className="text-xs text-slate-600 line-clamp-1">{inq.message || inq.inquiryPiNotes || 'Product enquiry pending quote'}</p>
-                            <span className="text-[10px] text-slate-400">Assigned Rep: {inq.salesRepName || 'Head of Sales'}</span>
-                          </div>
-
-                          <button
+                        <div key={inq.id} id={`enquiry-card-${inq.id}`} data-enquiry-id={inq.id} data-theme-order-card="true" data-vista-accounting-inquiry-card="true" className="accounting-card-neutral rounded-xl border border-slate-200 px-3 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><InlineOrderRow summary={<CompactOrderHeading name={inq.customerShopName || inq.customerName || inq.companyName} city={inq.city} reference={inq.id} badges={<span className="text-xs font-bold">{isRejected ? "Revision requested" : "Inquiry PI"}</span>} />} controls={<button
                             onClick={() => {
                               setSelectedInquiryForPi(inq);
                               setInquiryPiFile('');
@@ -1899,8 +1875,20 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                           >
                             <FileText className="w-3.5 h-3.5" />
                             <span>{isRejected ? 'Upload Revised Estimate PI' : 'Upload & Issue Estimate PI'}</span>
-                          </button>
-                        </div>
+                          </button>}>
+                          <div className="space-y-1">
+                            
+                            {isRejected && inq.inquiryPiRejectionReason && (
+                              <p className="text-xs text-rose-700 font-medium bg-rose-50 px-2 py-1 rounded border border-rose-200">
+                                <strong>Rejection Reason:</strong> "{inq.inquiryPiRejectionReason}"
+                              </p>
+                            )}
+                            <p className="text-xs text-slate-600 line-clamp-1">{inq.message || inq.inquiryPiNotes || 'Product enquiry pending quote'}</p>
+                            <span className="text-[10px] text-slate-400">Assigned Rep: {inq.salesRepName || 'Head of Sales'}</span>
+                          </div>
+
+                          
+                        </InlineOrderRow></div>
                       );
                     })}
                   {pendingInquiryPiLoadError && <p role="alert" className="text-center text-xs font-semibold text-rose-700">{pendingInquiryPiLoadError}</p>}
@@ -2114,13 +2102,11 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                     const request = order.finishedStockChangeRequest!;
                     const changedQty = Number(request.changeQuantity ?? request.items?.reduce((sum, item) => sum + (Number(item.changeQuantity ?? item.quantity) || 0), 0) ?? request.readyStockQty) || 0;
                     return (
-                      <article key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className="w-full min-w-0 rounded-2xl border-2 border-amber-300 accounting-card-neutral p-3 sm:p-4 text-slate-900 flex flex-col lg:flex-row lg:items-center justify-between gap-3 lg:gap-4">
+                      <article key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className="w-full min-w-0 rounded-2xl border-2 border-amber-300 accounting-card-neutral p-3 sm:p-4 text-slate-900 flex flex-col lg:flex-row lg:items-center justify-between gap-3 lg:gap-4"><InlineOrderRow summary={<CompactOrderHeading name={order.customerShopName || order.customerName} city={order.customerCity || order.city} reference={order.masterOrderId || order.id} timestamp={[order.date, order.time].filter(Boolean).join(" · ")} badges={<span className="text-xs font-bold">Finished Stock Change</span>} />} controls={<button type="button" onClick={() => { setSelectedFinishedStockOrder(order); setFinishedJvNumberInput(''); setFinishedJvError(''); }} className="inline-flex shrink-0 items-center justify-center self-end rounded-xl bg-amber-700 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-amber-800 lg:self-center">
+                          Verify &amp; Post Finished Stock JV
+                        </button>}>
                         <div className="space-y-2 min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className={`text-xs font-bold font-mono text-amber-900 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>#{order.masterOrderId || order.id}</span>
-                            <span className="text-xs font-bold text-slate-900">{order.customerShopName || order.customerName}</span>
-                            <span className="rounded-full border border-amber-200 bg-amber-100 px-2 py-0.5 text-[10px] font-black uppercase text-amber-950">Finished Stock Change</span>
-                          </div>
+                          
                           <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-slate-900">
                             <div className="flex flex-wrap gap-x-4 gap-y-1">
                               <span className="font-semibold">Ready stock: <strong className="font-mono font-black">{request.readyStockQty} pcs</strong></span>
@@ -2134,10 +2120,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                             <span className="whitespace-pre-wrap break-words text-slate-800">{request.notes || 'No finish-stock change note provided.'}</span>
                           </div>
                         </div>
-                        <button type="button" onClick={() => { setSelectedFinishedStockOrder(order); setFinishedJvNumberInput(''); setFinishedJvError(''); }} className="inline-flex shrink-0 items-center justify-center self-end rounded-xl bg-amber-700 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-amber-800 lg:self-center">
-                          Verify &amp; Post Finished Stock JV
-                        </button>
-                      </article>
+                        
+                      </InlineOrderRow></article>
                     );
                   })}
                 </section>
@@ -2301,35 +2285,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                         const isVerified = inq.inquiryPiStatus === 'VERIFIED' || inq.inquiryPiStatus === 'ACCEPTED';
                         const isRejected = inq.inquiryPiStatus === 'REJECTED';
                         return (
-                          <div key={inq.id} id={`inquiry-pi-card-${inq.id}`} data-theme-order-card="true" data-vista-accounting-inquiry-card="true" className="rounded-xl border border-amber-300 accounting-card-neutral px-2.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-x-2 gap-y-1 flex-wrap sm:flex-nowrap min-w-0">
-                                <span className="text-xs font-mono font-bold text-amber-900 bg-amber-100 px-2 py-0.5 rounded-md border border-amber-200">
-                                  #{inq.id}
-                                </span>
-                                <span className="text-xs font-bold text-slate-900 truncate">{inq.customerShopName || inq.customerName || 'B2B Client'}</span>
-                                {inq.wonOrderId && <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded px-1.5 py-0.5">Converted to #{inq.wonOrderId}</span>}
-                                <span className="text-[11px] text-slate-500">📍 {inq.city || 'Surat'}</span>
-                                {isVerified ? (
-                                  <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1">
-                                    <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                                    <span>✓ Accepted by Sales Rep</span>
-                                  </span>
-                                ) : isRejected ? (
-                                  <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-rose-100 text-rose-800 border border-rose-300 flex items-center gap-1">
-                                    <AlertCircle className="w-3 h-3 text-rose-600" />
-                                    <span>Returned for revision</span>
-                                  </span>
-                                ) : (
-                                  <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-blue-100 text-blue-800 border border-blue-300 flex items-center gap-1">
-                                    <Clock className="w-3 h-3 text-blue-600" />
-                                    <span>⏳ Shared with Sales Rep (Review Pending)</span>
-                                  </span>
-                                )}
-                              </div>
-                             </div>
-
-                            <div className="flex w-full sm:w-auto items-center gap-1.5 sm:gap-2 shrink-0">
+                          <div key={inq.id} id={`inquiry-pi-card-${inq.id}`} data-theme-order-card="true" data-vista-accounting-inquiry-card="true" className="rounded-xl border border-amber-300 accounting-card-neutral px-2.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2"><InlineOrderRow summary={<CompactOrderHeading name={inq.customerShopName || inq.customerName} city={inq.city} reference={inq.id} badges={<span className="text-xs font-bold">{isVerified ? "Accepted" : isRejected ? "Returned for revision" : "Review pending"}</span>} />} controls={<div className="flex w-full sm:w-auto items-center gap-1.5 sm:gap-2 shrink-0">
                               <button
                                 type="button"
                                 onClick={() => {
@@ -2354,8 +2310,13 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                                 <Layers className="w-3.5 h-3.5" />
                                 <span>View Full Revision Chain</span>
                               </button>
-                            </div>
-                          </div>
+                            </div>}>
+                            <div className="min-w-0 flex-1">
+                              
+                             </div>
+
+                            
+                          </InlineOrderRow></div>
                         );
                       })}
                   </div>
