@@ -48,7 +48,7 @@ export function HorizontalFloatingAction({ bottomNavigation, children }: { botto
       window.visualViewport?.removeEventListener('resize', measure);
     };
   }, [bottomNavigation]);
-  return <div ref={element} data-floating-placement="true"
+  return <div ref={element} data-floating-placement="true" data-mobile-floating-dock="order-placement"
     className="fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] sm:bottom-6 z-30 select-none"
     style={{
       ...(navigationInset !== null ? { bottom: navigationInset } : {}),
@@ -56,7 +56,7 @@ export function HorizontalFloatingAction({ bottomNavigation, children }: { botto
         { left: `calc(${position * 100}% - ${position * width}px)` })
     }}
     onPointerDown={event => {
-      if (event.button !== 0) return;
+      if (event.button !== 0 || window.innerWidth <= 767) return;
       const target = event.target as HTMLElement;
       const button = target.closest('button');
       if (!button) return;
@@ -85,7 +85,7 @@ export function HorizontalFloatingAction({ bottomNavigation, children }: { botto
     onPointerCancel={() => { drag.current = null; setDragging(false); }}
     onClickCapture={event => { if (suppressClick.current) { event.preventDefault(); event.stopPropagation(); suppressClick.current = false; } }}
     onKeyDown={event => {
-      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      if (window.innerWidth <= 767 || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
       event.preventDefault();
       const range = Math.max(1, window.innerWidth - (element.current?.offsetWidth || 0));
       const current = (element.current?.getBoundingClientRect().left || 0) / range;

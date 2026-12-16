@@ -121,6 +121,7 @@ export const NotificationCenter: React.FC = () => {
   const [side, setSide] = useState<'right' | 'left'>('right');
   const [top, setTop] = useState<number>(96); // default top 96px (top-24)
   const [isDragging, setIsDragging] = useState<boolean>(false);
+  const [mobileDockBottom, setMobileDockBottom] = useState<number | null>(null);
 
   const draggingRef = useRef<{
     startX: number;
@@ -167,9 +168,34 @@ export const NotificationCenter: React.FC = () => {
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
+  // Keep the mobile notification control in the shared dock above bottom navigation.
+  useEffect(() => {
+    const measureDock = () => {
+      if (window.innerWidth > 767) {
+        setMobileDockBottom(null);
+        return;
+      }
+      const nav = document.getElementById('mobile-bottom-nav');
+      const rect = nav?.getBoundingClientRect();
+      setMobileDockBottom(rect && rect.height > 0
+        ? Math.max(0, window.innerHeight - rect.top) + 8
+        : null);
+    };
+    measureDock();
+    const nav = document.getElementById('mobile-bottom-nav');
+    const observer = nav ? new ResizeObserver(measureDock) : null;
+    if (nav && observer) observer.observe(nav);
+    window.addEventListener('resize', measureDock);
+    window.visualViewport?.addEventListener('resize', measureDock);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', measureDock);
+      window.visualViewport?.removeEventListener('resize', measureDock);
+    };
+  }, []);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    if (window.innerWidth <= 767 || (e.button !== 0 && e.pointerType === 'mouse')) return;
     const btn = e.currentTarget;
     try {
       btn.setPointerCapture(e.pointerId);
@@ -978,12 +1004,14 @@ export const NotificationCenter: React.FC = () => {
   return (
     <>
       {/* 1. 3D Animated Floating Notification Bell (Requirement 1) */}
-      <div 
+      <div
+        data-mobile-floating-dock="notifications"
         className="fixed z-[80] select-none pointer-events-none"
         style={{
           top: `${top}px`,
           left: side === 'left' ? '12px' : 'auto',
           right: side === 'right' ? '12px' : 'auto',
+          ...(mobileDockBottom !== null ? { bottom: `${mobileDockBottom}px` } : {}),
           transition: isDragging
             ? 'none'
             : 'top 0.25s cubic-bezier(0.2, 0, 0, 1), left 0.25s cubic-bezier(0.2, 0, 0, 1), right 0.25s cubic-bezier(0.2, 0, 0, 1)',
@@ -1004,7 +1032,7 @@ export const NotificationCenter: React.FC = () => {
             setOpen(true);
           }}
           aria-label="Open notifications"
-          title="Open notifications (Hold and drag along edge)"
+          title="Open notifications. Drag along the edge on desktop."
           className={`pointer-events-auto touch-none relative flex items-center justify-center rounded-full
             w-12 h-12 sm:w-16 sm:h-16
             theme-notification-bell-shell

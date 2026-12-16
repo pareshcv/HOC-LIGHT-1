@@ -959,12 +959,13 @@ export const CustomOrderFloatingModal: React.FC = () => {
             data-theme-button="primary" data-theme-floating-order="true"
             className="inline-flex min-h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-1.5 text-[11px] font-bold shadow-lg sm:px-3 sm:text-xs"
             aria-label={canPlaceCustomOrder && canShowDirectFactoryOrder ? 'Place Inquiry / Order' : canPlaceCustomOrder ? 'Place Inquiry' : 'Place Order'}
-            title="Tap to open. Drag left or right to move."
+            title="Tap to open the order form. Drag left or right on desktop."
             id="btn-place-custom-order"
           >
             {canPlaceCustomOrder && <PackagePlus className="h-4 w-4 shrink-0" />}
             {canShowDirectFactoryOrder && <Factory className="h-4 w-4 shrink-0" />}
-            <span>{canPlaceCustomOrder && canShowDirectFactoryOrder ? 'Place Inquiry / Order' : canPlaceCustomOrder ? 'Place Inquiry' : 'Place Order'}</span>
+            <span data-floating-action-label-full aria-hidden="true">{canPlaceCustomOrder && canShowDirectFactoryOrder ? 'Place Inquiry / Order' : canPlaceCustomOrder ? 'Place Inquiry' : 'Place Order'}</span>
+            <span data-floating-action-label-mobile aria-hidden="true">{canPlaceCustomOrder && canShowDirectFactoryOrder ? 'Inquiry / Order' : canPlaceCustomOrder ? 'Inquiry' : 'Order'}</span>
           </button>
         </HorizontalFloatingAction>
       )}
