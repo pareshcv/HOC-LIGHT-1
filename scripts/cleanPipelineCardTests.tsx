@@ -29,3 +29,18 @@ assert.match(expandedOrder, />210</);
 assert.match(expandedOrder, />16 Pcs</);
 assert.doesNotMatch(expandedOrder, /aria-expanded=\"false\"[^>]*>Items/);
 console.log('Clean pipeline card rendering checks passed.');
+
+import { RunningOrderStatusChart } from '../src/components/dashboard/RunningOrderStatusChart';
+const chartProps = {
+  data: [{ name: 'Confirmed', value: 3, color: '#6366f1', statusKey: 'order_confirmed' }],
+  selectedStatus: 'ALL',
+  onStatusChange: () => {}
+};
+assert.equal(renderToStaticMarkup(<RunningOrderStatusChart {...chartProps} tab="completed" />), '');
+assert.equal(renderToStaticMarkup(<RunningOrderStatusChart {...chartProps} tab="cancelled_rejected" />), '');
+assert.equal(renderToStaticMarkup(<RunningOrderStatusChart {...chartProps} data={[]} tab="running" />), '');
+const runningChart = renderToStaticMarkup(<RunningOrderStatusChart {...chartProps} tab="running" />);
+assert.match(runningChart, /My Running Order Status/);
+assert.match(runningChart, /Confirmed · 3/);
+assert.doesNotMatch(runningChart, /Interactive Pie|Click on any chart/);
+console.log('Running order chart visibility checks passed.');
