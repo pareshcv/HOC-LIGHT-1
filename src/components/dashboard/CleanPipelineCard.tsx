@@ -84,8 +84,14 @@ export function InlineOrderRow({ summary, controls, children, open: controlledOp
   const header = React.isValidElement<React.ComponentProps<typeof CompactOrderHeading>>(summary) && summary.type === CompactOrderHeading
     ? React.cloneElement(summary, { controls, toggle: toggleButton, equalActions: isContactActionBar(controls), operationalActions })
     : <div data-inline-order-summary><div className="min-w-0 flex-1">{summary}</div>{controls}{toggleButton}</div>;
-  return <section ref={rowRef} data-inline-order-row data-clean-selected={open ? 'true' : undefined} className="min-w-0">
-    <div data-order-click-region onClick={event => { if (!isInteractiveTarget(event.target)) toggle(); }}>{header}</div>
+  return <section ref={rowRef} data-inline-order-row data-order-click-region data-order-card-clickable="true"
+    data-clean-selected={open ? 'true' : undefined} className="min-w-0"
+    onClick={event => {
+      const target = event.target;
+      if (isInteractiveTarget(target) || (target instanceof Element && target.closest('[data-clean-detail-panel]'))) return;
+      toggle();
+    }}>
+    <div>{header}</div>
     <div id={id} data-clean-detail-panel hidden={!open} className="min-w-0 space-y-2 border-t px-3 py-2">
       {actions.length > 0 && <div className="space-y-1" aria-label="Pending actions">
         {actions.map((action, index) => (onPendingAction || pendingOrder || action.key === 'notification' || (action.key === 'workflow' && action.workflowAction))

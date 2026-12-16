@@ -494,7 +494,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
 
                   return (
                     <div key={req.id} data-order-id={req.masterOrderId} data-theme-order-card="true">
-                      <InlineOrderRow summary={<CompactOrderHeading
+                      <InlineOrderRow hidePending summary={<CompactOrderHeading
                         name={matchedOrder?.shopName || matchedOrder?.customerShopName || 'Order request'}
                         reference={req.masterOrderId} timestamp={new Date(req.createdAt).toLocaleString()}
                         stage={<span data-order-stage-badge>{req.status}</span>}

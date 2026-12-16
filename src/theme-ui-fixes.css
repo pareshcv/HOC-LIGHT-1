@@ -3175,6 +3175,14 @@ html[data-theme-preset] body #root#root [data-operational-actions] :is([data-wor
   gap: .375rem;
   text-align: center;
   line-height: 1.2;
+  min-height: 1.9rem !important;
+  height: auto !important;
+  padding-block: .2rem !important;
+}
+html[data-theme-preset] body #root#root [data-operational-actions] :is([data-workflow-action], [data-operational-reject]) svg {
+  width: .9rem;
+  height: .9rem;
+  flex-shrink: 0;
 }
 html[data-theme-preset] body #root#root [data-operational-actions] :is([data-workflow-action], [data-operational-reject]) span {
   position: static !important;
@@ -3231,6 +3239,14 @@ html[data-theme-preset] body #root#root [data-operational-actions] [data-workflo
   -webkit-text-fill-color: white !important;
 }
 [data-operational-actions]:not(:has(button, span, svg, a)) { display: none !important; }
+@media (min-width: 1024px) {
+  html[data-theme-preset] body #root#root [data-operational-actions]:has([data-operational-reject]) [data-order-heading-controls] > div:has([data-operational-reject]) {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    width: 100%;
+  }
+}
 @media (max-width: 1023px) {
   html[data-theme-preset] body #root#root [data-operational-actions] {
     display: block !important;
@@ -3244,16 +3260,11 @@ html[data-theme-preset] body #root#root [data-operational-actions] [data-workflo
   html[data-theme-preset] body #root#root [data-operational-actions] :is([data-workflow-action], [data-operational-reject], [data-operational-status]) {
     width: 100% !important;
     min-width: 0 !important;
-    min-height: 1.85rem !important;
+    min-height: 1.9rem !important;
     height: auto !important;
     padding: .2rem .35rem !important;
     font-size: .7rem !important;
     margin: 0 !important;
-  }
-  html[data-theme-preset] body #root#root [data-operational-actions] :is([data-workflow-action], [data-operational-reject]) svg {
-    width: .9rem;
-    height: .9rem;
-    flex-shrink: 0;
   }
   html[data-theme-preset] body #root#root [data-operational-actions]:has([data-operational-reject]) [data-order-heading-controls] {
     display: grid !important;

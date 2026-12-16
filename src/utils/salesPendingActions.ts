@@ -8,6 +8,12 @@ export type SalesPendingAction = {
   label: string;
 };
 
+/** Only sales and accounting dashboards show the shared pending-action count. */
+export function shouldShowPendingActionCount(role: unknown): boolean {
+  return ['SALES_REPRESENTATIVE', 'SALES_REP', 'SALES_HEAD', 'ACCOUNTING']
+    .includes(String(role || '').trim().toUpperCase());
+}
+
 export function inquiryPendingActions(inquiry: EnquiryRecord, today: string): SalesPendingAction[] {
   if (inquiry.wonOrderId || inquiry.convertedOrderId || ['converted', 'rejected'].includes(String(inquiry.status))) return [];
   const actions: SalesPendingAction[] = [];

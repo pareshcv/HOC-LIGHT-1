@@ -6,6 +6,8 @@ import { collectOrderAuditEvents, filterOrderHistoryTimeline } from '../src/util
 import { MixedPartFilter } from '../src/components/dashboard/MixedPartFilter';
 import { OrderSupplyTypeBadges } from '../src/components/dashboard/OrderRouteBadge';
 import { InlineOrderRow } from '../src/components/dashboard/CleanPipelineCard';
+import { MixedPipelineTrack } from '../src/components/dashboard/MixedPipelineTrack';
+import { shouldShowPendingActionCount } from '../src/utils/salesPendingActions';
 import type { OrderAuditTrailItem, OrderRecord } from '../src/types';
 
 const event = (id: string, stage: string, title: string): OrderAuditTrailItem => ({
@@ -42,6 +44,8 @@ const row = renderToStaticMarkup(<InlineOrderRow summary={<strong>Order</strong>
   <button data-workflow-action="store-issue">Existing control</button>
 </InlineOrderRow>);
 assert.match(row, /<button[^>]*>Issue material →<\/button>/);
+assert.match(row, /data-order-card-clickable="true"/);
+assert.match(row, /data-order-click-region/);
 const operational = renderToStaticMarkup(<InlineOrderRow operationalActions="workflow"
   summary={<strong>Order</strong>} pendingActions={[{ key: 'workflow', workflowAction: 'store-issue', label: 'Issue material' }]}>
   <button data-workflow-action="store-issue">Issue Material</button>
@@ -55,6 +59,47 @@ const hidden = renderToStaticMarkup(<InlineOrderRow hidePending summary={<strong
 </InlineOrderRow>);
 assert.doesNotMatch(hidden, /Pending|pending actions|Issue material →/);
 assert.match(hidden, /aria-label="Expand order details"/);
+
+for (const [role, visible] of [
+  ['SALES_REPRESENTATIVE', true], ['SALES_REP', true], ['SALES_HEAD', true], ['ACCOUNTING', true],
+  ['FACTORY_MANAGER', false], ['PRODUCTION_TEAM', false], ['STORE_KEEPER_WAREHOUSE', false],
+  ['MAIN_ADMIN', false], ['CUSTOMER', false], ['PCB_JOB_WORK_PARTY', false]
+] as const) {
+  assert.equal(shouldShowPendingActionCount(role), visible, role);
+  const markup = renderToStaticMarkup(<InlineOrderRow hidePending={!shouldShowPendingActionCount(role)}
+    summary={<strong>Order</strong>} pendingActions={[{ key: 'notification', label: 'Review order update' }]}>
+    <p>Details</p>
+  </InlineOrderRow>);
+  assert.equal(markup.includes('1 Pending'), visible, role + ': visible pending count');
+  assert.equal(markup.includes('Review order update →'), visible, role + ': visible pending action');
+}
+
+const milestone = (key: string, label: string) => ({ key, label, done: true, active: false, notApplicable: false });
+const mixedTrack = renderToStaticMarkup(<MixedPipelineTrack
+  shared={['placed', 'pi', 'accepted', 'billing', 'packing', 'dispatch'].map(key => milestone(key, key))}
+  partA={[milestone('material', 'Material / SKD')]}
+  partB={['material', 'jv', 'production', 'qc'].map(key => milestone(key, key))}
+  cancelled={false} completed={false} />);
+const partAX = mixedTrack.match(/data-mixed-part="A"[^>]*style="left:([^;]+);top:/)?.[1];
+const partBX = mixedTrack.match(/data-mixed-part="B"[^>]*style="left:([^;]+);top:/)?.[1];
+assert.ok(partAX, 'Part A node is rendered');
+assert.equal(partAX, partBX, 'Part A SKD is aligned with the Part B material start');
+assert.match(mixedTrack, /data-mixed-pipeline-width="880"/);
+assert.match(mixedTrack, /min-w-\[880px\]/);
+
+const css = readFileSync(new URL('../src/theme-ui-fixes.css', import.meta.url), 'utf8');
+assert.ok(css.includes('min-height: 1.9rem !important;'));
+assert.match(css, /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+assert.match(css, /\[data-operational-actions\] \[data-workflow-action="factory-route"\]/);
+
+for (const [file, expectedHiddenCount] of [
+  ['../src/components/admin/CrmManagementTab.tsx', 2],
+  ['../src/components/admin/AdminOrderRequestsTab.tsx', 1]
+] as const) {
+  const source = readFileSync(new URL(file, import.meta.url), 'utf8');
+  assert.ok((source.match(/<InlineOrderRow hidePending/g) || []).length >= expectedHiddenCount,
+    file + ': admin rows should not show pending counts');
+}
 
 for (const [file, expected] of [
   ['FactoryManagerDashboardPage.tsx', ['factory-route']],

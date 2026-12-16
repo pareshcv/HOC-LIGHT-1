@@ -1,4 +1,5 @@
 import { InlineOrderRow, PipelineSplitPane } from '../components/dashboard/CleanPipelineCard';
+import { shouldShowPendingActionCount } from '../utils/salesPendingActions';
 import { CompactOrderHeading, formatCardQuantity } from '../components/dashboard/CompactOrderHeading';
 import { OrderCardItemMatrix } from '../components/dashboard/OrderCardItemMatrix';
 import { matchesPartySearch } from '../utils/partySearch';
@@ -541,7 +542,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
                   {...getOrderCardStateAttributes(ord)}
                   className={`rounded-xl border overflow-hidden ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}
                 >
-                  <InlineOrderRow hidePending={!['SALES_REPRESENTATIVE', 'SALES_REP', 'SALES_HEAD', 'ACCOUNTING'].includes(String(effectiveRole).toUpperCase())} summary={<CompactOrderHeading deliveryOrder={ord} name={shopDisplayName} city={ord.customerCity || (ord as any).city}
+                  <InlineOrderRow hidePending={!shouldShowPendingActionCount(effectiveRole)} summary={<CompactOrderHeading deliveryOrder={ord} name={shopDisplayName} city={ord.customerCity || (ord as any).city}
                     reference={ord.masterOrderId || ord.id} timestamp={timestamp} quantity={formatCardQuantity(ord.items, totalPieces)} stage={<span data-order-stage-badge className={badge.bg}>{badge.label}</span>}
                     badges={<><OrderRouteBadge order={ord} />{ord.holdStatus === 'ON_HOLD' && <span className="text-xs font-bold">On hold</span>}
                       </>} />}
