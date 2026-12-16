@@ -206,6 +206,46 @@ export function getDashboardAlertAcknowledgementSettingKey(eventId: unknown, use
   return `dashboard_alert_ack:${digest}`;
 }
 
+/** Read durable per-user acknowledgements even when the process snapshot is stale. */
+export async function loadDashboardAlertAcknowledgementsInSql(eventIds: string[], userId: string): Promise<Set<string> | null> {
+  if (!isMySQLConfigured()) return null;
+  const ids = Array.from(new Set(eventIds.map(id => String(id || '').trim()).filter(Boolean)));
+  if (!ids.length || !userId) return new Set();
+  const pool = await initMySQLPool();
+  if (!pool) throw new Error('Alert acknowledgement storage is unavailable.');
+  const found = new Set<string>();
+  for (let offset = 0; offset < ids.length; offset += 200) {
+    const batch = ids.slice(offset, offset + 200);
+    const keys = batch.map(id => getDashboardAlertAcknowledgementSettingKey(id, userId));
+    const [rows]: any = await pool.execute(
+      `SELECT setting_key FROM settings WHERE setting_key IN (${keys.map(() => '?').join(', ')})`, keys
+    );
+    const present = new Set((rows || []).map((row: any) => String(row.setting_key)));
+    batch.forEach((id, index) => { if (present.has(keys[index])) found.add(id); });
+  }
+  return found;
+}
+
+/** Resolve an alert event to the authenticated recipient's durable notification. */
+export async function loadBlockingNotificationForEventInSql(eventId: string, userId: string, role: string): Promise<any | null> {
+  if (!isSnapshotDomainCutoverEnabled() || !eventId || !userId || !role) return null;
+  const pool = await initMySQLPool();
+  if (!pool) throw new Error('Notification storage is unavailable.');
+  const [rows]: any = await pool.execute(
+    `SELECT data_json FROM notifications
+     WHERE recipient_id = ? AND (recipient_role = 'ALL' OR recipient_role = ?)
+       AND JSON_VALID(data_json)
+       AND (id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.eventId')) = ?
+         OR JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.alertId')) = ?)
+     ORDER BY created_at DESC LIMIT 1`, [userId, role.toUpperCase(), eventId, eventId, eventId]
+  );
+  if (!Array.isArray(rows) || !rows.length) return null;
+  const record = JSON.parse(String(rows[0].data_json || 'null'));
+  if (!record || String(record.recipientId) !== userId ||
+      !['ORDER_MODIFIED', 'ORDER_CANCELLED', 'ORDER_CANCELLATION_REQUESTED'].includes(String(record.eventType))) return null;
+  return record;
+}
+
 export async function persistDashboardAlertAcknowledgementsInSql(
   eventIds: string[],
   userId: string,
