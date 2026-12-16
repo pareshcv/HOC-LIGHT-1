@@ -2670,3 +2670,20 @@ html[data-theme-preset] body #root#root [data-theme-recorded-instructions] > but
   outline: 2px solid var(--theme-surface-text-3, #fff);
   outline-offset: -3px;
 }
+
+/* Keep the expanded instruction history on the same independent theme
+   surface as its heading, even inside tinted edited-order cards. */
+html[data-theme-preset] body #root#root [data-theme-recorded-instructions] {
+  background: var(--theme-surface-3, #2c2a26) !important;
+  color: var(--theme-surface-text-3, #f1eee7) !important;
+  border-color: var(--theme-surface-border-3, #5b5548) !important;
+}
+html[data-theme-preset] body #root#root [data-theme-recorded-instructions] > [data-recorded-instructions-body] {
+  background: var(--theme-surface-3, #2c2a26) !important;
+  color: var(--theme-surface-text-3, #f1eee7) !important;
+  border-color: var(--theme-surface-border-3, #5b5548) !important;
+}
+html[data-theme-preset] body #root#root [data-theme-recorded-instructions] > [data-recorded-instructions-body] > div {
+  background: transparent !important;
+  border-color: var(--theme-surface-border-3, #5b5548) !important;
+}

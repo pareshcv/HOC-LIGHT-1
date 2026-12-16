@@ -138,6 +138,7 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
         </button>
         {instructionsExpanded && instructions.length > 0 && (
           <div
+            data-recorded-instructions-body="true"
             className={`divide-y divide-amber-100 overflow-y-auto border-t border-amber-100 ${compact ? 'max-h-24' : 'max-h-36'}`}
             style={{ touchAction: 'pan-x pan-y', overscrollBehavior: 'auto', WebkitOverflowScrolling: 'touch' }}
             aria-label="Scrollable recorded instructions"
