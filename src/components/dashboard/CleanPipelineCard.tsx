@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useId, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown } from 'lucide-react';
+import { Maximize2, Minimize2 } from 'lucide-react';
 import { UniversalActionButton } from '../common/UniversalActionButton';
 import { CopyReference } from '../common/CopyReference';
 import type { SalesPendingAction } from '../../utils/salesPendingActions';
@@ -40,6 +40,7 @@ type Props = {
   badges?: React.ReactNode;
   timestamp?: string;
   headerActions?: React.ReactNode;
+  showStage?: boolean;
   quantityUnit?: string;
   onAction: (action: SalesPendingAction) => void;
   onEdit?: () => void;
@@ -47,7 +48,7 @@ type Props = {
 };
 
 /** Compact, consistently sized header; operational details remain available on expansion. */
-export function CleanPipelineCard({ name, city, reference, stage, quantity, quantityUnit = 'Pcs', badges, timestamp, headerActions, actions, onAction, onEdit, children }: Props) {
+export function CleanPipelineCard({ name, city, reference, stage, quantity, quantityUnit = 'Pcs', badges, timestamp, headerActions, showStage = !headerActions, actions, onAction, onEdit, children }: Props) {
   const [expanded, setExpanded] = useState(false);
   const panelId = useId();
   const pane = useContext(SplitPaneContext);
@@ -73,20 +74,20 @@ export function CleanPipelineCard({ name, city, reference, stage, quantity, quan
       </div>
       <div className="flex min-w-0 items-center gap-2 text-[11px]">
         <CopyReference reference={reference} />
-        {!headerActions && <span data-clean-pipeline-stage="true" className="max-w-[42%] truncate rounded-full border px-2 py-0.5 font-semibold" title={stage}>{stage}</span>}
+        {showStage && <span data-clean-pipeline-stage="true" className="max-w-[42%] truncate rounded-full border px-2 py-0.5 font-semibold" title={stage}>{stage}</span>}
         <span className="shrink-0 font-semibold">{quantity} {quantityUnit}</span>
       </div>
-      <div className="flex min-w-0 items-center gap-1.5">
+      {badges && <div data-clean-card-badges="true" className="flex min-w-0 flex-wrap items-center gap-1">{badges}</div>}
+      <div data-clean-card-controls="true" className="flex min-w-0 items-center gap-1.5">
         {onEdit && <UniversalActionButton action="edit" label="Edit" onClick={onEdit} />}
         {headerActions && <div data-clean-header-actions="true" className="flex min-w-0 flex-1 items-center gap-1.5">{headerActions}</div>}
-        {badges && <div className="flex min-w-0 flex-1 items-center gap-1">{badges}</div>}
         <button type="button" data-clean-pipeline-toggle="true" onClick={() => setOpen(!isExpanded)} aria-expanded={isExpanded} aria-controls={panelId}
-          className="ml-auto inline-flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-lg px-2.5 text-xs font-bold">
-          {isExpanded ? 'Collapse' : 'Expand'} <ChevronDown size={15} className={isExpanded ? 'rotate-180' : ''} />
+          className="ml-auto inline-flex shrink-0 items-center justify-center gap-1 px-1 text-xs font-bold">
+          {isExpanded ? 'Collapse' : 'Expand'} {isExpanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
         </button>
       </div>
     </div>
-    {(() => { const panel = <div id={panelId} hidden={!isExpanded} className="min-w-0 space-y-3 border-t px-3 py-3 sm:px-4">
+    {(() => { const panel = <div id={panelId} data-clean-detail-panel="true" hidden={!isExpanded} className="min-w-0 space-y-3 border-t px-3 py-3 sm:px-4">
       {actions.length > 0 && <div className="space-y-1" aria-label="Pending actions">
         <p className="text-xs font-bold">Pending actions</p>
         {actions.map((action, index) => <button key={action.noticeId || action.key} type="button" data-theme-button={index === 0 ? "info" : undefined} className="block w-full rounded-lg border px-2.5 py-2 text-left text-xs font-semibold"

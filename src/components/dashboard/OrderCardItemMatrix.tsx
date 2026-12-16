@@ -13,6 +13,7 @@ export interface OrderCardItemMatrixProps {
   showTotalQuantity?: boolean;
   showQuotedPrice?: boolean;
   items?: any[];
+  showItemsImmediately?: boolean;
 }
 
 const formatInstructionTimestamp = (value: unknown): string => {
@@ -29,10 +30,11 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
   compact = false,
   showTotalQuantity = false,
   showQuotedPrice = false,
-  items: itemsOverride
+  items: itemsOverride,
+  showItemsImmediately = false
 }) => {
   const [instructionsExpanded, setInstructionsExpanded] = useState(false);
-  const [itemsExpanded, setItemsExpanded] = useState(!compact);
+  const [itemsExpanded, setItemsExpanded] = useState(!compact || showItemsImmediately);
   const items = Array.isArray(itemsOverride) ? itemsOverride : Array.isArray(order?.items) ? order.items : [];
   const instructionHistory = getOrderInstructionHistory(order);
   const historyKeys = new Set(instructionHistory.map((entry: any) => String(entry.instruction || '').trim().toLocaleLowerCase()));
@@ -53,7 +55,7 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
 
   return (
     <section data-theme-order-item-matrix="true" className={`mt-1.5 min-w-0 border-t border-slate-200 ${compact ? 'pt-1' : 'pt-2'}`} aria-label="Itemized order matrix">
-      {compact ? (
+      {compact && !showItemsImmediately ? (
         <button type="button" aria-expanded={itemsExpanded} onClick={() => setItemsExpanded(value => !value)}
           className="mb-1 flex min-h-9 w-full items-center justify-between gap-2 rounded-lg border border-slate-200 px-2.5 py-1.5 text-left text-[12px] font-semibold text-slate-700">
           <span>Items · {items.length} {items.length === 1 ? 'line' : 'lines'}{showTotalQuantity ? ` · ${totalQty} pcs` : ''}</span>
@@ -65,7 +67,7 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
           <span className="shrink-0 text-[12px] font-semibold text-slate-500">{items.length} {items.length === 1 ? 'line' : 'lines'}{showTotalQuantity ? ` · ${totalQty} pcs` : ''}</span>
         </div>
       )}
-      {itemsExpanded && <div
+      {(showItemsImmediately || itemsExpanded) && <div
         data-theme-order-item-matrix-body="true"
         data-scroll-container
         className="min-w-0 overflow-x-auto overflow-y-visible rounded-lg border border-slate-200 bg-white scrollbar-thin"

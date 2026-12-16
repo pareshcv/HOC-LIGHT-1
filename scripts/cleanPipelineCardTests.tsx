@@ -1,3 +1,4 @@
+import { OrderCardItemMatrix } from '../src/components/dashboard/OrderCardItemMatrix';
 import React from 'react';
 import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -10,6 +11,7 @@ assert.match(html, /aria-expanded="false"/);
 assert.match(html, /hidden=""/);
 assert.match(html, /30 Pcs/);
 assert.match(html, /Expand/);
+assert.match(html, /data-clean-pipeline-toggle/);
 assert.doesNotMatch(html, /ClipboardList/);
 assert.match(html, /Review inquiry PI/);
 const inquiry = renderToStaticMarkup(<CleanPipelineCard name="Space For You" reference="#EN2" stage="Contacted"
@@ -20,4 +22,10 @@ assert.match(inquiry, /Change inquiry stage/);
 assert.match(inquiry, /data-clean-header-actions/);
 assert.match(inquiry, /data-universal-action="edit"/);
 assert.doesNotMatch(inquiry, /data-clean-pipeline-stage/);
+const expandedOrder = renderToStaticMarkup(<OrderCardItemMatrix order={{ items: [{ productName: 'Housing 210', quantity: 16, unit: 'Pcs', supplyType: 'HOUSING' }] }}
+  compact showItemsImmediately showTotalQuantity />);
+assert.match(expandedOrder, /data-theme-order-item-matrix-body/);
+assert.match(expandedOrder, />210</);
+assert.match(expandedOrder, />16 Pcs</);
+assert.doesNotMatch(expandedOrder, /aria-expanded=\"false\"[^>]*>Items/);
 console.log('Clean pipeline card rendering checks passed.');

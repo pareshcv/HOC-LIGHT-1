@@ -1,3 +1,4 @@
+import { HorizontalFloatingAction } from './common/HorizontalFloatingAction';
 import { matchesCustomerSearch } from '../utils/partySearch';
 import React, { useState, useEffect, useRef } from 'react';
 import { IndiaLocationFields } from './common/IndiaLocationFields';
@@ -948,36 +949,24 @@ export const CustomOrderFloatingModal: React.FC = () => {
       )}
       {/* 1. SINGLE UNIFIED FLOATING ACTION BUTTON (BOTTOM RIGHT) */}
       {isAnyUserLoggedIn && (canPlaceCustomOrder || canShowDirectFactoryOrder) && (
-        <div className={`fixed ${hasMobileBottomNav ? 'bottom-[calc(5rem+env(safe-area-inset-bottom))]' : 'bottom-3'} sm:bottom-6 right-2 sm:right-6 z-30 flex items-center group`}>
+        <HorizontalFloatingAction bottomNavigation={hasMobileBottomNav}>
           <button
             onClick={() => {
               setIsCartMode(false);
               setSelectedCustomerId('');
               setIsOpen(true);
             }}
-            data-theme-button="primary" data-theme-floating-order="true" className="flex w-[8rem] min-h-[3rem] flex-col justify-center gap-0.5 px-2 py-1 text-[11px] font-black text-center rounded-2xl shadow-lg hover:scale-[1.02] active:scale-98 transition-all duration-150 cursor-pointer border sm:w-auto sm:min-h-0 sm:flex-row sm:gap-2.5 sm:px-4 sm:py-2.5 sm:text-sm"
-            aria-label="Custom Factory Order"
+            data-theme-button="primary" data-theme-floating-order="true"
+            className="inline-flex min-h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-1.5 text-[11px] font-bold shadow-lg sm:px-3 sm:text-xs"
+            aria-label={canPlaceCustomOrder && canShowDirectFactoryOrder ? 'Place Inquiry / Order' : canPlaceCustomOrder ? 'Place Inquiry' : 'Place Order'}
+            title="Tap to open. Drag left or right to move."
             id="btn-place-custom-order"
           >
-            <div className="flex items-center justify-center gap-2 sm:hidden">
-              {canPlaceCustomOrder && <PackagePlus className="w-4 h-4 shrink-0" />}
-              {canShowDirectFactoryOrder && <Factory className="w-4 h-4 shrink-0" />}
-              <span className="w-2 h-2 rounded-full bg-emerald-700 animate-pulse shrink-0" />
-              <span className="text-[11px] leading-none font-extrabold">Place</span>
-            </div>
-            <span className="sm:hidden whitespace-nowrap text-[11px] leading-tight font-extrabold">
-              {canPlaceCustomOrder && canShowDirectFactoryOrder ? 'Inquiry / Order' : canPlaceCustomOrder ? 'Inquiry' : 'Order'}
-            </span>
-            <div className="hidden sm:flex items-center gap-1 shrink-0">
-              {canPlaceCustomOrder && <PackagePlus className="w-4 h-4" />}
-              {canShowDirectFactoryOrder && <Factory className="w-3.5 h-3.5" />}
-              <span className="w-2 h-2 rounded-full bg-emerald-700 animate-pulse shrink-0 ml-0.5" />
-            </div>
-            <span className="hidden sm:inline whitespace-nowrap tracking-tight font-extrabold text-xs">
-              {canPlaceCustomOrder && canShowDirectFactoryOrder ? 'Place Order / Factory Order' : canPlaceCustomOrder ? 'Place Custom Order' : 'Place Direct Order'}
-            </span>
+            {canPlaceCustomOrder && <PackagePlus className="h-4 w-4 shrink-0" />}
+            {canShowDirectFactoryOrder && <Factory className="h-4 w-4 shrink-0" />}
+            <span>{canPlaceCustomOrder && canShowDirectFactoryOrder ? 'Place Inquiry / Order' : canPlaceCustomOrder ? 'Place Inquiry' : 'Place Order'}</span>
           </button>
-        </div>
+        </HorizontalFloatingAction>
       )}
 
       {/* 2. IDENTICAL FORM MODAL (ACCESSED BOTH FROM FLOATING BUTTON & CART DRAWER) */}

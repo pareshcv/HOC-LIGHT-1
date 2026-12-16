@@ -2550,3 +2550,46 @@ html[data-theme-preset] body #root#root :is(
 ):not(.universal-action-button) > svg {
   width: 22px !important; height: 22px !important; color: #fff !important;
 }
+
+/* Pipeline controls stay compact. Expand is a text disclosure, not a selector. */
+html[data-theme-preset] body #root#root [data-theme-clean-pipeline] [data-clean-card-controls] :is([data-universal-action], [data-clean-timeline]) {
+  width: 32px !important; min-width: 32px !important; height: 32px !important;
+  min-height: 32px !important; flex: 0 0 32px !important; padding: 0 !important;
+}
+html[data-theme-preset] body #root#root [data-theme-clean-pipeline] [data-universal-action="whatsapp"] svg {
+  width: 30px !important; height: 30px !important; transform: scale(1.13);
+}
+html[data-theme-preset] body #root#root [data-theme-clean-pipeline] [data-clean-header-actions] select {
+  height: 32px !important; min-height: 32px !important;
+}
+html[data-theme-preset] body #root#root [data-theme-clean-pipeline] [data-clean-pipeline-toggle] {
+  background: transparent !important; border: 0 !important; box-shadow: none !important;
+  min-height: 32px; padding: 0 4px !important; color: var(--theme-surface-text-3, #fff) !important;
+  -webkit-text-fill-color: currentColor !important; text-decoration: underline;
+  text-underline-offset: 3px;
+}
+html[data-theme-preset] body #root#root [data-theme-clean-pipeline] [data-clean-timeline] {
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--theme-button-secondary, #333) !important;
+  color: var(--theme-button-secondary-text, #fff) !important; border-radius: 8px;
+}
+/* Expanded content inherits the actual card surface, including edited/cancelled states. */
+html[data-theme-preset] body #root#root [data-clean-detail-panel],
+html[data-theme-preset] body #root#root [data-theme-pipeline-container] [data-theme-clean-pipeline] > [data-clean-detail-panel] {
+  background: transparent !important; color: inherit !important;
+}
+html[data-theme-preset] body #root#root [data-clean-detail-panel] [data-theme-order-item-matrix] {
+  color: var(--theme-surface-text-3, #f8f5ec) !important;
+}
+html[data-theme-preset] body #root#root [data-clean-detail-panel] [data-theme-order-item-matrix] :is(h4, button, button span, th) {
+  color: var(--theme-surface-text-3, #f8f5ec) !important;
+  -webkit-text-fill-color: currentColor !important;
+}
+html[data-theme-preset] body #root#root [data-clean-detail-panel] [data-theme-order-item-matrix] button {
+  background: var(--theme-surface-3, #2c2a26) !important;
+  border-color: var(--theme-surface-border-3, #4a463b) !important;
+}
+[data-floating-placement], [data-floating-placement] button {
+  touch-action: pan-y !important; -webkit-user-select: none; user-select: none;
+}
+[data-floating-placement][data-dragging="true"] { cursor: grabbing; }
