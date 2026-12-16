@@ -122,7 +122,7 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
         </MatrixScrollContainer>
       </div>}
 
-      {(!compact || instructions.length > 0) && <div data-theme-recorded-instructions className="mt-1.5 min-w-0 rounded-lg border border-amber-200 bg-amber-50/70">
+      {(!compact || instructions.length > 0) && <div data-theme-recorded-instructions data-expanded={instructionsExpanded} className="mt-1.5 min-w-0 border border-amber-200 bg-amber-50/70">
         <button
           type="button"
           onClick={() => setInstructionsExpanded(value => !value)}

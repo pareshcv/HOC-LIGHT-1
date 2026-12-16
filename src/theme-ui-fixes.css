@@ -2650,3 +2650,23 @@ html body #root [data-universal-item-matrix-scroll="true"] {
     overflow: visible !important;
   }
 }
+
+/* Recorded instructions match the rounded Commercial / PI action surface.
+   Clip the toggle and expanded history to the same theme-colored frame. */
+html[data-theme-preset] body #root#root [data-theme-recorded-instructions] {
+  border-radius: 9999px !important;
+  overflow: hidden !important;
+  background-clip: padding-box;
+}
+html[data-theme-preset] body #root#root [data-theme-recorded-instructions][data-expanded="true"] {
+  border-radius: 16px !important;
+}
+html[data-theme-preset] body #root#root [data-theme-recorded-instructions] > button {
+  border-radius: inherit !important;
+  background: transparent !important;
+  background-image: none !important;
+}
+html[data-theme-preset] body #root#root [data-theme-recorded-instructions] > button:focus-visible {
+  outline: 2px solid var(--theme-surface-text-3, #fff);
+  outline-offset: -3px;
+}

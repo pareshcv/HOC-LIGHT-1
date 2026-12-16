@@ -53,3 +53,10 @@ assert.match(longMatrix, /₹90/);
 console.log('Universal item matrix scroll rendering checks passed.');
 assert.match(longMatrix, /data-universal-item-matrix-frame="true"/);
 console.log('Rounded item matrix frame rendering check passed.');
+
+const instructionsMatrix = renderToStaticMarkup(<OrderCardItemMatrix order={{
+  items: [], instructionHistory: [{ instruction: 'Pack separately' }]
+}} />);
+assert.match(instructionsMatrix, /data-theme-recorded-instructions="true"/);
+assert.match(instructionsMatrix, /data-expanded="false"/);
+console.log('Recorded instructions rounded surface check passed.');
