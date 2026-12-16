@@ -6,7 +6,7 @@ import {
   isAccountingStockJournalPending, isAccountingMixedStockQueuePart
 } from '../src/utils/accountingOrderQueuePredicates';
 import { stripMatchingSupplyTypePrefix } from '../src/utils/universalOrderItemUtils';
-import { buildOrderEditReviewRows, getOrderEditReviewRecipients } from '../src/utils/orderEditReview';
+import { buildOrderEditReviewRows, getOrderEditReviewRecipients, normalizeOrderReviewSpecification } from '../src/utils/orderEditReview';
 
 const parent: any = {
   id: 'MIX-1', mixedPartOrderIds: { A: 'MIX-1__PART_A', B: 'MIX-1__PART_B' },
@@ -120,6 +120,18 @@ const reviewMembers = [
 ];
 assert.equal(buildOrderEditReviewRows(reviewBefore, reviewAfter, false, reviewParts)[0].division, 'RAW_MATERIAL');
 assert.deepEqual(getOrderEditReviewRecipients(reviewMembers, reviewBefore, reviewAfter, reviewParts).map(member => member.id).sort(), ['1', '3']);
+
+const repeatedSpec = 'Finish · 205 3W G.BK 3K · Custom · Finish · 205 3W G.BK 3K';
+assert.equal(normalizeOrderReviewSpecification(repeatedSpec, 'Finish'), '205 3W G.BK 3K');
+const repeatedBefore = { items: [{ id: 'row', supplyType: 'Finish', orderLine: repeatedSpec, quantity: 5, unit: 'Pcs' }] };
+const repeatedAfter = { items: [{ ...repeatedBefore.items[0], quantity: 10 }] };
+const repeatedRows = buildOrderEditReviewRows(repeatedBefore, repeatedAfter);
+assert.equal(repeatedRows.length, 1);
+assert.equal(repeatedRows[0].oldLine?.specification, '205 3W G.BK 3K');
+assert.equal(repeatedRows[0].newLine?.specification, '205 3W G.BK 3K');
+assert.equal(repeatedRows[0].oldLine?.quantity, '5');
+assert.equal(repeatedRows[0].newLine?.quantity, '10');
+assert.equal(normalizeOrderReviewSpecification('Finish Driver · 12W', 'Driver'), 'Finish Driver · 12W');
 
 console.log('Mixed Line workflow regression checks passed.');
 

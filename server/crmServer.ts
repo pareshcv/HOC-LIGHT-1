@@ -85,6 +85,8 @@ import {
 import { syncDocToFirestore, deleteDocFromFirestore } from './firestoreSync';
 import { 
   getDashboardAlertAcknowledgementSettingKey,
+  loadDashboardAlertAcknowledgementsInSql,
+  loadBlockingNotificationForEventInSql,
   persistDashboardAlertAcknowledgementsInSql,
   deleteEnquiryFromMySQL,
   deleteOrderFromMySQL,
@@ -14712,9 +14714,12 @@ identifier, password } = req.body;
     res.setHeader('X-Notification-Unread-Count', String(unreadCount));
     res.setHeader('X-Notification-Has-More', String(hasMore));
     res.setHeader('X-Notification-Next-Cursor', encodeCursor(nextCursor));
+    const durableAcknowledged = await loadDashboardAlertAcknowledgementsInSql(
+      pageRows.map((n: any) => getNotificationAlertEventId(n)).filter(Boolean), userId
+    );
     return res.json(pageRows.map((n: any) => {
       const eventId = getNotificationAlertEventId(n);
-      const acknowledgedByLedger = eventId && hasDashboardAlertAcknowledgement(db.settings, eventId, userId);
+      const acknowledgedByLedger = eventId && (durableAcknowledged?.has(eventId) || hasDashboardAlertAcknowledgement(db.settings, eventId, userId));
       return {
         ...n,
         read: Array.isArray(n.readBy) ? n.readBy.map(String).includes(userId) : Boolean(n.read),
@@ -17354,7 +17359,7 @@ identifier, password } = req.body;
   });
 
   // Get active alerts for a given department / role (Admin NEVER receives these alerts)
-  router.get('/admin/alerts', (req: Request, res: Response) => {
+  router.get('/admin/alerts', async (req: Request, res: Response) => {
     try {
       const db = ensureCrmDataInitialized(getDatabase());
       const authUser = (req as any).user;
@@ -17384,7 +17389,12 @@ identifier, password } = req.body;
         return false;
       });
 
-      const recipientAlerts = activeAlerts.map((alert: any) => {
+      const durableAcknowledged = await loadDashboardAlertAcknowledgementsInSql(
+        activeAlerts.flatMap((alert: any) => [String(alert.eventId || alert.id || ''), String(alert.id || '')]), userId
+      );
+      const recipientAlerts = activeAlerts.filter((alert: any) =>
+        !durableAcknowledged?.has(String(alert.eventId || alert.id)) && !durableAcknowledged?.has(String(alert.id))
+      ).map((alert: any) => {
         const order = (db.orders || []).find((candidate: any) =>
           String(candidate?.id || '') === String(alert.orderId || alert.masterOrderId || '') ||
           String(candidate?.masterOrderId || '') === String(alert.orderId || alert.masterOrderId || '')
@@ -17444,8 +17454,8 @@ identifier, password } = req.body;
       const role = String((req as any).user?.role || '').toUpperCase();
       const alert = db.settings.dashboardAlerts.find((candidate: any) => candidate &&
         [candidate.id, candidate.eventId, candidate.alertId].some(value => String(value || '') === String(id)));
-      const eventId = String(alert?.eventId || alert?.id || id);
-      const notification = (db.notifications || []).find((item: any) =>
+      let eventId = String(alert?.eventId || alert?.id || id);
+      let notification = (db.notifications || []).find((item: any) =>
         String(item.recipientId || '') === userId &&
         [item.id, item.alertId, item.eventId].some(value => String(value || '') === String(id) || String(value || '') === eventId) &&
         ['ORDER_MODIFIED', 'ORDER_CANCELLED', 'ORDER_CANCELLATION_REQUESTED'].includes(String(item.eventType || ''))
@@ -17453,6 +17463,16 @@ identifier, password } = req.body;
         String(item.recipientId || '') === userId &&
         (item.eventKey === `order-edit:${eventId}:${userId}` || item.eventKey === `order-alert:${eventId}:${userId}`)
       );
+      if (!alert && !notification) {
+        notification = await loadBlockingNotificationForEventInSql(eventId, userId, role);
+      }
+      eventId = String(alert?.eventId || notification?.eventId || notification?.alertId || eventId);
+      const durableAcknowledged = await loadDashboardAlertAcknowledgementsInSql(
+        [String(id), eventId, String(alert?.id || '')].filter(Boolean), userId
+      );
+      if (!alert && !notification && durableAcknowledged?.has(eventId)) {
+        return res.json({ success: true, alreadyAcknowledged: true, alert: { id, eventId } });
+      }
       if (!alert && !notification) return res.status(404).json({ error: 'Alert not found for this account.', message: 'This review alert is no longer available. Refresh the dashboard and try again.' });
       if (alert && Array.isArray(alert.recipientIds) && !alert.recipientIds.map(String).includes(userId)) {
         return res.status(403).json({ error: 'This alert is not assigned to your account.' });
@@ -17464,6 +17484,7 @@ identifier, password } = req.body;
         return res.status(409).json({ error: 'ACKNOWLEDGEMENT_NOT_REQUIRED', message: 'This notification does not require a blocking review.' });
       }
       const alreadyAcknowledged = Boolean(
+        durableAcknowledged?.has(eventId) || durableAcknowledged?.has(String(id)) ||
         hasDashboardAlertAcknowledgement(db.settings, eventId, userId) ||
         hasDashboardAlertAcknowledgement(db.settings, alert?.id, userId) ||
         (alert && Array.isArray(alert.acknowledgedBy) && alert.acknowledgedBy.map(String).includes(userId)) ||
@@ -17561,6 +17582,26 @@ identifier, password } = req.body;
         throw error;
       }
 
+      // The SQL ledger is authoritative. Avoid saving an older full snapshot
+      // over newer alerts when a different worker has already committed them.
+      if (durableAcknowledgement === true && isSnapshotDomainCutoverEnabled()) {
+        if (notification?.id) {
+          const updated = await updateNotificationsReadStateInSql([String(notification.id)], userId, role, true);
+          if (updated === null) console.warn('[Alerts] Acknowledgement saved; notification read state could not be updated.');
+        }
+        return res.json({ success: true, alert: {
+          id: alert?.id || notification?.alertId || eventId,
+          eventType: alert?.eventType || notification?.eventType,
+          eventId,
+          orderId: alert?.orderId || alert?.masterOrderId || notification?.orderId || notification?.masterOrderId,
+          updatedBy: alert?.updatedBy || notification?.updatedBy,
+          updatedByRole: alert?.updatedByRole || notification?.updatedByRole,
+          createdAt: alert?.createdAt || notification?.createdAt,
+          targetDepartment: alert?.targetDepartment || notification?.targetDepartment,
+          targetStage: alert?.targetStage || notification?.targetStage,
+          targetDivision: alert?.targetDivision || notification?.targetDivision
+        } });
+      }
       let persisted: boolean | void;
       try {
         persisted = await saveDatabase(db);

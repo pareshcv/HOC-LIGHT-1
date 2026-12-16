@@ -1,4 +1,21 @@
 import { matchesOrderAssignee } from './mixedOrderWorkflow';
+import { tryNormalizeSupplyType } from './universalOrderItemUtils';
+
+/** Clean stored and newly built review snapshots using the same display rules. */
+export function normalizeOrderReviewSpecification(value: unknown, supplyType: unknown): string {
+  const supply = tryNormalizeSupplyType(supplyType, false);
+  const parts = String(value || '').split(/\s*[·•]\s*/).map(part => part.trim()).filter(Boolean);
+  const unique: string[] = [];
+  for (let part of parts) {
+    if (/^custom$/i.test(part)) continue;
+    if (supply && tryNormalizeSupplyType(part, false) === supply) continue;
+    const prefix = part.match(/^(.+?)\s*[:|]\s*(.+)$/);
+    if (prefix && supply && tryNormalizeSupplyType(prefix[1], false) === supply) part = prefix[2].trim();
+    const key = part.toLowerCase().replace(/\s+/g, ' ');
+    if (!unique.some(existing => existing.toLowerCase().replace(/\s+/g, ' ') === key)) unique.push(part);
+  }
+  return unique.join(' · ');
+}
 
 const ORDER_FIELDS: Array<[string, string]> = [
   ['customerId', 'Customer ID'], ['customerName', 'Customer name'], ['customerShopName', 'Party name'],
@@ -83,11 +100,11 @@ function reviewLine(item: any, includePrice: boolean) {
     .map(key => item?.[key] == null ? '' : String(item[key]).trim())
     .filter(Boolean)
     .filter((value, index, values) => values.indexOf(value) === index);
-  const specification = specificationParts.reduce((result, value) => {
+  const specification = normalizeOrderReviewSpecification(specificationParts.reduce((result, value) => {
     if (!result) return value;
     if (result.toLowerCase().includes(value.toLowerCase())) return result;
     return `${result} · ${value}`;
-  }, '');
+  }, ''), supplyType);
   const quantity = lineValue(item, ['quantity', 'qty']);
   const unit = lineValue(item, ['unit', 'unitName', 'uom'], 'Units');
   return {

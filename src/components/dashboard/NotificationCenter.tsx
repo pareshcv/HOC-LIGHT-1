@@ -5,7 +5,7 @@ import { useCustomerAuth } from '../../context/CustomerAuthContext';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { buildNotificationUrl, getNotificationCategory, openNotificationTarget } from '../../utils/notificationNavigation';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../../utils/appDataRefresh';
-import { getOrderEditEditor, getOrderEditFallbackChanges, type OrderEditReviewRow } from '../../utils/orderEditReview';
+import { getOrderEditEditor, getOrderEditFallbackChanges, normalizeOrderReviewSpecification, type OrderEditReviewRow } from '../../utils/orderEditReview';
 
 interface DashboardNotification {
   id: string;
@@ -64,12 +64,7 @@ function toBlockingAlertFromNotification(notification: DashboardNotification): B
 }
 
 function getOrderReviewSpecification(line: NonNullable<OrderEditReviewRow['oldLine']>): string {
-  const supplyType = String(line.supplyType || '').trim();
-  const specification = String(line.specification || '').trim();
-  const duplicatePrefix = `${supplyType} ·`.toLocaleLowerCase();
-  return supplyType && specification.toLocaleLowerCase().startsWith(duplicatePrefix)
-    ? specification.slice(duplicatePrefix.length).trim()
-    : specification;
+  return normalizeOrderReviewSpecification(line.specification, line.supplyType) || '—';
 }
 
 function mergeBlockingAlerts(...groups: BlockingAlert[][]): BlockingAlert[] {
@@ -668,6 +663,7 @@ export const NotificationCenter: React.FC = () => {
   };
 
   const pendingAlert = blockingAlerts[0];
+  useEffect(() => { setAlertActionError(''); }, [pendingAlert?.id]);
   useEffect(() => {
     if (!pendingAlert?.id || typeof window === 'undefined') return;
     const AudioContextConstructor = window.AudioContext || (window as any).webkitAudioContext;
@@ -771,6 +767,7 @@ export const NotificationCenter: React.FC = () => {
       const response = await fetch(endpoint, { method: 'POST', headers: authHeaders, credentials: 'same-origin' });
       if (!response.ok) {
         const failure = await response.json().catch(() => null);
+        if (response.status === 404) await load();
         throw new Error(String(failure?.message || failure?.error || `Could not acknowledge notification (${response.status})`));
       }
       if ('eventType' in notification) {
