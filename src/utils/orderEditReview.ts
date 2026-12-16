@@ -100,11 +100,21 @@ function reviewLine(item: any, includePrice: boolean) {
     if (candidate.includes(current)) return value;
     return `${result} · ${value}`;
   }, '');
+  const completeSpecification = specificationParts
+    .filter(value => value.toLocaleLowerCase() !== supplyType.toLocaleLowerCase() && !/^custom$/i.test(value))
+    .reduce((result, value) => {
+      if (!result) return value;
+      const current = result.toLocaleLowerCase();
+      const candidate = value.toLocaleLowerCase();
+      if (current.includes(candidate)) return result;
+      if (candidate.includes(current)) return value;
+      return `${result} · ${value}`;
+    }, specification);
   const quantity = lineValue(item, ['quantity', 'qty']);
   const unit = lineValue(item, ['unit', 'unitName', 'uom'], 'Units');
   return {
     supplyType,
-    specification,
+    specification: completeSpecification,
     quantity,
     unit,
     ...(includePrice ? { price: lineValue(item, ['quotedPrice', 'unitPrice', 'price', 'rate']) } : {})
