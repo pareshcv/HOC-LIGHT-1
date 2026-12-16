@@ -2529,3 +2529,24 @@ html[data-theme-preset] body #root#root .fixed.inset-0 > :is(div, form, section,
 html[data-theme-preset] body #root#root .fixed.inset-0 > :is(div, form, section, article) > :first-child button:has(svg.lucide-x) svg {
   width: 22px !important; height: 22px !important; color: #fff !important; stroke: #fff !important;
 }
+/* Existing icon-only controls share the same dimensions as the new controls. */
+html[data-theme-preset] body #root#root :is(
+  button[aria-label="Edit"]:has(> svg),
+  button[title="Edit"]:has(> svg),
+  button[data-theme-button="edit"]:has(> svg:only-child),
+  :is(button, a)[aria-label*="WhatsApp" i]:has(> svg:only-child),
+  a[href^="tel:"][aria-label]:has(> svg:only-child)
+):not(.universal-action-button) {
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  width: 36px !important; min-width: 36px !important; height: 36px !important; min-height: 36px !important;
+  flex: 0 0 36px !important; padding: 0 !important; border-radius: 9px !important;
+}
+html[data-theme-preset] body #root#root :is(
+  button[aria-label="Edit"]:has(> svg),
+  button[title="Edit"]:has(> svg),
+  button[data-theme-button="edit"]:has(> svg:only-child),
+  :is(button, a)[aria-label*="WhatsApp" i]:has(> svg:only-child),
+  a[href^="tel:"][aria-label]:has(> svg:only-child)
+):not(.universal-action-button) > svg {
+  width: 22px !important; height: 22px !important; color: #fff !important;
+}
