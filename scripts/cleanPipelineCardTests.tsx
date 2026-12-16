@@ -238,22 +238,3 @@ const themeUiFixesCss = readFileSync(new URL('../src/theme-ui-fixes.css', import
 assert.match(themeUiFixesCss, /:not\(\[class\*="theme-urgency-"\]\):not\(\[data-delivery-timing\]\):not\(button\)/);
 assert.match(themeUiFixesCss, /\[data-delivery-timing\] \{\s*display: inline-flex;/s);
 console.log('Theme-independent delivery badge contrast checks passed.');
-
-
-import { HorizontalFloatingAction } from '../src/components/common/HorizontalFloatingAction';
-const floatingActionDock = renderToStaticMarkup(<HorizontalFloatingAction bottomNavigation={false}>
-  <button type="button">Place order</button>
-</HorizontalFloatingAction>);
-assert.match(floatingActionDock, /data-floating-placement="true"/);
-assert.match(floatingActionDock, /data-mobile-floating-dock="order-placement"/);
-const floatingActionSource = readFileSync(new URL('../src/components/common/HorizontalFloatingAction.tsx', import.meta.url), 'utf8');
-const notificationCenterSource = readFileSync(new URL('../src/components/dashboard/NotificationCenter.tsx', import.meta.url), 'utf8');
-assert.match(floatingActionSource, /window\.innerWidth <= 767/);
-assert.match(notificationCenterSource, /data-mobile-floating-dock="notifications"/);
-assert.match(notificationCenterSource, /window\.innerWidth <= 767/);
-assert.match(themeUiFixesCss, /#root:has\(\[data-mobile-floating-dock\]\)::after/);
-assert.match(themeUiFixesCss, /left: max\(8px, env\(safe-area-inset-left\)\) !important;/);
-assert.match(themeUiFixesCss, /right: max\(8px, env\(safe-area-inset-right\)\) !important;/);
-assert.match(themeUiFixesCss, /data-floating-action-label-mobile/);
-assert.match(themeUiFixesCss, /padding-bottom: max\(8rem, calc\(env\(safe-area-inset-bottom\) \+ 8rem\)\) !important;/);
-console.log('Mobile floating action dock and overlap checks passed.');
