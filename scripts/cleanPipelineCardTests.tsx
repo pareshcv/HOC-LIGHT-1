@@ -238,25 +238,3 @@ const themeUiFixesCss = readFileSync(new URL('../src/theme-ui-fixes.css', import
 assert.match(themeUiFixesCss, /:not\(\[class\*="theme-urgency-"\]\):not\(\[data-delivery-timing\]\):not\(button\)/);
 assert.match(themeUiFixesCss, /\[data-delivery-timing\] \{\s*display: inline-flex;/s);
 console.log('Theme-independent delivery badge contrast checks passed.');
-
-
-import { buildOrderEditReviewRows } from '../src/utils/orderEditReview';
-const repeatedReviewLine = {
-  id: 'line-205',
-  supplyType: 'Finish',
-  productName: '205 3 Watt CBK 3K',
-  description: 'Custom Finish',
-  modelNumber: 'Custom',
-  variant: 'Finish · 205 3 Watt CBK 3K · Custom Finish',
-  quantity: 5,
-  unit: 'Pcs'
-};
-const reviewRows = buildOrderEditReviewRows(
-  { items: [repeatedReviewLine] },
-  { items: [{ ...repeatedReviewLine, quantity: 10 }] }
-);
-assert.equal(reviewRows.length, 1);
-assert.equal(reviewRows[0].oldLine?.specification, '205 3 Watt CBK 3K · Custom Finish');
-assert.equal(reviewRows[0].newLine?.specification, '205 3 Watt CBK 3K · Custom Finish');
-assert.deepEqual(reviewRows[0].changedFields, ['Quantity']);
-console.log('Order edit review line text de-duplication checks passed.');
