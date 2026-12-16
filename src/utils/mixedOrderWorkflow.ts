@@ -58,18 +58,63 @@ export const isMixedLineParent = (order: MixedOrderRecord | null | undefined): b
   Boolean(order?.mixedPartOrderIds?.A && order?.mixedPartOrderIds?.B) ||
   String(order?.factoryDivision || '').trim().toUpperCase() === 'MIXED';
 
+/** Operational views include the relevant split task instead of the mixed master. */
+export function isMixedPipelineScopeOrder(order: MixedOrderRecord, scope: 'store' | 'production'): boolean {
+  if (!getMixedLinePartCode(order) && isMixedLineParent(order)) return false;
+  const production = normalized(order.factoryDivision) === 'PRODUCTION_LINE' || normalized(order.orderSource) === 'PRODUCTION';
+  if (scope === 'production') return production;
+  const currentStage = stage(order);
+  return normalized(order.factoryDivision) === 'RAW_MATERIAL' || normalized(order.orderSource) === 'DIRECT_SKD' ||
+    (production && (['material_requested', 'material_issued'].includes(currentStage) ||
+      ['REQUESTED', 'PARTIAL_ISSUED', 'FULL_ISSUED'].includes(normalized(order.materialStatus)) ||
+      Boolean(order.materialAcceptedByFactory || order.storeCompleted)));
+}
+
 /** A dispatched order is operationally archived while accounting may remain open. */
 export const isDispatchSubmittedOrder = (order: MixedOrderRecord | null | undefined): boolean =>
   Boolean(order?.dispatchCompletedAt || order?.dispatchSubmittedAt);
 
-// Final billing requires both operational lines to have cleared their work
-// and reached packing. A billing-pending flag can be set before QC passes.
-const partArrivedForBilling = (order: MixedOrderRecord | undefined): boolean =>
-  isReadyForMixedPacking(order);
+/** Terminal cancellation is inherited by every operational part. */
+export const isMixedOrderCancelled = (order: MixedOrderRecord | undefined): boolean => {
+  if (!order) return false;
+  const terminal = (value: unknown) => ['cancelled', 'canceled', 'cancel', 'cancelled_order', 'canceled_order']
+    .includes(String(value || '').trim().toLowerCase().replace(/[\s-]+/g, '_'));
+  return terminal(order.orderStatus) || terminal(order.factoryStage) ||
+    ['APPROVED', 'CANCELLED', 'CANCELED'].includes(normalized(order.cancellationStatus)) ||
+    Boolean(order.isCancelled || order.cancelled || order.canceled);
+};
 
 export const isReadyForMixedPacking = (order: MixedOrderRecord | undefined): boolean =>
-  Boolean(order && (order.mixedPackingReady || order.mixedPartStatus === 'MERGED' ||
-    ['packing', 'packed', 'parcel_packed', 'dispatch', 'completed'].includes(stage(order))));
+  Boolean(order && !isMixedOrderCancelled(order) && (order.mixedPackingReady || order.mixedPartStatus === 'MERGED' ||
+    isDispatchSubmittedOrder(order) || ['packing', 'packed', 'parcel_packed', 'dispatch', 'delivery_dispatch', 'dispatched', 'completed'].includes(stage(order)) ||
+    ['DISPATCHED', 'COMPLETED'].includes(normalized(order.orderStatus))));
+
+export const isMixedPartPacked = (order: MixedOrderRecord | undefined): boolean =>
+  Boolean(order && !isMixedOrderCancelled(order) && (order.mixedPackingReady ||
+    order.mixedPartStatus === 'MERGED' || isDispatchSubmittedOrder(order) ||
+    ['dispatch', 'delivery_dispatch', 'dispatched', 'completed'].includes(stage(order)) ||
+    ['DISPATCHED', 'COMPLETED'].includes(normalized(order.orderStatus))));
+
+export const getMixedBillingReadiness = (partA?: MixedOrderRecord, partB?: MixedOrderRecord) => {
+  const A = isMixedPartPacked(partA);
+  const B = isMixedPartPacked(partB);
+  return { A, B, ready: A && B, message: A && B
+    ? 'Part A and Part B are ready. Create one final invoice for the complete order.'
+    : `Part ${A ? 'B' : B ? 'A' : 'A and B'} is still required before final billing.` };
+};
+
+/** Apply the same terminal state to a split task without changing its ledger. */
+export function cancelMixedPart(part: MixedOrderRecord, parent: MixedOrderRecord): void {
+  if (!isMixedOrderCancelled(part)) part.cancelledFromStage = part.factoryStage;
+  part.orderStatus = 'cancelled';
+  part.factoryStage = 'cancelled';
+  part.cancellationStatus = 'APPROVED';
+  part.isCancelled = true;
+  part.cancellationReason = parent.cancellationReason;
+  part.cancelledAt = parent.cancelledAt;
+  part.approvalPendingStatus = 'NONE';
+  part.pendingApproval = undefined;
+}
 
 /**
  * Derive the read model shared by the master order and its two operational
@@ -95,6 +140,7 @@ export function projectMixedOrderWorkflow<T extends MixedOrderRecord>(orders: T[
     }
     const parent = byId.get(parentId) || byMasterId.get(parentId);
     if (!parent) continue;
+    if (isMixedOrderCancelled(parent)) cancelMixedPart(part, parent);
     parent.factoryDivision = 'MIXED';
     parent.mixedPartOrderIds = {
       ...(parent.mixedPartOrderIds || {}),
@@ -159,18 +205,17 @@ export function projectMixedOrderWorkflow<T extends MixedOrderRecord>(orders: T[
       A: { factoryDivision: partA.factoryDivision, factoryStage: partA.factoryStage, orderStatus: partA.orderStatus, responsibleMemberName: partA.responsibleMemberName },
       B: { factoryDivision: partB.factoryDivision, factoryStage: partB.factoryStage, orderStatus: partB.orderStatus, responsibleMemberName: partB.responsibleMemberName }
     };
-    const readyA = partArrivedForBilling(partA);
-    const readyB = partArrivedForBilling(partB);
-    const bothPacked = Boolean(partA.mixedPackingReady && partB.mixedPackingReady);
+    const readiness = getMixedBillingReadiness(partA, partB);
+    const readyA = readiness.A;
+    const readyB = readiness.B;
+    const bothPacked = isMixedPartPacked(partA) && isMixedPartPacked(partB);
     parent.factoryAcceptanceStatus = parent.factoryAcceptanceStatus === 'REJECTED' ? parent.factoryAcceptanceStatus : 'FULL_ACCEPTED';
     for (const part of [partA, partB]) {
       if (part.factoryAcceptanceStatus !== 'REJECTED') part.factoryAcceptanceStatus = 'FULL_ACCEPTED';
     }
     parent.mixedPartBilling = { A: readyA, B: readyB };
-    parent.mixedBillingReady = readyA && readyB;
-    parent.mixedBillingGateMessage = parent.mixedBillingReady
-      ? 'Part A and Part B are ready. Create one final invoice for the complete order.'
-      : `Part ${readyA ? 'B' : readyB ? 'A' : 'A and B'} is still required before final billing.`;
+    parent.mixedBillingReady = readiness.ready;
+    parent.mixedBillingGateMessage = readiness.message;
     parent.mixedPackingReady = bothPacked;
 
     // Part A is raw SKD material and never creates a finished Stock Journal.
@@ -206,7 +251,7 @@ export function projectMixedOrderWorkflow<T extends MixedOrderRecord>(orders: T[
     for (const [part, other] of [[partA, partB], [partB, partA]] as const) {
       part.mixedCounterpartReadyForPacking = isReadyForMixedPacking(other);
       part.mixedBothPacked = bothPacked;
-      part.mixedCounterpartPackingReady = Boolean(other.mixedPackingReady);
+      part.mixedCounterpartPackingReady = isMixedPartPacked(other);
       part.mixedParentBillingReady = Boolean(parent.mixedBillingReady);
       part.mixedParentBillingStatus = String(parent.billingStatus || 'NOT_TRIGGERED');
       part.mixedParentStockJournalStatus = String(parent.stockJournalStatus || 'NOT_APPLICABLE');
@@ -218,7 +263,7 @@ export function projectMixedOrderWorkflow<T extends MixedOrderRecord>(orders: T[
 export function canDispatchMixedOrder(parent: MixedOrderRecord | undefined, partA: MixedOrderRecord | undefined, partB: MixedOrderRecord | undefined): boolean {
   // Accounting clearance is tracked independently. It must not block the
   // operational handoff once both line owners have confirmed packing.
-  return Boolean(parent && partA && partB && partA.mixedPackingReady && partB.mixedPackingReady);
+  return Boolean(parent && !isMixedOrderCancelled(parent) && isMixedPartPacked(partA) && isMixedPartPacked(partB));
 }
 
 /** Customer-facing planning counts each mixed master once. Keep orphan tasks visible
