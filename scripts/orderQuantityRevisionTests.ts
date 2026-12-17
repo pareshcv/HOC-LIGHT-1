@@ -1,8 +1,42 @@
 import assert from 'node:assert/strict';
 import { reconcileOrderQuantity, createRevisionBatch, issueRevisionBatch, advanceRevisionBatch,
   revisionBillingBlocked, getRevisionSummary, isQuantityRevisionBillable, returnableMaterial, pendingFinishedReceipt, confirmFinishedReceipt, confirmCustomerDispatch } from '../src/utils/orderQuantityRevision';
+import { calculateItemQuantities, calculatePipelineItemQuantities } from '../src/utils/orderQuantityUtils';
 
 const at = '2026-12-17T00:00:00.000Z';
+{
+  const before = { factoryStage: 'material_requested', materialStatus: 'REQUESTED', items: [
+    { id: 'a', quantity: 200, readyStockQty: 0, issuedQuantity: 0, requiresProduction: true },
+    { id: 'b', quantity: 50, readyStockQty: 0, issuedQuantity: 0, requiresProduction: true },
+    { id: 'c', quantity: 8, readyStockQty: 0, issuedQuantity: 0, requiresProduction: true }
+  ] };
+  const after = structuredClone(before);
+  after.items[0].quantity = 215; after.items[1].quantity = 35;
+  const r = reconcileOrderQuantity(after, before, at)!;
+  assert.equal(r.legacyRequestReview, true);
+  assert.equal(revisionBillingBlocked(r), true);
+  const batch = createRevisionBatch(r, 'updated', 'Production', at)!;
+  assert.deepEqual(batch.lines.map(l => l.quantity), [215, 35, 8]);
+  assert.equal(r.legacyRequestReview, false);
+}
+{
+  const before = { factoryStage: 'material_requested', materialStatus: 'REQUESTED', items: [
+    { id: 'a', quantity: 3, readyStockQty: 2, issuedQuantity: 0, requiresProduction: true }
+  ] };
+  const after = structuredClone(before); after.items[0].quantity = 2;
+  const r = reconcileOrderQuantity(after, before, at)!;
+  assert.equal(r.needsRequest, true);
+  assert.equal(createRevisionBatch(r, 'cancel', 'Production', at), undefined);
+  assert.equal(revisionBillingBlocked(r), false);
+  const item = { quantity: 2, readyStockQty: 2, issuedQuantity: 1, customerAllocatedQuantity: 2 };
+  assert.equal(calculateItemQuantities(item).deliverableQty, 2);
+  assert.equal(calculatePipelineItemQuantities(item, false, true).deliverableQty, 2);
+  const existing = reconcileOrderQuantity(after, after, at, true)!;
+  assert.equal(existing.legacyRequestReview, true);
+  assert.equal(existing.lines[0].required, 0);
+  assert.equal(createRevisionBatch(existing, 'legacy-cancel', 'Production', at), undefined);
+  assert.equal(revisionBillingBlocked(existing), false);
+}
 function fixture(stage: string, issued: number, skd = false) {
   return { id: 'order-1', factoryStage: stage, factoryDivision: skd ? 'RAW_MATERIAL' : 'PRODUCTION_LINE',
     materialIssuedQty: issued, items: [{ id: 'row-1', modelNumber: '205', quantity: 100, unit: 'Pcs',

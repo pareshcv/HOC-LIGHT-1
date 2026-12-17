@@ -11,6 +11,58 @@ const labels: Record<RevisionStep, string> = {
   PACKING: 'Packing', DISPATCH: 'Dispatch', DONE: 'Complete'
 };
 
+function LegacyRequestReview({ order, audience, onChanged }: {
+  order: OrderRecord; audience: Audience; onChanged: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [keeperId, setKeeperId] = useState(order.materialStoreKeeperId || '');
+  const [keepers, setKeepers] = useState<Array<{ id: string; name: string }>>([]);
+  const skd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD';
+  const allowed = audience === 'factory' || (skd ? audience === 'store' : audience === 'production');
+  if (!allowed || ['cancelled', 'canceled', 'completed'].includes(String(order.orderStatus).toLowerCase()) ||
+      !['material_requested', 'material_skd'].includes(String(order.factoryStage).toLowerCase())) return null;
+  async function show() {
+    setOpen(true); setError('');
+    if (!keeperId && audience !== 'store') {
+      try {
+        const response = await fetchOrderWrite('/api/orders/assignable-members');
+        const members = await response.json();
+        const list = Array.isArray(members) ? members.filter(m => m.role === 'STORE_KEEPER_WAREHOUSE') : [];
+        setKeepers(list);
+        if (list.length === 1) setKeeperId(String(list[0].id));
+      } catch { setError('Unable to load active Storekeepers.'); }
+    }
+  }
+  async function confirm() {
+    setBusy(true); setError('');
+    try {
+      const response = await fetchOrderWrite('/api/orders/' + encodeURIComponent(order.id) + '/quantity-revision', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ version: Number(order.version) || 1, action: 'request', storeKeeperId: keeperId })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || data.error || 'Unable to update request.');
+      setOpen(false); onChanged();
+    } catch (e) { setError(e instanceof Error ? e.message : 'Unable to update request.'); }
+    finally { setBusy(false); }
+  }
+  const btn = 'rounded-lg border border-blue-300 bg-blue-100 px-3 py-2 text-xs font-bold text-blue-950';
+  return <div className="my-2 rounded-xl border border-blue-300 bg-blue-50 p-3 text-slate-950">
+    <button type="button" className={btn} onClick={() => void show()}>Review / update material request</button>
+    {open && <div className="mt-2 space-y-2">
+      <p className="text-xs">Recalculate the outstanding request from current order quantities and preserve previously issued material.</p>
+      {!order.materialStoreKeeperId && audience !== 'store' && <select value={keeperId} onChange={e => setKeeperId(e.target.value)} className="rounded-lg border bg-white p-2 text-sm">
+        <option value="">Select Storekeeper</option>{keepers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+      </select>}
+      <div className="flex gap-2"><button className={btn} disabled={busy} onClick={() => void confirm()}>Confirm update</button>
+        <button className={btn} disabled={busy} onClick={() => setOpen(false)}>Cancel</button></div>
+      {error && <p role="alert" className="text-xs text-red-900">{error}</p>}
+    </div>}
+  </div>;
+}
+
 export function OrderQuantityRevisionPanel({ order, audience, onChanged }: {
   order: OrderRecord; audience: Audience; onChanged: () => void;
 }) {
@@ -26,7 +78,10 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged }: {
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
-  if (!revision || !revisionBillingBlocked(revision)) return null;
+  const [keepers, setKeepers] = useState<Array<{ id: string; name: string }>>([]);
+  const [keeperId, setKeeperId] = useState('');
+  if (!revision) return <LegacyRequestReview order={order} audience={audience} onChanged={onChanged} />;
+  if (!revisionBillingBlocked(revision)) return null;
   const summary = getRevisionSummary(revision);
   const requester = audience === 'factory' || (revision.skd ? audience === 'store' : audience === 'production');
   const store = audience === 'store' || audience === 'factory';
@@ -45,6 +100,17 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged }: {
       .map(l => ({ orderLineId: l.id, material: '', quantity: 0, unit: '', issueReference: '' })) : []);
     setAmounts(values); setNotes(''); setReference(''); setPhotos([]); setBiltyPhoto(''); setLocalDelivery(false);
     setError(''); setAction(next);
+    if (next.kind === 'request') {
+      setKeeperId(order.materialStoreKeeperId || '');
+      setKeepers([]);
+      if (!order.materialStoreKeeperId && audience !== 'store') {
+        void fetchOrderWrite('/api/orders/assignable-members').then(r => r.json()).then((members: any) => {
+          const list = Array.isArray(members) ? members.filter(m => m.role === 'STORE_KEEPER_WAREHOUSE') : [];
+          setKeepers(list);
+          if (list.length === 1) setKeeperId(String(list[0].id));
+        }).catch(() => setError('Unable to load active Storekeepers.'));
+      }
+    }
   }
   async function submit() {
     if (!action || busy || uploading) return;
@@ -60,7 +126,7 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged }: {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ version: Number(order.version) || 1, action: action.kind, batchId: action.batchId,
           step: action.step, quantities: Object.fromEntries(Object.entries(amounts).map(([k,v]) => [k, Number(v)])),
-          notes, photos, biltyPhoto, localDelivery, reference,
+          notes, photos, biltyPhoto, localDelivery, reference, storeKeeperId: keeperId,
           materials: materials.filter(m => Number(amounts[m.orderLineId]) > 0), correctionId: action.batchId, proposalId: revision?.returnProposal?.id })
       });
       const data = await response.json();
@@ -84,10 +150,21 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged }: {
       <p className="text-xs">Required {summary.required} · Issued {summary.issued} · Requested balance {summary.pending}</p></div>
       <span className="rounded-full bg-blue-200 px-2 py-1 text-xs font-bold">In progress</span>
     </div>
+    {(revision.needsRequest || revision.legacyRequestReview || (revision.legacyRequestReview === undefined && !revision.batches.length)) &&
+      <div className="mt-2 space-y-1 rounded-lg bg-white p-2 text-xs">
+        <p className="font-bold">Material requirement review</p>
+        {revision.lines.map(l => <p key={l.id} className="break-words">
+          {l.label} · Ordered {l.previousOrdered} → {l.ordered} · Ready {l.ready} · Required {l.required} · Issued {l.issued} {l.unit}
+        </p>)}
+      </div>}
     {revision.manualReview && <p role="alert" className="mt-2 rounded-lg bg-amber-100 p-2 text-xs font-semibold">{revision.manualReview}</p>}
     <div className="mt-2 flex flex-wrap gap-2">
-      {!revision.manualReview && revision.needsRequest && !revision.returnRequired && requester &&
-        <button className={button} onClick={() => open({kind: 'request'})}>Request / update material</button>}
+      {!revision.manualReview && (revision.needsRequest || revision.legacyRequestReview ||
+        (revision.legacyRequestReview === undefined && !revision.batches.length)) && !revision.returnRequired && requester &&
+        <button className={button} onClick={() => open({kind: 'request'})}>
+          {revision.lines.every(l => Math.max(l.required, l.produced || 0) <= l.issued) ? 'Cancel / update pending request' : 'Request / update material'}
+        </button>}
+      {revision.needsRequest && !requester && <p className="text-xs font-semibold">Waiting for the responsible team to update the material request.</p>}
       {!revision.manualReview && revision.returnRequired && requester &&
         <button className={button} onClick={() => open({kind: 'propose-return'})}>Propose material return</button>}
       {!revision.manualReview && revision.returnProposal && store &&
@@ -122,6 +199,14 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged }: {
         </header>
         <div className="space-y-3 overflow-y-auto p-4">
           <p className="text-sm text-slate-600">{action.kind === 'request' ? 'The outstanding request will be recalculated. Previously issued material remains recorded.' : 'Review the quantities and record this stage in the order history.'}</p>
+          {action.kind === 'request' && !order.materialStoreKeeperId &&
+            revision.lines.some(l => Math.max(l.required, l.produced || 0) > l.issued) &&
+            <label className="block text-xs font-semibold">Storekeeper
+              <select value={keeperId} onChange={e => setKeeperId(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white p-2 text-sm">
+                <option value="">Select Storekeeper</option>
+                {keepers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+              </select>
+            </label>}
           {relevantLines.map(l => <div key={l.id} className="rounded-lg border border-slate-200 p-3">
             <p className="break-words text-sm font-bold">{l.label}</p>
             <p className="text-xs text-slate-600">Ordered {l.ordered} · Required {l.required} · Issued {l.issued} {l.unit}</p>

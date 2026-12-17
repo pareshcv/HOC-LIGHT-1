@@ -22,6 +22,7 @@ export interface OrderQuantityRevision {
   revision: number; updatedAt: string; originalStage: string; lines: RevisionLine[];
   batches: RevisionBatch[]; needsRequest: boolean; returnRequired: boolean; manualReview?: string;
   originalOrderStatus?: string;
+  legacyRequestReview?: boolean;
   journalCorrections?: { id: string; quantities: Record<string, number>; originalJv: string; materials?: MaterialReturnLine[]; postedAt?: string; jvNumber?: string }[];
   surplusConfirmed?: boolean;
   returnProposal?: { id: string; quantities: Record<string, number>; materials?: MaterialReturnLine[]; reason: string; by: string; at: string };
@@ -41,12 +42,12 @@ export const unverifiedSurplus = (line: RevisionLine) =>
 const early = ['material_requested', 'material_skd', 'material_issued', 'order_confirmed'];
 const late = ['qc_inspection', 'qc', 'packing', 'packed', 'parcel_packed', 'dispatch', 'completed', 'dispatched'];
 
-export function reconcileOrderQuantity(order: any, before: any, now: string): OrderQuantityRevision | undefined {
+export function reconcileOrderQuantity(order: any, before: any, now: string, reviewLegacyRequest = false): OrderQuantityRevision | undefined {
   const oldItems = new Map((before.items || []).filter(active).map((i: any) => [String(i.id), i]));
   const items = (order.items || []).filter(active);
   const changed = items.some((i: any) => qty(i.quantity) !== qty((oldItems.get(String(i.id)) as any)?.quantity)) ||
     [...oldItems.keys()].some(id => !items.some((i: any) => String(i.id) === id));
-  if (!changed) return order.quantityRevision;
+  if (!changed && !reviewLegacyRequest) return order.quantityRevision;
   const stage = String(before.factoryStage || '').toLowerCase();
   if (!before.quantityRevision && !['material_requested', 'material_skd', 'material_issued', 'in_production', ...late].includes(stage)) return undefined;
   const prior: OrderQuantityRevision | undefined = before.quantityRevision;
@@ -96,13 +97,19 @@ export function reconcileOrderQuantity(order: any, before: any, now: string): Or
     }
   }
   const batches = structuredClone(prior?.batches || []);
+  // Original pipeline requests predate revision batches. They must be explicitly
+  // superseded even when the new requirement is zero or the order total is unchanged.
+  const legacyRequestReview = Boolean(reviewLegacyRequest || prior?.legacyRequestReview || (!prior &&
+    (['material_requested', 'material_skd'].includes(stage) ||
+      ['REQUESTED', 'PENDING', 'PARTIAL_ISSUED', 'PARTIALLY_ISSUED'].includes(String(before.materialStatus || '').toUpperCase()))));
   const pending = (id: string) => batches.filter(b => b.step === 'ISSUE').reduce((sum, b) =>
     sum + b.lines.filter(l => l.id === id).reduce((n, l) => n + l.quantity - l.issued, 0), 0);
   return { revision: (prior?.revision || 0) + 1, updatedAt: now, originalStage: stage,
     originalOrderStatus: before.orderStatus, skd,
     lines, batches, manualReview, dispositions: structuredClone(prior?.dispositions || []),
     surplusConfirmed: false, returnProposal: undefined, journalCorrections: structuredClone(prior?.journalCorrections || []),
-    needsRequest: lines.some(l => Math.max(0, materialTarget(l) - l.issued) !== pending(l.id)),
+    legacyRequestReview,
+    needsRequest: legacyRequestReview || lines.some(l => Math.max(0, materialTarget(l) - l.issued) !== pending(l.id)),
     returnRequired: lines.some(l => l.issued > materialTarget(l)) };
 }
 
@@ -131,6 +138,7 @@ export function createRevisionBatch(revision: OrderQuantityRevision, id: string,
       batch.lines.some(l => revision.lines.find(x => x.id === l.id)?.production) ? 'PRODUCTION' : 'QC';
     batch.events.push({ step: 'BALANCE_SUPERSEDED', at, actor });
   }
+  revision.legacyRequestReview = false;
   const lines = revision.lines.filter(l => materialTarget(l) > l.issued)
     .map(l => ({ id: l.id, quantity: materialTarget(l) - l.issued, issued: 0 }));
   if (!lines.length) { revision.needsRequest = false; return undefined; }
@@ -192,7 +200,7 @@ export function advanceRevisionBatch(revision: OrderQuantityRevision, batchId: s
 export function revisionBillingBlocked(revision?: OrderQuantityRevision): boolean {
   if (!revision) return false;
   const s = getRevisionSummary(revision);
-  return Boolean(revision.manualReview || revision.journalCorrections?.some(c => !c.postedAt) || revision.needsRequest || revision.returnRequired || s.additional ||
+  return Boolean(revision.manualReview || revision.legacyRequestReview || (revision.legacyRequestReview === undefined && !revision.batches.length) || revision.journalCorrections?.some(c => !c.postedAt) || revision.needsRequest || revision.returnRequired || s.additional ||
     s.returns || s.pending || revision.returnProposal || revision.lines.some(l => pendingFinishedReceipt(l) || unverifiedSurplus(l)) || revision.batches.some(b => b.step !== 'DONE'));
 }
 
