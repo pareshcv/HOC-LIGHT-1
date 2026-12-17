@@ -83,7 +83,7 @@ assert.doesNotMatch(cashSummary, /Bank|Total/);
 const accountingGenerator = renderToStaticMarkup(<InternalProformaInvoiceGenerator layout="accounting"
   referenceId="OD1" party="Test" items={[{ id: '1', productName: 'Light', quantity: 10, rate: 6.5 }]}
   initialSnapshot={{ paymentMode: 'cash', forceGenerate: true }} onGenerated={() => {}} />);
-assert.match(accountingGenerator, /PI items and payment/);
+assert.match(accountingGenerator, /Generate PI – Editable Lines/);
 assert.match(accountingGenerator, /PI preview/);
 assert.doesNotMatch(accountingGenerator, /Show PI preview|Hide PI preview|aria-expanded/);
 assert.match(accountingGenerator, /Charges, old balances and rounding/);

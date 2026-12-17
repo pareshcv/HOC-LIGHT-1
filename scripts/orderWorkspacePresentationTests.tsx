@@ -22,7 +22,7 @@ const rows = getOrderHistoryMatrixRows(resolved);
 assert.deepEqual(rows.map(row => row.part?.mixedPartCode), ['A', 'B']);
 const matrix = (showPrice: boolean) => renderToStaticMarkup(<OrderHistoryItemMatrix order={resolved}
   visibleMatrixRows={rows} isSkd={false} canViewQuotedPrice={showPrice} />);
-for (const title of ['Order QTY', 'Quoted Price', 'Ready STK', 'Material Issued', 'Total QTY']) assert.ok(matrix(true).includes(title), title);
+for (const title of ['Ordered Qty', 'Quoted Price', 'Total Finished Qty / Ready Stock', 'Material Issued by Storekeeper', 'Total Acceptable Quantity']) assert.ok(matrix(true).includes(title), title);
 assert.doesNotMatch(matrix(false), /Quoted Price|₹12|₹23/);
 assert.match(matrix(true), /₹12/);
 assert.match(matrix(true), /₹23/);

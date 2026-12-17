@@ -2715,7 +2715,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
               </button>
             </div>
 
-            <div data-mobile-order-dialog-body className="p-2 sm:p-3 space-y-2 sm:space-y-3 overflow-y-auto flex-1" style={{ scrollbarWidth: 'thin' }}>
+            <div className="p-2 sm:p-3 space-y-2 sm:space-y-3 overflow-y-auto flex-1" style={{ scrollbarWidth: 'thin' }}>
               <OrderIdentity order={selectedOrderForPi} showMeta />
 
               <form autoComplete="off" onSubmit={handleCreatePiRevision} className="space-y-3">
@@ -2863,7 +2863,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
               </div>
 
               <form autoComplete="off" onSubmit={handleExecuteBilling} className="flex-1 flex flex-col min-h-0 overflow-hidden">
-                <div data-mobile-order-dialog-body className="p-3.5 pb-14 sm:p-5 sm:pb-6 space-y-3.5 overflow-y-auto flex-1 touch-auto overscroll-y-auto">
+                <div className="p-3.5 pb-14 sm:p-5 sm:pb-6 space-y-3.5 overflow-y-auto flex-1 touch-auto overscroll-y-auto">
                 {billingSuccessMessage && (
                   <div className="p-2.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl font-bold flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
@@ -3498,7 +3498,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
               </div>
             </div>
 
-            <div data-mobile-order-dialog-body className="p-3.5 pb-10 sm:p-5 sm:pb-6 space-y-4 overflow-y-auto overflow-x-auto min-h-0 flex-1 text-xs">
+            <div className="p-3.5 pb-10 sm:p-5 sm:pb-6 space-y-4 overflow-y-auto overflow-x-auto min-h-0 flex-1 text-xs">
 
               <OrderIdentity order={inspectingOrder} />
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-current/20 px-3 py-2">

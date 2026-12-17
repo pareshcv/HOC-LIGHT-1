@@ -1283,7 +1283,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                 : (inspectingReady + inspectingProduced);
 
               return (
-                <div data-mobile-order-dialog-body className="p-3 sm:p-5 space-y-4 overflow-y-auto overflow-x-auto min-h-0 flex-1 text-xs">
+                <div className="p-3 sm:p-5 space-y-4 overflow-y-auto overflow-x-auto min-h-0 flex-1 text-xs">
                   <OrderIdentity order={inspectingOrder} />
                   <OrderInstructionsDisclosure order={inspectingOrder} />
                   {inspectingOrder.piReviewRecommendedAt && (
