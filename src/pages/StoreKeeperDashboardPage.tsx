@@ -1,3 +1,4 @@
+import { OrderQuantityRevisionPanel } from '../components/dashboard/OrderQuantityRevisionPanel';
 import { classifyFactoryOrderTab } from '../utils/crmOrderStatusUtils';
 import { currentReportMonth } from '../utils/reportMonth';
 import { getYearMonth } from '../utils/pipelineDateUtils';
@@ -363,6 +364,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
 
   // Helper to determine if an order is in New Orders for Store Keeper
   const isStoreNew = (o: OrderRecord) => {
+    if (o.quantityRevision && (o.quantityRevision.needsRequest || o.quantityRevision.returnRequired || o.quantityRevision.batches.some(b => b.step === 'ISSUE' || (o.quantityRevision!.skd && b.step !== 'DONE') || (o.mixedPartCode && b.step === 'DISPATCH')))) return !isOrderCancelled(o);
     if (o.factoryDivision === 'PRODUCTION_LINE' && o.toManufactureQty === 0 && (o.readyStockQty || 0) > 0) {
       return false; // 100% ready stock bypassed directly to QC
     }
@@ -416,6 +418,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
 
   // All store requests relevant to warehouse (excluding 0-make bypassed orders)
   const allStoreOrders = allOrdersForQueues.filter(o => {
+    if (o.quantityRevision && (o.quantityRevision.needsRequest || o.quantityRevision.returnRequired || o.quantityRevision.batches.some(b => b.step !== 'DONE'))) return true;
     if (o.factoryDivision === 'PRODUCTION_LINE' && o.toManufactureQty === 0 && (o.readyStockQty || 0) > 0) {
       return false;
     }
@@ -864,7 +867,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
             {visibleOrders.map((order, index) => {
               const orderIndex = index;
               const isDirectSkd = order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL';
-              const canIssue = !isOrderCancelled(order) && (order.materialStatus === 'PENDING' || order.materialStatus === 'REQUESTED' || !order.materialStatus) && order.factoryStage !== 'packing' && order.factoryStage !== 'dispatch' && order.factoryStage !== 'completed';
+              const canIssue = !order.quantityRevision && !isOrderCancelled(order) && (order.materialStatus === 'PENDING' || order.materialStatus === 'REQUESTED' || !order.materialStatus) && order.factoryStage !== 'packing' && order.factoryStage !== 'dispatch' && order.factoryStage !== 'completed';
               const canPack = !isOrderCancelled(order) && isDirectSkd && order.factoryStage === 'packing' && (!order.mixedPartCode || (order.mixedPartCode === 'A' && order.mixedCounterpartReadyForPacking === true && !order.mixedPackingReady));
       const canDispatch = !isOrderCancelled(order) && !((order as any).dispatchSubmittedAt || (order as any).dispatchCompletedAt) && isDirectSkd && order.factoryStage === 'dispatch';
               const uInfo = getOrderUrgencyInfo(order);
@@ -897,6 +900,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                     </div>
                   )}
 
+                  <OrderQuantityRevisionPanel order={order} audience="store" onChanged={() => { void fetchOrders(true); }} />
                   {/* Primary Card Title: Shop Logo + Big Shop Name */}
                   <div className="pb-2 border-b border-slate-100">
                     <ShopCardTitle

@@ -1,3 +1,4 @@
+import { revisionBillingBlocked } from './orderQuantityRevision';
 export function normalizeOrderStage(value: unknown): string {
   return String(value ?? '').trim().toLowerCase();
 }
@@ -22,10 +23,12 @@ export function isFactoryRunningQueueOrder(order: any): boolean {
   const hasDivision = Boolean(order?.factoryDivision || order?.division);
   const stage = normalizeOrderStage(order?.factoryStage);
   const status = normalizeOrderStage(order?.orderStatus || order?.status);
+  if (revisionBillingBlocked(order?.quantityRevision) || order?.quantityRevisionParts?.length) return hasDivision && status !== 'cancelled';
   return hasDivision && !order?.dispatchSubmittedAt && !order?.dispatchCompletedAt && stage !== 'completed' && status !== 'completed' && status !== 'cancelled';
 }
 
 export function isFactoryCompletedQueueOrder(order: any): boolean {
+  if (revisionBillingBlocked(order?.quantityRevision) || order?.quantityRevisionParts?.length) return false;
   return Boolean(order?.dispatchSubmittedAt || order?.dispatchCompletedAt) ||
     normalizeOrderStage(order?.factoryStage) === 'completed' ||
     normalizeOrderStage(order?.orderStatus || order?.status) === 'completed';

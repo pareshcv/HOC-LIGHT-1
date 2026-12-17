@@ -1,0 +1,170 @@
+/** Per-line reconciliation for quantities edited after a material requisition.
+ * All quantities here are in the order line's unit. Physical BOM conversions
+ * require an explicit material mapping and must not be inferred from a model name.
+ */
+import { isProductionLineManufacturedItem } from './universalOrderItemUtils';
+export type RevisionStep = 'ISSUE' | 'PRODUCTION' | 'QC' | 'PACKING' | 'DISPATCH' | 'DONE';
+export interface RevisionLine {
+  id: string; label: string; unit: string; required: number; ready: number;
+  issued: number; previousOrdered: number; ordered: number; production: boolean;
+  processedFloor: number;
+}
+export interface RevisionBatch {
+  id: string; createdAt: string; createdBy: string; step: RevisionStep;
+  managedByPipeline: boolean; lines: { id: string; quantity: number; issued: number }[];
+  events: { step: string; at: string; actor: string; photos?: string[]; notes?: string; biltyPhoto?: string; localDelivery?: boolean }[];
+}
+export interface OrderQuantityRevision {
+  revision: number; updatedAt: string; originalStage: string; lines: RevisionLine[];
+  batches: RevisionBatch[]; needsRequest: boolean; returnRequired: boolean; manualReview?: string;
+  originalOrderStatus?: string;
+  skd: boolean;
+}
+const qty = (value: unknown) => Math.max(0, Number(value) || 0);
+const active = (item: any) => !item?.isRejected && !item?.rejected && item?.status !== 'rejected';
+export const isDirectSkdRevision = (order: any) =>
+  order?.factoryDivision === 'RAW_MATERIAL' || order?.orderSource === 'DIRECT_SKD';
+const early = ['material_requested', 'material_skd', 'material_issued', 'order_confirmed'];
+const late = ['qc_inspection', 'qc', 'packing', 'packed', 'parcel_packed', 'dispatch', 'completed', 'dispatched'];
+
+export function reconcileOrderQuantity(order: any, before: any, now: string): OrderQuantityRevision | undefined {
+  const oldItems = new Map((before.items || []).filter(active).map((i: any) => [String(i.id), i]));
+  const items = (order.items || []).filter(active);
+  const changed = items.some((i: any) => qty(i.quantity) !== qty((oldItems.get(String(i.id)) as any)?.quantity)) ||
+    [...oldItems.keys()].some(id => !items.some((i: any) => String(i.id) === id));
+  if (!changed) return order.quantityRevision;
+  const stage = String(before.factoryStage || '').toLowerCase();
+  if (!before.quantityRevision && !['material_requested', 'material_skd', 'material_issued', 'in_production', ...late].includes(stage)) return undefined;
+  const prior: OrderQuantityRevision | undefined = before.quantityRevision;
+  const skd = isDirectSkdRevision(order);
+  const lines: RevisionLine[] = [];
+  let manualReview = prior?.manualReview?.startsWith('Legacy') ? prior.manualReview : undefined;
+  for (const item of items) {
+    const id = String(item.id || '');
+    if (!id) { manualReview = 'A line has no stable ID. Factory review is required.'; continue; }
+    const old: any = oldItems.get(id);
+    const previous = prior?.lines.find(line => line.id === id);
+    const ready = skd ? 0 : qty(previous?.ready ?? old?.readyStockQty);
+    const issuedValue = old?.issuedQuantity ?? old?.actualIssuedQty;
+    let issued = previous?.issued ?? qty(issuedValue);
+    if (!previous && issuedValue == null && old && qty(before.materialIssuedQty) > 0) {
+      if (oldItems.size === 1) issued = qty(before.materialIssuedQty);
+      else manualReview = 'Legacy issued quantities need a line-by-line reconciliation.';
+    }
+    const production = !skd && Boolean(old?.requiresProduction ?? item.requiresProduction ?? isProductionLineManufacturedItem(item));
+    const ordered = qty(item.quantity);
+    const required = Math.max(0, ordered - ready);
+    const processedFloor = Math.max(previous?.processedFloor || 0,
+      qty(old?.producedQuantity), qty(old?.qcPassedQuantity), qty(old?.packedQuantity),
+      qty(old?.dispatchedQuantity), qty(old?.billedQuantity),
+      late.includes(stage) ? issued : 0
+    );
+    if (ordered < ready || required < processedFloor) {
+      manualReview = 'The new quantity is below processed or allocated stock. Reconcile the existing work before editing.';
+    }
+    lines.push({ id, label: String(item.modelNumber || item.productName || id), unit: String(item.unit || 'Pcs'),
+      required, ready, issued, ordered, previousOrdered: qty(old?.quantity), production, processedFloor });
+  }
+  for (const [id, old] of oldItems as Map<string, any>) {
+    if (!lines.some(line => line.id === id) && (qty(old.issuedQuantity ?? old.actualIssuedQty) || qty(old.readyStockQty))) {
+      manualReview = 'A processed line was removed. Restore the line and reconcile its material first.';
+    }
+  }
+  const batches = structuredClone(prior?.batches || []);
+  const pending = (id: string) => batches.filter(b => b.step === 'ISSUE').reduce((sum, b) =>
+    sum + b.lines.filter(l => l.id === id).reduce((n, l) => n + l.quantity - l.issued, 0), 0);
+  return { revision: (prior?.revision || 0) + 1, updatedAt: now, originalStage: stage,
+    originalOrderStatus: before.orderStatus, skd,
+    lines, batches, manualReview,
+    needsRequest: lines.some(l => Math.max(0, l.required - l.issued) !== pending(l.id)),
+    returnRequired: lines.some(l => l.issued > l.required) };
+}
+
+export function getRevisionSummary(revision?: OrderQuantityRevision) {
+  if (!revision) return { required: 0, issued: 0, pending: 0, additional: 0, returns: 0, unfinished: 0 };
+  const pendingFor = (id: string) => revision.batches.filter(b => b.step === 'ISSUE')
+    .reduce((n, b) => n + b.lines.filter(l => l.id === id).reduce((v, l) => v + l.quantity - l.issued, 0), 0);
+  return revision.lines.reduce((s, l) => {
+    const pending = pendingFor(l.id);
+    s.required += l.required; s.issued += l.issued; s.pending += pending;
+    s.additional += Math.max(0, l.required - l.issued - pending);
+    s.returns += Math.max(0, l.issued - l.required);
+    s.unfinished += revision.batches.filter(b => !b.managedByPipeline && b.step !== 'DONE' && b.step !== 'ISSUE')
+      .reduce((n, b) => n + b.lines.filter(x => x.id === l.id).reduce((v, x) => v + x.issued, 0), 0);
+    return s;
+  }, { required: 0, issued: 0, pending: 0, additional: 0, returns: 0, unfinished: 0 });
+}
+
+export function createRevisionBatch(revision: OrderQuantityRevision, id: string, actor: string, at: string): RevisionBatch | undefined {
+  if (revision.manualReview || revision.lines.some(l => l.issued > l.required)) return undefined;
+  // Supersede only unissued balances. Issued quantities and their event history remain immutable.
+  for (const batch of revision.batches.filter(b => b.step === 'ISSUE')) {
+    const issued = batch.lines.some(l => l.issued > 0);
+    batch.lines.forEach(l => { l.quantity = l.issued; });
+    batch.step = !issued || batch.managedByPipeline ? 'DONE' : revision.skd ? 'PACKING' :
+      batch.lines.some(l => revision.lines.find(x => x.id === l.id)?.production) ? 'PRODUCTION' : 'QC';
+    batch.events.push({ step: 'BALANCE_SUPERSEDED', at, actor });
+  }
+  const lines = revision.lines.filter(l => l.required > l.issued)
+    .map(l => ({ id: l.id, quantity: l.required - l.issued, issued: 0 }));
+  if (!lines.length) { revision.needsRequest = false; return undefined; }
+  const batch: RevisionBatch = { id, createdAt: at, createdBy: actor, step: 'ISSUE',
+    managedByPipeline: [...early, 'in_production'].includes(revision.originalStage), lines, events: [{ step: 'REQUESTED', at, actor }] };
+  revision.batches.push(batch); revision.needsRequest = false; return batch;
+}
+
+export function issueRevisionBatch(revision: OrderQuantityRevision, batchId: string, quantities: Record<string, number>,
+  actor: string, at: string, skd: boolean, photos: string[]): string | undefined {
+  const batch = revision.batches.find(b => b.id === batchId && b.step === 'ISSUE');
+  if (!batch || revision.needsRequest || revision.manualReview) return 'Refresh the material request before issuing.';
+  const entries = batch.lines.filter(l => Number(quantities[l.id]) > 0);
+  if (!entries.length || !photos.length) return 'Enter an issue quantity and attach a material photo.';
+  if (Object.keys(quantities).some(id => !batch.lines.some(l => l.id === id)) ||
+      batch.lines.some(l => !Number.isFinite(Number(quantities[l.id] ?? 0)) || Number(quantities[l.id] ?? 0) < 0 ||
+        Number(quantities[l.id] ?? 0) > l.quantity - l.issued)) return 'Issue quantity exceeds the outstanding request.';
+  if (entries.some(line => {
+    const target = revision.lines.find(l => l.id === line.id);
+    return !target || target.issued + Number(quantities[line.id]) > target.required;
+  })) return 'Issue quantity exceeds the current requirement.';
+  for (const line of entries) {
+    const n = Number(quantities[line.id]); line.issued += n;
+    const target = revision.lines.find(l => l.id === line.id);
+    if (!target || target.issued + n > target.required) return 'Issue quantity exceeds the current requirement.';
+    target.issued += n;
+  }
+  batch.events.push({ step: 'ISSUED', at, actor, photos });
+  if (batch.lines.every(l => l.issued === l.quantity)) batch.step = batch.managedByPipeline ? 'DONE' : skd ? 'PACKING' :
+    batch.lines.some(l => revision.lines.find(x => x.id === l.id)?.production) ? 'PRODUCTION' : 'QC';
+  return undefined;
+}
+
+export function advanceRevisionBatch(revision: OrderQuantityRevision, batchId: string, step: RevisionStep,
+  actor: string, at: string, skd: boolean, photos: string[], notes?: string): string | undefined {
+  const batch = revision.batches.find(b => b.id === batchId);
+  if (!batch || batch.step !== step || !['PRODUCTION', 'QC', 'PACKING', 'DISPATCH'].includes(step))
+    return 'This batch has moved. Refresh before continuing.';
+  if (['PACKING', 'DISPATCH'].includes(step) && !photos.length) return 'Attach the required parcel or packing photo.';
+  batch.events.push({ step, at, actor, photos, notes });
+  if (step === 'PRODUCTION' || (skd && step === 'PACKING')) {
+    for (const line of batch.lines) {
+      const target = revision.lines.find(l => l.id === line.id);
+      if (target) target.processedFloor += line.issued;
+    }
+  }
+  batch.step = step === 'PRODUCTION' ? 'QC' : step === 'QC' ? 'PACKING' : step === 'PACKING' ? 'DISPATCH' : 'DONE';
+  return undefined;
+}
+
+export function revisionBillingBlocked(revision?: OrderQuantityRevision): boolean {
+  if (!revision) return false;
+  const s = getRevisionSummary(revision);
+  return Boolean(revision.manualReview || revision.needsRequest || revision.returnRequired || s.additional ||
+    s.returns || s.pending || revision.batches.some(b => b.step !== 'DONE'));
+}
+
+export function isQuantityRevisionBillable(order: any): boolean {
+  if (!order?.quantityRevision) return true;
+  return !revisionBillingBlocked(order.quantityRevision) &&
+    (['dispatch', 'dispatched', 'completed'].includes(String(order.factoryStage || '').toLowerCase()) ||
+      Boolean(order.dispatchSubmittedAt || order.dispatchCompletedAt));
+}

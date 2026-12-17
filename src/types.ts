@@ -880,6 +880,7 @@ export interface InquiryItemRow {
 }
 
 export interface OrderRecord {
+  quantityRevision?: import('./utils/orderQuantityRevision').OrderQuantityRevision;
   id: string;
   /** Monotonic optimistic-concurrency token; legacy records are treated as version 1. */
   version?: number;

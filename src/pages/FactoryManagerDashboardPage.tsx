@@ -1,3 +1,4 @@
+import { OrderQuantityRevisionPanel } from '../components/dashboard/OrderQuantityRevisionPanel';
 import { classifyFactoryOrderTab } from '../utils/crmOrderStatusUtils';
 import { currentReportMonth } from '../utils/reportMonth';
 import { getYearMonth } from '../utils/pipelineDateUtils';
@@ -972,7 +973,10 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 
                   {/* Single Unified Header: Shop Title + Metadata / Status */}
                   <div className="pb-1.5 border-b border-slate-100 space-y-1">
-                    {/* Primary Card Title: Shop Logo + Big Shop Name */}
+                    {((order as any).quantityRevisionParts || []).map((part: any) =>
+                      <OrderQuantityRevisionPanel key={part.id} order={part} audience="factory" onChanged={() => { void fetchOrders(true); }} />)}
+                    <OrderQuantityRevisionPanel order={order} audience="factory" onChanged={() => { void fetchOrders(true); }} />
+                  {/* Primary Card Title: Shop Logo + Big Shop Name */}
                     <div className="">
                       <ShopCardTitle
                         shopName={order.customerShopName || order.shopName}

@@ -1,3 +1,4 @@
+import { isQuantityRevisionBillable } from '../utils/orderQuantityRevision';
 import { hasInquiryPiInMonth, hasOrderPiInMonth } from '../utils/accountingHistoryMonth';
 import { formatPiSplitShareMessage } from '../utils/piShareMessage';
 import { useEnsureQueueRows } from '../hooks/useEnsureQueueRows';
@@ -2206,7 +2207,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                         ? `Split · Bank ${Number(approvedPayment?.bankPercent ?? 50)}% / Cash ${100 - Number(approvedPayment?.bankPercent ?? 50)}%`
                         : paymentMode ? paymentMode.charAt(0).toUpperCase() + paymentMode.slice(1) : 'Payment terms not recorded';
                       const money = (value: unknown) => `₹${(Number(value) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-                      const mixedBillingBlocked = Boolean((order as any).mixedPartOrderIds && (order as any).mixedBillingReady !== true);
+                      const revisionBlocked = !isQuantityRevisionBillable(order);
+                      const mixedBillingBlocked = revisionBlocked || Boolean((order as any).mixedPartOrderIds && (order as any).mixedBillingReady !== true);
 
                       return (
                         <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} accounting-card-neutral py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
@@ -2265,6 +2267,9 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                           <button
                             disabled={mixedBillingBlocked}
                             onClick={() => {
+                              if (order.quantityRevision && order.invoiceNumber) {
+                                handleOpenEditBillingModal(order); return;
+                              }
                               setSelectedOrderForBilling(order);
                               setInvoiceNumber('');
                               setInvoiceAmount('');
@@ -2285,7 +2290,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                             className="px-4 py-2.5 text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white rounded-xl shadow-xs cursor-pointer disabled:cursor-not-allowed disabled:bg-slate-400 flex items-center gap-1.5 shrink-0"
                           >
                             <DollarSign className="w-3.5 h-3.5" />
-                            <span>{mixedBillingBlocked ? 'Waiting for Both Parts' : 'View Matrix & Add Invoice'}</span>
+                            <span>{revisionBlocked ? 'Quantity Revision Pending' : mixedBillingBlocked ? 'Waiting for Both Parts' : order.quantityRevision && order.invoiceNumber ? 'Edit Billing Details' : 'View Matrix & Add Invoice'}</span>
                           </button>
                         </div>
                       );

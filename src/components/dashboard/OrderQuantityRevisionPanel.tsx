@@ -1,0 +1,132 @@
+import React, { useState } from 'react';
+import { OrderRecord } from '../../types';
+import { getRevisionSummary, RevisionStep, revisionBillingBlocked } from '../../utils/orderQuantityRevision';
+import { fetchOrderWrite } from '../../utils/orderWriteIdempotency';
+import { StagePhotoPicker } from './StagePhotoPicker';
+
+type Audience = 'production' | 'store' | 'factory';
+type Action = { kind: 'request' | 'issue' | 'return' | 'advance'; batchId?: string; step?: RevisionStep };
+const labels: Record<RevisionStep, string> = {
+  ISSUE: 'Material issue', PRODUCTION: 'Production completion', QC: 'Quality check',
+  PACKING: 'Packing', DISPATCH: 'Dispatch', DONE: 'Complete'
+};
+
+export function OrderQuantityRevisionPanel({ order, audience, onChanged }: {
+  order: OrderRecord; audience: Audience; onChanged: () => void;
+}) {
+  const revision = order.quantityRevision;
+  const [action, setAction] = useState<Action | null>(null);
+  const [amounts, setAmounts] = useState<Record<string, string>>({});
+  const [notes, setNotes] = useState('');
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [biltyPhoto, setBiltyPhoto] = useState('');
+  const [localDelivery, setLocalDelivery] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState('');
+  if (!revision || !revisionBillingBlocked(revision)) return null;
+  const summary = getRevisionSummary(revision);
+  const requester = audience === 'factory' || (revision.skd ? audience === 'store' : audience === 'production');
+  const store = audience === 'store' || audience === 'factory';
+  function open(next: Action) {
+    const batch = revision!.batches.find(b => b.id === next.batchId);
+    const values: Record<string, string> = {};
+    for (const line of revision!.lines) {
+      const entry = batch?.lines.find(l => l.id === line.id);
+      const n = next.kind === 'return' ? Math.max(0, line.issued - line.required) :
+        next.kind === 'issue' ? Math.max(0, (entry?.quantity || 0) - (entry?.issued || 0)) : 0;
+      values[line.id] = String(n);
+    }
+    setAmounts(values); setNotes(''); setPhotos([]); setBiltyPhoto(''); setLocalDelivery(false);
+    setError(''); setAction(next);
+  }
+  async function submit() {
+    if (!action || busy || uploading) return;
+    if ((action.kind === 'issue' || ['PACKING', 'DISPATCH'].includes(action.step || '')) && !photos.length) {
+      setError('Attach the required photo before continuing.'); return;
+    }
+    if (action.step === 'DISPATCH' && !localDelivery && !biltyPhoto) {
+      setError('Attach a bilty photo or select local delivery.'); return;
+    }
+    setBusy(true); setError('');
+    try {
+      const response = await fetchOrderWrite('/api/orders/' + encodeURIComponent(order.id) + '/quantity-revision', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ version: Number(order.version) || 1, action: action.kind, batchId: action.batchId,
+          step: action.step, quantities: Object.fromEntries(Object.entries(amounts).map(([k,v]) => [k, Number(v)])),
+          notes, photos, biltyPhoto, localDelivery })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || data.error || 'Unable to save this revision.');
+      setAction(null); onChanged();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unable to save this revision.');
+      onChanged();
+    } finally { setBusy(false); }
+  }
+  const currentBatch = revision.batches.find(b => b.id === action?.batchId);
+  const relevantLines = revision.lines.filter(l => action?.kind === 'issue'
+    ? currentBatch?.lines.some(x => x.id === l.id && x.quantity > x.issued)
+    : action?.kind === 'return' ? l.issued > l.required : true);
+  const button = 'rounded-lg border border-blue-300 bg-blue-100 px-3 py-2 text-xs font-bold text-blue-950 hover:bg-blue-200';
+  return <section className="my-2 rounded-xl border border-blue-300 bg-blue-50 p-3 text-slate-950" aria-label="Quantity revision">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div><p className="text-sm font-bold">Quantity revision · {revision.revision}</p>
+      <p className="text-xs">Required {summary.required} · Issued {summary.issued} · Requested balance {summary.pending}</p></div>
+      <span className="rounded-full bg-blue-200 px-2 py-1 text-xs font-bold">In progress</span>
+    </div>
+    {revision.manualReview && <p role="alert" className="mt-2 rounded-lg bg-amber-100 p-2 text-xs font-semibold">{revision.manualReview}</p>}
+    <div className="mt-2 flex flex-wrap gap-2">
+      {!revision.manualReview && revision.needsRequest && !revision.returnRequired && requester &&
+        <button className={button} onClick={() => open({kind: 'request'})}>Request / update material</button>}
+      {!revision.manualReview && revision.returnRequired && store &&
+        <button className={button} onClick={() => open({kind: 'return'})}>Record material return</button>}
+      {revision.batches.filter(b => b.step !== 'DONE').map(b => {
+        const canAct = b.step === 'ISSUE' ? store && !revision.needsRequest :
+          ['PRODUCTION', 'QC'].includes(b.step) ? audience !== 'store' :
+          b.step === 'DISPATCH' && order.mixedPartCode ? store : revision.skd ? store : audience !== 'store';
+        return <div key={b.id} className="flex items-center gap-2">
+          <span className="text-xs font-semibold">{labels[b.step]}</span>
+          {canAct && !revision.manualReview && <button className={button} onClick={() => open({
+            kind: b.step === 'ISSUE' ? 'issue' : 'advance', batchId: b.id, step: b.step
+          })}>{b.step === 'ISSUE' ? 'Issue material' : 'Complete stage'}</button>}
+        </div>;
+      })}
+    </div>
+    {action && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/65 p-3" role="dialog" aria-modal="true" aria-label="Quantity revision action">
+      <div className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-300 bg-white text-slate-950 shadow-2xl">
+        <header className="flex items-center justify-between border-b border-slate-200 p-4">
+          <div><h2 className="font-bold">{action.kind === 'advance' ? labels[action.step!] : action.kind === 'return' ? 'Return excess material' : action.kind === 'issue' ? 'Issue outstanding material' : 'Update material request'}</h2>
+          <p className="text-xs text-slate-600">Order #{order.id}</p></div>
+          <button type="button" aria-label="Close" disabled={busy || uploading} onClick={() => setAction(null)} className="rounded-lg px-3 py-2 text-xl">×</button>
+        </header>
+        <div className="space-y-3 overflow-y-auto p-4">
+          <p className="text-sm text-slate-600">{action.kind === 'request' ? 'The outstanding request will be recalculated. Previously issued material remains recorded.' : 'Review the quantities and record this stage in the order history.'}</p>
+          {relevantLines.map(l => <div key={l.id} className="rounded-lg border border-slate-200 p-3">
+            <p className="break-words text-sm font-bold">{l.label}</p>
+            <p className="text-xs text-slate-600">Ordered {l.ordered} · Required {l.required} · Issued {l.issued} {l.unit}</p>
+            {['issue', 'return'].includes(action.kind) && <label className="mt-2 block text-xs font-semibold">Quantity
+              <input type="number" min="0" step="any" value={amounts[l.id] || ''} onChange={e => setAmounts(v => ({...v, [l.id]: e.target.value}))}
+                className="mt-1 block w-full rounded-lg border border-slate-300 bg-white p-2 text-sm text-slate-950" /></label>}
+          </div>)}
+          {['issue', 'return', 'advance'].includes(action.kind) && <label className="block text-xs font-semibold">Notes
+            <textarea value={notes} onChange={e => setNotes(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white p-2 text-sm" /></label>}
+          {(action.kind === 'issue' || ['PACKING', 'DISPATCH'].includes(action.step || '')) && <div>
+            <p className="mb-2 text-xs font-semibold">Photos attached {photos.length}</p>
+            <StagePhotoPicker kind={action.kind === 'issue' ? 'Material' : action.step === 'PACKING' ? 'Packing' : 'Parcel'} onBusy={setUploading} onPhoto={url => setPhotos(p => [...p, url])} />
+          </div>}
+          {action.step === 'DISPATCH' && <div className="space-y-2">
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={localDelivery} onChange={e => setLocalDelivery(e.target.checked)} /> Local delivery</label>
+            {!localDelivery && (biltyPhoto ? <p className="text-xs">Bilty photo attached</p> :
+              <StagePhotoPicker kind="Bilty" onBusy={setUploading} onPhoto={setBiltyPhoto} />)}
+          </div>}
+          {error && <p role="alert" className="rounded-lg bg-red-100 p-2 text-sm text-red-900">{error}</p>}
+        </div>
+        <footer className="flex justify-end gap-2 border-t border-slate-200 p-4">
+          <button disabled={busy || uploading} onClick={() => setAction(null)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm">Cancel</button>
+          <button disabled={busy || uploading} onClick={() => void submit()} className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{busy ? 'Saving…' : 'Confirm'}</button>
+        </footer>
+      </div>
+    </div>}
+  </section>;
+}
