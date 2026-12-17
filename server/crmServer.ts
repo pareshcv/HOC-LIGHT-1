@@ -1,3 +1,5 @@
+import { matchesAccountingOrderHistory, splitOrderWorkWindow } from './orderWorkWindow';
+import { isPendingInquiryPi, matchesInquiryPiSearch, selectAccountingInquiryPis } from './accountingInquiryPiQueue';
 import { verifyGeneratedPiReceipt } from './generatedPiReceipt';
 import { withLinkedCustomerCity } from './orderCustomerIdentity';
 import { resolveInquiryCustomerAssignment } from './inquiryCustomerAssignment';
@@ -6162,30 +6164,36 @@ identifier, password } = req.body;
   });
 
   // Get Inquiries requiring Estimate PI (Pending & Done)
-  router.get('/crm/inquiry-pis', (req: Request, res: Response) => {
-    const db = ensureCrmDataInitialized(getDatabase());
-    const { status } = req.query;
-    const historyMonth = String(req.query.historyMonth || '');
-    const isPending = (entry: any) => entry.status !== 'converted' && !entry.wonOrderId &&
-      ['PENDING', 'NONE', 'REJECTED', ''].includes(String(entry.inquiryPiStatus || '').toUpperCase());
-    const hasHistory = (entry: any) => historyMonth
-      ? hasInquiryPiInMonth(entry, historyMonth) : getInquiryPiHistory(entry).length > 0;
-    let pis = (db.enquiries || []).filter(e => e.inquiryPiRequired);
-    if (status === 'pending') {
-      pis = pis.filter(isPending);
-    } else if (status === 'done') {
-      pis = pis.filter(e => ['GENERATED', 'VERIFIED', 'ACCEPTED'].includes(String(e.inquiryPiStatus || '').toUpperCase()) || getInquiryPiHistory(e).length > 0);
+  router.get('/crm/inquiry-pis', async (req: Request, res: Response) => {
+    try {
+      const db = ensureCrmDataInitialized(getDatabase());
+      let records = db.enquiries || [];
+      if (isCrmSqlCutoverEnabled()) {
+        const sqlRecords: any[] = [];
+        let cursor: string | null = null;
+        do {
+          const page = await listCrmRecords({ collection: 'enquiries',
+            actor: { ...(req as any).user, allowEnquiryPi: true }, scopeDatabase: db,
+            limit: 100, cursor, slim: false });
+          sqlRecords.push(...page.records);
+          cursor = page.hasMore ? page.nextCursor : null;
+          if (page.hasMore && !cursor) throw new Error('Inquiry PI continuation is unavailable.');
+        } while (cursor);
+        records = sqlRecords;
+      }
+      const result = selectAccountingInquiryPis(records, {
+        status: String(req.query.status || '').toLowerCase(),
+        month: String(req.query.historyMonth || ''),
+        query: String(req.query.q || '').trim().toLowerCase(),
+        limit: Number(req.query.limit) || 20,
+        offset: Number(req.query.cursor) || 0,
+        unpaged: req.query.limit === undefined
+      });
+      return res.json(req.query.limit === undefined ? result.records : result);
+    } catch (error) {
+      console.error('Inquiry PI queue read failed:', error);
+      return res.status(503).json({ error: 'Inquiry PI records could not be loaded. Retry the request.' });
     }
-    if (historyMonth) pis = pis.filter(entry => isPending(entry) || hasHistory(entry));
-    const query = String(req.query.q || '').trim().toLowerCase();
-    const filtered = query ? pis.filter((record: any) => [record.customerName, record.customerShopName, record.customerMobile, record.customerEmail, record.id, record.items?.map((item: any) => item.description).join(' ')].some(value => String(value || '').toLowerCase().includes(query))) : pis;
-    if (!req.query.limit) return res.json(filtered);
-    const pendingTotal = filtered.filter(isPending).length;
-    const doneTotal = filtered.filter(hasHistory).length;
-    const limit = Math.max(1, Math.min(50, Number(req.query.limit) || 50));
-    const offset = Math.max(0, Number(req.query.cursor) || 0);
-    const records = filtered.slice().sort((a: any, b: any) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))).slice(offset, offset + limit);
-    return res.json({ records, totalMatches: filtered.length, pendingTotal, doneTotal, hasMore: offset + records.length < filtered.length, nextCursor: offset + records.length < filtered.length ? String(offset + records.length) : null });
   });
 
   // Attach Estimate PI File / Mark Estimate PI Done (Supporting both POST & PUT, /inquiries and /enquiries)
@@ -8083,35 +8091,31 @@ identifier, password } = req.body;
         (new Date(b.createdAt || b.updatedAt || 0).getTime() - new Date(a.createdAt || a.updatedAt || 0).getTime()) ||
         String(b.id).localeCompare(String(a.id))
       );
-      const pageSize = Math.max(1, Math.min(50, Number(req.query.limit) || 50));
+      const pageSize = Math.max(1, Math.min(20, Number(req.query.limit) || 20));
       const rawCursor = Number(req.query.cursor || 0);
       const offset = Number.isFinite(rawCursor) && rawCursor > 0 ? Math.floor(rawCursor) : 0;
       const stableCursor = decodeOrderListCursor(req.query.cursor);
       const loadAllRunning = factoryBucket === 'running';
       const pendingFirst = windowPendingFirst;
+      const requestedHistoryTab = String(req.query.accountingHistoryTab || '');
+      const accountingHistoryTab = accountingHistoryWindow && ['pi_revisions', 'billing_history', 'delivery_with_bill'].includes(requestedHistoryTab)
+        ? requestedHistoryTab : '';
+      let totalWindowMatches = windowOrders.length;
       let page: any[];
       let hasMore: boolean;
       let nextCursor: string | null;
-      if (pendingFirst) {
+      if (accountingHistoryTab) {
+        const history = windowOrders.filter(order => matchesAccountingOrderHistory(order, accountingHistoryTab, orderMonth));
+        totalWindowMatches = history.length;
+        const remaining = orderWindowMode === 'initial' ? history : stableCursor
+          ? history.filter(order => isAfterOrderListCursor(order, stableCursor)) : history.slice(offset);
+        page = remaining.slice(0, pageSize);
+        hasMore = remaining.length > page.length;
+        nextCursor = hasMore && page.length ? orderListCursor(page[page.length - 1]) : null;
+      } else if (pendingFirst) {
         // Work queues must not hide old, still-actionable orders behind history pagination.
         // Keep all pending factory/accounting work in the first response, then page terminal history only.
-        const pending: any[] = [];
-        const history: any[] = [];
-        for (const order of windowOrders as any[]) {
-          const status = String(order?.orderStatus || order?.status || '').toLowerCase();
-          const cancelled = isOrderCancelled(order);
-          const rejected = status === 'rejected' || order.rejectionStatus === 'APPROVED' ||
-            (Array.isArray(order.items) && order.items.length > 0 && order.items.every((item: any) => item.isRejected || item.status === 'rejected' || item.rejected));
-          const completed = order.factoryStage === 'completed' || status === 'completed';
-          const piPending = !cancelled && !rejected && isAccountingOrderPiPending(order);
-          const stockPending = !cancelled && !rejected && isAccountingStockJournalPending(order);
-          const otherAccountingPending = !cancelled && !rejected && (
-            isAccountingFinishedStockChangePending(order) || isAccountingBillingPending(order) || isAccountingDispatchWithoutBill(order)
-          );
-          const actionable = !cancelled && !rejected && (!completed || piPending || stockPending || otherAccountingPending);
-          if (actionable) pending.push(order);
-          else history.push(order);
-        }
+        const { pending, history } = splitOrderWorkWindow(windowOrders, Boolean(accountingHistoryWindow));
         if (orderWindowMode === 'initial') {
           const initialHistory = history.slice(0, pageSize);
           page = [...pending, ...initialHistory];
@@ -8170,7 +8174,7 @@ identifier, password } = req.body;
         dispatchWithBill
       };
       const canViewAccountingSummary = ['ACCOUNTING', 'MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(authRole);
-      return res.json({ orders: visibleOrders, totalMatches: windowOrders.length, statusCounts, factoryOrderCounts, dashboardStageCounts,
+      return res.json({ orders: visibleOrders, totalMatches: totalWindowMatches, statusCounts, factoryOrderCounts, dashboardStageCounts,
         ...(canViewAccountingSummary ? { accountingOrderCounts, orderCount: allVisibleOrders.length } : {}), hasMore, nextCursor });
     }
 
@@ -13401,11 +13405,8 @@ identifier, password } = req.body;
       } while (cursor);
       enquiryRecords = sqlEnquiries;
     }
-    const inquiries = enquiryRecords.filter((entry: any) => entry.inquiryPiRequired &&
-      (!query || [entry.customerName, entry.customerShopName, entry.customerMobile, entry.customerEmail, entry.id,
-        entry.items?.map((item: any) => item.description).join(' ')].some(value => String(value || '').toLowerCase().includes(query))));
-    const inquiryPending = inquiries.filter((entry: any) => entry.status !== 'converted' && !entry.wonOrderId &&
-      ['PENDING', 'NONE', 'REJECTED', ''].includes(String(entry.inquiryPiStatus || '').toUpperCase())).length;
+    const inquiries = enquiryRecords.filter((entry: any) => entry.inquiryPiRequired && matchesInquiryPiSearch(entry, query));
+    const inquiryPending = inquiries.filter(isPendingInquiryPi).length;
     const inquiryHistory = inquiries.filter(entry => month ? hasInquiryPiInMonth(entry, month) : getInquiryPiHistory(entry).length > 0).length;
     const pcb = (((db as any).mountingPcbStockJournals || []) as any[]);
     const pcbPending = pcb.filter(row => ['PENDING', 'REVERSAL_PENDING'].includes(String(row.status).toUpperCase())).length;

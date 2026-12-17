@@ -9,7 +9,6 @@ import { classifyFactoryOrderTab } from '../utils/crmOrderStatusUtils';
 import { currentReportMonth } from '../utils/reportMonth';
 import { getYearMonth } from '../utils/pipelineDateUtils';
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
-import { useEnsureQueueRows } from '../hooks/useEnsureQueueRows';
 import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
 import { OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
@@ -117,10 +116,8 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
   });
   const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('factory-operations:orders', []);
   const [monthlyOrders, setMonthlyOrders] = useState<OrderRecord[] | null>(null);
-  const [visibleOrderCount, setVisibleOrderCount] = useState(20);
   const orderListStart = useRef<HTMLDivElement>(null);
   const handleMonthlyOrdersChange = React.useCallback((orders: OrderRecord[]) => {
-    setVisibleOrderCount(20);
     setMonthlyOrders(orders);
   }, []);
   const [hasOlderOrders, setHasOlderOrders] = useState(false);
@@ -261,7 +258,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
       if (!isBackground && orders.length === 0) {
         setLoading(true);
       }
-      const res = await fetchOrderWrite(`/api/orders?window=initial&pendingFirst=1&orderMonth=${currentReportMonth()}&queueScope=store`, {
+      const res = await fetchOrderWrite(`/api/orders?window=initial&limit=20&pendingFirst=1&orderMonth=${currentReportMonth()}&queueScope=store`, {
         headers: getAuthHeaders(),
         credentials: 'same-origin'
       });
@@ -736,25 +733,9 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     );
   }
 
-  const isAllOrdersView = currentStage === 'all' || currentStage === 'all_orders';
-  const ordersPerPage = 20;
-  const visibleOrders = isAllOrdersView
-    ? displayedOrders.slice(0, visibleOrderCount)
-    : displayedOrders;
-  useEffect(() => { setVisibleOrderCount(20); }, [currentStage, searchQuery, orderSortOption, dueDaysFilter]);
+  // The server returns all pending work and pages completed history in groups of 20.
+  const visibleOrders = displayedOrders;
 
-  const activeQueueCount = currentStage === 'all'
-    ? (stageCount('store_total', allStoreOrders.length))
-    : (storeStages.find(stage => stage.id === currentStage)?.count ?? 0);
-  useEnsureQueueRows({
-    queueKey: `store:${currentStage}`,
-    expectedCount: activeQueueCount,
-    visibleCount: displayedOrders.length,
-    hasMore: !monthlyOrders && hasOlderOrders,
-    loadingMore: loadingOlderOrders,
-    searchActive: Boolean(searchQuery.trim()) || dueDaysFilter !== 'ALL',
-    loadMore: loadOlderOrders
-  });
 
   return (
     <OperationalDashboardLayout
@@ -1033,13 +1014,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                   </div>
               );
             })}</PipelineSplitPane>
-            {isAllOrdersView && visibleOrders.length < displayedOrders.length && (
-              <div className="flex flex-col items-center gap-2 py-3 text-xs font-bold">
-                <span role="status">Showing {visibleOrders.length} of {displayedOrders.length} orders</span>
-                <button type="button" onClick={() => setVisibleOrderCount(count => count + ordersPerPage)}
-                  className="min-h-10 rounded-lg border border-slate-300 px-4">Load more orders</button>
-              </div>
-            )}
+
           </div>
         )}
       </div>

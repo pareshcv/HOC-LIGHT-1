@@ -8,7 +8,6 @@ import { CompactOrderHeading, formatCardQuantity } from '../components/dashboard
 import { matchesPartySearch } from '../utils/partySearch';
 import { hasInquiryPiInMonth, hasOrderPiInMonth } from '../utils/accountingHistoryMonth';
 import { formatPiSplitShareMessage } from '../utils/piShareMessage';
-import { useEnsureQueueRows } from '../hooks/useEnsureQueueRows';
 import { InternalProformaInvoiceGenerator } from '../components/dashboard/InternalProformaInvoiceGenerator';
 import { AccountingBankDetailsSettings } from '../components/dashboard/AccountingBankDetailsSettings';
 import { StaffProfileSettingsSection } from '../components/dashboard/StaffProfileSettingsSection';
@@ -412,10 +411,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [pcbMountingJournals, setPcbMountingJournals] = useState<any[]>([]);
   const [pendingPcbMountingJournals, setPendingPcbMountingJournals] = useState<any[]>([]);
   const [pendingInquiryPiRecords, setPendingInquiryPiRecords] = useState<EnquiryRecord[]>([]);
-  const [pendingInquiryPiCursor, setPendingInquiryPiCursor] = useState<string | null>(null);
-  const [pendingInquiryPiHasMore, setPendingInquiryPiHasMore] = useState(false);
-  const [loadingMorePendingInquiryPis, setLoadingMorePendingInquiryPis] = useState(false);
-  const [pendingInquiryPiLoadError, setPendingInquiryPiLoadError] = useState('');
+  const [inquiryQueueError, setInquiryQueueError] = useState('');
+  const [pcbQueueError, setPcbQueueError] = useState('');
   const [pcbMountingItems, setPcbMountingItems] = useState<any[]>([]);
   const [pcbMountingSmdItems, setPcbMountingSmdItems] = useState<any[]>([]);
   const [pendingPcbReturnCount, setPendingPcbReturnCount] = useState(0);
@@ -537,7 +534,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     const pendingInquiryPisResultPromise = preservePendingInquiryPisForQuery
       ? Promise.resolve(null)
       : (async () => {
-          const params = new URLSearchParams({ status: 'pending', limit: '50', q: search });
+          const params = new URLSearchParams({ status: 'pending', limit: '20', q: search });
           const response = await fetch(`/api/crm/inquiry-pis?${params.toString()}`, { signal });
           if (!response.ok) throw new Error(`Inquiry PI pending request failed (HTTP ${response.status}).`);
           const payload = await response.json();
@@ -549,24 +546,26 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           };
         })().then(payload => {
           if (!isCurrent()) return;
+          setInquiryQueueError('');
           setLoadedFeeds(current => ({ ...current, inquiryPending: true }));
           setPendingInquiryPiRecords(payload.records.filter((entry: any) =>
-            entry.inquiryPiRequired && entry.status !== 'converted' && !entry.wonOrderId &&
-            ['PENDING', 'NONE', 'REJECTED', ''].includes(String(entry.inquiryPiStatus || '').toUpperCase())
+            entry.inquiryPiRequired && String(entry.status || '').toLowerCase() !== 'converted' && !entry.wonOrderId &&
+            ['PENDING', 'NONE', 'REJECTED', ''].includes(String(entry.inquiryPiStatus || '').trim().toUpperCase())
           ));
           setInquiryPiPendingTotal(payload.pendingTotal);
-          setPendingInquiryPiCursor(payload.nextCursor);
-          setPendingInquiryPiHasMore(payload.hasMore);
-          setPendingInquiryPiLoadError('');
           inquiryPiLoadedQueryRef.current = search;
         }).catch(error => {
-          if (isCurrent()) console.warn('Inquiry PI pending fetch warning in accounting:', error);
+          if (isCurrent()) {
+            console.warn('Inquiry PI pending fetch warning in accounting:', error);
+            setInquiryQueueError('Pending inquiry PIs could not be loaded. Retry the request.');
+          }
         });
     const pipelineCountsPromise = fetch(`/api/accounting/pipeline-counts?month=${month}&q=${query}`, { signal })
       .then(response => { if (!response.ok) throw new Error('Pipeline counts unavailable'); return response.json(); })
       .then(data => { if (isCurrent()) setPipelineCounts({ ...data, key: month + '|' + search }); })
       .catch(() => { /* Retain the last successful counts for the same filter. */ });
-    const ordersResultPromise = settle(fetchOrdersWithRetry(`/api/orders?window=initial&queueScope=accounting&limit=20&pendingFirst=1&piHistoryMonth=${month}&month=${month}&orderMonth=${month}&q=${query}`, signal)).then(async ordersResult => {
+    const historyTab = ['pi_revisions', 'billing_history', 'delivery_with_bill'].includes(tab) ? `&accountingHistoryTab=${tab}` : '';
+    const ordersResultPromise = settle(fetchOrdersWithRetry(`/api/orders?window=initial&queueScope=accounting&limit=20&pendingFirst=1&piHistoryMonth=${month}&month=${month}&orderMonth=${month}&q=${query}${historyTab}`, signal)).then(async ordersResult => {
       if (!isCurrent()) return;
       if (ordersResult.status === 'fulfilled' && ordersResult.value.ok) {
         try {
@@ -612,8 +611,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           const data = Array.isArray(payload) ? payload : payload.records || [];
           if (Array.isArray(data)) {
             setLoadedFeeds(current => current.inquiries ? current : { ...current, inquiries: true });
-            const isPendingInquiryPi = (entry: any) => entry.status !== 'converted' && !entry.wonOrderId &&
-              ['PENDING', 'NONE', 'REJECTED', ''].includes(String(entry.inquiryPiStatus || '').toUpperCase());
+            const isPendingInquiryPi = (entry: any) => String(entry.status || '').toLowerCase() !== 'converted' && !entry.wonOrderId &&
+              ['PENDING', 'NONE', 'REJECTED', ''].includes(String(entry.inquiryPiStatus || '').trim().toUpperCase());
             setInquiryPis(data.filter((entry: any) => !isPendingInquiryPi(entry)));
 
             setInquiryPiCursor(payload.nextCursor || null);
@@ -692,6 +691,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
             });
             pcbJournalLoadedQueryRef.current = search;
           }
+          setPcbQueueError('');
           if (Array.isArray(data.items)) setPcbMountingItems(data.items);
           if (Array.isArray(data.smdItems)) setPcbMountingSmdItems(data.smdItems);
           if (typeof data.pendingReturnSubmissionCount === 'number') setPendingPcbReturnCount(data.pendingReturnSubmissionCount);
@@ -701,9 +701,14 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           setMountPcbHistoryCursor(stockPage?.nextCursor || null);
           setMountPcbHistoryHasMore(Boolean(stockPage?.hasMore));
           setMountPcbHistoryTotal(Number(data.mountingPcbStockJournalHistoryTotal ?? stockPage?.totalMatches ?? 0));
-        } catch (err) { if (!signal.aborted) console.warn('PCB mounting response warning in accounting:', err); }
-      } else if (mountingResult.status === 'rejected') {
-        if (!signal.aborted) console.warn('PCB mounting fetch warning in accounting:', mountingResult.reason);
+        } catch (err) {
+          if (!signal.aborted) {
+            console.warn('PCB mounting response warning in accounting:', err);
+            setPcbQueueError('PCB journals could not be read. Retry the request.');
+          }
+        }
+      } else {
+        if (!signal.aborted) setPcbQueueError('PCB journals could not be loaded. Retry the request.');
       }
     }) : Promise.resolve();
 
@@ -719,36 +724,6 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       hasInitializedRef.current = true;
     }
     await Promise.all([stockJvResultPromise, finishedStockHistoryResultPromise, mountingResultPromise, pipelineCountsPromise]);
-  };
-
-  const loadMorePendingInquiryPis = async () => {
-    if (!pendingInquiryPiHasMore || !pendingInquiryPiCursor || loadingMorePendingInquiryPis) return;
-    const requestSearch = searchQueryRef.current.trim();
-    const requestCursor = pendingInquiryPiCursor;
-    setLoadingMorePendingInquiryPis(true);
-    setPendingInquiryPiLoadError('');
-    try {
-      const params = new URLSearchParams({ status: 'pending', limit: '50', q: requestSearch, cursor: requestCursor });
-      const response = await fetch(`/api/crm/inquiry-pis?${params.toString()}`);
-      if (!response.ok) throw new Error(`Inquiry PI page could not be loaded (HTTP ${response.status}).`);
-      const payload = await response.json();
-      if (requestSearch !== searchQueryRef.current.trim()) return;
-      const page: EnquiryRecord[] = Array.isArray(payload) ? payload : payload.records || [];
-      setPendingInquiryPiRecords(current => {
-        const ids = new Set(current.map(record => record.id));
-        return [...current, ...page.filter(record => !ids.has(record.id)).filter((entry: any) =>
-          entry.inquiryPiRequired && entry.status !== 'converted' && !entry.wonOrderId &&
-          ['PENDING', 'NONE', 'REJECTED', ''].includes(String(entry.inquiryPiStatus || '').toUpperCase())
-        )];
-      });
-      setInquiryPiPendingTotal(Number(payload.pendingTotal ?? inquiryPiPendingTotal));
-      setPendingInquiryPiCursor(payload.nextCursor ? String(payload.nextCursor) : null);
-      setPendingInquiryPiHasMore(Boolean(payload.hasMore));
-    } catch (error: any) {
-      setPendingInquiryPiLoadError(error?.message || 'Inquiry PI page could not be loaded.');
-    } finally {
-      setLoadingMorePendingInquiryPis(false);
-    }
   };
 
   const loadNextAccountingHistoryPage = async (): Promise<boolean> => {
@@ -856,6 +831,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     setLoadingOlderOrders(true);
     try {
       const params = new URLSearchParams({ window: 'older', queueScope: 'accounting', limit: '20', pendingFirst: '1', piHistoryMonth: orderMonth, month: orderMonth, orderMonth, q: searchQuery.trim() });
+      if (['pi_revisions', 'billing_history', 'delivery_with_bill'].includes(activeNavTab)) params.set('accountingHistoryTab', activeNavTab);
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
       const res = await fetchOrdersWithRetry(`/api/orders?${params.toString()}`);
       if (!res.ok) {
@@ -964,9 +940,9 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   // Dataset calculations (Converted/Won inquiries move to Order PI and are excluded from Inquiry PI Pending)
   const pendingInquiryPis = pendingInquiryPiRecords.filter(i =>
     i.inquiryPiRequired &&
-    i.status !== 'converted' &&
+    String(i.status || '').toLowerCase() !== 'converted' &&
     !i.wonOrderId &&
-    (i.inquiryPiStatus === 'PENDING' || !i.inquiryPiStatus || i.inquiryPiStatus === 'NONE' || i.inquiryPiStatus === 'REJECTED')
+    ['PENDING', 'NONE', 'REJECTED', ''].includes(String(i.inquiryPiStatus || '').trim().toUpperCase())
   );
   const doneInquiryPis = allInquiryPisForQueues.filter(i =>
     i.inquiryPiRequired && hasInquiryPiInMonth(i, orderMonth)
@@ -1009,53 +985,6 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     : deliveryWithBillLoadedCount;
 
 
-  const activeOrderQueueCount =
-    activeNavTab === 'order_pi' ? accountingOrderCounts.orderPiPending :
-    activeNavTab === 'stock_jv' ? accountingOrderCounts.stockJvPending :
-    activeNavTab === 'finished_stock_change' ? accountingOrderCounts.finishedStockChangePending :
-    activeNavTab === 'billing' ? accountingOrderCounts.billingPending :
-    activeNavTab === 'billing_history' ? accountingOrderCounts.billingHistory :
-    activeNavTab === 'pi_revisions' ? accountingOrderCounts.piRevisions :
-    activeNavTab === 'delivery_without_bill' ? (accountingOrderCounts.dispatchWithoutBill ?? deliveryWithoutBillTotal) :
-    activeNavTab === 'delivery_with_bill' ? (accountingOrderCounts.dispatchWithBill ?? deliveryWithBillTotal) :
-    activeNavTab === 'delivery_dispatch' ? accountingOrderCounts.dispatch : 0;
-  const activeOrderQueueVisibleCount =
-    activeNavTab === 'order_pi' ? orderPiPendingOrders.length :
-    activeNavTab === 'stock_jv' ? stockJvPendingOrders.length :
-    activeNavTab === 'finished_stock_change' ? finishedStockChangePendingOrders.length :
-    activeNavTab === 'billing' ? billingPendingOrders.length :
-    activeNavTab === 'billing_history' ? completedBillingOrders.length :
-    activeNavTab === 'pi_revisions' ? ordersWithRevisions.length :
-    activeNavTab === 'delivery_without_bill' ? deliveryWithoutBillLoadedCount :
-    activeNavTab === 'delivery_with_bill' ? deliveryWithBillLoadedCount :
-    activeNavTab === 'delivery_dispatch' ? dispatchOrders.length : 0;
-  useEnsureQueueRows({
-    queueKey: `accounting:${activeNavTab}`,
-    expectedCount: ['billing_history', 'delivery_with_bill', 'pi_revisions'].includes(activeNavTab) ? 0 : activeOrderQueueCount,
-    visibleCount: activeOrderQueueVisibleCount,
-    hasMore: hasOlderOrders,
-    loadingMore: loadingOlderOrders,
-    searchActive: Boolean(searchQuery.trim()),
-    loadMore: loadOlderOrders
-  });
-  useEnsureQueueRows({
-    queueKey: `accounting:stock-history:${activeNavTab}`,
-    expectedCount: 0,
-    visibleCount: activeNavTab === 'jv_history' ? jvHistoryList.length : activeNavTab === 'finished_stock_history' ? finishedStockHistoryList.length : 0,
-    hasMore: activeNavTab === 'finished_stock_history' ? finishedStockJvHasMore : stockJvHasMore,
-    loadingMore: loadingAccountingHistory,
-    searchActive: Boolean(searchQuery.trim()),
-    loadMore: loadNextAccountingHistoryPage
-  });
-  useEnsureQueueRows({
-    queueKey: `accounting:pcb-history:${activeNavTab}`,
-    expectedCount: 0,
-    visibleCount: postedPcbMountCount,
-    hasMore: mountPcbHistoryHasMore,
-    loadingMore: loadingAccountingHistory,
-    searchActive: Boolean(searchQuery.trim()),
-    loadMore: loadNextAccountingHistoryPage
-  });
 
 
   useEffect(() => {
@@ -1793,11 +1722,11 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               const subtabs = tabsByStage[currentStage];
               return subtabs ? (
                 <div data-theme-accounting-subtabs ref={accountingSubtabsScrollRef} onScroll={rememberAccountingSubtabsScroll} className="overflow-x-auto border-b border-slate-100 px-1 py-2 sm:px-5" role="tablist" aria-label={currentStage + ' subtabs'}>
-                  <div data-accounting-tab-grid style={{ '--accounting-tab-count': subtabs.length } as React.CSSProperties} className="flex w-full gap-1 sm:gap-2 lg:gap-3">
+                  <div className="flex w-full gap-1 sm:gap-2 lg:gap-3">
                     {subtabs.map(tab => (
                       <button key={tab.id} type="button" role="tab" aria-selected={activeNavTab === tab.id} data-theme-accounting-tab data-theme-stage-tab="true" onClick={() => preserveAccountingSubtabScroll(() => setActiveNavTab(tab.id))}
                         className="inline-flex min-w-[54px] flex-1 shrink-0 whitespace-nowrap min-h-12 flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-[11px] font-bold transition-colors sm:min-w-0 sm:flex-1 sm:flex-row sm:gap-2 sm:px-3 sm:py-3 sm:text-sm lg:text-base cursor-pointer">
-                        <span data-accounting-tab-label>{tab.label}</span><span data-theme-accounting-count className="pipeline-stage-tab-count shrink-0 rounded-full px-2 py-0.5 text-xs font-black tabular-nums sm:px-3 sm:py-1 sm:text-sm lg:text-base">{tab.count ?? '…'}</span>
+                        <span className="whitespace-nowrap" title={tab.label}>{tab.compactLabel ? <><span className="hidden sm:inline">{tab.label}</span><span className="sm:hidden">{tab.id === 'pcb_mount_pending' ? 'PCB JV' : tab.id === 'pcb_mount_history' ? 'PCB H' : tab.compactLabel}</span></> : tab.label}</span><span data-theme-accounting-count className="pipeline-stage-tab-count shrink-0 rounded-full px-2 py-0.5 text-xs font-black tabular-nums sm:px-3 sm:py-1 sm:text-sm lg:text-base">{tab.count ?? '…'}</span>
                       </button>
                     ))}
                   </div>
@@ -1846,7 +1775,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
             </div>
 
           {/* Tab 1: Inquiry PI Pending */}
-          {activeNavTab === 'inquiry_pi' && (
+      {activeNavTab === 'inquiry_pi' && (
             <div className="px-0 py-0.5 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
               <div className="flex items-center justify-between gap-3 pb-2 border-b border-slate-100">
                 <div>
@@ -1858,7 +1787,9 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 </span>
               </div>
 
-              {pendingInquiryPis.length === 0 ? (
+              {inquiryQueueError ? (
+                <p role="alert" className="p-3 text-sm">{inquiryQueueError} <button type="button" onClick={() => void loadData()} className="underline">Retry</button></p>
+              ) : !loadedFeeds.inquiryPending ? <p role="status" className="p-4 text-sm">Loading pending inquiries…</p> : pendingInquiryPis.length === 0 ? (
                 <div className="p-12 text-center text-slate-400 text-sm">
                   <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
                   All customer inquiries currently have approved estimate PIs.
@@ -1884,7 +1815,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                             }`}
                           >
                             <FileText className="w-3.5 h-3.5" />
-                            <span>{isRejected ? 'Upload Revised Estimate PI' : 'Upload & Issue Estimate PI'}</span>
+                            <span>{isRejected ? 'Revise Estimate PI' : 'Issue Estimate PI'}</span>
                           </button>}>
                           <div className="space-y-1">
 
@@ -1901,14 +1832,6 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                         </AccountingOrderRow></div>
                       );
                     })}
-                  {pendingInquiryPiLoadError && <p role="alert" className="text-center text-xs font-semibold text-rose-700">{pendingInquiryPiLoadError}</p>}
-                  <InlineLoadMoreButton
-                    hasMore={pendingInquiryPiHasMore}
-                    loading={loadingMorePendingInquiryPis}
-                    onClick={() => { void loadMorePendingInquiryPis(); }}
-                    label="Load more pending inquiries"
-                    loadingLabel="Loading inquiries…"
-                  />
                 </div>
               )}
             </div>
@@ -1969,7 +1892,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                               className="px-4 py-2 text-xs font-bold bg-orange-600 hover:bg-orange-500 text-white rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5"
                             >
                               <Plus className="w-3.5 h-3.5" />
-                              <span>{getPiRevisionCount(order) > 0 ? 'Create PI Revision' : 'Generate Master Order PI'}</span>
+                              <span>{getPiRevisionCount(order) > 0 ? 'Create Revision' : 'Generate PI'}</span>
                             </button>
                           </div>}>
                           <div className="space-y-2 flex-1">
@@ -2019,7 +1942,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
               {activeNavTab === 'stock_jv' && stockJvPendingOrders.length < accountingOrderCounts.stockJvPending && (
                 <p className="rounded-lg border border-cyan-200 bg-cyan-50 px-3 py-2 text-xs font-semibold text-cyan-900" role="status">
-                  Loading older pending orders so the full stock journal queue is visible ({stockJvPendingOrders.length} of {accountingOrderCounts.stockJvPending})…
+                  Pending queue count differs from the loaded records ({stockJvPendingOrders.length} of {accountingOrderCounts.stockJvPending}). <button type="button" className="underline" onClick={() => void loadData()}>Refresh</button>
                 </p>
               )}
               {activeNavTab === 'pcb_mount_pending' && pendingPcbMountingJournals.length > 0 && (
@@ -2064,7 +1987,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                             className="px-4 py-2.5 text-xs font-bold bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl shadow-xs cursor-pointer disabled:opacity-50 flex items-center gap-1.5 shrink-0"
                           >
                             <Boxes className="w-3.5 h-3.5" />
-                            <span>Post Stock Journal (JV)</span>
+                            <span>Post JV</span>
                           </button>}>
 <div className="space-y-1.5 min-w-0 flex-1">
 
@@ -2131,7 +2054,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 </section>
               )}
               {!ordersFeedError && activeNavTab === 'finished_stock_change' && accountingOrderCounts.finishedStockChangePending === 0 && <div className="rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500">No Stock Change JV entries are pending.</div>}
-              {activeNavTab === 'pcb_mount_pending' && pendingPcbMountingJournals.length === 0 && <div className="rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500">No PCB Mount JV actions are pending.</div>}
+              {activeNavTab === 'pcb_mount_pending' && (pcbQueueError ? <p role="alert" className="p-3 text-sm">{pcbQueueError} <button type="button" className="underline" onClick={() => void loadData()}>Retry</button></p> :
+                !loadedFeeds.pcb ? <p role="status" className="p-4 text-sm">Loading pending PCB journals…</p> : pendingPcbMountingJournals.length === 0 && <div className="rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500">No PCB Mount JV actions are pending.</div>)}
             </div>
           )}
 
@@ -2292,7 +2216,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                                 title="Upload a new Inquiry PI revision"
                               >
                                 <Plus className="w-3.5 h-3.5" />
-                                <span>Upload New Revision</span>
+                                <span>Upload Revision</span>
                               </button>
                               <button
                                 type="button"
@@ -2300,7 +2224,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                                 className="flex flex-1 sm:flex-none justify-center items-center whitespace-nowrap px-2 sm:px-3.5 py-1.5 sm:py-2 text-[10px] sm:text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg sm:rounded-xl shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                               >
                                 <Layers className="w-3.5 h-3.5" />
-                                <span>View Full Revision Chain</span>
+                                <span>Revision Chain</span>
                               </button>
                             </div>}>
                             <div className="min-w-0 flex-1">
@@ -2356,7 +2280,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                                   title="Upload new updated PI revision for this order"
                                 >
                                   <Plus className="w-3.5 h-3.5 text-slate-950" />
-                                  <span>Upload New Revision</span>
+                                  <span>Upload Revision</span>
                                 </button>
                                 <button
                                   type="button"
@@ -2366,7 +2290,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                                 >
                                   <Layers className="w-3.5 h-3.5" />
-                                  <span>{revisionHistoryLoadingOrderId === order.id ? 'Loading revisions…' : 'View Full Revision Chain'}</span>
+                                  <span>{revisionHistoryLoadingOrderId === order.id ? 'Loading revisions…' : 'Revision Chain'}</span>
                                 </button>
                               </div>}>
                               </AccountingOrderRow>
@@ -2517,8 +2441,8 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                             url: order.invoicePdfUrl!, title: `Tax Invoice #${order.invoiceNumber || 'Final'} - Order #${order.masterOrderId || order.id}`,
                             customerName: order.customerShopName || order.customerName, documentType: 'INVOICE'
                           })}>View PDF</button>}
-                          <button type="button" data-theme-button="edit" onClick={() => handleOpenEditBillingModal(order)}>Edit billing</button>
-                          <button type="button" data-theme-button="secondary" onClick={() => setInspectingOrder(order)}>Inspect order</button>
+                          <button type="button" data-theme-button="edit" data-accounting-card-action="edit" onClick={() => handleOpenEditBillingModal(order)}>Edit billing</button>
+                          <button type="button" data-theme-button="secondary" data-accounting-card-action="inspect" onClick={() => setInspectingOrder(order)}>Inspect order</button>
                         </div>}>
                         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
                           <span>Invoice: <strong>{order.invoiceNumber || 'Pending'}</strong></span>
@@ -3388,7 +3312,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   className="px-4 py-2 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl cursor-pointer flex items-center gap-1.5 shadow-xs"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>Upload New Revision</span>
+                  <span>Upload Revision</span>
                 </button>
                 <button
                   type="button"

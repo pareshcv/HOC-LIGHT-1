@@ -8,7 +8,6 @@ import { classifyFactoryOrderTab } from '../utils/crmOrderStatusUtils';
 import { currentReportMonth } from '../utils/reportMonth';
 import { getYearMonth } from '../utils/pipelineDateUtils';
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
-import { useEnsureQueueRows } from '../hooks/useEnsureQueueRows';
 import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
 import { OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
@@ -275,7 +274,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       if (!isBackground && orders.length === 0) {
         setLoading(true);
       }
-      const res = await fetchOrderWrite(`/api/orders?window=initial&pendingFirst=1&orderMonth=${currentReportMonth()}&queueScope=production`, {
+      const res = await fetchOrderWrite(`/api/orders?window=initial&limit=20&pendingFirst=1&orderMonth=${currentReportMonth()}&queueScope=production`, {
         headers: getAuthHeaders(),
         credentials: 'same-origin'
       });
@@ -827,23 +826,6 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     }
   };
 
-  const activeQueueCount =
-    activeNavTab === 'new_orders' ? (stageCount('production_stock_check', stockCheckQueue.length)) :
-    activeNavTab === 'ready_stock' ? ((stageCount('production_material_requested', materialReqQueue.length)) + (stageCount('production_material_issued', materialIssuedQueue.length))) :
-    activeNavTab === 'qc_queue' ? (stageCount('production_qc_inspection', qcQueue.length)) :
-    activeNavTab === 'packing_dispatch' ? ((stageCount('production_packing', packingQueue.length)) + (stageCount('production_dispatch', dispatchQueue.length))) :
-    activeNavTab === 'completed' ? (stageCount('production_completed', completedQueue.length)) :
-    activeNavTab === 'all_orders' ? (stageCount('production_total', productionOrders.length)) :
-    (stageTabs.find(stage => stage.id === activeStage)?.count ?? 0);
-  useEnsureQueueRows({
-    queueKey: `production:${activeNavTab}:${activeStage}`,
-    expectedCount: activeQueueCount,
-    visibleCount: filteredOrders.length,
-    hasMore: !monthlyOrders && hasOlderOrders,
-    loadingMore: loadingOlderOrders,
-    searchActive: Boolean(searchQuery.trim()) || dueDaysFilter !== 'ALL',
-    loadMore: loadOlderOrders
-  });
 
   return (
     <OperationalDashboardLayout

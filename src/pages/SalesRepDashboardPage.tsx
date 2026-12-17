@@ -4,7 +4,6 @@ import { matchesCustomerSearch } from '../utils/partySearch';
 import { MixedPartStatuses, OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
 import { getDefaultItemTaxPercentage, parseItemTaxPercentage, type ItemTaxPercentage } from '../utils/orderItemTax';
 import { fetchOrderWrite } from '../utils/orderWriteIdempotency';
-import { useEnsureQueueRows } from '../hooks/useEnsureQueueRows';
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
 import { MonthSelect } from '../components/dashboard/MonthSelect';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
@@ -1817,19 +1816,6 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     return sum + (invoiceValue || splitInvoiceValue);
   }, 0), [filteredOrders]);
 
-  const activeSalesQueueCount = activeTab !== 'orders' ? 0 :
-    factoryOrderSubTab === 'running' ? factoryOrderCounts.running :
-    factoryOrderSubTab === 'completed' ? factoryOrderCounts.completed :
-    factoryOrderCounts.cancelled + factoryOrderCounts.rejected;
-  useEnsureQueueRows({
-    queueKey: `sales-rep:${activeTab}:${factoryOrderSubTab}:${orderMonth}`,
-    expectedCount: activeSalesQueueCount,
-    visibleCount: filteredOrders.length,
-    hasMore: hasOlderOrders,
-    loadingMore: loadingOlderOrders,
-    searchActive: orderStatusFilter !== 'ALL' || Boolean(orderSearchQuery.trim()) || dueDaysFilter !== 'ALL',
-    loadMore: loadOlderOrders
-  });
 
   if (!salesRepUser) {
     return (

@@ -1,12 +1,12 @@
 {
-  "Create PI Revision": {
+  "Create Revision": {
     "className": "px-4 py-2 text-xs font-bold bg-orange-600 hover:bg-orange-500 text-white rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5",
     "icon": [
       "Plus",
       "w-3.5 h-3.5"
     ]
   },
-  "Post Stock Journal (JV)": {
+  "Post JV": {
     "className": "px-4 py-2.5 text-xs font-bold bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl shadow-xs cursor-pointer disabled:opacity-50 flex items-center gap-1.5 shrink-0",
     "icon": [
       "Boxes",

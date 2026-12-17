@@ -140,7 +140,6 @@ export const PipelineDistributionCards: React.FC<PipelineDistributionCardsProps>
 
       {/* Smooth Horizontal Scrollable Track */}
       <div
-        data-accounting-stage-track={accountingStageStyle ? 'true' : undefined}
         ref={scrollContainerRef}
         onScroll={checkScroll}
         onMouseDown={handleMouseDown}
@@ -153,7 +152,7 @@ export const PipelineDistributionCards: React.FC<PipelineDistributionCardsProps>
           scrollBehavior: 'smooth'
         }}
       >
-        <div data-accounting-stage-grid={accountingStageStyle ? 'true' : undefined} className={`${mobileFixed ? 'grid w-full min-w-0 grid-cols-4 gap-1 sm:flex sm:w-max sm:min-w-max sm:gap-2.5' : 'flex items-stretch gap-2 sm:gap-2.5 min-w-max'} ${compactDesktop ? 'xl:min-w-0 xl:w-full xl:gap-1' : ''} ${desktopBadgeLayout ? 'lg:min-w-0 lg:w-full lg:gap-1' : ''}`}>
+        <div className={`${mobileFixed ? 'grid w-full min-w-0 grid-cols-4 gap-1 sm:flex sm:w-max sm:min-w-max sm:gap-2.5' : 'flex items-stretch gap-2 sm:gap-2.5 min-w-max'} ${compactDesktop ? 'xl:min-w-0 xl:w-full xl:gap-1' : ''} ${desktopBadgeLayout ? 'lg:min-w-0 lg:w-full lg:gap-1' : ''}`}>
           {cards.map((card, idx) => {
             // Dynamic color palette if not provided
             const colors = [
@@ -188,7 +187,7 @@ export const PipelineDistributionCards: React.FC<PipelineDistributionCardsProps>
                 }`}
               >
                 <span className={`text-xs sm:text-sm ${compactDesktop ? (desktopBadgeLayout ? 'lg:text-base' : 'xl:text-[9px]') : ''} ${mobileFixed ? 'text-[11px] sm:text-xs' : ''} font-bold block truncate leading-tight pipeline-stage-label ${colorClass}`} title={card.label}>
-                  {accountingStageStyle ? card.label : mobileFixed && card.compactLabel ? <><span className="sm:hidden">{card.compactLabel}</span><span className="hidden sm:inline">{card.label}</span></> : card.label}
+                  {mobileFixed && card.compactLabel ? <><span className="sm:hidden">{card.compactLabel}</span><span className="hidden sm:inline">{card.label}</span></> : card.label}
                 </span>
                 <span
                   data-theme-pipeline-count="true"
