@@ -41,7 +41,7 @@ export function AccountingOrderRow({ summary, preview, controls, children, order
     }}>
     {header}
     <div id={id} data-accounting-card-details hidden={!open} className="min-w-0 space-y-2 px-3 py-2">
-      {preview}{children}
+      {open && <>{preview}{children}</>}
       {open && pi && <AccountingPiItemMatrix order={details} inquiry={inquiry} snapshot={piSnapshot} />}
       {open && !pi && details && <>
         <MatrixScrollContainer itemMatrix label="Accounting order items">

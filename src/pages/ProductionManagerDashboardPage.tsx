@@ -1,4 +1,4 @@
-import { OrderQuantityRevisionPanel } from '../components/dashboard/OrderQuantityRevisionPanel';
+import { OrderQuantityRevisionPanel, QuantityRevisionSummary } from '../components/dashboard/OrderQuantityRevisionPanel';
 import { OrderIdentity } from '../components/dashboard/OrderIdentity';
 import { OrderInstructionsDisclosure } from '../components/dashboard/OrderInstructionsDisclosure';
 import { isOperationalBillingPendingOrder } from '../utils/accountingBillingQueue';
@@ -27,19 +27,19 @@ import { isProductionLineOrder, normalizeOrderStage } from '../utils/orderQueueP
 import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty, calculatePipelineItemQuantities, hasRecordedMaterialIssue } from '../utils/orderQuantityUtils';
 import { sortByOldestFirst } from '../utils/pipelineDateUtils';
 import { getInstructionAuthor } from '../utils/instructionHistoryUtils';
-import { 
-  Wrench, 
-  Factory, 
-  CheckCircle2, 
-  Clock, 
-  Search, 
-  Eye, 
-  AlertCircle, 
-  Layers, 
-  Check, 
-  X, 
-  Upload, 
-  FileText, 
+import {
+  Wrench,
+  Factory,
+  CheckCircle2,
+  Clock,
+  Search,
+  Eye,
+  AlertCircle,
+  Layers,
+  Check,
+  X,
+  Upload,
+  FileText,
   Send,
   Camera,
   Truck,
@@ -75,7 +75,7 @@ export interface ProductionManagerDashboardPageProps {
   embeddedInAdmin?: boolean;
 }
 
-export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboardPageProps> = ({ 
+export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboardPageProps> = ({
   setCurrentView,
   embeddedInAdmin = false
 }) => {
@@ -133,8 +133,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   const handleScanSuccess = (scannedText: string) => {
     setIsScannerOpen(false);
     const q = scannedText.toLowerCase().trim();
-    const matched = orders.find(o => 
-      String(o.id).toLowerCase() === q || 
+    const matched = orders.find(o =>
+      String(o.id).toLowerCase() === q ||
       String(o.masterOrderId).toLowerCase() === q ||
       String((o as any).orderNumber || '').toLowerCase() === q ||
       q.includes(String(o.id).toLowerCase()) ||
@@ -390,28 +390,28 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     classifyFactoryOrderTab(order) !== 'running';
 
   // Sub-stages for Production Line
-  const newQueue = productionOrders.filter(o => 
+  const newQueue = productionOrders.filter(o =>
     !isProductionTerminal(o) && (['order_confirmed', '', 'new_order'].includes(normalizeOrderStage(o.factoryStage)))
   );
-  const stockCheckQueue = productionOrders.filter(o => 
+  const stockCheckQueue = productionOrders.filter(o =>
     !isProductionTerminal(o) && ['order_confirmed', '', 'new_order'].includes(normalizeOrderStage(o.factoryStage)) && !o.readyStockQty && !o.materialRequestedQty
   );
-  const materialReqQueue = productionOrders.filter(o => 
+  const materialReqQueue = productionOrders.filter(o =>
     !isProductionTerminal(o) && normalizeOrderStage(o.factoryStage) === 'material_requested'
   );
-  const materialIssuedQueue = productionOrders.filter(o => 
+  const materialIssuedQueue = productionOrders.filter(o =>
     !isProductionTerminal(o) && (normalizeOrderStage(o.factoryStage) === 'material_issued' || (!normalizeOrderStage(o.factoryStage) && normalizeOrderStage(o.productionStatus) === 'material_issued'))
   );
-  const inProductionQueue = productionOrders.filter(o => 
+  const inProductionQueue = productionOrders.filter(o =>
     !isProductionTerminal(o) && (normalizeOrderStage(o.factoryStage) === 'in_production' || (!normalizeOrderStage(o.factoryStage) && normalizeOrderStage(o.productionStatus) === 'started'))
   );
-  const qcQueue = productionOrders.filter(o => 
+  const qcQueue = productionOrders.filter(o =>
     !isProductionTerminal(o) && normalizeOrderStage(o.factoryStage) === 'qc_inspection'
   );
-  const packingQueue = productionOrders.filter(o => 
+  const packingQueue = productionOrders.filter(o =>
     !isProductionTerminal(o) && normalizeOrderStage(o.factoryStage) === 'packing'
   );
-  const dispatchQueue = productionOrders.filter(o => 
+  const dispatchQueue = productionOrders.filter(o =>
     !isProductionTerminal(o) && normalizeOrderStage(o.factoryStage) === 'dispatch' && !(o as any).dispatchSubmittedAt && !(o as any).dispatchCompletedAt
   );
   const completedQueue = productionOrders.filter(isProductionTerminal);
@@ -447,7 +447,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     // Search query
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
-      const match = 
+      const match =
         (order.masterOrderId || '').toLowerCase().includes(q) ||
         (order.customerName || '').toLowerCase().includes(q) ||
         (order.customerShopName || '').toLowerCase().includes(q) ||
@@ -723,8 +723,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       }
       if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === qcOrder.id ? { ...o, version: Number(data.order.version) || 1 } : o));
 
-      alert(status === 'MATCH' 
-        ? 'QC Verification Passed! Order forwarded to Packing stage.' 
+      alert(status === 'MATCH'
+        ? 'QC Verification Passed! Order forwarded to Packing stage.'
         : 'QC Mismatch logged. Order placed on hold.'
       );
       if (status === 'MATCH') {
@@ -978,7 +978,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
               <PipelineSplitPane>{filteredOrders.map((order, orderIndex) => {
                 const activeItems = (order.items || []).filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected);
                 const rejectedItems = (order.items || []).filter(i => Boolean(i.isRejected || i.status === 'rejected' || i.rejected));
-                const orderedQty = activeItems.length > 0 
+                const orderedQty = activeItems.length > 0
                   ? activeItems.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0)
                   : (order.totalOrderedQty || 100);
                 const rQty = order.readyStockQty ?? 0;
@@ -994,6 +994,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 return (
                   <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className={`${getAlternatingOrderCardClass(orderIndex)} p-2 sm:p-4 md:p-6 transition-colors relative overflow-hidden rounded-2xl`}>
 <InlineOrderRow operationalActions="workflow"
+  extraControls={<><OrderQuantityRevisionPanel compact order={order} audience="production" onChanged={() => { void fetchOrders(true); }} /> <button type="button" onClick={() => setInspectingOrder(order)} className="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold rounded-lg flex items-center gap-1.5" title="View complete specifications and order details"><Info className="w-3.5 h-3.5 shrink-0" /><span>View Order</span></button></>} extraDetails={<QuantityRevisionSummary order={order} />}
   summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.shopName || order.customerName}
   city={order.city || order.customerCity} reference={order.masterOrderId || order.id} quantity={formatCardQuantity(order.items, order.totalOrderedQty)}
   timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
@@ -1108,7 +1109,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                     <div className="flex flex-col justify-between gap-3">
                       {/* Top & Middle: Order Info, Customer & Item Matrix */}
                       <div className="space-y-2 flex-1">
-                        
+
 {/* Billing Status Badge */}
                         {!cancelled && isOperationalBillingPendingOrder(order) && (
                           <div className="mb-1">
@@ -1139,39 +1140,24 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                             isSkdOrder={order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL' || order.orderType === 'SKD'}
                             quantityResolver={(item) => calculatePipelineItemQuantities(item, order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL' || order.orderType === 'SKD', hasRecordedMaterialIssue(order))}
                             hideMatrixTitle={true}
-                        
-                            headerAction={
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setInspectingOrder(order);
-                                }}
-                                className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black rounded-lg flex items-center gap-1.5 cursor-pointer transition-all shadow-2xs active:scale-95 shrink-0"
-                                title="View complete specifications and order details"
-                              >
-                                <Info className="w-3.5 h-3.5 shrink-0" />
-                                <span>View Order</span>
-                              </button>
-                            }
                           />
                       </>
                         </div>
 
                         {/* Attached Operations, Packing & Parcel Photos */}
-                        <OrderStagePhotosGrid thumbnailPreviewsOnly 
-                          order={order} 
-                          variant="compact" 
-                          showTitle={false} 
+                        <OrderStagePhotosGrid thumbnailPreviewsOnly
+                          order={order}
+                          variant="compact"
+                          showTitle={false}
                           className="pt-2"
                         />
                       </div>
 
                       {/* Stage actions */}
-                      
+
                     </div>
                   </InlineOrderRow>
-                <OrderQuantityRevisionPanel order={order} audience="production" onChanged={() => { void fetchOrders(true); }} />
+
                   </div>
                 );
               })}</PipelineSplitPane>
@@ -1476,8 +1462,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
               </div>
 
               {/* Attached Storekeeper Material Photos */}
-              <OrderStagePhotosGrid thumbnailPreviewsOnly 
-                order={acceptingMaterialOrder} 
+              <OrderStagePhotosGrid thumbnailPreviewsOnly
+                order={acceptingMaterialOrder}
                 showTitle={true}
                 className="p-3 bg-slate-50 border border-slate-200 rounded-2xl"
               />
@@ -1883,7 +1869,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                     : (inspectingOrder.producedQty !== undefined
                       ? Number(inspectingOrder.producedQty)
                       : 0));
-                
+
                 const deliverableTotal = calculateOrderDeliverableQty(inspectingOrder);
 
                 return (
@@ -1910,8 +1896,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
 
               {/* All Packing, Parcel, Bilty & Production Photos Grid */}
-              <OrderStagePhotosGrid thumbnailPreviewsOnly 
-                order={inspectingOrder} 
+              <OrderStagePhotosGrid thumbnailPreviewsOnly
+                order={inspectingOrder}
                 showTitle={true}
                 className="p-3 bg-slate-50 border border-slate-200 rounded-2xl"
               />

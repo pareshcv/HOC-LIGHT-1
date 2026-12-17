@@ -238,3 +238,26 @@ const themeUiFixesCss = readFileSync(new URL('../src/theme-ui-fixes.css', import
 assert.match(themeUiFixesCss, /:not\(\[class\*="theme-urgency-"\]\):not\(\[data-delivery-timing\]\):not\(button\)/);
 assert.match(themeUiFixesCss, /\[data-delivery-timing\] \{\s*display: inline-flex;/s);
 console.log('Theme-independent delivery badge contrast checks passed.');
+
+import { InlineOrderRow } from '../src/components/dashboard/CleanPipelineCard';
+import { CompactOrderHeading } from '../src/components/dashboard/CompactOrderHeading';
+import { AccountingOrderRow } from '../src/components/dashboard/AccountingOrderRow';
+const operationalRow = renderToStaticMarkup(<InlineOrderRow operationalActions="workflow"
+  summary={<CompactOrderHeading name="Test" reference="OD1" />}
+  controls={<button data-workflow-action="production-complete">Complete production</button>}
+  extraControls={<button>View order</button>} extraDetails={<p>Revision summary</p>}>
+  <p>Item matrix</p>
+</InlineOrderRow>);
+const detailStart = operationalRow.indexOf('data-clean-detail-panel');
+assert.ok(operationalRow.indexOf('data-workflow-action') < detailStart);
+assert.ok(operationalRow.indexOf('View order') < detailStart);
+assert.ok(operationalRow.indexOf('Revision summary') > detailStart);
+assert.match(operationalRow, /hidden=""/);
+const accountingRow = renderToStaticMarkup(<AccountingOrderRow
+  summary={<CompactOrderHeading name="Test" reference="OD1" />}
+  controls={<button>View voucher</button>} preview={<p>Expanded preview</p>}>
+  <p>Expanded details</p>
+</AccountingOrderRow>);
+assert.ok(accountingRow.indexOf('View voucher') < accountingRow.indexOf('data-accounting-card-details'));
+assert.doesNotMatch(accountingRow, /Expanded preview|Expanded details/);
+console.log('Order row action placement and collapsed detail checks passed.');

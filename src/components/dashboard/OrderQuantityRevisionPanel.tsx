@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { OrderRecord } from '../../types';
 import { getRevisionSummary, RevisionStep, revisionBillingBlocked, returnableMaterial, pendingFinishedReceipt, unverifiedSurplus, type MaterialReturnLine } from '../../utils/orderQuantityRevision';
 import { fetchOrderWrite } from '../../utils/orderWriteIdempotency';
@@ -11,8 +12,8 @@ const labels: Record<RevisionStep, string> = {
   PACKING: 'Packing', DISPATCH: 'Dispatch', DONE: 'Complete'
 };
 
-function LegacyRequestReview({ order, audience, onChanged }: {
-  order: OrderRecord; audience: Audience; onChanged: () => void;
+function LegacyRequestReview({ order, audience, onChanged, compact = false }: {
+  order: OrderRecord; audience: Audience; onChanged: () => void; compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -49,9 +50,14 @@ function LegacyRequestReview({ order, audience, onChanged }: {
     finally { setBusy(false); }
   }
   const btn = 'rounded-lg border border-blue-300 bg-blue-100 px-3 py-2 text-xs font-bold text-blue-950';
-  return <div className="my-2 rounded-xl border border-blue-300 bg-blue-50 p-3 text-slate-950">
+  return <div className={compact ? "quantity-revision-inline" : "my-2 rounded-xl border border-blue-300 bg-blue-50 p-3 text-slate-950"}>
     <button type="button" className={btn} onClick={() => void show()}>Review / update material request</button>
-    {open && <div className="mt-2 space-y-2">
+    {open && (compact ? createPortal(<div role="dialog" aria-modal="true" aria-label="Review material request" className="quantity-revision-dialog">
+      <p className="text-xs">Recalculate the outstanding request from current order quantities and preserve previously issued material.</p>
+      {!order.materialStoreKeeperId && audience !== "store" && <select aria-label="Storekeeper" value={keeperId} onChange={e => setKeeperId(e.target.value)} className="rounded-lg border bg-white p-2 text-sm"><option value="">Select Storekeeper</option>{keepers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</select>}
+      <div className="flex gap-2"><button className={btn} disabled={busy} onClick={() => void confirm()}>Confirm update</button><button className={btn} disabled={busy} onClick={() => setOpen(false)}>Cancel</button></div>
+      {error && <p role="alert" className="text-xs text-red-900">{error}</p>}
+    </div>, document.body) : <div role={compact ? "dialog" : undefined} aria-modal={compact || undefined} aria-label="Review material request" className={compact ? "quantity-revision-dialog" : "mt-2 space-y-2"}>
       <p className="text-xs">Recalculate the outstanding request from current order quantities and preserve previously issued material.</p>
       {!order.materialStoreKeeperId && audience !== 'store' && <select value={keeperId} onChange={e => setKeeperId(e.target.value)} className="rounded-lg border bg-white p-2 text-sm">
         <option value="">Select Storekeeper</option>{keepers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
@@ -59,12 +65,12 @@ function LegacyRequestReview({ order, audience, onChanged }: {
       <div className="flex gap-2"><button className={btn} disabled={busy} onClick={() => void confirm()}>Confirm update</button>
         <button className={btn} disabled={busy} onClick={() => setOpen(false)}>Cancel</button></div>
       {error && <p role="alert" className="text-xs text-red-900">{error}</p>}
-    </div>}
+    </div>)}
   </div>;
 }
 
-export function OrderQuantityRevisionPanel({ order, audience, onChanged }: {
-  order: OrderRecord; audience: Audience; onChanged: () => void;
+export function OrderQuantityRevisionPanel({ order, audience, onChanged, compact = false }: {
+  order: OrderRecord; audience: Audience; onChanged: () => void; compact?: boolean;
 }) {
   const revision = order.quantityRevision;
   const [action, setAction] = useState<Action | null>(null);
@@ -80,7 +86,7 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged }: {
   const [error, setError] = useState('');
   const [keepers, setKeepers] = useState<Array<{ id: string; name: string }>>([]);
   const [keeperId, setKeeperId] = useState('');
-  if (!revision) return <LegacyRequestReview order={order} audience={audience} onChanged={onChanged} />;
+  if (!revision) return <LegacyRequestReview order={order} audience={audience} onChanged={onChanged} compact={compact} />;
   if (!revisionBillingBlocked(revision)) return null;
   const summary = getRevisionSummary(revision);
   const requester = audience === 'factory' || (revision.skd ? audience === 'store' : audience === 'production');
@@ -144,8 +150,8 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged }: {
       action?.kind === 'propose-return' ? returnableMaterial(l) > 0 :
       action?.kind === 'post-finished-receipt' ? pendingFinishedReceipt(l) > 0 : true);
   const button = 'rounded-lg border border-blue-300 bg-blue-100 px-3 py-2 text-xs font-bold text-blue-950 hover:bg-blue-200';
-  return <section className="my-2 rounded-xl border border-blue-300 bg-blue-50 p-3 text-slate-950" aria-label="Quantity revision">
-    <div className="flex flex-wrap items-center justify-between gap-2">
+  return <section data-quantity-revision-compact={compact || undefined} className={compact ? "quantity-revision-inline" : "my-2 rounded-xl border border-blue-300 bg-blue-50 p-3 text-slate-950"} aria-label="Quantity revision">
+    {!compact && <><div className="flex flex-wrap items-center justify-between gap-2">
       <div><p className="text-sm font-bold">Quantity revision · {revision.revision}</p>
       <p className="text-xs">Required {summary.required} · Issued {summary.issued} · Requested balance {summary.pending}</p></div>
       <span className="rounded-full bg-blue-200 px-2 py-1 text-xs font-bold">In progress</span>
@@ -158,13 +164,14 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged }: {
         </p>)}
       </div>}
     {revision.manualReview && <p role="alert" className="mt-2 rounded-lg bg-amber-100 p-2 text-xs font-semibold">{revision.manualReview}</p>}
-    <div className="mt-2 flex flex-wrap gap-2">
+    </>}
+    <div className={compact ? "quantity-revision-inline-actions" : "mt-2 flex flex-wrap gap-2"}>
       {!revision.manualReview && (revision.needsRequest || revision.legacyRequestReview ||
         (revision.legacyRequestReview === undefined && !revision.batches.length)) && !revision.returnRequired && requester &&
         <button className={button} onClick={() => open({kind: 'request'})}>
           {revision.lines.every(l => Math.max(l.required, l.produced || 0) <= l.issued) ? 'Cancel / update pending request' : 'Request / update material'}
         </button>}
-      {revision.needsRequest && !requester && <p className="text-xs font-semibold">Waiting for the responsible team to update the material request.</p>}
+      {!compact && revision.needsRequest && !requester && <p className="text-xs font-semibold">Waiting for the responsible team to update the material request.</p>}
       {!revision.manualReview && revision.returnRequired && requester &&
         <button className={button} onClick={() => open({kind: 'propose-return'})}>Propose material return</button>}
       {!revision.manualReview && revision.returnProposal && store &&
@@ -181,14 +188,14 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged }: {
           ['PRODUCTION', 'QC'].includes(b.step) ? audience !== 'store' :
           b.step === 'DISPATCH' && order.mixedPartCode ? store : revision.skd ? store : audience !== 'store';
         return <div key={b.id} className="flex items-center gap-2">
-          <span className="text-xs font-semibold">{labels[b.step]}</span>
+          {!compact && <span className="text-xs font-semibold">{labels[b.step]}</span>}
           {canAct && !revision.manualReview && <button className={button} onClick={() => open({
             kind: b.step === 'ISSUE' ? 'issue' : 'advance', batchId: b.id, step: b.step
           })}>{b.step === 'ISSUE' ? 'Issue material' : 'Complete stage'}</button>}
         </div>;
       })}
     </div>
-    {action && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/65 p-3" role="dialog" aria-modal="true" aria-label="Quantity revision action">
+    {action && createPortal(<div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/65 p-3" role="dialog" aria-modal="true" aria-label="Quantity revision action">
       <div className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-300 bg-white text-slate-950 shadow-2xl">
         <header className="flex items-center justify-between border-b border-slate-200 p-4">
           <div><h2 className="font-bold">{action.kind === 'advance' ? labels[action.step!] : action.kind === 'return' ? 'Verify material return' : action.kind === 'propose-return' ? 'Propose material return' :
@@ -249,6 +256,21 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged }: {
           <button disabled={busy || uploading} onClick={() => void submit()} className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{busy ? 'Saving…' : 'Confirm'}</button>
         </footer>
       </div>
-    </div>}
+    </div>, document.body)}
+  </section>;
+}
+
+/** Read-only revision information shown with the expanded order details. */
+export function QuantityRevisionSummary({ order }: { order: OrderRecord }) {
+  const revision = order.quantityRevision;
+  if (!revision || !revisionBillingBlocked(revision)) return null;
+  const summary = getRevisionSummary(revision);
+  return <section className="quantity-revision-summary" aria-label="Quantity revision details">
+    <strong>Quantity revision · {revision.revision}</strong>
+    <p>Required {summary.required} · Issued {summary.issued} · Requested balance {summary.pending}</p>
+    {revision.manualReview && <p role="alert">{revision.manualReview}</p>}
+    {(revision.needsRequest || revision.legacyRequestReview || (revision.legacyRequestReview === undefined && !revision.batches.length)) &&
+      revision.lines.map(l => <p key={l.id}>{l.label} · Ordered {l.previousOrdered} → {l.ordered} · Ready {l.ready} · Required {l.required} · Issued {l.issued} {l.unit}</p>)}
+    {revision.batches.filter(b => b.step !== 'DONE').map(b => <p key={b.id}>{labels[b.step]} · In progress</p>)}
   </section>;
 }

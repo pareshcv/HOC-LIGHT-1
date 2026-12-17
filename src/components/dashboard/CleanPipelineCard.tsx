@@ -42,10 +42,10 @@ function isContactActionBar(node: React.ReactNode): boolean {
     (action.type === 'button' && Boolean((action.props as Record<string, unknown>)['data-clean-timeline'])));
 }
 
-export function InlineOrderRow({ summary, controls, children, open: controlledOpen, onToggle, pendingActions = [], pendingOrder, noticeOrder, onPendingAction, operationalActions, hidePending = false }: {
+export function InlineOrderRow({ summary, controls, children, open: controlledOpen, onToggle, pendingActions = [], pendingOrder, noticeOrder, onPendingAction, operationalActions, hidePending = false, extraControls, extraDetails }: {
   summary: React.ReactNode; controls?: React.ReactNode; children: React.ReactNode; open?: boolean; onToggle?: () => void;
   pendingActions?: SalesPendingAction[]; pendingOrder?: OrderRecord; noticeOrder?: OrderRecord; onPendingAction?: (action: SalesPendingAction) => void;
-  operationalActions?: 'routing' | 'workflow'; hidePending?: boolean;
+  operationalActions?: 'routing' | 'workflow'; hidePending?: boolean; extraControls?: React.ReactNode; extraDetails?: React.ReactNode;
 }) {
   const id = useId();
   const rowRef = useRef<HTMLElement>(null);
@@ -64,8 +64,8 @@ export function InlineOrderRow({ summary, controls, children, open: controlledOp
   const count = actions.length;
   const toggleButton = <button type="button" data-clean-pipeline-toggle aria-expanded={open} aria-controls={id}
     aria-label={suppressPending ? `${open ? 'Collapse' : 'Expand'} order details` : `${open ? 'Collapse' : 'Expand'} details, ${count} pending actions`}
-    onClick={toggle} className={operationalActions ? 'sr-only focus:not-sr-only' : hidePending ? 'order-expand-button' : 'order-expand-button order-pending-count'}>
-    {suppressPending ? 'Order details' : `${count} Pending`}
+    onClick={toggle} className={operationalActions || hidePending ? 'order-expand-button' : 'order-expand-button order-pending-count'}>
+    {operationalActions ? (open ? '−' : '+') : suppressPending ? 'Order details' : `${count} Pending`}
   </button>;
   const runPendingAction = (action: SalesPendingAction) => {
     if (onPendingAction) { onPendingAction(action); return; }
@@ -83,9 +83,9 @@ export function InlineOrderRow({ summary, controls, children, open: controlledOp
     if (pendingOrder) window.location.hash = 'order-detail/' + encodeURIComponent(String(pendingOrder.id));
   };
   const header = React.isValidElement<React.ComponentProps<typeof CompactOrderHeading>>(summary) && summary.type === CompactOrderHeading
-    ? React.cloneElement(summary, { controls: operationalActions ? undefined : controls, toggle: toggleButton, equalActions: !operationalActions && isContactActionBar(controls), operationalActions })
-    : <div data-inline-order-summary><div className="min-w-0 flex-1">{summary}</div>{!operationalActions && controls}{toggleButton}</div>;
-  return <section ref={rowRef} data-inline-order-row data-order-click-region data-order-card-clickable="true"
+    ? React.cloneElement(summary, { controls: <>{controls}{extraControls}</>, toggle: toggleButton, equalActions: !operationalActions && !extraControls && isContactActionBar(controls), operationalActions: undefined })
+    : <div data-inline-order-summary><div className="min-w-0 flex-1">{summary}</div>{controls}{extraControls}{toggleButton}</div>;
+  return <section ref={rowRef} data-inline-order-row data-operational-row={operationalActions || undefined} data-order-click-region data-order-card-clickable="true"
     data-clean-selected={open ? 'true' : undefined} className="min-w-0"
     onClick={event => {
       const target = event.target;
@@ -101,8 +101,7 @@ export function InlineOrderRow({ summary, controls, children, open: controlledOp
               onClick={() => runPendingAction(action)}>{action.label} →</button>
           : <p key={action.noticeId || `${action.key}-${index}`} className="text-xs font-semibold">{action.label}</p>)}
       </div>}
-      {children}</div>
-    {operationalActions && controls && <div data-operational-controls className="px-3 pb-2">{controls}</div>}
+      {extraDetails}{children}</div>
   </section>;
 }
 

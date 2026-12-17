@@ -3484,3 +3484,132 @@ html[data-theme-preset] body #root#root [data-accounting-delivery-action="gold"]
 
 /* Leave room for the animated milestone ring inside the scroll viewport. */
 [data-order-pipeline-scroll="true"] { padding-block: 12px 4px; }
+
+/* Desktop order lists keep the identity, status and actions on one row. */
+@media (min-width: 1024px) {
+  html[data-theme-preset] body #root#root [data-theme-order-card]:has(> [data-inline-order-row]) {
+    padding: .35rem .5rem !important;
+    min-width: 0;
+  }
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-compact-order-heading] {
+    display: flex !important;
+    flex-flow: row nowrap !important;
+    align-items: center;
+    gap: .55rem;
+    width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    padding: .2rem .35rem;
+  }
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-party] {
+    flex: 1 1 9rem;
+    min-width: 4rem;
+  }
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-identity] {
+    display: flex;
+    flex-flow: row nowrap;
+    min-width: 0;
+    overflow: hidden;
+  }
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-identity] > * {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  html[data-theme-preset] body #root#root [data-inline-order-row] :is([data-order-heading-meta], [data-order-heading-indicators], [data-order-heading-actions]) {
+    flex: 0 0 auto;
+    width: auto;
+    flex-wrap: nowrap;
+  }
+  html[data-theme-preset] body #root#root [data-inline-order-row] :is([data-order-heading-indicator-badges], [data-order-heading-badges], [data-order-heading-controls], [data-accounting-card-controls]),
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-controls] :is(div:has(> button), div:has(> div), [data-accounting-card-controls]) {
+    display: flex !important;
+    flex-flow: row nowrap !important;
+    align-items: center;
+    gap: .3rem;
+    width: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+  }
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-actions] {
+    min-width: 0;
+  }
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-controls] {
+    min-width: 0;
+    overflow: visible;
+  }
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-controls] button {
+    flex: 0 0 auto;
+    width: auto !important;
+    height: 2rem !important;
+    min-height: 2rem !important;
+    white-space: nowrap;
+    padding-block: 0 !important;
+    padding-inline: .55rem !important;
+  }
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-controls] :is(.universal-action-button, [data-clean-timeline]) {
+    width: 2rem !important;
+    padding-inline: 0 !important;
+  }
+}
+.quantity-revision-inline { display: inline-flex; align-items: center; }
+.quantity-revision-inline:not(:has(button)) { display: none; }
+.quantity-revision-inline-actions { display: flex; align-items: center; gap: .3rem; }
+.quantity-revision-summary {
+  padding: .5rem .7rem;
+  border: 1px solid var(--theme-surface-current-border, #94a3b8);
+  border-radius: .65rem;
+  font-size: .75rem;
+}
+.quantity-revision-dialog {
+  position: fixed;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  z-index: 100;
+  width: min(92vw, 26rem);
+  max-height: 90dvh;
+  overflow: auto;
+  display: grid;
+  gap: .75rem;
+  padding: 1rem;
+  border-radius: 1rem;
+  background: white;
+  color: #172033;
+  box-shadow: 0 0 0 100vmax rgb(15 23 42 / .65), 0 12px 32px rgb(0 0 0 / .25);
+  cursor: auto;
+}
+
+/* Operational actions retain their captions on narrow screens. */
+@media (max-width: 1023px) {
+  html[data-theme-preset] body #root#root [data-operational-row] [data-order-heading-actions] {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  html[data-theme-preset] body #root#root [data-operational-row] [data-order-heading-controls] {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    width: 100%;
+  }
+  html[data-theme-preset] body #root#root [data-operational-row] [data-order-heading-controls] :is(button, a):has(> svg):has(> span) {
+    width: auto;
+    height: auto;
+    min-height: 2rem;
+    flex: 1 1 auto;
+    padding: .25rem .55rem !important;
+  }
+  html[data-theme-preset] body #root#root [data-operational-row] [data-order-heading-controls] :is(button, a):has(> svg):has(> span) > span {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
+  }
+  html[data-theme-preset] body #root#root [data-operational-row] [data-order-heading-controls] :is(div, .operational-card-actions) {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+}

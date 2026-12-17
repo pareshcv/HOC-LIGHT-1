@@ -1,4 +1,4 @@
-import { OrderQuantityRevisionPanel } from '../components/dashboard/OrderQuantityRevisionPanel';
+import { OrderQuantityRevisionPanel, QuantityRevisionSummary } from '../components/dashboard/OrderQuantityRevisionPanel';
 import { OrderIdentity } from '../components/dashboard/OrderIdentity';
 import { OrderInstructionsDisclosure } from '../components/dashboard/OrderInstructionsDisclosure';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
@@ -26,21 +26,21 @@ import { calculatePipelineItemQuantities, hasRecordedMaterialIssue } from '../ut
 import { formatOrderItemLine, getAlternatingOrderCardClass, isOrderCancelled, getSupplyTypeBadgeKey, tryNormalizeSupplyType, isProductionLineManufacturedItem, getOrderCardStateAttributes } from '../utils/universalOrderItemUtils';
 import { getInstructionAuthor } from '../utils/instructionHistoryUtils';
 import { sortByOldestFirst } from '../utils/pipelineDateUtils';
-import { 
-  Boxes, 
-  Package, 
-  Truck, 
-  Camera, 
-  CheckCircle2, 
-  Clock, 
-  Search, 
-  Eye, 
-  AlertCircle, 
-  Layers, 
-  Check, 
-  X, 
-  Upload, 
-  FileText, 
+import {
+  Boxes,
+  Package,
+  Truck,
+  Camera,
+  CheckCircle2,
+  Clock,
+  Search,
+  Eye,
+  AlertCircle,
+  Layers,
+  Check,
+  X,
+  Upload,
+  FileText,
   Send,
   Split,
   ChevronRight,
@@ -90,7 +90,7 @@ export interface StoreKeeperDashboardPageProps {
   embeddedInAdmin?: boolean;
 }
 
-export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> = ({ 
+export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> = ({
   setCurrentView,
   embeddedInAdmin = false
 }) => {
@@ -137,8 +137,8 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
   const handleScanSuccess = (scannedText: string) => {
     setIsScannerOpen(false);
     const q = scannedText.toLowerCase().trim();
-    const matched = orders.find(o => 
-      String(o.id).toLowerCase() === q || 
+    const matched = orders.find(o =>
+      String(o.id).toLowerCase() === q ||
       String(o.masterOrderId).toLowerCase() === q ||
       String((o as any).orderNumber || '').toLowerCase() === q ||
       q.includes(String(o.id).toLowerCase()) ||
@@ -415,7 +415,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
   );
 
   // Direct SKD Orders
-  const directSkdOrders = allOrdersForQueues.filter(o => 
+  const directSkdOrders = allOrdersForQueues.filter(o =>
     o.factoryDivision === 'RAW_MATERIAL' || o.orderSource === 'DIRECT_SKD'
   );
 
@@ -426,8 +426,8 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
       return false;
     }
     return (
-      o.factoryDivision === 'RAW_MATERIAL' || 
-      o.orderSource === 'DIRECT_SKD' || 
+      o.factoryDivision === 'RAW_MATERIAL' ||
+      o.orderSource === 'DIRECT_SKD' ||
       o.factoryStage === 'material_requested' ||
       o.factoryStage === 'material_issued' ||
       o.materialStatus === 'REQUESTED' ||
@@ -517,7 +517,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
       const targetQty = isDirectSkd
         ? (activeItems.reduce((sum, it) => sum + (Number(it.quantity) || 0), 0) || issuingOrder.totalOrderedQty || 100)
         : (issuingOrder.materialRequestedQty !== undefined ? issuingOrder.materialRequestedQty : issuingOrder.toManufactureQty || activeItems.reduce((sum, it) => sum + (it.toManufactureQty !== undefined ? it.toManufactureQty : (Number(it.quantity) || 0)), 0));
-      
+
       const sumSplits = itemIssueSplits.reduce((acc, s) => acc + (s.isRejected ? 0 : s.issuedQty), 0);
       const actualQty = issueType === 'PARTIAL' ? (sumSplits > 0 ? sumSplits : Math.max(1, Number(issuedQuantity) || 1)) : targetQty;
 
@@ -868,6 +868,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                   className={`${getAlternatingOrderCardClass(orderIndex)} rounded-xl sm:rounded-2xl p-2 sm:p-4 hover:border-amber-400 hover:shadow-xs transition-all space-y-2.5 sm:space-y-3 relative overflow-hidden`}
                 >
 <InlineOrderRow operationalActions="workflow"
+  extraControls={<><OrderQuantityRevisionPanel compact order={order} audience="store" onChanged={() => { void fetchOrders(true); }} /> <button type="button" onClick={() => setInspectingOrder(order)} className="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold rounded-lg flex items-center gap-1.5" title="View complete specifications and order details"><Info className="w-3.5 h-3.5 shrink-0" /><span>View Order</span></button></>} extraDetails={<QuantityRevisionSummary order={order} />}
   summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.shopName || order.customerName}
   city={order.city || order.customerCity} reference={order.masterOrderId || order.id} quantity={formatCardQuantity(order.items, order.totalOrderedQty)}
   timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
@@ -968,7 +969,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                     </div>
                   )}
 
-                  
+
 {/* Multi-Item Specifications Breakdown Matrix */}
                   <div className="mt-2">
                     <>
@@ -977,21 +978,6 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                       isSkdOrder={isDirectSkd}
                       quantityResolver={(item) => calculatePipelineItemQuantities(item, isDirectSkd, hasRecordedMaterialIssue(order))}
                       hideMatrixTitle={true}
-                        
-                      headerAction={
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setInspectingOrder(order);
-                          }}
-                          className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black rounded-lg flex items-center gap-1.5 cursor-pointer transition-all shadow-2xs active:scale-95 shrink-0"
-                          title="View complete specifications and order details"
-                        >
-                          <Info className="w-3.5 h-3.5 shrink-0" />
-                          <span>View Order</span>
-                        </button>
-                      }
                     />
                       </>
                   </div>
@@ -1004,17 +990,17 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                   )}
 
                   {/* Attached Packaging, Parcel & Bilty Photos Thumbnails */}
-                  <OrderStagePhotosGrid thumbnailPreviewsOnly 
-                    order={order} 
-                    variant="compact" 
-                    showTitle={false} 
+                  <OrderStagePhotosGrid thumbnailPreviewsOnly
+                    order={order}
+                    variant="compact"
+                    showTitle={false}
                     className="pt-1"
                   />
 
                   {/* Interactive Store Keeper Actions Bottom Row */}
-                  
+
                 </InlineOrderRow>
-                <OrderQuantityRevisionPanel order={order} audience="store" onChanged={() => { void fetchOrders(true); }} />
+
                   </div>
               );
             })}</PipelineSplitPane>
@@ -1243,9 +1229,9 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                   <div className="flex gap-2 overflow-x-auto md:grid md:grid-cols-[repeat(auto-fill,minmax(80px,1fr))]">
                     {issuePhotos.map((url, pIdx) => (
                       <div key={pIdx} className="relative w-20 shrink-0 md:w-auto aspect-[3/4] rounded-xl overflow-hidden border border-purple-400 bg-slate-900 group">
-                        <img 
-                          src={getThumbnailMediaUrl(url) || url} loading="lazy" decoding="async" 
-                          alt={`Material Issue #${pIdx + 1}`} 
+                        <img
+                          src={getThumbnailMediaUrl(url) || url} loading="lazy" decoding="async"
+                          alt={`Material Issue #${pIdx + 1}`}
                           onClick={() => openDocumentViewer({
                             url,
                             images: issuePhotos,
@@ -1408,9 +1394,9 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
               <div className="flex w-full min-w-0 items-center justify-between gap-2">
                 <h3 data-theme-foreground="navigation" className="font-bold text-sm sm:text-base text-white truncate">Full Order Details</h3>
                 <div className="flex items-center gap-2 shrink-0">
-                  <button 
+                  <button
                     type="button"
-                    onClick={() => setInspectingOrder(null)} 
+                    onClick={() => setInspectingOrder(null)}
                     data-theme-button="close"
                     className="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
                     aria-label="Close"
@@ -1425,19 +1411,19 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
             {(() => {
               const activeItems = (inspectingOrder.items || []).filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected);
               const rejectedItems = (inspectingOrder.items || []).filter(i => Boolean(i.isRejected || i.status === 'rejected' || i.rejected));
-              const activeTotalQty = activeItems.length > 0 
+              const activeTotalQty = activeItems.length > 0
                 ? activeItems.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0)
                 : (inspectingOrder.totalOrderedQty || 100);
 
               const isDirectSkd = inspectingOrder.orderSource === 'DIRECT_SKD' || inspectingOrder.factoryDivision === 'RAW_MATERIAL';
               const rQty = inspectingOrder.readyStockQty ?? 0;
               const sumToManufacture = activeItems.reduce((acc, it) => acc + (it.toManufactureQty ?? Math.max(0, (Number(it.quantity) || 0) - (it.readyStockQty ?? 0))), 0);
-              const producedQtyForCalc = inspectingOrder.materialIssuedQty !== undefined 
-                ? inspectingOrder.materialIssuedQty 
-                : (inspectingOrder.producedQty !== undefined 
-                  ? inspectingOrder.producedQty 
+              const producedQtyForCalc = inspectingOrder.materialIssuedQty !== undefined
+                ? inspectingOrder.materialIssuedQty
+                : (inspectingOrder.producedQty !== undefined
+                  ? inspectingOrder.producedQty
                   : (inspectingOrder.toManufactureQty !== undefined ? inspectingOrder.toManufactureQty : sumToManufacture));
-              const deliverableQty = isDirectSkd 
+              const deliverableQty = isDirectSkd
                 ? (inspectingOrder.materialIssuedQty !== undefined ? inspectingOrder.materialIssuedQty : activeTotalQty)
                 : (rQty + producedQtyForCalc);
 
@@ -1499,8 +1485,8 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
 
 
                   {/* Attached Stage Photos & Documents Grid */}
-                  <OrderStagePhotosGrid thumbnailPreviewsOnly 
-                    order={inspectingOrder} 
+                  <OrderStagePhotosGrid thumbnailPreviewsOnly
+                    order={inspectingOrder}
                     showTitle={true}
                     className="p-3 bg-slate-50 border border-slate-200 rounded-2xl"
                   />
