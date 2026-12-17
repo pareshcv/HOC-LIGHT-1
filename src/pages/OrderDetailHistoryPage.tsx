@@ -1510,7 +1510,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
         </div>
 
         {/* ORDER ITEMS & MODELS TABLE */}
-        <div data-theme-surface-level="2" className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
+        <div data-theme-surface-level="2" data-history-item-matrix-frame className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
           <div className="p-4 border-b border-slate-200 flex items-center justify-between flex-wrap gap-2">
             <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
               <Package className="w-4 h-4 text-amber-600" />

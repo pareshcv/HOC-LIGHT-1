@@ -6,7 +6,7 @@ import { onAppDataRefresh, registerBackgroundRefresh } from '../../utils/appData
 import React, { useState, useEffect } from 'react';
 import { useDashboardSnapshotState } from '../../utils/dashboardSnapshotState';
 import { OrderRecord, OrderRequestRecord, OrderApprovalRequest } from '../../types';
-import { isOrderCancelled } from '../../utils/universalOrderItemUtils';
+import { isOrderCancelled, isOrderRejected } from '../../utils/universalOrderItemUtils';
 import { highlightNotificationTarget, useNotificationTargetListener } from '../../utils/notificationNavigation';
 import { 
   ShieldCheck, 
@@ -332,7 +332,9 @@ export const AdminOrderRequestsTab: React.FC = () => {
 
               <div className="space-y-3.5">
                 {filteredApprovals.map(app => {
-                  const matchedOrder = orders.find(o => o.id === app.orderId || o.masterOrderId === app.masterOrderId);
+                  const matchedOrder = mobile
+                    ? orders.find(o => o.id === app.orderId || Boolean(app.masterOrderId && (o.id === app.masterOrderId || o.masterOrderId === app.masterOrderId)))
+                    : orders.find(o => o.id === app.orderId || o.masterOrderId === app.masterOrderId);
                   const isPending = app.status === 'PENDING';
 
                   const fullCard = (
@@ -458,7 +460,11 @@ export const AdminOrderRequestsTab: React.FC = () => {
                     </div>
                   );
                   if (!mobile) return fullCard;
-                  return <details key={app.id} data-mobile-approval-card data-order-id={app.masterOrderId || app.orderId} data-theme-order-card="true">
+                  const terminalDecision = (app.type === 'CANCEL' || app.type === 'REJECT') && app.status === 'APPROVED';
+                  const terminalOrder = isOrderCancelled(matchedOrder) || isOrderRejected(matchedOrder);
+                  return <details key={app.id} data-mobile-approval-card
+                    data-mobile-approval-terminal={terminalDecision || terminalOrder ? 'true' : undefined}
+                    data-order-id={app.masterOrderId || app.orderId} data-theme-order-card="true">
                     <summary>
                       <span data-approval-summary-line><strong>{matchedOrder?.shopName || matchedOrder?.customerShopName || 'Order request'}</strong><b>{app.status}</b></span>
                       <span data-approval-summary-line><strong>#{app.masterOrderId || app.orderId}</strong><small>Gate: {app.type.replace('_', ' ')}</small></span>

@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { InternalProformaInvoiceGenerator } from '../src/components/dashboard/InternalProformaInvoiceGenerator';
 import { isCustomerOrderArchive } from '../src/utils/customerOrderArchive';
 import { reconcileOrderQuantity, createRevisionBatch, issueRevisionBatch, revisionIssueQuantities } from '../src/utils/orderQuantityRevision';
 
@@ -24,4 +28,22 @@ const quantities = revisionIssueQuantities(batch, { a: '2', b: '0' });
 assert.deepEqual(quantities, { a: 2 });
 assert.ok(issueRevisionBatch(revision, batch.id, { a: 3 }, 'Store', at, false, ['photo']));
 assert.equal(issueRevisionBatch(revision, batch.id, quantities, 'Store', at, false, ['photo']), undefined);
+
+// Phone-only matrix sizing must leave the dialog and card as the scroll boundaries.
+const styles = readFileSync(new URL('../src/theme-ui-fixes.css', import.meta.url), 'utf8');
+const phoneRules = styles.slice(styles.lastIndexOf('/* Phone order views'));
+assert.match(phoneRules, /@media \(max-width: 1023px\)/);
+assert.match(phoneRules, /\[data-mobile-order-dialog-body\][\s\S]*?overflow-x: hidden !important/);
+assert.match(phoneRules, /\[data-universal-item-matrix-frame\][\s\S]*?padding-inline: \.375rem/);
+assert.match(phoneRules, /\[data-universal-item-matrix-scroll="true"\][\s\S]*?overscroll-behavior-x: contain/);
+assert.match(phoneRules, /\[data-mobile-approval-terminal="true"\][\s\S]*?background: #a63842/);
+assert.match(phoneRules, /table\[data-pi-editable-lines="true"\][\s\S]*?table-layout: auto !important/);
+const pi = renderToStaticMarkup(React.createElement(InternalProformaInvoiceGenerator, {
+  layout: 'accounting', referenceId: 'OD-1', party: 'Test',
+  items: [{ id: 'a', description: 'Short', productName: 'Short' }, { id: 'b', productName: 'Long description' }],
+  onGenerated: () => {}
+}));
+assert.equal((pi.match(/data-pi-description-sizer/g) || []).length, 2);
+assert.match(pi, /data-pi-editable-lines="true"/);
+assert.match(pi, /aria-label="Description"/);
 console.log('Mobile presentation regression tests passed');
