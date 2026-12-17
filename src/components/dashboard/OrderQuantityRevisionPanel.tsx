@@ -4,6 +4,7 @@ import { OrderRecord } from '../../types';
 import { getRevisionSummary, RevisionStep, revisionBillingBlocked, returnableMaterial, pendingFinishedReceipt, unverifiedSurplus, type MaterialReturnLine } from '../../utils/orderQuantityRevision';
 import { fetchOrderWrite } from '../../utils/orderWriteIdempotency';
 import { StagePhotoPicker } from './StagePhotoPicker';
+import { RevisionIssueMatrix } from './RevisionIssueMatrix';
 
 type Audience = 'production' | 'store' | 'factory' | 'accounting';
 type Action = { kind: 'request' | 'issue' | 'return' | 'propose-return' | 'verify-surplus' | 'advance' | 'post-finished-receipt' | 'post-return-correction'; batchId?: string; step?: RevisionStep };
@@ -195,7 +196,7 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged, compact
         </div>;
       })}
     </div>
-    {action && createPortal(<div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/65 p-3" role="dialog" aria-modal="true" aria-label="Quantity revision action">
+    {action && createPortal(<div data-quantity-action-dialog={action.kind} className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/65 p-3" role="dialog" aria-modal="true" aria-label="Quantity revision action">
       <div className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-300 bg-white text-slate-950 shadow-2xl">
         <header className="flex items-center justify-between border-b border-slate-200 p-4">
           <div><h2 className="font-bold">{action.kind === 'advance' ? labels[action.step!] : action.kind === 'return' ? 'Verify material return' : action.kind === 'propose-return' ? 'Propose material return' :
@@ -214,6 +215,9 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged, compact
                 {keepers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
               </select>
             </label>}
+          {action.kind === 'issue' && <RevisionIssueMatrix lines={relevantLines} amounts={amounts}
+            onAmountChange={(id, value) => setAmounts(current => ({ ...current, [id]: value }))} />}
+          <div data-revision-line-cards={action.kind === 'issue' ? 'true' : undefined} className="space-y-3">
           {relevantLines.map(l => <div key={l.id} className="rounded-lg border border-slate-200 p-3">
             <p className="break-words text-sm font-bold">{l.label}</p>
             <p className="text-xs text-slate-600">Ordered {l.ordered} · Required {l.required} · Issued {l.issued} {l.unit}</p>
@@ -221,6 +225,7 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged, compact
               <input type="number" min="0" step="any" value={amounts[l.id] || ''} onChange={e => setAmounts(v => ({...v, [l.id]: e.target.value}))}
                 className="mt-1 block w-full rounded-lg border border-slate-300 bg-white p-2 text-sm text-slate-950" /></label>}
           </div>)}
+          </div>
           {['post-finished-receipt', 'post-return-correction'].includes(action.kind) && <label className="block text-xs font-semibold">Voucher reference
             <input value={reference} onChange={e => setReference(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white p-2 text-sm" /></label>}
           {action.kind === 'propose-return' && materials.map((m, index) => <fieldset key={index} className="space-y-2 rounded-lg border border-slate-300 p-3">
