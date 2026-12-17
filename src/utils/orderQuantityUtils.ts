@@ -1,5 +1,6 @@
 export interface OrderItemQuantitySource {
   quantity?: number | string;
+  customerAllocatedQuantity?: number;
   readyStockQty?: number;
   issuedQuantity?: number;
   actualIssuedQty?: number;
@@ -62,7 +63,9 @@ export function calculateItemQuantities(it: OrderItemQuantitySource, isSkd: bool
   const actual = Number(it.issuedQuantity ?? it.actualIssuedQty ?? it.producedQuantity ?? 0);
   const issuedQty = Number.isFinite(actual) ? Math.max(0, actual) : 0;
 
-  const deliverableQty = isSkd ? issuedQty : (readyQty + issuedQty);
+  const physicalQty = isSkd ? issuedQty : (readyQty + issuedQty);
+  const deliverableQty = it.customerAllocatedQuantity == null ? physicalQty :
+    Math.min(physicalQty, Math.max(0, Number(it.customerAllocatedQuantity) || 0));
 
   return {
     ordQty,

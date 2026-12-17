@@ -8,22 +8,36 @@ export interface RevisionLine {
   id: string; label: string; unit: string; required: number; ready: number;
   issued: number; previousOrdered: number; ordered: number; production: boolean;
   processedFloor: number;
+  produced?: number; qcPassed?: number; surplusReceived?: number; dispatched?: number; billed?: number;
 }
 export interface RevisionBatch {
   id: string; createdAt: string; createdBy: string; step: RevisionStep;
   managedByPipeline: boolean; lines: { id: string; quantity: number; issued: number }[];
   events: { step: string; at: string; actor: string; photos?: string[]; notes?: string; biltyPhoto?: string; localDelivery?: boolean }[];
 }
+export interface MaterialReturnLine {
+  orderLineId: string; material: string; quantity: number; unit: string; issueReference: string;
+}
 export interface OrderQuantityRevision {
   revision: number; updatedAt: string; originalStage: string; lines: RevisionLine[];
   batches: RevisionBatch[]; needsRequest: boolean; returnRequired: boolean; manualReview?: string;
   originalOrderStatus?: string;
+  journalCorrections?: { id: string; quantities: Record<string, number>; originalJv: string; materials?: MaterialReturnLine[]; postedAt?: string; jvNumber?: string }[];
+  surplusConfirmed?: boolean;
+  returnProposal?: { id: string; quantities: Record<string, number>; materials?: MaterialReturnLine[]; reason: string; by: string; at: string };
+  dispositions?: { id: string; kind: 'MATERIAL_RETURN' | 'FINISHED_RECEIPT'; quantities: Record<string, number>; at: string; by: string; reference?: string; materials?: MaterialReturnLine[] }[];
   skd: boolean;
 }
 const qty = (value: unknown) => Math.max(0, Number(value) || 0);
 const active = (item: any) => !item?.isRejected && !item?.rejected && item?.status !== 'rejected';
 export const isDirectSkdRevision = (order: any) =>
   order?.factoryDivision === 'RAW_MATERIAL' || order?.orderSource === 'DIRECT_SKD';
+export const materialTarget = (line: RevisionLine) => Math.max(line.required, line.produced || 0);
+export const returnableMaterial = (line: RevisionLine) => Math.max(0, line.issued - materialTarget(line));
+export const pendingFinishedReceipt = (line: RevisionLine) =>
+  Math.max(0, Math.min(line.produced || 0, line.qcPassed || 0) - line.required - (line.surplusReceived || 0));
+export const unverifiedSurplus = (line: RevisionLine) =>
+  Math.max(0, (line.produced || 0) - line.required - (line.surplusReceived || 0) - pendingFinishedReceipt(line));
 const early = ['material_requested', 'material_skd', 'material_issued', 'order_confirmed'];
 const late = ['qc_inspection', 'qc', 'packing', 'packed', 'parcel_packed', 'dispatch', 'completed', 'dispatched'];
 
@@ -44,7 +58,7 @@ export function reconcileOrderQuantity(order: any, before: any, now: string): Or
     if (!id) { manualReview = 'A line has no stable ID. Factory review is required.'; continue; }
     const old: any = oldItems.get(id);
     const previous = prior?.lines.find(line => line.id === id);
-    const ready = skd ? 0 : qty(previous?.ready ?? old?.readyStockQty);
+    const ready = skd ? 0 : Math.min(qty(item.quantity), qty(previous?.ready ?? old?.readyStockQty));
     const issuedValue = old?.issuedQuantity ?? old?.actualIssuedQty;
     let issued = previous?.issued ?? qty(issuedValue);
     if (!previous && issuedValue == null && old && qty(before.materialIssuedQty) > 0) {
@@ -54,16 +68,27 @@ export function reconcileOrderQuantity(order: any, before: any, now: string): Or
     const production = !skd && Boolean(old?.requiresProduction ?? item.requiresProduction ?? isProductionLineManufacturedItem(item));
     const ordered = qty(item.quantity);
     const required = Math.max(0, ordered - ready);
-    const processedFloor = Math.max(previous?.processedFloor || 0,
-      qty(old?.producedQuantity), qty(old?.qcPassedQuantity), qty(old?.packedQuantity),
-      qty(old?.dispatchedQuantity), qty(old?.billedQuantity),
-      late.includes(stage) ? issued : 0
-    );
-    if (ordered < ready || required < processedFloor) {
-      manualReview = 'The new quantity is below processed or allocated stock. Reconcile the existing work before editing.';
+    // Material issued, actual output and customer allocation are separate facts.
+    const produced = production ? Math.max(previous?.produced || 0, qty(old?.producedQuantity),
+      late.includes(stage) && old?.producedQuantity == null ? issued : 0) : 0;
+    const qcPassed = Math.min(produced, Math.max(previous?.qcPassed || 0, qty(old?.qcPassedQuantity),
+      (String(before.qcStatus || '').toUpperCase() === 'PASSED' ||
+        (!before.qcStatus && ['packing', 'packed', 'parcel_packed', 'dispatch', 'completed', 'dispatched'].includes(stage))) ? produced : 0));
+    const dispatched = Math.max(previous?.dispatched || 0, qty(old?.dispatchedQuantity),
+      before.dispatchSubmittedAt || before.dispatchCompletedAt || ['completed', 'dispatched'].includes(stage) ?
+        Math.min(qty(old?.quantity), qty(old?.readyStockQty) + issued) : 0);
+    const billed = Math.max(previous?.billed || 0, qty(old?.billedQuantity),
+      before.invoiceNumber || before.billingStatus === 'BILLING_COMPLETED' ? qty(old?.quantity) : 0);
+    const surplusReceived = previous?.surplusReceived || 0;
+    const processedFloor = Math.max(previous?.processedFloor || 0, produced);
+    if (ordered < Math.max(dispatched, billed) || surplusReceived > Math.max(0, produced - required)) {
+      manualReview = 'Dispatched, billed or stock-received quantities require a separate return or allocation correction.';
+    }
+    if (skd && late.includes(stage) && issued > required) {
+      manualReview = 'Packed SKD quantities require an unpacking or return review.';
     }
     lines.push({ id, label: String(item.modelNumber || item.productName || id), unit: String(item.unit || 'Pcs'),
-      required, ready, issued, ordered, previousOrdered: qty(old?.quantity), production, processedFloor });
+      required, ready, issued, ordered, previousOrdered: qty(old?.quantity), production, processedFloor, produced, qcPassed, dispatched, billed, surplusReceived });
   }
   for (const [id, old] of oldItems as Map<string, any>) {
     if (!lines.some(line => line.id === id) && (qty(old.issuedQuantity ?? old.actualIssuedQty) || qty(old.readyStockQty))) {
@@ -75,9 +100,10 @@ export function reconcileOrderQuantity(order: any, before: any, now: string): Or
     sum + b.lines.filter(l => l.id === id).reduce((n, l) => n + l.quantity - l.issued, 0), 0);
   return { revision: (prior?.revision || 0) + 1, updatedAt: now, originalStage: stage,
     originalOrderStatus: before.orderStatus, skd,
-    lines, batches, manualReview,
-    needsRequest: lines.some(l => Math.max(0, l.required - l.issued) !== pending(l.id)),
-    returnRequired: lines.some(l => l.issued > l.required) };
+    lines, batches, manualReview, dispositions: structuredClone(prior?.dispositions || []),
+    surplusConfirmed: false, returnProposal: undefined, journalCorrections: structuredClone(prior?.journalCorrections || []),
+    needsRequest: lines.some(l => Math.max(0, materialTarget(l) - l.issued) !== pending(l.id)),
+    returnRequired: lines.some(l => l.issued > materialTarget(l)) };
 }
 
 export function getRevisionSummary(revision?: OrderQuantityRevision) {
@@ -87,8 +113,8 @@ export function getRevisionSummary(revision?: OrderQuantityRevision) {
   return revision.lines.reduce((s, l) => {
     const pending = pendingFor(l.id);
     s.required += l.required; s.issued += l.issued; s.pending += pending;
-    s.additional += Math.max(0, l.required - l.issued - pending);
-    s.returns += Math.max(0, l.issued - l.required);
+    s.additional += Math.max(0, materialTarget(l) - l.issued - pending);
+    s.returns += returnableMaterial(l);
     s.unfinished += revision.batches.filter(b => !b.managedByPipeline && b.step !== 'DONE' && b.step !== 'ISSUE')
       .reduce((n, b) => n + b.lines.filter(x => x.id === l.id).reduce((v, x) => v + x.issued, 0), 0);
     return s;
@@ -96,7 +122,7 @@ export function getRevisionSummary(revision?: OrderQuantityRevision) {
 }
 
 export function createRevisionBatch(revision: OrderQuantityRevision, id: string, actor: string, at: string): RevisionBatch | undefined {
-  if (revision.manualReview || revision.lines.some(l => l.issued > l.required)) return undefined;
+  if (revision.manualReview || revision.lines.some(l => returnableMaterial(l) > 0)) return undefined;
   // Supersede only unissued balances. Issued quantities and their event history remain immutable.
   for (const batch of revision.batches.filter(b => b.step === 'ISSUE')) {
     const issued = batch.lines.some(l => l.issued > 0);
@@ -105,8 +131,8 @@ export function createRevisionBatch(revision: OrderQuantityRevision, id: string,
       batch.lines.some(l => revision.lines.find(x => x.id === l.id)?.production) ? 'PRODUCTION' : 'QC';
     batch.events.push({ step: 'BALANCE_SUPERSEDED', at, actor });
   }
-  const lines = revision.lines.filter(l => l.required > l.issued)
-    .map(l => ({ id: l.id, quantity: l.required - l.issued, issued: 0 }));
+  const lines = revision.lines.filter(l => materialTarget(l) > l.issued)
+    .map(l => ({ id: l.id, quantity: materialTarget(l) - l.issued, issued: 0 }));
   if (!lines.length) { revision.needsRequest = false; return undefined; }
   const batch: RevisionBatch = { id, createdAt: at, createdBy: actor, step: 'ISSUE',
     managedByPipeline: [...early, 'in_production'].includes(revision.originalStage), lines, events: [{ step: 'REQUESTED', at, actor }] };
@@ -124,12 +150,12 @@ export function issueRevisionBatch(revision: OrderQuantityRevision, batchId: str
         Number(quantities[l.id] ?? 0) > l.quantity - l.issued)) return 'Issue quantity exceeds the outstanding request.';
   if (entries.some(line => {
     const target = revision.lines.find(l => l.id === line.id);
-    return !target || target.issued + Number(quantities[line.id]) > target.required;
+    return !target || target.issued + Number(quantities[line.id]) > materialTarget(target);
   })) return 'Issue quantity exceeds the current requirement.';
   for (const line of entries) {
     const n = Number(quantities[line.id]); line.issued += n;
     const target = revision.lines.find(l => l.id === line.id);
-    if (!target || target.issued + n > target.required) return 'Issue quantity exceeds the current requirement.';
+    if (!target || target.issued + n > materialTarget(target)) return 'Issue quantity exceeds the current requirement.';
     target.issued += n;
   }
   batch.events.push({ step: 'ISSUED', at, actor, photos });
@@ -148,8 +174,16 @@ export function advanceRevisionBatch(revision: OrderQuantityRevision, batchId: s
   if (step === 'PRODUCTION' || (skd && step === 'PACKING')) {
     for (const line of batch.lines) {
       const target = revision.lines.find(l => l.id === line.id);
-      if (target) target.processedFloor += line.issued;
+      if (target) {
+        target.processedFloor += line.issued;
+        if (step === 'PRODUCTION') target.produced = (target.produced || 0) + line.issued;
+      }
     }
+  }
+  if (step === 'QC') revision.surplusConfirmed = false;
+  if (step === 'QC') for (const line of batch.lines) {
+    const target = revision.lines.find(l => l.id === line.id);
+    if (target) target.qcPassed = Math.min(target.produced || 0, (target.qcPassed || 0) + line.issued);
   }
   batch.step = step === 'PRODUCTION' ? 'QC' : step === 'QC' ? 'PACKING' : step === 'PACKING' ? 'DISPATCH' : 'DONE';
   return undefined;
@@ -158,13 +192,49 @@ export function advanceRevisionBatch(revision: OrderQuantityRevision, batchId: s
 export function revisionBillingBlocked(revision?: OrderQuantityRevision): boolean {
   if (!revision) return false;
   const s = getRevisionSummary(revision);
-  return Boolean(revision.manualReview || revision.needsRequest || revision.returnRequired || s.additional ||
-    s.returns || s.pending || revision.batches.some(b => b.step !== 'DONE'));
+  return Boolean(revision.manualReview || revision.journalCorrections?.some(c => !c.postedAt) || revision.needsRequest || revision.returnRequired || s.additional ||
+    s.returns || s.pending || revision.returnProposal || revision.lines.some(l => pendingFinishedReceipt(l) || unverifiedSurplus(l)) || revision.batches.some(b => b.step !== 'DONE'));
 }
 
 export function isQuantityRevisionBillable(order: any): boolean {
   if (!order?.quantityRevision) return true;
-  return !revisionBillingBlocked(order.quantityRevision) &&
-    (['dispatch', 'dispatched', 'completed'].includes(String(order.factoryStage || '').toLowerCase()) ||
-      Boolean(order.dispatchSubmittedAt || order.dispatchCompletedAt));
+  const rev: OrderQuantityRevision = order.quantityRevision;
+  return !revisionBillingBlocked(rev) && rev.lines.every(l => (l.dispatched || 0) >= l.ordered);
+}
+
+export function confirmCustomerDispatch(rev: OrderQuantityRevision) {
+  for (const line of rev.lines) line.dispatched = Math.min(line.ordered, line.ready + Math.min(line.issued, line.required));
+}
+
+/** Refresh only physical facts confirmed by the normal production/QC workflow. */
+export function refreshRevisionPhysicalFacts(order: any, event: 'PRODUCTION' | 'QC') {
+  const rev: OrderQuantityRevision | undefined = order.quantityRevision;
+  if (!rev) return;
+  for (const line of rev.lines) {
+    const item = (order.items || []).find((i: any) => String(i.id) === line.id);
+    if (!item || !line.production) continue;
+    const produced = Math.max(line.produced || 0, qty(item.producedQuantity));
+    line.produced = produced;
+    line.processedFloor = Math.max(line.processedFloor, produced);
+    if (event === 'QC') line.qcPassed = produced;
+  }
+  rev.returnRequired = rev.lines.some(l => returnableMaterial(l) > 0);
+  if (event === 'QC') rev.surplusConfirmed = false;
+}
+
+export function confirmFinishedReceipt(rev: OrderQuantityRevision, quantities: Record<string, number>, id: string, actor: string, at: string, reference: string): string | undefined {
+  if (!rev.surplusConfirmed || rev.manualReview || !reference.trim()) return 'A valid stock receipt reference is required.';
+  const entries = Object.entries(quantities);
+  if (!entries.length || entries.some(([id, n]) => !Number.isFinite(n) || n <= 0 ||
+    !rev.lines.some(l => l.id === id && n <= pendingFinishedReceipt(l)))) return 'Receipt exceeds QC-passed surplus.';
+  if (rev.dispositions?.some(d => d.id === id)) return 'This receipt has already been recorded.';
+  for (const [id, n] of entries) {
+    const line = rev.lines.find(l => l.id === id)!;
+    line.surplusReceived = (line.surplusReceived || 0) + n;
+  }
+  (rev.dispositions ||= []).push({ id, kind: 'FINISHED_RECEIPT', quantities, at, by: actor, reference });
+}
+
+export function customerAllocationTotal(rev: OrderQuantityRevision): number {
+  return rev.lines.reduce((n, l) => n + Math.min(l.ordered, l.ready + Math.min(l.issued, l.required)), 0);
 }

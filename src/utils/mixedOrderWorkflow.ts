@@ -1,5 +1,5 @@
 import { projectMixedItemSpecifications } from './mixedOrderEdits';
-import { revisionBillingBlocked } from './orderQuantityRevision';
+import { revisionBillingBlocked, isQuantityRevisionBillable } from './orderQuantityRevision';
 
 export type MixedOrderRecord = Record<string, any> & {
   id?: string;
@@ -98,8 +98,8 @@ export const isMixedPartPacked = (order: MixedOrderRecord | undefined): boolean 
     ['DISPATCHED', 'COMPLETED'].includes(normalized(order.orderStatus))));
 
 export const getMixedBillingReadiness = (partA?: MixedOrderRecord, partB?: MixedOrderRecord) => {
-  const A = isMixedPartPacked(partA) && !revisionBillingBlocked(partA?.quantityRevision);
-  const B = isMixedPartPacked(partB) && !revisionBillingBlocked(partB?.quantityRevision);
+  const A = isMixedPartPacked(partA) && !revisionBillingBlocked(partA?.quantityRevision) && isQuantityRevisionBillable(partA);
+  const B = isMixedPartPacked(partB) && !revisionBillingBlocked(partB?.quantityRevision) && isQuantityRevisionBillable(partB);
   return { A, B, ready: A && B, message: A && B
     ? 'Part A and Part B are ready. Create one final invoice for the complete order.'
     : `Part ${A ? 'B' : B ? 'A' : 'A and B'} is still required before final billing.` };
@@ -194,7 +194,8 @@ export function projectMixedOrderWorkflow<T extends MixedOrderRecord>(orders: T[
       item.readyStockQty = ready;
       item.issuedQuantity = issued;
       item.actualIssuedQty = issued;
-      item.producedQuantity = issued;
+      item.producedQuantity = Number(facts.item.producedQuantity ?? issued);
+      if (facts.item.customerAllocatedQuantity != null) item.customerAllocatedQuantity = facts.item.customerAllocatedQuantity;
       item.mixedPartCode = facts.part;
     }
     const activeParentItems = (parent.items || []).filter((item: any) => !(item.isRejected || item.rejected || item.status === 'rejected'));
@@ -204,7 +205,8 @@ export function projectMixedOrderWorkflow<T extends MixedOrderRecord>(orders: T[
     parent.totalDeliverableQty = activeParentItems.reduce((sum: number, item: any) => {
       const ready = Number(item.readyStockQty) || 0;
       const issued = Number(item.issuedQuantity) || 0;
-      return sum + (item.mixedPartCode === 'A' ? issued : ready + issued);
+      const physical = item.mixedPartCode === 'A' ? issued : ready + issued;
+      return sum + (item.customerAllocatedQuantity == null ? physical : Math.min(physical, Number(item.customerAllocatedQuantity) || 0));
     }, 0);
 
     parent.mixedPartStatuses = {

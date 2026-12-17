@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { OrderRecord } from '../../types';
-import { getRevisionSummary, RevisionStep, revisionBillingBlocked } from '../../utils/orderQuantityRevision';
+import { getRevisionSummary, RevisionStep, revisionBillingBlocked, returnableMaterial, pendingFinishedReceipt, unverifiedSurplus, type MaterialReturnLine } from '../../utils/orderQuantityRevision';
 import { fetchOrderWrite } from '../../utils/orderWriteIdempotency';
 import { StagePhotoPicker } from './StagePhotoPicker';
 
-type Audience = 'production' | 'store' | 'factory';
-type Action = { kind: 'request' | 'issue' | 'return' | 'advance'; batchId?: string; step?: RevisionStep };
+type Audience = 'production' | 'store' | 'factory' | 'accounting';
+type Action = { kind: 'request' | 'issue' | 'return' | 'propose-return' | 'verify-surplus' | 'advance' | 'post-finished-receipt' | 'post-return-correction'; batchId?: string; step?: RevisionStep };
 const labels: Record<RevisionStep, string> = {
   ISSUE: 'Material issue', PRODUCTION: 'Production completion', QC: 'Quality check',
   PACKING: 'Packing', DISPATCH: 'Dispatch', DONE: 'Complete'
@@ -18,6 +18,8 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged }: {
   const [action, setAction] = useState<Action | null>(null);
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [notes, setNotes] = useState('');
+  const [reference, setReference] = useState('');
+  const [materials, setMaterials] = useState<MaterialReturnLine[]>([]);
   const [photos, setPhotos] = useState<string[]>([]);
   const [biltyPhoto, setBiltyPhoto] = useState('');
   const [localDelivery, setLocalDelivery] = useState(false);
@@ -33,11 +35,15 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged }: {
     const values: Record<string, string> = {};
     for (const line of revision!.lines) {
       const entry = batch?.lines.find(l => l.id === line.id);
-      const n = next.kind === 'return' ? Math.max(0, line.issued - line.required) :
+      const n = next.kind === 'return' ? (revision!.returnProposal?.quantities[line.id] || 0) :
+        next.kind === 'propose-return' ? returnableMaterial(line) :
+        next.kind === 'post-finished-receipt' ? pendingFinishedReceipt(line) :
         next.kind === 'issue' ? Math.max(0, (entry?.quantity || 0) - (entry?.issued || 0)) : 0;
       values[line.id] = String(n);
     }
-    setAmounts(values); setNotes(''); setPhotos([]); setBiltyPhoto(''); setLocalDelivery(false);
+    setMaterials(next.kind === 'propose-return' ? revision!.lines.filter(l => l.production && returnableMaterial(l) > 0)
+      .map(l => ({ orderLineId: l.id, material: '', quantity: 0, unit: '', issueReference: '' })) : []);
+    setAmounts(values); setNotes(''); setReference(''); setPhotos([]); setBiltyPhoto(''); setLocalDelivery(false);
     setError(''); setAction(next);
   }
   async function submit() {
@@ -54,7 +60,8 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged }: {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ version: Number(order.version) || 1, action: action.kind, batchId: action.batchId,
           step: action.step, quantities: Object.fromEntries(Object.entries(amounts).map(([k,v]) => [k, Number(v)])),
-          notes, photos, biltyPhoto, localDelivery })
+          notes, photos, biltyPhoto, localDelivery, reference,
+          materials: materials.filter(m => Number(amounts[m.orderLineId]) > 0), correctionId: action.batchId, proposalId: revision?.returnProposal?.id })
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || data.error || 'Unable to save this revision.');
@@ -67,7 +74,9 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged }: {
   const currentBatch = revision.batches.find(b => b.id === action?.batchId);
   const relevantLines = revision.lines.filter(l => action?.kind === 'issue'
     ? currentBatch?.lines.some(x => x.id === l.id && x.quantity > x.issued)
-    : action?.kind === 'return' ? l.issued > l.required : true);
+    : action?.kind === 'return' ? Boolean(revision.returnProposal?.quantities[l.id]) :
+      action?.kind === 'propose-return' ? returnableMaterial(l) > 0 :
+      action?.kind === 'post-finished-receipt' ? pendingFinishedReceipt(l) > 0 : true);
   const button = 'rounded-lg border border-blue-300 bg-blue-100 px-3 py-2 text-xs font-bold text-blue-950 hover:bg-blue-200';
   return <section className="my-2 rounded-xl border border-blue-300 bg-blue-50 p-3 text-slate-950" aria-label="Quantity revision">
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -79,10 +88,19 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged }: {
     <div className="mt-2 flex flex-wrap gap-2">
       {!revision.manualReview && revision.needsRequest && !revision.returnRequired && requester &&
         <button className={button} onClick={() => open({kind: 'request'})}>Request / update material</button>}
-      {!revision.manualReview && revision.returnRequired && store &&
-        <button className={button} onClick={() => open({kind: 'return'})}>Record material return</button>}
+      {!revision.manualReview && revision.returnRequired && requester &&
+        <button className={button} onClick={() => open({kind: 'propose-return'})}>Propose material return</button>}
+      {!revision.manualReview && revision.returnProposal && store &&
+        <button className={button} onClick={() => open({kind: 'return'})}>Verify &amp; accept material return</button>}
+      {!revision.manualReview && ['production', 'factory'].includes(audience) && !revision.surplusConfirmed &&
+        revision.lines.some(l => pendingFinishedReceipt(l) > 0) && !revision.lines.some(l => unverifiedSurplus(l) > 0) &&
+        <button className={button} onClick={() => open({kind: 'verify-surplus'})}>Confirm QC surplus segregation</button>}
+      {audience === 'accounting' && revision.surplusConfirmed && revision.lines.some(l => pendingFinishedReceipt(l) > 0) &&
+        <button className={button} onClick={() => open({kind: 'post-finished-receipt'})}>Post finished stock receipt</button>}
+      {audience === 'accounting' && revision.journalCorrections?.filter(c => !c.postedAt).map(c =>
+        <button key={c.id} className={button} onClick={() => open({kind: 'post-return-correction', batchId: c.id})}>Correct JV {c.originalJv}</button>)}
       {revision.batches.filter(b => b.step !== 'DONE').map(b => {
-        const canAct = b.step === 'ISSUE' ? store && !revision.needsRequest :
+        const canAct = audience === 'accounting' ? false : b.step === 'ISSUE' ? store && !revision.needsRequest :
           ['PRODUCTION', 'QC'].includes(b.step) ? audience !== 'store' :
           b.step === 'DISPATCH' && order.mixedPartCode ? store : revision.skd ? store : audience !== 'store';
         return <div key={b.id} className="flex items-center gap-2">
@@ -96,7 +114,9 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged }: {
     {action && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/65 p-3" role="dialog" aria-modal="true" aria-label="Quantity revision action">
       <div className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-300 bg-white text-slate-950 shadow-2xl">
         <header className="flex items-center justify-between border-b border-slate-200 p-4">
-          <div><h2 className="font-bold">{action.kind === 'advance' ? labels[action.step!] : action.kind === 'return' ? 'Return excess material' : action.kind === 'issue' ? 'Issue outstanding material' : 'Update material request'}</h2>
+          <div><h2 className="font-bold">{action.kind === 'advance' ? labels[action.step!] : action.kind === 'return' ? 'Verify material return' : action.kind === 'propose-return' ? 'Propose material return' :
+            action.kind === 'verify-surplus' ? 'Confirm surplus segregation' : action.kind === 'post-finished-receipt' ? 'Post finished stock receipt' :
+            action.kind === 'post-return-correction' ? 'Post return correction JV' : action.kind === 'issue' ? 'Issue outstanding material' : 'Update material request'}</h2>
           <p className="text-xs text-slate-600">Order #{order.id}</p></div>
           <button type="button" aria-label="Close" disabled={busy || uploading} onClick={() => setAction(null)} className="rounded-lg px-3 py-2 text-xl">×</button>
         </header>
@@ -105,11 +125,28 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged }: {
           {relevantLines.map(l => <div key={l.id} className="rounded-lg border border-slate-200 p-3">
             <p className="break-words text-sm font-bold">{l.label}</p>
             <p className="text-xs text-slate-600">Ordered {l.ordered} · Required {l.required} · Issued {l.issued} {l.unit}</p>
-            {['issue', 'return'].includes(action.kind) && <label className="mt-2 block text-xs font-semibold">Quantity
+            {['issue', 'propose-return', 'post-finished-receipt'].includes(action.kind) && <label className="mt-2 block text-xs font-semibold">Quantity
               <input type="number" min="0" step="any" value={amounts[l.id] || ''} onChange={e => setAmounts(v => ({...v, [l.id]: e.target.value}))}
                 className="mt-1 block w-full rounded-lg border border-slate-300 bg-white p-2 text-sm text-slate-950" /></label>}
           </div>)}
-          {['issue', 'return', 'advance'].includes(action.kind) && <label className="block text-xs font-semibold">Notes
+          {['post-finished-receipt', 'post-return-correction'].includes(action.kind) && <label className="block text-xs font-semibold">Voucher reference
+            <input value={reference} onChange={e => setReference(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white p-2 text-sm" /></label>}
+          {action.kind === 'propose-return' && materials.map((m, index) => <fieldset key={index} className="space-y-2 rounded-lg border border-slate-300 p-3">
+            <legend className="px-1 text-xs font-bold">Actual raw material · {revision.lines.find(l => l.id === m.orderLineId)?.label}</legend>
+            {(['material', 'quantity', 'unit', 'issueReference'] as const).map(field => <label key={field} className="block text-xs font-semibold">
+              {field === 'issueReference' ? 'Original issue reference' : field === 'material' ? 'Material name / code' : field === 'quantity' ? 'Physical return quantity' : 'Unit'}
+              <input type={field === 'quantity' ? 'number' : 'text'} min={field === 'quantity' ? 0 : undefined} step="any"
+                value={m[field] || ''} onChange={e => setMaterials(rows => rows.map((row, i) => i === index ?
+                  { ...row, [field]: field === 'quantity' ? Number(e.target.value) : e.target.value } : row))}
+                className="mt-1 block w-full rounded-lg border border-slate-300 bg-white p-2 text-sm" />
+            </label>)}
+            <button type="button" className="text-xs font-bold text-blue-800" onClick={() => setMaterials(rows => [...rows, { ...m, material: '', quantity: 0, unit: '', issueReference: '' }])}>Add another material</button>
+            <button type="button" className="ml-3 text-xs text-red-800" onClick={() => setMaterials(rows => rows.filter((_, i) => i !== index))}>Remove</button>
+          </fieldset>)}
+          {action.kind === 'return' && revision.returnProposal?.materials?.map((m, i) =>
+            <p key={i} className="text-xs">{m.material} · {m.quantity} {m.unit} · {m.issueReference}</p>)}
+          {action.kind === 'return' && <p className="text-sm">Confirm the physical return of the proposed quantities. {revision.returnProposal?.reason}</p>}
+          {['issue', 'propose-return', 'verify-surplus', 'advance'].includes(action.kind) && <label className="block text-xs font-semibold">Notes
             <textarea value={notes} onChange={e => setNotes(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white p-2 text-sm" /></label>}
           {(action.kind === 'issue' || ['PACKING', 'DISPATCH'].includes(action.step || '')) && <div>
             <p className="mb-2 text-xs font-semibold">Photos attached {photos.length}</p>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { reconcileOrderQuantity, createRevisionBatch, issueRevisionBatch, advanceRevisionBatch,
-  revisionBillingBlocked, getRevisionSummary, isQuantityRevisionBillable } from '../src/utils/orderQuantityRevision';
+  revisionBillingBlocked, getRevisionSummary, isQuantityRevisionBillable, returnableMaterial, pendingFinishedReceipt, confirmFinishedReceipt, confirmCustomerDispatch } from '../src/utils/orderQuantityRevision';
 
 const at = '2026-12-17T00:00:00.000Z';
 function fixture(stage: string, issued: number, skd = false) {
@@ -42,6 +42,8 @@ function revise(before: ReturnType<typeof fixture>, quantity: number) {
   }
   assert.equal(r.lines[0].issued, 150);
   assert.equal(revisionBillingBlocked(r), false);
+  assert.equal(isQuantityRevisionBillable({ factoryStage: 'dispatch', quantityRevision: r }), false);
+  confirmCustomerDispatch(r);
   assert.equal(isQuantityRevisionBillable({ factoryStage: 'dispatch', quantityRevision: r }), true);
 }
 {
@@ -70,9 +72,32 @@ function revise(before: ReturnType<typeof fixture>, quantity: number) {
   assert.equal(r.batches[0].step, 'DONE');
 }
 {
-  const before = fixture('dispatch', 100);
+  const before = fixture('qc_inspection', 100);
   before.items[0].producedQuantity = 100;
   const { revision: r } = revise(before, 80);
-  assert.ok(r.manualReview);
+  assert.equal(r.manualReview, undefined);
+  assert.equal(r.lines[0].produced, 100);
+  assert.equal(returnableMaterial(r.lines[0]), 0);
+  assert.equal(pendingFinishedReceipt(r.lines[0]), 0);
+  r.lines[0].qcPassed = 100;
+  assert.equal(pendingFinishedReceipt(r.lines[0]), 20);
+  assert.ok(confirmFinishedReceipt(r, { 'row-1': 20 }, 'receipt', 'Accounting', at, 'JV-1'));
+  r.surplusConfirmed = true;
+  assert.ok(confirmFinishedReceipt(r, { 'row-1': 21 }, 'receipt', 'Accounting', at, 'JV-1'));
+  assert.equal(confirmFinishedReceipt(r, { 'row-1': 20 }, 'receipt', 'Accounting', at, 'JV-1'), undefined);
+  assert.equal(pendingFinishedReceipt(r.lines[0]), 0);
+  confirmCustomerDispatch(r);
+  assert.equal(isQuantityRevisionBillable({ quantityRevision: r }), true);
+}
+{
+  const { revision: r } = revise(fixture('in_production', 100), 80);
+  assert.equal(returnableMaterial(r.lines[0]), 20);
+  assert.equal(pendingFinishedReceipt(r.lines[0]), 0);
+  assert.equal(revisionBillingBlocked(r), true);
+}
+{
+  const before = fixture('completed', 100);
+  const { revision: r } = revise(before, 80);
+  assert.ok(r.manualReview, 'dispatched goods require a separate return/credit');
 }
 console.log('Order quantity revision tests passed.');
