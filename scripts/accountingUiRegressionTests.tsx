@@ -17,11 +17,11 @@ const markup = renderToStaticMarkup(<InternalProformaInvoiceGenerator layout="ac
   items={[{ id: '1', productName: 'PCB 102', supplyType: 'Chip & PCB', quantity: 50, quotedPrice: 6.5 },
     { id: '2', productName: 'Driver 18W', supplyType: 'Driver', quantity: 20 }]} onGenerated={() => {}} />);
 assert.match(markup, /overflow-x-auto/);
-assert.match(markup, />Item<\/th>/);
-assert.match(markup, /PCB 102/);
+assert.match(markup, /Line Type/);
+assert.match(markup, /Chip &amp; PCB/);
 assert.match(markup, /value="6.5"/);
-assert.equal((markup.match(/aria-label="Tax percentage 18%"/g) || []).length, 2);
+assert.equal((markup.match(/aria-label="Tax percentage"/g) || []).length, 2);
 assert.equal((markup.match(/aria-label="Tax mode"/g) || []).length, 2);
-assert.match(markup, /Edit line tax rates/);
+assert.doesNotMatch(markup, /Edit tax rates/);
 assert.doesNotMatch(markup, /Item 1/);
 console.log('Accounting PI matrix and generated receipt checks passed.');

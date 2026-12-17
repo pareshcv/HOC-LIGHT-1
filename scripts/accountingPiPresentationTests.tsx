@@ -19,10 +19,10 @@ assert.equal(getAccountingPiRows(order)[0].price, '30.5');
 assert.equal(getAccountingPiRows(undefined, inquiry)[0].quantity, 4);
 assert.equal(getAccountingPiRows(undefined, inquiry, { lines: [{ description: 'Revised', quantity: 8, unitRate: 28 }] })[0].price, 28);
 const pi = renderToStaticMarkup(<AccountingPiItemMatrix order={order} />);
-for (const heading of ['Item description', 'Quantity', 'Price']) assert.ok(pi.includes(heading));
+for (const heading of ['Item Description', 'Quantity', 'Quoted Price']) assert.ok(pi.includes(heading));
 assert.doesNotMatch(pi, /Ready STK|Material Issued|Total QTY/);
 const billing = renderToStaticMarkup(<OrderHistoryItemMatrix order={order} visibleMatrixRows={getOrderHistoryMatrixRows(order)} isSkd={false} canViewQuotedPrice />);
-for (const heading of ['Total Finished Qty / Ready Stock', 'Material Issued by Storekeeper', 'Total Acceptable Quantity']) assert.ok(billing.includes(heading));
+for (const heading of ['Ready STK', 'Material Issued', 'Total QTY']) assert.ok(billing.includes(heading));
 const row = renderToStaticMarkup(<AccountingOrderRow order={order} pi summary={<CompactOrderHeading name="Panel" reference="OD-1" />}
   controls={<button>Generate PI</button>}>Notes</AccountingOrderRow>);
 assert.ok(row.indexOf('Generate PI') < row.indexOf('data-accounting-card-details'));
@@ -31,16 +31,16 @@ console.log('Accounting PI columns, billing metrics and visible action checks pa
 
 const generator = renderToStaticMarkup(<InternalProformaInvoiceGenerator layout="accounting"
   referenceId="OD-1" party="Test" items={[{ id: '1', productName: 'Panel', quantity: 4, rate: 6.5 }]} onGenerated={() => {}} />);
-for (const field of ['Item', 'Quantity', 'Rate', 'Tax mode']) {
-  assert.ok(generator.includes('aria-label="' + field + '"'));
+for (const field of ['description', 'type', 'quantity', 'rate', 'tax', 'mode']) {
+  assert.ok(generator.includes('data-pi-field="' + field + '"'));
 }
 assert.match(generator, /inputMode="decimal"/);
-assert.match(generator, /maxLength="4"/i);
+assert.match(generator, /maxLength="7"/i);
 assert.equal(sanitizePiRateDraft('6.8'), '6.8');
 assert.equal(sanitizePiRateDraft('9999.99'), '9999.99');
 assert.equal(sanitizePiRateDraft('12345.678'), '1234.67');
 const styles = readFileSync(new URL('../src/theme-ui-fixes.css', import.meta.url), 'utf8');
-assert.doesNotMatch(styles, /@container \(max-width: 620px\)/);
+assert.match(styles, /@container \(max-width: 620px\)/);
 assert.match(styles, /data-accounting-delivery-action="gold"/);
 assert.match(styles, /data-order-pipeline-scroll="true"\] \{ padding-block: 12px 4px/);
 const revision = { lines: [{ required: 5, produced: 8, qcPassed: 8 }], journalCorrections: [] };

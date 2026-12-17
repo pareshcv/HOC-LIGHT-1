@@ -20,7 +20,8 @@ export const MatrixScrollContainer: React.FC<MatrixScrollContainerProps> = ({
   maxHeightClass = '',
   minWidth = '',
   id,
-  label
+  itemMatrix = false,
+  label = 'Scrollable item matrix'
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const scrollLeftRef = useRef<number>(0);
@@ -43,7 +44,7 @@ export const MatrixScrollContainer: React.FC<MatrixScrollContainerProps> = ({
 
   const handleWheel = (event: React.WheelEvent<HTMLDivElement>) => {
     const el = containerRef.current;
-    if (!el) return;
+    if (!el || itemMatrix) return;
     if (event.shiftKey && Math.abs(event.deltaY) > Math.abs(event.deltaX) && el.scrollWidth > el.clientWidth + 2) {
       el.scrollLeft += event.deltaY;
     }
@@ -53,8 +54,12 @@ export const MatrixScrollContainer: React.FC<MatrixScrollContainerProps> = ({
     <div
       ref={containerRef}
       id={id}
-      aria-label={label}
       data-scroll-container
+      data-universal-item-matrix-scroll={itemMatrix ? "true" : undefined}
+      data-matrix-height-limited={itemMatrix && hasMaxHeight ? "true" : undefined}
+      role={itemMatrix ? "region" : undefined}
+      aria-label={itemMatrix ? label : undefined}
+      tabIndex={itemMatrix ? 0 : undefined}
       onScroll={handleScroll}
       onWheel={handleWheel}
       className={`

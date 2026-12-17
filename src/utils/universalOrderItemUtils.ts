@@ -938,18 +938,3 @@ export function getCleanOrderInstructions(orderOrEnquiry?: any): string | undefi
 export function isPhoneLikeModel(value: unknown): boolean {
   return /^(?:\+?91)?[6-9]\d{9}$/.test(String(value || '').replace(/[()\s-]/g, ''));
 }
-
-/** Order matrix display follows the live layout formatter. */
-export function formatLiveOrderItemLine(item: any, options?: { includeSupplyType?: boolean }): string {
-  const u = parseToUniversalItem(item);
-  const variant = String(item?.variant || '').trim();
-  const meaningful = variant && !/^(standard|default)$/i.test(variant) && !tryNormalizeSupplyType(variant, false);
-  // Older editors saved the entire corrected line in variant, without updating parsed attributes.
-  const fullVariant = meaningful && (u.isCustom || u.modelNumber === 'HOC-ITEM' ||
-    /^(?:finish(?:ed)?|complete|skd|housing|strip|smps|chip\s*(?:&|and|_)\s*pcb|driver|extra(?:\s+item)?)\b/i.test(variant) || /^\d+\s/.test(variant) ||
-    Boolean(u.modelNumber && variant.toLowerCase().includes(u.modelNumber.toLowerCase())));
-  const saved = String(item?.orderLine || (fullVariant ? variant : '')).trim();
-  if (!saved) return formatUniversalItemLine(item, { includeQuantity: false, ...options });
-  const withoutSupply = stripMatchingSupplyTypePrefix(saved, u.supplyType);
-  return options?.includeSupplyType === false ? withoutSupply : `${u.supplyType || 'Finish'} ${withoutSupply}`;
-}

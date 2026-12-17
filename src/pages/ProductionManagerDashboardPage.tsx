@@ -1825,7 +1825,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
             </div>
 
             {/* Modal Body (Internally Scrollable in all directions) */}
-            <div className="p-3 sm:p-5 space-y-4 overflow-y-auto overflow-x-auto min-h-0 flex-1 text-xs">
+            <div data-mobile-order-dialog-body className="p-3 sm:p-5 space-y-4 overflow-y-auto overflow-x-auto min-h-0 flex-1 text-xs">
               <OrderIdentity order={inspectingOrder} />
               <OrderInstructionsDisclosure order={inspectingOrder} />
               <div className="rounded-lg border border-current/20 px-3 py-2">

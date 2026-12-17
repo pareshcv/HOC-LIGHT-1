@@ -2578,10 +2578,78 @@ html[data-theme-preset] body #root#root [data-clean-detail-panel],
 html[data-theme-preset] body #root#root [data-theme-pipeline-container] [data-theme-clean-pipeline] > [data-clean-detail-panel] {
   background: transparent !important; color: inherit !important;
 }
+html[data-theme-preset] body #root#root [data-clean-detail-panel] [data-theme-order-item-matrix] {
+  color: var(--theme-surface-text-3, #f8f5ec) !important;
+}
+html[data-theme-preset] body #root#root [data-clean-detail-panel] [data-theme-order-item-matrix] :is(h4, button, button span, th) {
+  color: var(--theme-surface-text-3, #f8f5ec) !important;
+  -webkit-text-fill-color: currentColor !important;
+}
+html[data-theme-preset] body #root#root [data-clean-detail-panel] [data-theme-order-item-matrix] button {
+  background: var(--theme-surface-3, #2c2a26) !important;
+  border-color: var(--theme-surface-border-3, #4a463b) !important;
+}
 [data-floating-placement], [data-floating-placement] button {
   touch-action: pan-y !important; -webkit-user-select: none; user-select: none;
 }
 [data-floating-placement][data-dragging="true"] { cursor: grabbing; }
+
+/* Order matrices use the longest row to size columns. Both axes remain native
+   scroll targets, with vertical scrolling handed back to the page at the ends. */
+html body #root [data-universal-item-matrix-scroll="true"] {
+  overflow: auto !important;
+  overscroll-behavior-x: contain !important;
+  overscroll-behavior-y: auto !important;
+  touch-action: pan-x pan-y pinch-zoom !important;
+  -webkit-overflow-scrolling: touch !important;
+  min-width: 0;
+  max-width: 100%;
+}
+html body #root [data-universal-item-matrix-scroll="true"]:not([data-matrix-height-limited="true"]) {
+  max-height: min(55vh, 24rem);
+  max-height: min(55dvh, 24rem);
+}
+html body #root [data-universal-item-matrix-scroll="true"] table {
+  table-layout: auto !important;
+  width: max-content !important;
+  min-width: 100% !important;
+  max-width: none !important;
+  border-collapse: collapse;
+}
+html body #root [data-universal-item-matrix-scroll="true"] :is(th, td) {
+  white-space: nowrap !important;
+  overflow-wrap: normal !important;
+  word-break: normal !important;
+}
+html body #root [data-universal-item-matrix-scroll="true"] :is(th, td) :is(span, div) {
+  white-space: nowrap !important;
+  overflow-wrap: normal !important;
+  word-break: normal !important;
+}
+
+@media print {
+  html body #root [data-universal-item-matrix-scroll="true"] {
+    overflow: visible !important;
+    max-height: none !important;
+  }
+}
+
+/* Clip the header, cells, and scrollbar to the same four rounded corners.
+   Keep scrolling on the inner viewport so the frame never blocks swipes. */
+html body #root [data-universal-item-matrix-frame="true"] {
+  border-radius: 14px !important;
+  overflow: hidden !important;
+  isolation: isolate;
+}
+html body #root [data-universal-item-matrix-scroll="true"] {
+  border-radius: 12px !important;
+  background-clip: padding-box;
+}
+@media print {
+  html body #root [data-universal-item-matrix-frame="true"] {
+    overflow: visible !important;
+  }
+}
 
 /* Recorded instructions match the rounded Commercial / PI action surface.
    Clip the toggle and expanded history to the same theme-colored frame. */
@@ -3358,6 +3426,43 @@ html[data-theme-preset] body #root#root [data-accounting-card-row] [data-account
   }
 }
 
+/* Keep the accounting PI controls within the available form width. */
+[data-accounting-pi-matrix="true"] { container-type: inline-size; }
+[data-accounting-pi-matrix="true"] table { width: 100%; table-layout: fixed; }
+[data-accounting-pi-matrix="true"] th { padding: .35rem .2rem; }
+[data-accounting-pi-matrix="true"] [data-pi-field="description"] input {
+  min-width: 0; width: 100%;
+}
+[data-accounting-pi-matrix="true"] [data-pi-field="rate"] input {
+  width: calc(7ch + .6rem); max-width: 100%; text-align: center; padding-inline: .2rem;
+}
+[data-accounting-pi-matrix="true"] [data-pi-field="tax"] select {
+  width: 100%; min-width: 0; text-align: center; text-align-last: center;
+  padding-inline: .1rem; height: 1.75rem;
+}
+[data-accounting-pi-matrix="true"] [data-pi-field="mode"] select {
+  width: 100%; min-width: 0; padding-inline: .2rem; height: 1.75rem;
+}
+@container (max-width: 620px) {
+  [data-accounting-pi-matrix="true"] table,
+  [data-accounting-pi-matrix="true"] tbody { display: block; width: 100%; }
+  [data-accounting-pi-matrix="true"] colgroup,
+  [data-accounting-pi-matrix="true"] thead { display: none; }
+  [data-accounting-pi-matrix="true"] tbody tr {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(3rem, .65fr) minmax(0, 1.3fr);
+    gap: .2rem .45rem; align-items: end; padding: .4rem 0;
+    border-bottom: 1px solid var(--theme-surface-current-border, #94a3b8);
+  }
+  [data-accounting-pi-matrix="true"] td { display: block; min-width: 0; padding: 0; }
+  [data-accounting-pi-matrix="true"] td::before {
+    content: attr(data-label); display: block; font-size: .65rem; line-height: 1.25;
+    margin-bottom: .15rem; text-align: left;
+  }
+  [data-accounting-pi-matrix="true"] [data-pi-field="description"] { grid-column: 1 / -1; }
+  [data-accounting-pi-matrix="true"] [data-pi-field="type"] { grid-column: 1 / 3; }
+  [data-accounting-pi-matrix="true"] [data-pi-field="quantity"] { grid-column: 3; }
+  [data-accounting-pi-matrix="true"] [data-pi-field="quantity"] span { padding-inline: .25rem; }
+}
 
 /* Delivery document actions use a distinct gold surface with dark captions. */
 html[data-theme-preset] body #root#root [data-accounting-delivery-action="gold"] {
@@ -3686,6 +3791,14 @@ html[data-theme-preset] body #root#root #mounting-pcb-party-dashboard [data-pcb-
     fill: #fff !important; stroke: #172033 !important; stroke-width: 2px;
     paint-order: stroke; stroke-linejoin: round;
   }
+  [data-accounting-pi-matrix="true"] table { width: 100% !important; min-width: 650px; table-layout: fixed; display: table; }
+  [data-accounting-pi-matrix="true"] tbody { display: table-row-group; }
+  [data-accounting-pi-matrix="true"] thead { display: table-header-group; }
+  [data-accounting-pi-matrix="true"] colgroup { display: table-column-group; }
+  [data-accounting-pi-matrix="true"] tbody tr { display: table-row; }
+  [data-accounting-pi-matrix="true"] td { display: table-cell; padding: .25rem .2rem; }
+  [data-accounting-pi-matrix="true"] td::before { display: none; }
+  [data-accounting-pi-matrix="true"] [data-pi-field="description"] input { min-width: 0; }
   [data-revision-issue-matrix-mobile] { display: block; }
   [data-quantity-action-dialog="issue"] [data-revision-line-cards] { display: none; }
   [data-revision-issue-matrix-mobile] table { min-width: 570px; }
@@ -3741,6 +3854,12 @@ html[data-theme-preset] body #root#root #mounting-pcb-party-dashboard [data-pcb-
   [data-enquiry-actions] :is(a, button) { display: inline-flex; align-items: center; justify-content: center; padding: .3rem; border-radius: .4rem; background: var(--theme-surface-3, #e2e8f0); }
   [data-enquiry-actions] button { color: #b91c1c; }
   [data-enquiry-detail] { margin-top: .4rem; padding-top: .35rem; border-top: 1px solid currentColor; }
+  [data-theme-order-matrix] :is(th, td),
+  [data-theme-order-matrix] :is(th, td) :is(span, div),
+  [data-accounting-pi-matrix] :is(th, td) {
+    white-space: nowrap !important; overflow-wrap: normal !important; word-break: normal !important;
+  }
+  [data-theme-order-matrix] { width: max-content; min-width: 100%; table-layout: auto; }
 }
 
 @media (max-width: 1023px) {
@@ -3763,6 +3882,11 @@ html[data-theme-preset] body #root#root #mounting-pcb-party-dashboard [data-pcb-
   html[data-theme-preset] body #root#root [data-theme-order-card] > [data-inline-order-row] {
     width: 100%;
   }
+  [data-accounting-pi-matrix="true"] tbody tr {
+    padding: 0;
+    border-bottom: 1px solid var(--theme-surface-border-3, #94a3b8);
+  }
+  [data-accounting-pi-matrix="true"] td { min-width: 0; }
 }
 
 /* Order action colors and outlines are shared by desktop and mobile. */
@@ -3900,7 +4024,8 @@ html[data-theme-preset] body #root#root [data-order-action-kind="action"] {
   background-color: var(--order-action-neutral) !important; color: #fff !important;
 }
 
-/* Mobile approval cards retain their terminal-state color. */
+/* Phone order views keep the page fixed horizontally while matrices scroll inside their frames. */
+[data-pi-description-sizer] { display: none; }
 @media (max-width: 1023px) {
   html[data-theme-preset] body #root#root#root [data-mobile-approval-card][data-mobile-approval-terminal="true"] {
     --theme-surface-text-3: #fff;
@@ -3916,4 +4041,90 @@ html[data-theme-preset] body #root#root [data-order-action-kind="action"] {
     -webkit-text-fill-color: #fff !important;
   }
 
+  /* The dialog body scrolls vertically; only the inner matrix scrolls horizontally. */
+  html body #root#root [data-mobile-order-dialog-body] {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain !important;
+  }
+  html body #root#root div[data-theme-order-matrix],
+  html body #root#root [data-universal-item-matrix-frame],
+  html body #root#root [data-history-item-matrix-frame],
+  html body #root#root [data-theme-order-item-matrix] {
+    box-sizing: border-box;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+  html body #root#root [data-universal-item-matrix-frame] {
+    padding-inline: .375rem;
+  }
+  html body #root#root [data-universal-item-matrix-scroll="true"] {
+    box-sizing: border-box;
+    width: calc(100% - .75rem) !important;
+    min-width: 0 !important;
+    max-width: calc(100% - .75rem) !important;
+    margin-inline: .375rem;
+    overflow-x: auto !important;
+    overscroll-behavior-x: contain !important;
+    touch-action: pan-x pan-y pinch-zoom !important;
+  }
+  html body #root#root [data-universal-item-matrix-frame] [data-universal-item-matrix-scroll="true"] {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin-inline: 0;
+  }
+  html body #root#root [data-history-item-matrix-frame] > [data-universal-item-matrix-scroll="true"] {
+    margin-bottom: .375rem;
+  }
+
+  /* One shared description column follows the longest editable line. */
+  html body #root#root [data-accounting-pi-matrix="true"] {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    overflow-x: auto !important;
+    overscroll-behavior-x: contain !important;
+  }
+  html body #root#root [data-accounting-pi-matrix="true"] table[data-pi-editable-lines="true"] {
+    display: table !important;
+    width: max-content !important;
+    min-width: 0 !important;
+    table-layout: auto !important;
+    border-collapse: collapse;
+  }
+  html body #root#root [data-accounting-pi-matrix="true"] table[data-pi-editable-lines] :is(col, colgroup) {
+    width: auto !important;
+  }
+  html body #root#root [data-accounting-pi-matrix="true"] table[data-pi-editable-lines] :is(th, td) {
+    padding: .35rem .4rem !important;
+    border-inline-end: 1px solid var(--theme-surface-border-3, #94a3b8);
+    border-bottom: 1px solid var(--theme-surface-border-3, #94a3b8);
+    vertical-align: middle;
+  }
+  html body #root#root [data-accounting-pi-matrix="true"] [data-pi-description-sizer] {
+    display: block !important;
+    width: max-content;
+    min-width: 5rem;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    white-space: pre !important;
+    font-size: 11px;
+    padding-inline: .375rem;
+  }
+  html body #root#root [data-accounting-pi-matrix="true"] [data-pi-field="description"] input {
+    width: 1px !important;
+    min-width: 100% !important;
+    box-sizing: border-box;
+  }
+  html body #root#root [data-accounting-pi-matrix="true"] [data-pi-field="rate"] input { width: 4.5rem !important; }
+  html body #root#root [data-accounting-pi-matrix="true"] [data-pi-field="tax"] select { width: 3.5rem !important; }
+  html body #root#root [data-accounting-pi-matrix="true"] [data-pi-field="mode"] select { width: 6.5rem !important; min-width: 0 !important; }
+  html body #root#root [data-accounting-pi-matrix="true"] [data-pi-field] :is(input, select) {
+    background: #fff !important;
+    color: #172033 !important;
+    -webkit-text-fill-color: #172033 !important;
+  }
 }

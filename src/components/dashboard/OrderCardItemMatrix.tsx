@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
+import { MatrixScrollContainer } from '../common/MatrixScrollContainer';
 import {
-  formatLiveOrderItemLine as formatOrderItemLine,
+  formatOrderItemLine,
   getCleanOrderInstructionEntries,
   getSupplyTypeBadgeKey,
-  tryNormalizeSupplyType
+  getOrderItemSupplyLabel
 } from '../../utils/universalOrderItemUtils';
 import { getInstructionStageShortLabel, getOrderInstructionHistory } from '../../utils/instructionHistoryUtils';
 
@@ -15,7 +16,6 @@ export interface OrderCardItemMatrixProps {
   items?: any[];
   showItemsImmediately?: boolean;
   instructionsOnly?: boolean;
-  itemsOnly?: boolean;
 }
 
 const formatInstructionTimestamp = (value: unknown): string => {
@@ -33,10 +33,11 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
   showTotalQuantity = false,
   showQuotedPrice = false,
   items: itemsOverride,
-  instructionsOnly = false,
-  itemsOnly = false
+  showItemsImmediately = false,
+  instructionsOnly = false
 }) => {
   const [instructionsExpanded, setInstructionsExpanded] = useState(false);
+  const [itemsExpanded, setItemsExpanded] = useState(!compact || showItemsImmediately);
   const items = Array.isArray(itemsOverride) ? itemsOverride : Array.isArray(order?.items) ? order.items : [];
   const instructionHistory = getOrderInstructionHistory(order);
   const historyKeys = new Set(instructionHistory.map((entry: any) => String(entry.instruction || '').trim().toLocaleLowerCase()));
@@ -57,25 +58,31 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
 
   return (
     <section data-theme-order-item-matrix="true" className={`mt-1.5 min-w-0 border-t border-slate-200 ${compact ? 'pt-1' : 'pt-2'}`} aria-label="Itemized order matrix">
-      {!instructionsOnly && <>
-      <div className="mb-1 flex items-center justify-between gap-2">
-        <h4 className="text-[12px] font-bold uppercase tracking-wide text-slate-500">Itemized Matrix</h4>
-        <span className="shrink-0 text-[12px] font-semibold text-slate-500">{items.length} {items.length === 1 ? 'line' : 'lines'}{showTotalQuantity ? ` · ${totalQty} pcs` : ''}</span>
-      </div>
-      <div
+      {!instructionsOnly && (compact && !showItemsImmediately ? (
+        <button type="button" aria-expanded={itemsExpanded} onClick={() => setItemsExpanded(value => !value)}
+          className="mb-1 flex min-h-9 w-full items-center justify-between gap-2 rounded-lg border border-slate-200 px-2.5 py-1.5 text-left text-[12px] font-semibold text-slate-700">
+          <span>Items · {items.length} {items.length === 1 ? 'line' : 'lines'}{showTotalQuantity ? ` · ${totalQty} pcs` : ''}</span>
+          <span aria-hidden="true">{itemsExpanded ? '−' : '+'}</span>
+        </button>
+      ) : (
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <h4 className="text-[12px] font-bold uppercase tracking-wide text-slate-500">Itemized Matrix</h4>
+          <span className="shrink-0 text-[12px] font-semibold text-slate-500">{items.length} {items.length === 1 ? 'line' : 'lines'}{showTotalQuantity ? ` · ${totalQty} pcs` : ''}</span>
+        </div>
+      ))}
+      {!instructionsOnly && (showItemsImmediately || itemsExpanded) && <div
         data-theme-order-item-matrix-body="true"
-        data-scroll-container
-        className="min-w-0 overflow-x-auto overflow-y-visible rounded-lg border border-slate-200 bg-white scrollbar-thin"
-        style={{ touchAction: 'pan-x pan-y pinch-zoom', overscrollBehaviorX: 'contain', overscrollBehaviorY: 'auto', WebkitOverflowScrolling: 'touch', scrollBehavior: 'auto' }}
-        aria-label="Scrollable item rows"
+        data-universal-item-matrix-frame="true"
+        className="min-w-0 rounded-lg border border-slate-200 bg-white"
       >
-        <table className="w-max min-w-full border-collapse text-left text-[14px]">
+        <MatrixScrollContainer itemMatrix label="Scrollable order item rows">
+        <table className="border-collapse text-left text-[14px]">
           <thead className="sticky top-0 z-10 bg-slate-100 text-[12px] font-bold uppercase tracking-wide text-slate-600 shadow-[0_1px_0_#e2e8f0]">
             <tr>
               <th scope="col" className="w-8 px-1 py-1.5 text-right">#</th>
-              <th scope="col" className="min-w-[12rem] px-1.5 py-1.5">Item description</th>
-              <th scope="col" className="min-w-[6rem] px-1.5 py-1.5 text-right">Quantity</th>
-              {showQuotedPrice && <th scope="col" className="min-w-[5rem] px-1.5 py-1.5 text-right">Price</th>}
+              <th scope="col" className={compact ? "px-1.5 py-1.5" : "min-w-[12rem] px-1.5 py-1.5"}>Item description</th>
+              <th scope="col" className={compact ? "w-16 sm:w-24 px-1.5 py-1.5 text-right" : "min-w-[6rem] px-1.5 py-1.5 text-right"}>Quantity</th>
+              {showQuotedPrice && <th scope="col" className={compact ? "w-16 sm:w-20 px-1.5 py-1.5 text-right" : "min-w-[5rem] px-1.5 py-1.5 text-right"}>Price</th>}
             </tr>
           </thead>
           <tbody>
@@ -85,15 +92,11 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
               </tr>
             ) : items.map((item: any, index: number) => {
               const rejected = Boolean(item?.isRejected || item?.status === 'rejected' || item?.rejected);
-              const supplyType =
-                tryNormalizeSupplyType(item?.supplyType) ||
-                tryNormalizeSupplyType(item?.itemType) ||
-                tryNormalizeSupplyType(item?.modelNumber) ||
-                'Finish';
+              const supplyType = getOrderItemSupplyLabel(item);
               const itemLine = formatOrderItemLine(item, { includeSupplyType: false }) || item?.productName || item?.description || item?.modelNumber || 'Order item';
               const note = String(item?.notes || item?.instructions || '').trim();
               const fullLine = note ? `${itemLine} · Note: ${note}` : itemLine;
-              const descriptionFontSize = fullLine.length > 76 ? 11 : fullLine.length > 52 ? 12 : 14;
+              const descriptionFontSize = compact ? 12 : fullLine.length > 76 ? 11 : fullLine.length > 52 ? 12 : 14;
               return (
                 <tr
                   key={item?.id || 'order-line-' + index}
@@ -118,10 +121,10 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
             })}
           </tbody>
         </table>
-      </div>
+        </MatrixScrollContainer>
+      </div>}
 
-      </>}
-      {!itemsOnly && (!compact || instructions.length > 0) && <div data-theme-recorded-instructions data-expanded={instructionsExpanded} className="mt-1.5 min-w-0 border border-amber-200 bg-amber-50/70">
+      {(!compact || instructions.length > 0) && <div data-theme-recorded-instructions data-expanded={instructionsExpanded} className="mt-1.5 min-w-0 border border-amber-200 bg-amber-50/70">
         <button
           type="button"
           onClick={() => setInstructionsExpanded(value => !value)}

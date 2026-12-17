@@ -49,25 +49,25 @@ console.log('Running order chart visibility checks passed.');
 
 const longMatrix = renderToStaticMarkup(<OrderCardItemMatrix compact showItemsImmediately showQuotedPrice
   order={{ items: [{ productName: 'Long model specification 1200MA HPF', quantity: 16, unit: 'Pcs', quotedPrice: 90 }] }} />);
-assert.match(longMatrix, /data-theme-order-item-matrix-body="true"/);
+assert.match(longMatrix, /data-universal-item-matrix-scroll="true"/);
 assert.match(longMatrix, /whitespace-nowrap/);
 assert.match(longMatrix, /₹90/);
-console.log('Live item matrix scroll rendering checks passed.');
-assert.match(longMatrix, /w-max min-w-full/);
-console.log('Live item matrix sizing check passed.');
+console.log('Universal item matrix scroll rendering checks passed.');
+assert.match(longMatrix, /data-universal-item-matrix-frame="true"/);
+console.log('Rounded item matrix frame rendering check passed.');
 
 const instructionsMatrix = renderToStaticMarkup(<OrderCardItemMatrix order={{
   items: [], instructionHistory: [{ instruction: 'Pack separately' }]
 }} />);
 assert.match(instructionsMatrix, /data-theme-recorded-instructions="true"/);
-assert.match(instructionsMatrix, /aria-expanded="false"/);
+assert.match(instructionsMatrix, /data-expanded="false"/);
 console.log('Recorded instructions rounded surface check passed.');
 
 import { OrderItemMatrixTable } from '../src/components/dashboard/OrderItemMatrixTable';
 const sharedMatrix = renderToStaticMarkup(<OrderItemMatrixTable items={[{ quantity: 5, modelNumber: '210' }]} />);
-for (const label of ['Order Quantity', 'Ready Stock', 'Actual Produce Quantity', 'Total Bill Quantity']) assert.ok(sharedMatrix.includes(label));
-assert.doesNotMatch(sharedMatrix, /Order QTY|Ready STK|Produce QTY|Bill QTY/);
-console.log('Live shared matrix heading checks passed.');
+for (const label of ['Order QTY', 'Ready STK', 'Produce QTY', 'Bill QTY']) assert.ok(sharedMatrix.includes(label));
+assert.doesNotMatch(sharedMatrix, /Actual Produce Quantity|Total Bill Quantity/);
+console.log('Compact shared matrix heading checks passed.');
 
 import { getLoginLandingView } from '../src/utils/loginLanding';
 import { calculateItemQuantities } from '../src/utils/orderQuantityUtils';

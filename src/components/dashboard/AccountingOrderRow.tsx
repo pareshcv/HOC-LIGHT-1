@@ -3,6 +3,7 @@ import { toggleOrderSelection, useOrderListSelection } from './CleanPipelineCard
 import { CompactOrderHeading } from './CompactOrderHeading';
 import type { EnquiryRecord, OrderRecord } from '../../types';
 import { OrderHistoryItemMatrix, getOrderHistoryMatrixRows } from './OrderHistoryItemMatrix';
+import { MatrixScrollContainer } from '../common/MatrixScrollContainer';
 import { AccountingPiItemMatrix } from './AccountingPiItemMatrix';
 
 /** One summary row per accounting record. Details expand directly below it. */
@@ -43,11 +44,11 @@ export function AccountingOrderRow({ summary, preview, controls, children, order
       {open && <>{preview}{children}</>}
       {open && pi && <AccountingPiItemMatrix order={details} inquiry={inquiry} snapshot={piSnapshot} />}
       {open && !pi && details && <>
-        <div data-scroll-container className="overflow-x-auto scrollbar-thin w-full" aria-label="Accounting order items">
+        <MatrixScrollContainer itemMatrix label="Accounting order items">
           <OrderHistoryItemMatrix order={details} visibleMatrixRows={getOrderHistoryMatrixRows(details)}
           isSkd={details.factoryDivision === 'RAW_MATERIAL' || details.orderSource === 'DIRECT_SKD' || details.orderType === 'SKD' ||
             (details.items || []).some(item => item.itemType === 'SKD' || item.modelNumber === 'SKD')} canViewQuotedPrice />
-        </div>
+        </MatrixScrollContainer>
       </>}
     </div>
   </section>;

@@ -1,7 +1,6 @@
 import React from 'react';
 import type { EnquiryRecord, OrderRecord } from '../../types';
-import { OrderCardItemMatrix } from './OrderCardItemMatrix';
-import { formatLiveOrderItemLine as formatOrderItemLine } from '../../utils/universalOrderItemUtils';
+import { formatOrderItemLine } from '../../utils/universalOrderItemUtils';
 import { getApprovedPi, getApprovedPiLinePrice } from '../../utils/accountingProvenance';
 
 /** Commercial PI rows deliberately exclude operational stock quantities. */
@@ -30,9 +29,19 @@ export function AccountingPiItemMatrix({ order, inquiry, snapshot }: {
   order?: OrderRecord; inquiry?: EnquiryRecord; snapshot?: Record<string, any>;
 }) {
   const rows = getAccountingPiRows(order, inquiry, snapshot);
-  const items = rows.map((row: any) => ({
-    productName: row.description, description: row.description, quantity: row.quantity,
-    unit: row.unit, quotedPrice: row.price
-  }));
-  return <OrderCardItemMatrix order={{ items }} items={items} showQuotedPrice itemsOnly />;
+  if (!rows.length) return <p className="text-xs">No PI items recorded.</p>;
+  return <div className="min-w-0 overflow-x-auto rounded-lg border border-current/20">
+    <table data-theme-order-matrix data-accounting-pi-matrix className="w-full border-collapse text-left text-xs">
+      <thead><tr>
+        <th className="px-2 py-2">Item Description</th>
+        <th data-theme-metric="order" data-theme-foreground="fixed" className="px-2 py-2 text-right">Quantity</th>
+        <th data-theme-metric="orderPrice" data-theme-foreground="fixed" className="px-2 py-2 text-right">Quoted Price</th>
+      </tr></thead>
+      <tbody>{rows.map((row: any, index: number) => <tr key={index} className="border-t border-current/15">
+        <td className="px-2 py-2 break-words">{row.description}</td>
+        <td data-theme-metric="order" data-theme-foreground="fixed" className="px-2 py-2 text-right font-mono font-bold whitespace-nowrap">{row.quantity ?? '—'} {row.unit || 'pcs'}</td>
+        <td data-theme-metric="orderPrice" data-theme-foreground="fixed" className="px-2 py-2 text-right font-mono font-bold whitespace-nowrap">{row.price == null || row.price === '' ? '—' : `₹${row.price}`}</td>
+      </tr>)}</tbody>
+    </table>
+  </div>;
 }

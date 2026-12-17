@@ -2,8 +2,9 @@ import React from 'react';
 import type { OrderRecord } from '../../types';
 import { calculateItemQuantities } from '../../utils/orderQuantityUtils';
 import { getApprovedPi, getApprovedPiLinePrice } from '../../utils/accountingProvenance';
-import { formatLiveOrderItemLine as formatOrderItemLine, getSupplyTypeBadgeKey, parseToUniversalItem, stripMatchingSupplyTypePrefix } from '../../utils/universalOrderItemUtils';
+import { formatOrderItemLine, getSupplyTypeBadgeKey, getOrderItemSupplyLabel, parseToUniversalItem, stripMatchingSupplyTypePrefix } from '../../utils/universalOrderItemUtils';
 import { getMixedHistoryRows } from '../../utils/mixedOrderEdits';
+import { OrderHistoryMetricHeaders, OrderHistoryMetricCells } from './OrderHistoryMetricColumns';
 
 export type OrderMatrixRow = { item: OrderRecord['items'][number]; part?: OrderRecord; index: number };
 export function getOrderHistoryMatrixRows(order: OrderRecord): OrderMatrixRow[] {
@@ -27,21 +28,17 @@ export function OrderHistoryItemMatrix({ order, visibleMatrixRows, isSkd, canVie
   canViewQuotedPrice: boolean; matrixPartFilter?: 'all' | 'A' | 'B';
 }) {
   return (
-    <table data-theme-order-matrix className="w-full min-w-[640px] text-left border-collapse text-xs">
+<table data-theme-order-matrix className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50 text-slate-700 border-b border-slate-200">
                   <th className="p-2.5 w-10 text-center font-semibold">#</th>
                   <th className="p-2.5 pr-3 min-w-[180px] sm:min-w-[220px] font-semibold">Configuration / CCT</th>
                   <th className="p-2.5 min-w-[96px] font-semibold text-center">Status</th>
-                  <th data-theme-metric="order" data-theme-foreground="fixed" className="p-2.5 min-w-[88px] font-semibold text-right">Ordered Qty</th>
-                  {canViewQuotedPrice && <th className="p-2.5 min-w-[90px] text-right font-semibold">Quoted Price</th>}
-                  <th data-theme-metric="physical" data-theme-foreground="fixed" className="p-2.5 min-w-[110px] font-semibold text-right text-emerald-700">Total Finished Qty / Ready Stock</th>
-                  <th data-theme-metric="produced" data-theme-foreground="fixed" className="p-2.5 min-w-[110px] font-semibold text-right text-blue-700">Material Issued by Storekeeper</th>
-                  <th data-theme-metric="billed" data-theme-foreground="fixed" className="p-2.5 min-w-[110px] font-semibold text-right text-amber-800 font-extrabold">Total Acceptable Quantity</th>
+                  <OrderHistoryMetricHeaders showPrice={canViewQuotedPrice} />
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
-                {visibleMatrixRows.map(({ item: it, part }, idx) => {
+                {visibleMatrixRows.map(({ item: it, part, index: idx }) => {
                   const partIsSkd = part
                     ? part.factoryDivision === 'RAW_MATERIAL' || part.orderSource === 'DIRECT_SKD' || part.orderType === 'SKD'
                     : isSkd;
@@ -50,7 +47,7 @@ export function OrderHistoryItemMatrix({ order, visibleMatrixRows, isSkd, canVie
                   const parentItem = (order.items || []).find(item => item.id === ((it as any).mixedSourceItemId || it.id));
                   const approvedLine = getApprovedPiLinePrice(getApprovedPi(order), parentItem || it);
                   const quotedPrice = it.quotedPrice ?? parentItem?.quotedPrice ?? approvedLine?.unitPrice;
-                  const supplyTypeTag = parsedItem.supplyType === 'SKD' ? 'Strip' : parsedItem.supplyType || 'Finish';
+                  const supplyTypeTag = getOrderItemSupplyLabel(it);
 
                   return (
                     <tr 
@@ -81,20 +78,10 @@ export function OrderHistoryItemMatrix({ order, visibleMatrixRows, isSkd, canVie
                           </span>
                         )}
                       </td>
-                      <td data-theme-metric="order" data-theme-foreground="fixed" className={`p-3 font-mono font-bold text-right ${isRej ? 'text-slate-400' : 'text-slate-900'}`}>
-                        {ordQty}{it.unit ? ` ${it.unit}` : ' pcs'}
-                      </td>
-                      {canViewQuotedPrice && <td className="p-3 text-right font-mono font-bold">{quotedPrice !== undefined && quotedPrice !== null && quotedPrice !== '' ? `₹${quotedPrice}` : '—'}</td>}
-                      {canViewQuotedPrice && <td aria-label="Quoted Price has no quantity total" className="p-3 text-right text-slate-500">—</td>}
-                      <td data-theme-metric="physical" data-theme-foreground="fixed" className="p-3 font-mono font-bold text-emerald-700 text-right">
-                        {isRej ? '-' : `${readyQty} pcs`}
-                      </td>
-                      <td data-theme-metric="produced" data-theme-foreground="fixed" className="p-3 font-mono font-bold text-blue-700 text-right">
-                        {isRej ? '-' : `${issuedQty} pcs`}
-                      </td>
-                      <td data-theme-metric="billed" data-theme-foreground="fixed" className="p-3 font-mono font-black text-amber-800 text-right text-xs">
-                        {isRej ? '-' : `${itemDeliverableQty} pcs`}
-                      </td>
+                      <OrderHistoryMetricCells showPrice={canViewQuotedPrice} values={{
+                        order: ordQty, price: quotedPrice, ready: readyQty, issued: issuedQty,
+                        total: itemDeliverableQty, unit: it.unit, rejected: isRej
+                      }} />
                     </tr>
                   );
                 })}
@@ -113,24 +100,14 @@ export function OrderHistoryItemMatrix({ order, visibleMatrixRows, isSkd, canVie
                   return (
                     <tr data-theme-order-total-row data-theme-foreground="fixed">
                       <td data-theme-order-total-label data-theme-foreground="fixed" colSpan={2} className="p-3 text-slate-700 font-extrabold text-left uppercase tracking-wider">
-                        Total Sum Compilation:
+                        {matrixPartFilter === 'all' ? 'Total' : `Part ${matrixPartFilter} total`}:
                       </td>
                       <td className="p-3 text-center text-slate-600 whitespace-nowrap">
                         {order.factoryStage ? order.factoryStage.toUpperCase().replace('_', ' ') : 'ACTIVE'}
                       </td>
-                      <td data-theme-metric="order" data-theme-foreground="fixed" className="p-3 font-mono font-bold text-right text-slate-900">
-                        {sumOrdered} pcs
-                      </td>
-                      {canViewQuotedPrice && <td aria-label="Quoted Price has no quantity total" className="p-3 text-right text-slate-500">—</td>}
-                      <td data-theme-metric="physical" data-theme-foreground="fixed" className="p-3 font-mono font-bold text-emerald-700 text-right">
-                        {sumReady} pcs
-                      </td>
-                      <td data-theme-metric="produced" data-theme-foreground="fixed" className="p-3 font-mono font-bold text-blue-700 text-right">
-                        {sumProduced} pcs
-                      </td>
-                      <td data-theme-metric="billed" data-theme-foreground="fixed" className="p-3 font-mono font-black text-amber-800 text-right text-xs">
-                        {sumDeliverable} pcs
-                      </td>
+                      <OrderHistoryMetricCells showPrice={canViewQuotedPrice} totalRow values={{
+                        order: sumOrdered, ready: sumReady, issued: sumProduced, total: sumDeliverable
+                      }} />
                     </tr>
                   );
                 })()}

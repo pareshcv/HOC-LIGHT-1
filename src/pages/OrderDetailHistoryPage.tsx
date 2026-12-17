@@ -23,6 +23,7 @@ import { isOrderCancelled, parseToUniversalItem } from '../utils/universalOrderI
 import { formatInstructionByline } from '../utils/instructionHistoryUtils';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
+import { MatrixScrollContainer } from '../components/common/MatrixScrollContainer';
 import { OrderHistoryItemMatrix } from '../components/dashboard/OrderHistoryItemMatrix';
 import { OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
 import { ReplaceDispatchPhotosModal } from '../components/dashboard/ReplaceDispatchPhotosModal';
@@ -1509,7 +1510,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
         </div>
 
         {/* ORDER ITEMS & MODELS TABLE */}
-        <div data-theme-surface-level="2" className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
+        <div data-theme-surface-level="2" data-history-item-matrix-frame className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
           <div className="p-4 border-b border-slate-200 flex items-center justify-between flex-wrap gap-2">
             <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
               <Package className="w-4 h-4 text-amber-600" />
@@ -1524,10 +1525,10 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
 
           {isMixedLineOrder && mixedParts.length > 0 && <MixedPartFilter label="Item matrix parts" value={matrixPartFilter}
             onChange={value => { if (value !== 'shared') setMatrixPartFilter(value); }} />}
-          <div data-scroll-container className="overflow-x-auto scrollbar-thin w-full" aria-label="Scrollable order history item matrix">
+          <MatrixScrollContainer itemMatrix label="Scrollable order history item matrix">
             <OrderHistoryItemMatrix order={order} visibleMatrixRows={visibleMatrixRows} isSkd={isSkd}
               canViewQuotedPrice={canViewQuotedPrice} matrixPartFilter={matrixPartFilter} />
-          </div>
+          </MatrixScrollContainer>
         </div>
 
         {/* DOCUMENTS & MEDIA VAULT */}
