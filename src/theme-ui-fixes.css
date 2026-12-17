@@ -3257,3 +3257,75 @@ html[data-theme-preset] body #root#root [data-accounting-compact] > [data-accoun
   padding: .5rem .625rem;
   vertical-align: top;
 }
+
+/* Accounting actions stay in the order heading and retain their full captions. */
+[data-accounting-card-row] [data-accounting-card-controls],
+[data-accounting-card-row] [data-accounting-card-controls] > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem;
+  min-width: 0;
+  width: auto;
+}
+[data-accounting-card-row] [data-accounting-card-controls] button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  min-height: 32px;
+  height: auto;
+  padding: .4rem .7rem;
+  border-radius: .65rem;
+  line-height: 1.25;
+  font-size: .75rem;
+  font-weight: 700;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+[data-accounting-card-row] [data-accounting-card-controls] button > span {
+  display: inline;
+  color: inherit;
+  -webkit-text-fill-color: currentColor;
+  line-height: inherit;
+}
+@media (min-width: 1024px) {
+  html[data-theme-preset] body #root#root [data-accounting-card-row] > [data-compact-order-heading] {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: .6rem;
+    width: 100%;
+  }
+  html[data-theme-preset] body #root#root [data-accounting-card-row] [data-order-heading-party] {
+    flex: 1 1 130px;
+    min-width: 80px;
+  }
+  html[data-theme-preset] body #root#root [data-accounting-card-row] [data-order-heading-identity] {
+    overflow: hidden;
+    flex-wrap: nowrap;
+  }
+  html[data-theme-preset] body #root#root [data-accounting-card-row] [data-order-heading-identity] > * {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  html[data-theme-preset] body #root#root [data-accounting-card-row] [data-order-heading-meta],
+  html[data-theme-preset] body #root#root [data-accounting-card-row] [data-order-heading-indicators],
+  html[data-theme-preset] body #root#root [data-accounting-card-row] [data-order-heading-actions] {
+    flex: 0 0 auto;
+    width: auto;
+  }
+  html[data-theme-preset] body #root#root [data-accounting-card-row] [data-order-heading-meta] time {
+    font-size: .65rem;
+  }
+  [data-accounting-card-row] [data-accounting-card-controls] button {
+    padding-inline: .5rem;
+  }
+}
+@media (max-width: 1023px) {
+  [data-accounting-card-row] [data-accounting-card-controls] {
+    width: auto;
+    max-width: 100%;
+  }
+}

@@ -1870,7 +1870,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                     .map((inq) => {
                       const isRejected = inq.inquiryPiStatus === 'REJECTED';
                       return (
-                        <div key={inq.id} id={`enquiry-card-${inq.id}`} data-enquiry-id={inq.id} data-theme-order-card="true" data-vista-accounting-inquiry-card="true" className="accounting-card-neutral rounded-xl border border-slate-200 px-3 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><AccountingOrderRow summary={<CompactOrderHeading name={inq.customerShopName || inq.customerName || inq.companyName} city={inq.city} reference={inq.id} badges={<span className="text-xs font-bold">{isRejected ? "Revision requested" : "Inquiry PI"}</span>} />} controls={<button
+                        <div key={inq.id} id={`enquiry-card-${inq.id}`} data-enquiry-id={inq.id} data-theme-order-card="true" data-vista-accounting-inquiry-card="true" className="accounting-card-neutral rounded-xl border border-slate-200 px-3 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><AccountingOrderRow inquiry={inq} pi summary={<CompactOrderHeading name={inq.customerShopName || inq.customerName || inq.companyName} city={inq.city} reference={inq.id} badges={<span className="text-xs font-bold">{isRejected ? "Revision requested" : "Inquiry PI"}</span>} />} controls={<button
                             onClick={() => {
                               setSelectedInquiryForPi(inq);
                               setInquiryPiFile('');
@@ -1938,7 +1938,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                     .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.customerName))
                     .map((order, orderIndex) => {
                       return (
-                        <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className={`${getAlternatingOrderCardClass(orderIndex)} accounting-card-neutral p-2.5 sm:p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2 rounded-xl`}><AccountingOrderRow order={order} compact expandDetails={Boolean((((order.piStatus as string) === 'PI_REVISION_REQUIRED' || (order.piStatus as string) === 'PI_REJECTED') && (order as any).piRejectionReason) || (order as any).accountingReviewNotice)}
+                        <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className={`${getAlternatingOrderCardClass(orderIndex)} accounting-card-neutral p-2.5 sm:p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2 rounded-xl`}><AccountingOrderRow order={order} pi compact expandDetails={Boolean((((order.piStatus as string) === 'PI_REVISION_REQUIRED' || (order.piStatus as string) === 'PI_REJECTED') && (order as any).piRejectionReason) || (order as any).accountingReviewNotice)}
   summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.shopName || order.customerName} city={order.customerCity || order.city}
   reference={order.masterOrderId || order.id} quantity={`Deliverable: ${formatCardQuantity(order.items, order.totalOrderedQty)}`} timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
   badges={<span className="rounded-full border px-2 py-0.5 text-[10px] font-bold">{getPiRevisionCount(order) > 0 ? `Rev #${getPiRevisionCount(order)}` : 'New PI'}</span>} />} controls={<div className="flex items-center gap-2 shrink-0">
@@ -2277,7 +2277,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                         const isVerified = inq.inquiryPiStatus === 'VERIFIED' || inq.inquiryPiStatus === 'ACCEPTED';
                         const isRejected = inq.inquiryPiStatus === 'REJECTED';
                         return (
-                          <div key={inq.id} id={`inquiry-pi-card-${inq.id}`} data-theme-order-card="true" data-vista-accounting-inquiry-card="true" className="rounded-xl border border-amber-300 accounting-card-neutral px-2.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2"><AccountingOrderRow summary={<CompactOrderHeading name={inq.customerShopName || inq.customerName} city={inq.city} reference={inq.id} badges={<span className="text-xs font-bold">{isVerified ? "Accepted" : isRejected ? "Returned for revision" : "Review pending"}</span>} />} controls={<div className="flex w-full sm:w-auto items-center gap-1.5 sm:gap-2 shrink-0">
+                          <div key={inq.id} id={`inquiry-pi-card-${inq.id}`} data-theme-order-card="true" data-vista-accounting-inquiry-card="true" className="rounded-xl border border-amber-300 accounting-card-neutral px-2.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2"><AccountingOrderRow inquiry={inq} pi piSnapshot={getInquiryPiHistory(inq).at(-1)?.snapshot} summary={<CompactOrderHeading name={inq.customerShopName || inq.customerName} city={inq.city} reference={inq.id} badges={<span className="text-xs font-bold">{isVerified ? "Accepted" : isRejected ? "Returned for revision" : "Review pending"}</span>} />} controls={<div className="flex w-full sm:w-auto items-center gap-1.5 sm:gap-2 shrink-0">
                               <button
                                 type="button"
                                 onClick={() => {
@@ -2338,10 +2338,9 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                           const isApproved = order.piStatus === 'PI_APPROVED';
                           return (
                             <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className="accounting-card-neutral rounded-xl">
-                              <AccountingOrderRow order={order} summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.customerName} city={order.customerCity || order.city}
+                              <AccountingOrderRow order={order} pi summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.customerName} city={order.customerCity || order.city}
                                 reference={order.masterOrderId || order.id} timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
-                                stage={<span data-order-stage-badge>{isApproved ? 'Accepted by sales rep' : 'Review pending'}</span>} />} >
-                              <div className="flex w-full sm:w-auto items-center gap-1.5 sm:gap-2 shrink-0">
+                                stage={<span data-order-stage-badge>{isApproved ? 'Accepted by sales rep' : 'Review pending'}</span>} />} controls={<div className="flex w-full sm:w-auto items-center gap-1.5 sm:gap-2 shrink-0">
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -2369,7 +2368,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                                   <Layers className="w-3.5 h-3.5" />
                                   <span>{revisionHistoryLoadingOrderId === order.id ? 'Loading revisions…' : 'View Full Revision Chain'}</span>
                                 </button>
-                              </div>
+                              </div>}>
                               </AccountingOrderRow>
                             </div>
                           );
@@ -2431,7 +2430,14 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                       <div key={jv.id} data-theme-order-card="true" data-vista-accounting-ledger-card="true" className="accounting-card-neutral rounded-xl">
                         <AccountingOrderRow summary={<CompactOrderHeading name={jv.customerShopName || jv.masterOrderId || 'Stock journal'} city={jv.customerCity}
                           reference={jv.masterOrderId || jv.orderId || jv.jvNumber || jv.id} timestamp={jv.formattedDate || jv.date} quantity={`${jv.totalQuantity} pcs`}
-                          stage={<span data-order-stage-badge>{jv.recordType === 'FINISHED_STOCK_CHANGE' ? 'Finished stock change' : jv.recordType === 'PCB_MOUNTING_USAGE' ? 'PCB mounting usage' : 'Material issue'}</span>} />} >
+                          stage={<span data-order-stage-badge>{jv.recordType === 'FINISHED_STOCK_CHANGE' ? 'Finished stock change' : jv.recordType === 'PCB_MOUNTING_USAGE' ? 'PCB mounting usage' : 'Material issue'}</span>} />} controls={<button
+                          onClick={() => setSelectedJvForVoucher(jv)}
+                          data-accounting-card-action="secondary"
+                          className="px-3.5 py-2 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
+                        >
+                          <Eye className="w-3.5 h-3.5 shrink-0" />
+                          <span>View JV Voucher</span>
+                        </button>}>
                         <div className="space-y-1">
                           {jv.notes && !/^(raw material stock consumption verified\s*&\s*posted to ledger|raw materials issued to production assembly)$/i.test(jv.notes) && <p className="text-xs break-words">{jv.notes}</p>}
                           {jv.finishedStockChangeNotes && (
@@ -2452,14 +2458,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                           </div>
                         </div>
 
-                        <button
-                          onClick={() => setSelectedJvForVoucher(jv)}
-                          data-accounting-card-action="secondary"
-                          className="px-3.5 py-2 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
-                        >
-                          <Eye className="w-3.5 h-3.5 shrink-0" />
-                          <span>View JV Voucher</span>
-                        </button>
+
                         </AccountingOrderRow>
                       </div>
                     ))}
@@ -2513,21 +2512,21 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                       <AccountingOrderRow order={order} kind="billing" summary={<CompactOrderHeading deliveryOrder={order}
                         name={order.customerShopName || order.customerName} city={order.customerCity || order.city}
                         reference={order.masterOrderId || order.id} timestamp={order.invoiceDate || order.date}
-                        stage={<span data-order-stage-badge>Billing completed</span>} />}>
+                        stage={<span data-order-stage-badge>Billing completed</span>} />} controls={<div className="flex flex-wrap gap-2">
+                          {order.invoicePdfUrl && <button type="button" data-theme-button="info" onClick={() => openDocumentViewer({
+                            url: order.invoicePdfUrl!, title: `Tax Invoice #${order.invoiceNumber || 'Final'} - Order #${order.masterOrderId || order.id}`,
+                            customerName: order.customerShopName || order.customerName, documentType: 'INVOICE'
+                          })}>View PDF</button>}
+                          <button type="button" data-theme-button="edit" onClick={() => handleOpenEditBillingModal(order)}>Edit billing</button>
+                          <button type="button" data-theme-button="secondary" onClick={() => setInspectingOrder(order)}>Inspect order</button>
+                        </div>}>
                         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
                           <span>Invoice: <strong>{order.invoiceNumber || 'Pending'}</strong></span>
                           <span>Qty: <strong>{calculateOrderDeliverableQty(order)} pcs</strong></span>
                           <span>Amount: <strong>₹{invAmt.toLocaleString('en-IN')}</strong></span>
                           {order.billingNotes && <span>Notes: {order.billingNotes}</span>}
                         </div>
-                        <div className="flex flex-wrap gap-2">
-                          {order.invoicePdfUrl && <button type="button" data-theme-button="info" onClick={() => openDocumentViewer({
-                            url: order.invoicePdfUrl!, title: `Tax Invoice #${order.invoiceNumber || 'Final'} - Order #${order.masterOrderId || order.id}`,
-                            customerName: order.customerShopName || order.customerName, documentType: 'INVOICE'
-                          })}>View PDF</button>}
-                          <button type="button" data-theme-button="primary" onClick={() => handleOpenEditBillingModal(order)}>Edit billing</button>
-                          <button type="button" data-theme-button="secondary" onClick={() => setInspectingOrder(order)}>Inspect order</button>
-                        </div>
+
                       </AccountingOrderRow>
                     </div>;
                   })}
@@ -2566,16 +2565,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                       <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className="accounting-card-neutral rounded-xl">
                         <AccountingOrderRow order={order} summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.customerName} city={order.customerCity || order.city}
                           reference={order.masterOrderId || order.id} timestamp={order.date}
-                          stage={<span data-order-stage-badge>{order.invoiceNumber ? 'Invoiced' : 'Invoice pending'}</span>} />} >
-                        <div className="space-y-1.5">
-                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 font-medium">
-                            <span>Transporter: <strong className="text-slate-900">{order.transporterName || '—'}</strong></span>
-                            <span>LR Number: <strong className="text-slate-900 font-mono">{order.lrNumber || '—'}</strong></span>
-                            <span>Status: <strong className="text-slate-900">{order.factoryStage === 'completed' ? 'Delivered ✓' : 'In Transit'}</strong></span>
-                          </div>
-                        </div>
-
-                        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:shrink-0">
+                          stage={<span data-order-stage-badge>{order.invoiceNumber ? 'Invoiced' : 'Invoice pending'}</span>} />} controls={<div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:shrink-0">
                           {order.biltyPhoto && (
                             <button
                               type="button"
@@ -2636,7 +2626,16 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                             <Eye className="w-3.5 h-3.5 shrink-0" />
                             <span>Details</span>
                           </button>
+                        </div>}>
+                        <div className="space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 font-medium">
+                            <span>Transporter: <strong className="text-slate-900">{order.transporterName || '—'}</strong></span>
+                            <span>LR Number: <strong className="text-slate-900 font-mono">{order.lrNumber || '—'}</strong></span>
+                            <span>Status: <strong className="text-slate-900">{order.factoryStage === 'completed' ? 'Delivered ✓' : 'In Transit'}</strong></span>
+                          </div>
                         </div>
+
+
                         </AccountingOrderRow>
                       </div>
                     ))}

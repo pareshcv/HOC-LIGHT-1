@@ -1,16 +1,16 @@
-import React, { lazy, Suspense, useEffect, useId, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { toggleOrderSelection, useOrderListSelection } from './CleanPipelineCard';
 import { CompactOrderHeading } from './CompactOrderHeading';
-import type { OrderRecord } from '../../types';
+import type { EnquiryRecord, OrderRecord } from '../../types';
 import { OrderHistoryItemMatrix, getOrderHistoryMatrixRows } from './OrderHistoryItemMatrix';
 import { MatrixScrollContainer } from '../common/MatrixScrollContainer';
-
-const OrderStagePhotosGrid = lazy(() => import('./OrderStagePhotosGrid').then(module => ({ default: module.OrderStagePhotosGrid })));
+import { AccountingPiItemMatrix } from './AccountingPiItemMatrix';
 
 /** One summary row per accounting record. Details expand directly below it. */
-export function AccountingOrderRow({ summary, preview, controls, children, order, kind = 'default', compact = false }: {
+export function AccountingOrderRow({ summary, preview, controls, children, order, inquiry, pi = false, piSnapshot, kind = 'default', compact = false }: {
   summary: React.ReactNode; preview?: React.ReactNode; controls?: React.ReactNode; children?: React.ReactNode;
-  order?: OrderRecord; kind?: 'default' | 'billing'; expandDetails?: boolean; compact?: boolean;
+  order?: OrderRecord; inquiry?: EnquiryRecord; pi?: boolean; piSnapshot?: Record<string, any>;
+  kind?: 'default' | 'billing'; expandDetails?: boolean; compact?: boolean;
 }) {
   const [localOpen, setLocalOpen] = useState(false);
   const id = useId();
@@ -32,7 +32,7 @@ export function AccountingOrderRow({ summary, preview, controls, children, order
   const button = <button type="button" className="order-expand-button" aria-expanded={open} aria-controls={id}
     onClick={toggle} aria-label={open ? 'Collapse order details' : 'Expand order details'}>{open ? '−' : '+'}</button>;
   const header = React.isValidElement<React.ComponentProps<typeof CompactOrderHeading>>(summary) && summary.type === CompactOrderHeading
-    ? React.cloneElement(summary, { controls, toggle: button })
+    ? React.cloneElement(summary, { controls: controls && <div data-accounting-card-controls>{controls}</div>, toggle: button })
     : <div data-inline-order-summary className="flex items-center gap-2"><div className="min-w-0 flex-1">{summary}</div>{controls}{button}</div>;
   return <section data-inline-order-row data-accounting-card-row={kind} data-accounting-compact={compact || undefined}
     className="min-w-0 w-full cursor-pointer" onClick={event => {
@@ -42,13 +42,13 @@ export function AccountingOrderRow({ summary, preview, controls, children, order
     {header}
     <div id={id} data-accounting-card-details hidden={!open} className="min-w-0 space-y-2 px-3 py-2">
       {preview}{children}
-      {open && details && <>
+      {open && pi && <AccountingPiItemMatrix order={details} inquiry={inquiry} snapshot={piSnapshot} />}
+      {open && !pi && details && <>
         <MatrixScrollContainer itemMatrix label="Accounting order items">
           <OrderHistoryItemMatrix order={details} visibleMatrixRows={getOrderHistoryMatrixRows(details)}
           isSkd={details.factoryDivision === 'RAW_MATERIAL' || details.orderSource === 'DIRECT_SKD' || details.orderType === 'SKD' ||
             (details.items || []).some(item => item.itemType === 'SKD' || item.modelNumber === 'SKD')} canViewQuotedPrice />
         </MatrixScrollContainer>
-        <Suspense fallback={null}><OrderStagePhotosGrid order={details} includeMixedParts compactGallery /></Suspense>
       </>}
     </div>
   </section>;
