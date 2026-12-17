@@ -105,11 +105,8 @@ export function reconcileMixedOrderEdits(parent: any, children: any[], previousP
           return { children, error: 'Use the Mixed Line transfer workflow to change a line assignment.' };
         }
       }
-      const committed = Math.max(...['readyStockQty', 'issuedQuantity', 'actualIssuedQty', 'producedQuantity', 'qcPassedQuantity', 'packedQuantity', 'dispatchedQuantity']
-        .map(key => Number(item[key]) || 0));
-      if ((Number(master.quantity) || 0) < committed || ((master.isRejected || master.rejected || master.status === 'rejected') && committed > 0)) {
-        return { children, error: 'An edited line cannot be reduced below its processed quantity or rejected after processing.' };
-      }
+      // Quantity reductions are reconciled by the quantity revision ledger.
+      // Division transfers still require the separate transfer workflow above.
       copyMasterSpecification(item, master, division);
       master.workflowDivision = division;
     }

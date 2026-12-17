@@ -1,0 +1,137 @@
+import assert from 'node:assert/strict';
+import { reconcileOrderQuantity, createRevisionBatch, issueRevisionBatch, advanceRevisionBatch,
+  revisionBillingBlocked, getRevisionSummary, isQuantityRevisionBillable, returnableMaterial, pendingFinishedReceipt, confirmFinishedReceipt, confirmCustomerDispatch } from '../src/utils/orderQuantityRevision';
+import { calculateItemQuantities, calculatePipelineItemQuantities } from '../src/utils/orderQuantityUtils';
+
+const at = '2026-12-17T00:00:00.000Z';
+{
+  const before = { factoryStage: 'material_requested', materialStatus: 'REQUESTED', items: [
+    { id: 'a', quantity: 200, readyStockQty: 0, issuedQuantity: 0, requiresProduction: true },
+    { id: 'b', quantity: 50, readyStockQty: 0, issuedQuantity: 0, requiresProduction: true },
+    { id: 'c', quantity: 8, readyStockQty: 0, issuedQuantity: 0, requiresProduction: true }
+  ] };
+  const after = structuredClone(before);
+  after.items[0].quantity = 215; after.items[1].quantity = 35;
+  const r = reconcileOrderQuantity(after, before, at)!;
+  assert.equal(r.legacyRequestReview, true);
+  assert.equal(revisionBillingBlocked(r), true);
+  const batch = createRevisionBatch(r, 'updated', 'Production', at)!;
+  assert.deepEqual(batch.lines.map(l => l.quantity), [215, 35, 8]);
+  assert.equal(r.legacyRequestReview, false);
+}
+{
+  const before = { factoryStage: 'material_requested', materialStatus: 'REQUESTED', items: [
+    { id: 'a', quantity: 3, readyStockQty: 2, issuedQuantity: 0, requiresProduction: true }
+  ] };
+  const after = structuredClone(before); after.items[0].quantity = 2;
+  const r = reconcileOrderQuantity(after, before, at)!;
+  assert.equal(r.needsRequest, true);
+  assert.equal(createRevisionBatch(r, 'cancel', 'Production', at), undefined);
+  assert.equal(revisionBillingBlocked(r), false);
+  const item = { quantity: 2, readyStockQty: 2, issuedQuantity: 1, customerAllocatedQuantity: 2 };
+  assert.equal(calculateItemQuantities(item).deliverableQty, 2);
+  assert.equal(calculatePipelineItemQuantities(item, false, true).deliverableQty, 2);
+  const existing = reconcileOrderQuantity(after, after, at, true)!;
+  assert.equal(existing.legacyRequestReview, true);
+  assert.equal(existing.lines[0].required, 0);
+  assert.equal(createRevisionBatch(existing, 'legacy-cancel', 'Production', at), undefined);
+  assert.equal(revisionBillingBlocked(existing), false);
+}
+function fixture(stage: string, issued: number, skd = false) {
+  return { id: 'order-1', factoryStage: stage, factoryDivision: skd ? 'RAW_MATERIAL' : 'PRODUCTION_LINE',
+    materialIssuedQty: issued, items: [{ id: 'row-1', modelNumber: '205', quantity: 100, unit: 'Pcs',
+      issuedQuantity: issued, requiresProduction: !skd, readyStockQty: 0 }] };
+}
+function revise(before: ReturnType<typeof fixture>, quantity: number) {
+  const after = structuredClone(before);
+  after.items[0].quantity = quantity;
+  const revision = reconcileOrderQuantity(after, before, at)!;
+  assert.ok(revision);
+  return { after, revision };
+}
+{
+  const { revision: r } = revise(fixture('material_requested', 0), 150);
+  assert.equal(r.needsRequest, true);
+  const b = createRevisionBatch(r, 'b1', 'Production', at)!;
+  assert.equal(b.lines[0].quantity, 150);
+  assert.equal(b.managedByPipeline, true);
+  assert.ok(issueRevisionBatch(r, b.id, { 'row-1': 151 }, 'Store', at, false, ['photo']));
+  assert.equal(r.lines[0].issued, 0);
+  assert.equal(issueRevisionBatch(r, b.id, { 'row-1': 60 }, 'Store', at, false, ['photo']), undefined);
+  assert.equal(getRevisionSummary(r).pending, 90);
+  assert.equal(issueRevisionBatch(r, b.id, { 'row-1': 90 }, 'Store', at, false, ['photo']), undefined);
+  assert.ok(issueRevisionBatch(r, b.id, { 'row-1': 90 }, 'Store', at, false, ['photo']));
+  assert.equal(revisionBillingBlocked(r), false);
+}
+{
+  const { revision: r } = revise(fixture('dispatch', 100), 150);
+  const b = createRevisionBatch(r, 'b2', 'Production', at)!;
+  assert.equal(b.lines[0].quantity, 50);
+  assert.equal(b.managedByPipeline, false);
+  assert.equal(issueRevisionBatch(r, b.id, { 'row-1': 50 }, 'Store', at, false, ['photo']), undefined);
+  for (const step of ['PRODUCTION', 'QC', 'PACKING', 'DISPATCH'] as const) {
+    assert.equal(revisionBillingBlocked(r), true);
+    if (step === 'PACKING') assert.ok(advanceRevisionBatch(r, b.id, step, 'Staff', at, false, []));
+    assert.equal(advanceRevisionBatch(r, b.id, step, 'Staff', at, false, ['photo']), undefined);
+  }
+  assert.equal(r.lines[0].issued, 150);
+  assert.equal(revisionBillingBlocked(r), false);
+  assert.equal(isQuantityRevisionBillable({ factoryStage: 'dispatch', quantityRevision: r }), false);
+  confirmCustomerDispatch(r);
+  assert.equal(isQuantityRevisionBillable({ factoryStage: 'dispatch', quantityRevision: r }), true);
+}
+{
+  const { revision: r } = revise(fixture('dispatch', 100, true), 150);
+  const b = createRevisionBatch(r, 'skd', 'Store', at)!;
+  assert.equal(issueRevisionBatch(r, b.id, { 'row-1': 50 }, 'Store', at, true, ['photo']), undefined);
+  assert.equal(b.step, 'PACKING');
+}
+{
+  const { revision: r } = revise(fixture('material_issued', 100), 80);
+  assert.equal(r.returnRequired, true);
+  assert.equal(createRevisionBatch(r, 'no', 'Store', at), undefined);
+  assert.equal(revisionBillingBlocked(r), true);
+}
+{
+  const first = revise(fixture('material_requested', 0), 120);
+  const b = createRevisionBatch(first.revision, 'old', 'Production', at)!;
+  assert.equal(issueRevisionBatch(first.revision, b.id, { 'row-1': 60 }, 'Store', at, false, ['photo']), undefined);
+  first.after.quantityRevision = first.revision;
+  first.after.items[0].issuedQuantity = 60;
+  const next = structuredClone(first.after); next.items[0].quantity = 150;
+  const r = reconcileOrderQuantity(next, first.after, at)!;
+  const replacement = createRevisionBatch(r, 'new', 'Production', at)!;
+  assert.equal(replacement.lines[0].quantity, 90);
+  assert.equal(r.batches[0].lines[0].issued, 60);
+  assert.equal(r.batches[0].step, 'DONE');
+}
+{
+  const before = fixture('qc_inspection', 100);
+  before.items[0].producedQuantity = 100;
+  const { revision: r } = revise(before, 80);
+  assert.equal(r.manualReview, undefined);
+  assert.equal(r.lines[0].produced, 100);
+  assert.equal(returnableMaterial(r.lines[0]), 0);
+  assert.equal(pendingFinishedReceipt(r.lines[0]), 0);
+  r.lines[0].qcPassed = 100;
+  assert.equal(pendingFinishedReceipt(r.lines[0]), 20);
+  assert.ok(confirmFinishedReceipt(r, { 'row-1': 20 }, 'receipt', 'Accounting', at, 'JV-1'));
+  r.surplusConfirmed = true;
+  assert.ok(confirmFinishedReceipt(r, { 'row-1': 21 }, 'receipt', 'Accounting', at, 'JV-1'));
+  assert.equal(confirmFinishedReceipt(r, { 'row-1': 20 }, 'receipt', 'Accounting', at, 'JV-1'), undefined);
+  assert.equal(pendingFinishedReceipt(r.lines[0]), 0);
+  confirmCustomerDispatch(r);
+  assert.equal(isQuantityRevisionBillable({ quantityRevision: r }), true);
+}
+{
+  const { revision: r } = revise(fixture('in_production', 100), 80);
+  assert.equal(returnableMaterial(r.lines[0]), 20);
+  assert.equal(pendingFinishedReceipt(r.lines[0]), 0);
+  assert.equal(revisionBillingBlocked(r), true);
+}
+{
+  const before = fixture('completed', 100);
+  const { revision: r } = revise(before, 80);
+  assert.ok(r.manualReview, 'dispatched goods require a separate return/credit');
+}
+console.log('Order quantity revision tests passed.');

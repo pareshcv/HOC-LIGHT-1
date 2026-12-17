@@ -880,6 +880,7 @@ export interface InquiryItemRow {
 }
 
 export interface OrderRecord {
+  quantityRevision?: import('./utils/orderQuantityRevision').OrderQuantityRevision;
   id: string;
   /** Monotonic optimistic-concurrency token; legacy records are treated as version 1. */
   version?: number;
@@ -1130,7 +1131,7 @@ export interface FinishedStockChangeRequest {
 }
 
 export interface StockJvRecord {
-  recordType?: 'MATERIAL_ISSUE' | 'FINISHED_STOCK_CHANGE' | 'PCB_MOUNTING_USAGE';
+  recordType?: 'MATERIAL_ISSUE' | 'FINISHED_STOCK_CHANGE' | 'FINISHED_STOCK_RECEIPT' | 'MATERIAL_RETURN_CORRECTION' | 'PCB_MOUNTING_USAGE';
   finishedStockChangeNotes?: string;
   finishedStockChangeNoteBy?: string;
   productionRequisitionNoteBy?: string;
@@ -1227,7 +1228,7 @@ export interface StockGeneralItem {
   date?: string;
   createdAt?: string;
   productModel?: string;
-  recordType?: 'MATERIAL_ISSUE' | 'FINISHED_STOCK_CHANGE' | 'PCB_MOUNTING_USAGE';
+  recordType?: 'MATERIAL_ISSUE' | 'FINISHED_STOCK_CHANGE' | 'FINISHED_STOCK_RECEIPT' | 'MATERIAL_RETURN_CORRECTION' | 'PCB_MOUNTING_USAGE';
   finishedStockChangeNotes?: string;
   jvNumber?: string;
   postedBy?: string;

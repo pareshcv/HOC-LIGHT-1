@@ -1,9 +1,11 @@
 import { projectMixedItemSpecifications } from './mixedOrderEdits';
+import { revisionBillingBlocked, isQuantityRevisionBillable } from './orderQuantityRevision';
 
 export type MixedOrderRecord = Record<string, any> & {
   id?: string;
   mixedParentOrderId?: string;
   mixedPartCode?: 'A' | 'B';
+  quantityRevisionParts?: any[];
   mixedPartOrderIds?: { A?: string; B?: string };
   mixedPackingReady?: boolean;
   mixedPartStatus?: string;
@@ -96,8 +98,8 @@ export const isMixedPartPacked = (order: MixedOrderRecord | undefined): boolean 
     ['DISPATCHED', 'COMPLETED'].includes(normalized(order.orderStatus))));
 
 export const getMixedBillingReadiness = (partA?: MixedOrderRecord, partB?: MixedOrderRecord) => {
-  const A = isMixedPartPacked(partA);
-  const B = isMixedPartPacked(partB);
+  const A = isMixedPartPacked(partA) && !revisionBillingBlocked(partA?.quantityRevision) && isQuantityRevisionBillable(partA);
+  const B = isMixedPartPacked(partB) && !revisionBillingBlocked(partB?.quantityRevision) && isQuantityRevisionBillable(partB);
   return { A, B, ready: A && B, message: A && B
     ? 'Part A and Part B are ready. Create one final invoice for the complete order.'
     : `Part ${A ? 'B' : B ? 'A' : 'A and B'} is still required before final billing.` };
@@ -165,6 +167,10 @@ export function projectMixedOrderWorkflow<T extends MixedOrderRecord>(orders: T[
     const partB = byId.get(String(parent.mixedPartOrderIds?.B || '')) || linkedParts?.B;
     if (!partA || !partB) continue;
 
+    parent.quantityRevisionParts = [partA, partB]
+      .filter(part => revisionBillingBlocked(part.quantityRevision))
+      .map(part => ({ id: part.id, version: part.version, factoryDivision: part.factoryDivision,
+        orderSource: part.orderSource, mixedPartCode: part.mixedPartCode, quantityRevision: part.quantityRevision }));
     projectMixedItemSpecifications(parent, [partA, partB]);
 
     // The parent is the single accounting/billing record, so project the
@@ -188,7 +194,8 @@ export function projectMixedOrderWorkflow<T extends MixedOrderRecord>(orders: T[
       item.readyStockQty = ready;
       item.issuedQuantity = issued;
       item.actualIssuedQty = issued;
-      item.producedQuantity = issued;
+      item.producedQuantity = Number(facts.item.producedQuantity ?? issued);
+      if (facts.item.customerAllocatedQuantity != null) item.customerAllocatedQuantity = facts.item.customerAllocatedQuantity;
       item.mixedPartCode = facts.part;
     }
     const activeParentItems = (parent.items || []).filter((item: any) => !(item.isRejected || item.rejected || item.status === 'rejected'));
@@ -198,7 +205,8 @@ export function projectMixedOrderWorkflow<T extends MixedOrderRecord>(orders: T[
     parent.totalDeliverableQty = activeParentItems.reduce((sum: number, item: any) => {
       const ready = Number(item.readyStockQty) || 0;
       const issued = Number(item.issuedQuantity) || 0;
-      return sum + (item.mixedPartCode === 'A' ? issued : ready + issued);
+      const physical = item.mixedPartCode === 'A' ? issued : ready + issued;
+      return sum + (item.customerAllocatedQuantity == null ? physical : Math.min(physical, Number(item.customerAllocatedQuantity) || 0));
     }, 0);
 
     parent.mixedPartStatuses = {
@@ -263,7 +271,7 @@ export function projectMixedOrderWorkflow<T extends MixedOrderRecord>(orders: T[
 export function canDispatchMixedOrder(parent: MixedOrderRecord | undefined, partA: MixedOrderRecord | undefined, partB: MixedOrderRecord | undefined): boolean {
   // Accounting clearance is tracked independently. It must not block the
   // operational handoff once both line owners have confirmed packing.
-  return Boolean(parent && !isMixedOrderCancelled(parent) && isMixedPartPacked(partA) && isMixedPartPacked(partB));
+  return Boolean(parent && !isMixedOrderCancelled(parent) && !revisionBillingBlocked(partA?.quantityRevision) && !revisionBillingBlocked(partB?.quantityRevision) && isMixedPartPacked(partA) && isMixedPartPacked(partB));
 }
 
 /** Customer-facing planning counts each mixed master once. Keep orphan tasks visible

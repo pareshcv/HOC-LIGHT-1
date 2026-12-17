@@ -1,3 +1,4 @@
+import { OrderQuantityRevisionPanel } from '../components/dashboard/OrderQuantityRevisionPanel';
 import { classifyFactoryOrderTab } from '../utils/crmOrderStatusUtils';
 import { currentReportMonth } from '../utils/reportMonth';
 import { getYearMonth } from '../utils/pipelineDateUtils';
@@ -459,7 +460,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     }
     if (activeNavTab === 'ready_stock') {
       const stage = normalizeOrderStage(order.factoryStage);
-      return !isProductionTerminal(order) && (stage === 'material_requested' || stage === 'material_issued');
+      return !isProductionTerminal(order) && (stage === 'material_requested' || stage === 'material_issued' || Boolean(order.quantityRevision && (order.quantityRevision.needsRequest || order.quantityRevision.batches.some(b => b.step !== 'DONE'))));
     }
     if (activeNavTab === 'qc_queue') {
       return !isProductionTerminal(order) && normalizeOrderStage(order.factoryStage) === 'qc_inspection';
@@ -1016,7 +1017,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                     <div className="flex flex-col justify-between gap-3">
                       {/* Top & Middle: Order Info, Customer & Item Matrix */}
                       <div className="space-y-2 flex-1">
-                        {/* Primary Card Title: Shop Logo + Big Shop Name */}
+                        <OrderQuantityRevisionPanel order={order} audience="production" onChanged={() => { void fetchOrders(true); }} />
+                  {/* Primary Card Title: Shop Logo + Big Shop Name */}
                         <div className="pb-2 border-b border-slate-100">
                           <ShopCardTitle
                             shopName={order.customerShopName || order.shopName}
