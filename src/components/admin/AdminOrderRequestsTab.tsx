@@ -50,57 +50,32 @@ export const AdminOrderRequestsTab: React.FC = () => {
   const [decisionFeedback, setDecisionFeedback] = useState<string | null>(null);
   const [decisionError, setDecisionError] = useState<string | null>(null);
 
+  const [loadError, setLoadError] = useState('');
+  const loadController = React.useRef<AbortController | null>(null);
   const loadData = async () => {
+    loadController.current?.abort();
+    const controller = new AbortController();
+    loadController.current = controller;
     setLoading(true);
     try {
-      const res = await fetch('/api/orders?window=all');
-      if (res.ok) {
-        const orderList: OrderRecord[] = await res.json();
-        setOrders(orderList);
-
-        // Aggregate modification requests
-        const allReqs: OrderRequestRecord[] = [];
-        const allApprovals: OrderApprovalRequest[] = [];
-
-        orderList.forEach(o => {
-          if (o.modificationRequests && o.modificationRequests.length > 0) {
-            o.modificationRequests.forEach(r => {
-              allReqs.push(r);
-            });
-          }
-
-          if (o.pendingApproval) {
-            allApprovals.push(o.pendingApproval);
-          }
-          if (o.approvalHistory && o.approvalHistory.length > 0) {
-            o.approvalHistory.forEach(a => {
-              if (!allApprovals.some(x => x.id === a.id)) {
-                allApprovals.push(a);
-              }
-            });
-          }
-        });
-
-        // Sort: pending first, then by date oldest first (FIFO)
-        allReqs.sort((a, b) => {
-          if (a.status === 'PENDING' && b.status !== 'PENDING') return -1;
-          if (a.status !== 'PENDING' && b.status === 'PENDING') return 1;
-          return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
-        });
-
-        allApprovals.sort((a, b) => {
-          if (a.status === 'PENDING' && b.status !== 'PENDING') return -1;
-          if (a.status !== 'PENDING' && b.status === 'PENDING') return 1;
-          return new Date(a.requestedAt).getTime() - new Date(b.requestedAt).getTime();
-        });
-
-        setRequests(allReqs);
-        setApprovalRequests(allApprovals);
-      }
-    } catch (err) {
-      console.error('Failed to load order requests & approval gates:', err);
+      const response = await fetch('/api/admin/order-approval-center', { signal: controller.signal });
+      if (!response.ok) throw new Error('Order approval history could not be loaded.');
+      const data = await response.json();
+      if (controller.signal.aborted) return;
+      if (!Array.isArray(data.orders) || !Array.isArray(data.requests) || !Array.isArray(data.approvals))
+        throw new Error('Invalid order approval history response.');
+      const pendingFirst = (a: { status: string }, b: { status: string }) =>
+        Number(b.status === 'PENDING') - Number(a.status === 'PENDING');
+      setOrders(data.orders);
+      setRequests(data.requests.sort((a: OrderRequestRecord, b: OrderRequestRecord) =>
+        pendingFirst(a, b) || (Date.parse(a.createdAt) || 0) - (Date.parse(b.createdAt) || 0)));
+      setApprovalRequests(data.approvals.sort((a: OrderApprovalRequest, b: OrderApprovalRequest) =>
+        pendingFirst(a, b) || (Date.parse(a.requestedAt) || 0) - (Date.parse(b.requestedAt) || 0)));
+      setLoadError('');
+    } catch (error) {
+      if (!controller.signal.aborted) setLoadError('Order approval history could not be loaded. Please retry.');
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   };
 
@@ -108,7 +83,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
     void loadData();
     const stopEvents = onAppDataRefresh(() => { void loadData(); }, ['orders', 'notifications']);
     const stopPolling = registerBackgroundRefresh(loadData, 15000, { suppressWhenRevisionHealthy: true });
-    return () => { stopEvents(); stopPolling(); };
+    return () => { loadController.current?.abort(); stopEvents(); stopPolling(); };
   }, []);
 
   // Handle standard modification request decision
@@ -193,10 +168,10 @@ export const AdminOrderRequestsTab: React.FC = () => {
     if (statusFilter !== 'ALL' && r.status !== statusFilter) return false;
     const q = searchQuery.toLowerCase();
     return (
-      r.id.toLowerCase().includes(q) ||
-      r.masterOrderId.toLowerCase().includes(q) ||
-      r.requesterName.toLowerCase().includes(q) ||
-      r.reason.toLowerCase().includes(q)
+      String(r.id || '').toLowerCase().includes(q) ||
+      String(r.masterOrderId || '').toLowerCase().includes(q) ||
+      String(r.requesterName || '').toLowerCase().includes(q) ||
+      String(r.reason || '').toLowerCase().includes(q)
     );
   });
 
@@ -205,11 +180,11 @@ export const AdminOrderRequestsTab: React.FC = () => {
     if (statusFilter !== 'ALL' && s !== statusFilter) return false;
     const q = searchQuery.toLowerCase();
     return (
-      a.id.toLowerCase().includes(q) ||
-      a.orderId.toLowerCase().includes(q) ||
+      String(a.id || '').toLowerCase().includes(q) ||
+      String(a.orderId || '').toLowerCase().includes(q) ||
       (a.masterOrderId && a.masterOrderId.toLowerCase().includes(q)) ||
-      a.requestedBy.toLowerCase().includes(q) ||
-      a.reason.toLowerCase().includes(q)
+      String(a.requestedBy || '').toLowerCase().includes(q) ||
+      String(a.reason || '').toLowerCase().includes(q)
     );
   });
 
@@ -325,8 +300,11 @@ export const AdminOrderRequestsTab: React.FC = () => {
         </div>
       </div>
 
+      {loadError && <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-red-300 p-3 text-sm">
+        <span>{loadError}</span><button type="button" onClick={() => { void loadData(); }} className="order-expand-button">Retry</button>
+      </div>}
       {/* Main Content Area */}
-      {loading && orders.length === 0 && requests.length === 0 && approvalRequests.length === 0 ? (
+      {loadError && orders.length === 0 && requests.length === 0 && approvalRequests.length === 0 ? null : loading && orders.length === 0 && requests.length === 0 && approvalRequests.length === 0 ? (
         <div className="text-center py-16">
           <RefreshCw className="w-8 h-8 text-amber-500 animate-spin mx-auto mb-2" />
           <p className="text-xs text-slate-400">Loading Order Requests & Approval Gates...</p>

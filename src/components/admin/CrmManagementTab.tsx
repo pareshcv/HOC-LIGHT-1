@@ -195,6 +195,8 @@ export const CrmManagementTab: React.FC = () => {
   const [salesReps, setSalesReps] = useState<SalesRepresentative[]>(initialCrmData.salesReps || []);
   const [customers, setCustomers] = useState<Customer[]>(initialCrmData.customers || []);
   const [inquiries, setInquiries] = useState<EnquiryRecord[]>(initialCrmData.inquiries || []);
+  const [inquiryLoadError, setInquiryLoadError] = useState('');
+  const [inquiryLoading, setInquiryLoading] = useState(false);
   const [orders, setOrders] = useState<OrderRecord[]>(initialCrmData.orders || []);
   const [ordersFeedError, setOrdersFeedError] = useState('');
   const [ordersLastSuccessfulRefresh, setOrdersLastSuccessfulRefresh] = useState<string | null>(null);
@@ -1065,6 +1067,30 @@ export const CrmManagementTab: React.FC = () => {
     }
   }, [subTab]);
 
+  const loadInquiryPage = async (search: string, signal: AbortSignal, requestId: number) => {
+    const isCurrent = () => !signal.aborted && requestId === inquirySearchRequestRef.current &&
+      crmLatestViewRef.current.subTab === 'inquiries' && search === crmLatestViewRef.current.inquirySearch;
+    if (isCurrent()) setInquiryLoading(true);
+    try {
+      const params = new URLSearchParams({ paged: 'true', limit: '50' });
+      if (search.trim()) params.set('q', search.trim());
+      const response = await fetch(`/api/crm/enquiries?${params.toString()}`, { signal });
+      if (!response.ok) throw new Error('Inquiry request failed');
+      const payload = await response.json();
+      if (!isCurrent()) return;
+      const page: EnquiryRecord[] = Array.isArray(payload) ? payload : payload.records || [];
+      setInquiries(page);
+      setInquiryCursor(payload.nextCursor || null);
+      setHasMoreInquiries(Boolean(payload.hasMore));
+      setInquiryTotal(Number(payload.totalMatches) || page.length);
+      setInquiryLoadError('');
+    } catch (error) {
+      if (isCurrent()) setInquiryLoadError('Inquiries could not be loaded. Please retry.');
+    } finally {
+      if (isCurrent()) setInquiryLoading(false);
+    }
+  };
+
   const loadAllCrmData = async (showSyncIndicator = false, refreshOrders = true) => {
     if (showSyncIndicator) setLoading(true);
     const currentView = crmLatestViewRef.current;
@@ -1080,7 +1106,9 @@ export const CrmManagementTab: React.FC = () => {
       ? loadCrmOrders(currentView.factoryOrderTab, false)
       : Promise.resolve(null);
     const customerRequest = ++customerSearchRequestRef.current;
-    const inquiryRequest = ++inquirySearchRequestRef.current;
+    if (currentView.subTab === 'inquiries') {
+      void loadInquiryPage(currentView.inquirySearch, signal, ++inquirySearchRequestRef.current);
+    }
     try {
       const safeJson = async (res: Response) => {
         if (!res.ok) return null;
@@ -1100,11 +1128,10 @@ export const CrmManagementTab: React.FC = () => {
       const monthlyAnalyticsRequest = currentView.subTab === 'reps'
         ? optionalFetch(true, `/api/crm/analytics?month=${encodeURIComponent(currentReportMonth())}&repId=all`)
         : Promise.resolve(null);
-      const [statsRes, repsRes, custRes, inqRes, auditRes, membersRes, monthlyAnalyticsRes] = await Promise.all([
+      const [statsRes, repsRes, custRes, auditRes, membersRes, monthlyAnalyticsRes] = await Promise.all([
         optionalFetch(true, '/api/crm/stats'),
         optionalFetch(['reps', 'customers', 'orders', 'inquiries'].includes(currentView.subTab), '/api/sales-reps?all=true&forAdmin=true'),
         optionalFetch(['customers', 'inquiries', 'orders'].includes(currentView.subTab), `/api/customers?limit=50${currentView.customerSearch.trim() ? `&q=${encodeURIComponent(currentView.customerSearch.trim())}` : ''}`),
-        optionalFetch(currentView.subTab === 'inquiries', `/api/crm/enquiries?limit=50${currentView.inquirySearch.trim() ? `&q=${encodeURIComponent(currentView.inquirySearch.trim())}` : ''}`),
         optionalFetch(currentView.subTab === 'audit', '/api/crm/audit-logs?limit=50'),
         optionalFetch(currentView.subTab === 'reps', '/api/members'),
         monthlyAnalyticsRequest
@@ -1137,16 +1164,6 @@ export const CrmManagementTab: React.FC = () => {
           setCustomerCursor(data.nextCursor || null);
           setHasMoreCustomerRecords(Boolean(data.hasMore));
           setCustomerTotalRecords(Number(data.totalMatches) || page.length);
-        }
-      }
-      if (inqRes) {
-        const data = await safeJson(inqRes);
-        if (data && inquiryRequest === inquirySearchRequestRef.current && currentView.inquirySearch === crmLatestViewRef.current.inquirySearch) {
-          const page = Array.isArray(data) ? data : data.records || [];
-          setInquiries(page);
-          setInquiryCursor(data.nextCursor || null);
-          setHasMoreInquiries(Boolean(data.hasMore));
-          setInquiryTotal(Number(data.totalMatches) || page.length);
         }
       }
       if (membersRes) { const data = await safeJson(membersRes); if (Array.isArray(data)) setSalesHeads(data.filter(m => m.role === 'SALES_HEAD' && m.status !== 'inactive')); }
@@ -1241,7 +1258,7 @@ export const CrmManagementTab: React.FC = () => {
     if (!hasMoreInquiries || !inquiryCursor || loadingMoreInquiries) return loadingMoreInquiries ? null : false;
     setLoadingMoreInquiries(true);
     try {
-      const params = new URLSearchParams({ limit: '50', cursor: inquiryCursor });
+      const params = new URLSearchParams({ paged: 'true', limit: '50', cursor: inquiryCursor });
       if (inquirySearch.trim()) params.set('q', inquirySearch.trim());
       const response = await fetch(`/api/crm/enquiries?${params.toString()}`);
       if (!response.ok) return response.status >= 500 ? null : false;
@@ -1260,26 +1277,14 @@ export const CrmManagementTab: React.FC = () => {
   useEffect(() => {
     if (inquirySearch === previousInquirySearch.current) return;
     previousInquirySearch.current = inquirySearch;
+    if (subTab !== 'inquiries') return;
     const controller = new AbortController();
     const requestId = ++inquirySearchRequestRef.current;
-    const timer = window.setTimeout(async () => {
-      const query = encodeURIComponent(inquirySearch.trim());
-      try {
-        const response = await fetch(`/api/crm/enquiries?limit=50&q=${query}`, { signal: controller.signal });
-        if (!response.ok) return;
-        const payload = await response.json();
-        if (controller.signal.aborted || requestId !== inquirySearchRequestRef.current || inquirySearch !== crmLatestViewRef.current.inquirySearch) return;
-        const page = Array.isArray(payload) ? payload : payload.records || [];
-        setInquiries(page);
-        setInquiryCursor(payload.nextCursor || null);
-        setHasMoreInquiries(Boolean(payload.hasMore));
-        setInquiryTotal(Number(payload.totalMatches) || page.length);
-      } catch (error) {
-        if (!controller.signal.aborted) console.warn('CRM search failed:', error);
-      }
+    const timer = window.setTimeout(() => {
+      void loadInquiryPage(inquirySearch, controller.signal, requestId);
     }, inquirySearch.trim() ? 300 : 0);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [inquirySearch]);
+  }, [inquirySearch, subTab]);
 
   const loadCrmOrders = async (tab = factoryOrderTab, append = false): Promise<boolean | null> => {
     if (append && loadingOlderOrders) return null;
@@ -2088,6 +2093,13 @@ export const CrmManagementTab: React.FC = () => {
 
           {/* Follow-up Reminder Banner (Office Hours Alert 10:00 - 19:00) */}
           <div className="flex items-center justify-between gap-3"><input value={inquirySearch} onChange={event => setInquirySearch(event.target.value)} placeholder="Search all inquiries by customer, phone, model, or item" className="w-full max-w-xl rounded-lg border border-slate-300 px-3 py-2 text-sm" /><span className="shrink-0 text-xs text-slate-500">{inquiries.length} / {inquiryTotal}</span></div>
+          {inquiryLoadError && <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-red-300 p-3 text-sm">
+            <span>{inquiryLoadError}</span><button type="button" className="order-expand-button" onClick={() => {
+              const controller = new AbortController();
+              void loadInquiryPage(inquirySearch, controller.signal, ++inquirySearchRequestRef.current);
+            }}>Retry</button>
+          </div>}
+          {inquiryLoading && inquiries.length === 0 && <p role="status" className="text-sm">Loading inquiries…</p>}
           <FollowupReminderBanner
             inquiries={inquiries}
             onOpenReminderModal={(inq) => {
@@ -2098,10 +2110,9 @@ export const CrmManagementTab: React.FC = () => {
             onCompleteReminder={handleCompleteReminder}
           />
 
-          <div className="lg:hidden">
           <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
             {inquiries.length === 0 ? (
-              <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-sm font-semibold text-slate-400 shadow-sm xl:col-span-2">
+              !inquiryLoading && !inquiryLoadError && <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-sm font-semibold text-slate-400 shadow-sm xl:col-span-2">
                 No inquiries recorded yet.
               </div>
             ) : (
@@ -2190,7 +2201,6 @@ export const CrmManagementTab: React.FC = () => {
                 );
               })}</PipelineSplitPane>
             )}
-          </div>
           </div>
           
         </div>

@@ -3499,8 +3499,7 @@ html[data-theme-preset] body #root#root [data-accounting-delivery-action="gold"]
     gap: .55rem;
     width: 100%;
     min-width: 0;
-    overflow-x: auto;
-    scrollbar-width: thin;
+    overflow: visible;
     padding: .2rem .35rem;
   }
   html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-party] {
@@ -3649,7 +3648,7 @@ html[data-theme-preset] body #root#root #mounting-pcb-party-dashboard [data-pcb-
     grid-template-columns: minmax(5rem, 1fr) minmax(0, max-content) max-content max-content !important;
     align-items: center;
     gap: .45rem !important;
-    overflow-x: auto;
+    overflow: visible;
     padding: .3rem .45rem;
   }
   html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-party] {

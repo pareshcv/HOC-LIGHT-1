@@ -1,3 +1,4 @@
+import { mergeNotificationReadState } from './notificationParity';
 import { buildMonthlyOrderSummarySql, monthlySummaryFields } from './monthlyOrderSummarySql';
 import { BoundedReadQueue } from './boundedReadQueue';
 import { projectMixedOrderWorkflow } from '../src/utils/mixedOrderWorkflow';
@@ -1981,11 +1982,7 @@ async function syncActivityRows(
           try { incoming = JSON.parse(String(row[4] || 'null')); } catch { continue; }
           const persisted = storedById.get(String(row[0]));
           if (!incoming || !persisted) continue;
-          for (const key of ['readBy', 'acknowledgedBy']) {
-            const values = [...(Array.isArray(incoming[key]) ? incoming[key] : []), ...(Array.isArray(persisted[key]) ? persisted[key] : [])];
-            if (values.length) incoming[key] = Array.from(new Set(values.map((value: any) => String(value))));
-          }
-          if (persisted.read === true) incoming.read = true;
+          incoming = mergeNotificationReadState(incoming, persisted);
           row[4] = JSON.stringify(incoming);
         }
       }
@@ -2953,6 +2950,41 @@ export async function loadOrdersFromPool(currentPool: mysql.Pool): Promise<any[]
   }
 }
 
+/** Read only orders carrying approval records or referenced by a recorded request. */
+export async function loadOrderApprovalSourcesFromMySQL(references: string[]): Promise<any[] | null> {
+  if (!isOrdersSqlCutoverEnabled()) return null;
+  const pool = await initMySQLPool();
+  if (!pool) return null;
+  const ids = Array.from(new Set(references.map(String).filter(Boolean)));
+  const json = "(CASE WHEN JSON_VALID(data_json) THEN data_json ELSE '{}' END)";
+  const predicates = [
+    `JSON_LENGTH(JSON_EXTRACT(${json}, '$.approvalHistory')) > 0`,
+    `JSON_LENGTH(JSON_EXTRACT(${json}, '$.modificationRequests')) > 0`,
+    `JSON_EXTRACT(${json}, '$.pendingApproval') IS NOT NULL`
+  ];
+  const params: string[] = [];
+  if (ids.length) {
+    const marks = ids.map(() => '?').join(', ');
+    predicates.push(`id IN (${marks})`, `JSON_UNQUOTE(JSON_EXTRACT(${json}, '$.masterOrderId')) IN (${marks})`);
+    params.push(...ids, ...ids);
+  }
+  try {
+    const [rows]: any = await retryTransientOrderSqlRead(
+      () => pool.execute(`SELECT id, data_json FROM orders WHERE ${predicates.join(' OR ')}`, params),
+      'order approval sources'
+    );
+    return (Array.isArray(rows) ? rows : []).flatMap((row: any) => {
+      try {
+        const order = JSON.parse(String(row.data_json || 'null'));
+        return order && typeof order === 'object' ? [{ ...order, id: String(row.id) }] : [];
+      } catch { return []; }
+    });
+  } catch (error) {
+    console.error('[Hostinger MySQL] Order approval source read failed:', error);
+    return null;
+  }
+}
+
 /**
  * Keep ordinary order reads available while the resumable indexed-column backfill
  * runs in the background. The full SQL order rows remain authoritative meanwhile.
@@ -2985,7 +3017,7 @@ const MONTHLY_ORDER_SUMMARY_CACHE_TTL_MS = 10_000;
 const monthlyOrderSummaryCache = new TtlSingleFlightCache<MonthlyOrderSummaryResult | null>(MONTHLY_ORDER_SUMMARY_CACHE_TTL_MS);
 const orderListReadCache = new TtlSingleFlightCache<any[] | null>(5_000);
 const orderWindowReadCache = new TtlSingleFlightCache<OrderListWindowResult | null>(1_000, Date.now, 32);
-const sideEffectDisplayCache = new TtlSingleFlightCache<any[] | null>(1_000, Date.now, 3);
+const sideEffectDisplayCache = new TtlSingleFlightCache<any[] | null>(1_000, Date.now, 5);
 const CATALOG_READ_CACHE_TTL_MS = 5_000;
 const productsCatalogReadCache = new TtlSingleFlightCache<any[]>(CATALOG_READ_CACHE_TTL_MS);
 const categoriesCatalogReadCache = new TtlSingleFlightCache<any[]>(CATALOG_READ_CACHE_TTL_MS);
@@ -3075,7 +3107,7 @@ export async function loadOrdersFromRelational(): Promise<any[] | null> {
 }
 
 /** Read sales-owned orders by indexed rep, customer, and normalized mobile keys. */
-export type OrderSideEffectCollection = 'stockGeneral' | 'stockJvRecords' | 'materialRequests';
+export type OrderSideEffectCollection = 'stockGeneral' | 'stockJvRecords' | 'materialRequests' | 'orderRequests' | 'approvalRequests';
 
 export async function loadOrderByIdFromRelational(id: string): Promise<{ order: any | null; available: boolean }> {
   if (!isOrdersSqlCutoverEnabled()) return { order: null, available: false };
@@ -3186,7 +3218,9 @@ export async function loadOrderSideEffectRecordsFromMySQL(
   const tables: Record<OrderSideEffectCollection, string> = {
     stockGeneral: 'stock_general',
     stockJvRecords: 'stock_jv_records',
-    materialRequests: 'material_requests'
+    materialRequests: 'material_requests',
+    orderRequests: 'order_requests',
+    approvalRequests: 'approval_requests'
   };
   const currentPool = await initMySQLPool();
   if (!currentPool) return null;
@@ -3757,18 +3791,27 @@ async function hasSnapshotDomainParity(snapshot: any, currentPool: mysql.Pool, o
   for (const [collection, table] of SNAPSHOT_DOMAIN_PARITY_TABLES) {
     if (onlyCollection && onlyCollection !== collection) continue;
     if (collection === 'orders' && !shouldCheckOrdersSnapshotParity(onlyCollection, isOrdersSqlCutoverRequested())) continue;
-    const sourceRows = Array.isArray(snapshot?.[collection]) ? snapshot[collection] : [];
+    const allSourceRows = Array.isArray(snapshot?.[collection]) ? snapshot[collection] : [];
+    // Notification sync deliberately omits expired rows and preserves SQL read
+    // acknowledgements. Compare the same retained records and read state here.
+    const sourceRows = collection === 'notifications'
+      ? allSourceRows.filter((row: any) => !isExpiredRetentionRecord(row)) : allSourceRows;
     const sourceIds = new Set(sourceRows
       .map((row: any) => String(row?.id || '').trim()).filter(Boolean));
     if (sourceIds.size !== sourceRows.length) return false;
     const [rows]: any = await currentPool.query(`SELECT id, data_json FROM ${table}`);
-    const targetRows = new Map((Array.isArray(rows) ? rows : []).map((row: any) => [String(row.id || '').trim(), row]));
+    const retainedRows = (Array.isArray(rows) ? rows : []).filter((row: any) => {
+      if (collection !== 'notifications') return true;
+      try { return !isExpiredRetentionRecord(JSON.parse(String(row.data_json || 'null'))); }
+      catch { return true; }
+    });
+    const targetRows = new Map(retainedRows.map((row: any) => [String(row.id || '').trim(), row]));
     if (sourceIds.size !== targetRows.size || Array.from(sourceIds).some(id => !targetRows.has(id))) return false;
     for (const source of sourceRows) {
       let target: any;
       try { target = JSON.parse(String(targetRows.get(String(source.id).trim())?.data_json || 'null')); }
       catch { return false; }
-      let expected = source;
+      let expected = collection === 'notifications' ? mergeNotificationReadState(source, target) : source;
       if (collection === 'orders') {
         const { items: _items, ...header } = source;
         expected = header;

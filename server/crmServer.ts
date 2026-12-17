@@ -1,3 +1,4 @@
+import { buildOrderApprovalCenter } from './orderApprovalCenter';
 import { matchesAccountingOrderHistory, splitOrderWorkWindow } from './orderWorkWindow';
 import { isPendingInquiryPi, matchesInquiryPiSearch, selectAccountingInquiryPis } from './accountingInquiryPiQueue';
 import { verifyGeneratedPiReceipt } from './generatedPiReceipt';
@@ -138,6 +139,7 @@ import {
   isOrdersSqlCutoverRequested,
   loadOrderByIdFromRelational,
   loadMixedChildOrdersFromRelational,
+  loadOrderApprovalSourcesFromMySQL,
   loadOrderSideEffectRecordsFromMySQL,
   loadOrderSideEffectRecordsForDisplay,
   mergeSqlRowsOverSnapshot,
@@ -16922,6 +16924,37 @@ identifier, password } = req.body;
       order,
       message: `Admin decision recorded: ${decision}.`
     });
+  });
+
+  // The approval center needs the full recorded ledgers. Ordinary order list
+  // summaries intentionally omit history and cannot supply this view.
+  router.get('/admin/order-approval-center', requireRoles('MAIN_ADMIN', 'ADMIN'),
+    createRevisionJsonCache({ revision: getReadRevision || (() => 0), eligible: () => Boolean(getReadRevision), ttlMs: 2000 }), async (_req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    try {
+      let orders = db.orders || [];
+      let requests = db.orderRequests || [];
+      let approvals = db.approvalRequests || [];
+      if (isOrdersSqlCutoverRequested()) {
+        if (!isOrdersSqlCutoverEnabled()) return res.status(503).json({ error: 'Order approval history is unavailable.' });
+        const [sqlRequests, sqlApprovals] = await Promise.all([
+          loadOrderSideEffectRecordsForDisplay('orderRequests'),
+          loadOrderSideEffectRecordsForDisplay('approvalRequests')
+        ]);
+        if (!sqlRequests || !sqlApprovals) return res.status(503).json({ error: 'Order approval history is unavailable.' });
+        requests = mergeSqlRowsOverSnapshot(sqlRequests, requests);
+        approvals = mergeSqlRowsOverSnapshot(sqlApprovals, approvals);
+        const references = [...requests, ...approvals].flatMap(row =>
+          ['orderId' in row ? row.orderId : undefined, row.masterOrderId].filter(Boolean).map(String));
+        const sqlOrders = await loadOrderApprovalSourcesFromMySQL(references);
+        if (!sqlOrders) return res.status(503).json({ error: 'Order approval history is unavailable.' });
+        orders = sqlOrders;
+      }
+      return res.json(buildOrderApprovalCenter(orders, requests, approvals));
+    } catch (error) {
+      console.error('Failed to load order approval center:', error);
+      return res.status(503).json({ error: 'Order approval history is unavailable.' });
+    }
   });
 
   // Get All Approval Requests for Admin Approval Center
