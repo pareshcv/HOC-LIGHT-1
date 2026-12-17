@@ -1793,11 +1793,11 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               const subtabs = tabsByStage[currentStage];
               return subtabs ? (
                 <div data-theme-accounting-subtabs ref={accountingSubtabsScrollRef} onScroll={rememberAccountingSubtabsScroll} className="overflow-x-auto border-b border-slate-100 px-1 py-2 sm:px-5" role="tablist" aria-label={currentStage + ' subtabs'}>
-                  <div className="flex w-full gap-1 sm:gap-2 lg:gap-3">
+                  <div data-accounting-tab-grid style={{ '--accounting-tab-count': subtabs.length } as React.CSSProperties} className="flex w-full gap-1 sm:gap-2 lg:gap-3">
                     {subtabs.map(tab => (
                       <button key={tab.id} type="button" role="tab" aria-selected={activeNavTab === tab.id} data-theme-accounting-tab data-theme-stage-tab="true" onClick={() => preserveAccountingSubtabScroll(() => setActiveNavTab(tab.id))}
                         className="inline-flex min-w-[54px] flex-1 shrink-0 whitespace-nowrap min-h-12 flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-[11px] font-bold transition-colors sm:min-w-0 sm:flex-1 sm:flex-row sm:gap-2 sm:px-3 sm:py-3 sm:text-sm lg:text-base cursor-pointer">
-                        <span className="whitespace-nowrap" title={tab.label}>{tab.compactLabel ? <><span className="hidden sm:inline">{tab.label}</span><span className="sm:hidden">{tab.id === 'pcb_mount_pending' ? 'PCB JV' : tab.id === 'pcb_mount_history' ? 'PCB H' : tab.compactLabel}</span></> : tab.label}</span><span data-theme-accounting-count className="pipeline-stage-tab-count shrink-0 rounded-full px-2 py-0.5 text-xs font-black tabular-nums sm:px-3 sm:py-1 sm:text-sm lg:text-base">{tab.count ?? '…'}</span>
+                        <span data-accounting-tab-label>{tab.label}</span><span data-theme-accounting-count className="pipeline-stage-tab-count shrink-0 rounded-full px-2 py-0.5 text-xs font-black tabular-nums sm:px-3 sm:py-1 sm:text-sm lg:text-base">{tab.count ?? '…'}</span>
                       </button>
                     ))}
                   </div>
@@ -3055,11 +3055,8 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                       </div>
                       <div className="space-y-1.5">
                         {hasApprovedInquiryPi && (
-                          <div className="flex items-center justify-between p-2 bg-white border border-amber-200 rounded-xl text-xs shadow-2xs">
-                            <div className="flex items-center gap-2 truncate">
-                              <span className="px-2 py-0.5 bg-amber-100 text-amber-900 rounded font-bold text-[10px] border border-amber-300">Approved Inquiry PI</span>
-                              <span className="font-semibold text-slate-800 truncate">{approvedInquiryRevision?.fileName || ordAny.inquiryPiFileName || 'Enquiry_Estimate_PI_Approved.pdf'}</span>
-                            </div>
+                          <div data-approved-inquiry-pi className="flex flex-wrap items-center justify-between gap-2 p-2 bg-white border border-amber-200 rounded-xl text-xs shadow-2xs">
+                            <span className="px-2 py-0.5 bg-amber-100 text-amber-900 rounded font-bold text-[10px] border border-amber-300">Approved Inquiry PI</span>
                             <button
                               type="button"
                               onClick={() => openDocumentViewer({

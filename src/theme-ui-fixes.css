@@ -3329,3 +3329,124 @@ html[data-theme-preset] body #root#root [data-accounting-compact] > [data-accoun
     max-width: 100%;
   }
 }
+
+/* Accounting stage captions and actions remain readable at every width. */
+#root [data-accounting-stage-track] {
+  overflow: visible !important;
+}
+#root [data-accounting-stage-grid],
+#root [data-accounting-tab-grid] {
+  display: grid !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .5rem !important;
+}
+#root [data-accounting-stage-grid] [data-pipeline-stage-card],
+#root [data-accounting-tab-grid] [role="tab"] {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  min-height: 48px;
+  padding: .6rem .5rem !important;
+  white-space: normal !important;
+  text-align: center;
+}
+#root [data-accounting-stage-grid] .pipeline-stage-label,
+#root [data-theme-accounting-subtabs] [data-accounting-tab-grid] [data-accounting-tab-label] {
+  display: block !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  white-space: normal !important;
+  overflow-wrap: normal !important;
+  word-break: normal !important;
+  line-height: 1.25;
+  font-size: .8rem;
+}
+#root [data-accounting-tab-grid] [role="tab"] {
+  flex-direction: column;
+  justify-content: center;
+  gap: .35rem;
+}
+@media (min-width: 768px) {
+  #root [data-accounting-stage-grid] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #root [data-accounting-tab-grid] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1024px) {
+  #root [data-accounting-tab-grid] {
+    grid-template-columns: repeat(var(--accounting-tab-count), minmax(0, 1fr));
+  }
+  #root [data-accounting-tab-grid] [role="tab"] { flex-direction: row; }
+}
+html[data-theme-preset] body #root#root [data-accounting-card-row] [data-accounting-card-controls] button {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto !important;
+  width: auto !important;
+  height: auto !important;
+  min-width: 0 !important;
+  min-height: 36px !important;
+  padding: .5rem .75rem !important;
+  gap: .4rem !important;
+  font-size: .8rem !important;
+  line-height: 1.25 !important;
+  white-space: normal !important;
+  border-radius: .7rem !important;
+}
+html[data-theme-preset] body #root#root [data-accounting-card-row] [data-accounting-card-controls] button > span {
+  position: static !important;
+  display: inline !important;
+  width: auto !important;
+  height: auto !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  overflow: visible !important;
+  clip: auto !important;
+  clip-path: none !important;
+  white-space: normal !important;
+  border: 0 !important;
+  font-size: inherit !important;
+  line-height: inherit !important;
+}
+@media (max-width: 1023px) {
+  html[data-theme-preset] body #root#root [data-accounting-card-row] > [data-compact-order-heading] {
+    position: relative;
+  }
+  html[data-theme-preset] body #root#root [data-accounting-card-row] [data-order-heading-party] {
+    padding-right: 2.4rem;
+  }
+  html[data-theme-preset] body #root#root [data-accounting-card-row] [data-order-heading-actions] {
+    display: block;
+    width: 100%;
+  }
+  html[data-theme-preset] body #root#root [data-accounting-card-row] [data-order-heading-actions] > .order-expand-button {
+    position: absolute;
+    top: .5rem;
+    right: .6rem;
+    margin: 0 !important;
+    min-width: 34px;
+    min-height: 34px;
+    justify-content: center;
+  }
+  html[data-theme-preset] body #root#root [data-accounting-card-row] [data-accounting-card-controls] {
+    display: grid !important;
+    width: 100% !important;
+    max-width: none !important;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .4rem;
+  }
+  html[data-theme-preset] body #root#root [data-accounting-card-row] [data-accounting-card-controls]:has(button + button) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  html[data-theme-preset] body #root#root [data-accounting-card-row] [data-accounting-card-controls] > div {
+    display: contents !important;
+  }
+  html[data-theme-preset] body #root#root [data-accounting-card-row] [data-accounting-card-controls] button {
+    width: 100% !important;
+    min-height: 42px !important;
+  }
+  html[data-theme-preset] body #root#root [data-accounting-card-row] [data-accounting-card-controls] button:nth-of-type(odd):last-child:not(:first-child) {
+    grid-column: 1 / -1;
+  }
+}
