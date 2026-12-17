@@ -30,7 +30,7 @@ export function AccountingPiItemMatrix({ order, inquiry, snapshot }: {
 }) {
   const rows = getAccountingPiRows(order, inquiry, snapshot);
   if (!rows.length) return <p className="text-xs">No PI items recorded.</p>;
-  return <div className="min-w-0 overflow-x-auto rounded-lg border border-current/20">
+  return <div data-item-matrix-viewport="true" className="min-w-0 overflow-x-auto rounded-lg border border-current/20">
     <table data-theme-order-matrix data-accounting-pi-matrix className="w-full border-collapse text-left text-xs">
       <thead><tr>
         <th className="px-2 py-2">Item Description</th>

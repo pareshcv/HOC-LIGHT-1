@@ -4128,3 +4128,107 @@ html[data-theme-preset] body #root#root [data-order-action-kind="action"] {
     -webkit-text-fill-color: #172033 !important;
   }
 }
+
+/* On phones, size the page to the visible viewport and keep matrix scrolling
+   inside its frame. Desktop layout and table contents retain their own rules. */
+@media (max-width: 767px) {
+  html, body, #root {
+    min-height: 100dvh;
+  }
+
+  /* The admin layout scrolls its main area. Prevent a second document scroll. */
+  html:has(#admin-layout), body:has(#admin-layout) {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  #root :is(#customer-dashboard-layout, #rep-layout, #operational-dashboard-layout) {
+    min-height: 100dvh;
+  }
+
+  #root #universal-order-search-page {
+    min-height: 0 !important;
+    padding-bottom: 0 !important;
+  }
+
+  /* These dashboards have their own scroll area and no public bottom bar. */
+  #root #admin-layout > main,
+  #root #operational-dashboard-layout > main,
+  #root #rep-layout > main,
+  #root main:has([data-order-row-list]) {
+    padding-bottom: .5rem !important;
+  }
+
+  /* Keep room for the public navigation when it is present. */
+  #root:has(#mobile-bottom-nav) :is(#universal-order-search-page, #customer-dashboard-layout) {
+    padding-bottom: calc(4rem + env(safe-area-inset-bottom)) !important;
+  }
+
+  /* Frames occupy the available card width, leaving a small even inset. */
+  html body #root#root#root :is(
+    [data-universal-item-matrix-frame],
+    [data-history-item-matrix-frame],
+    [data-item-matrix-viewport],
+    [data-universal-item-matrix-scroll="true"]:not([data-universal-item-matrix-frame] *):not([data-history-item-matrix-frame] *)
+  ) {
+    box-sizing: border-box;
+    width: calc(100% - 2mm) !important;
+    max-width: calc(100% - 2mm) !important;
+    min-width: 0 !important;
+    margin-inline: 1mm !important;
+    outline: 1px solid var(--theme-surface-border-4, var(--theme-surface-border-3, #94a3b8));
+    outline-offset: -1px;
+  }
+
+  html body #root#root#root [data-universal-item-matrix-frame] {
+    padding-inline: 0 !important;
+  }
+
+  /* The card's header keeps its inset while the expanded matrix can reach
+     the card border. Some card styles otherwise add a second horizontal gap. */
+  html body #root#root#root :is([data-theme-order-card], [data-theme-inquiry-card], [data-theme-clean-pipeline]):has(> [data-inline-order-row] > [data-clean-detail-panel]:not([hidden]) [data-universal-item-matrix-scroll="true"]) {
+    padding-inline: 0 !important;
+  }
+  html body #root#root#root :is([data-theme-order-card], [data-theme-inquiry-card], [data-theme-clean-pipeline]):has(> [data-inline-order-row] > [data-clean-detail-panel]:not([hidden]) [data-universal-item-matrix-scroll="true"]) > [data-inline-order-row] > div:first-child {
+    padding-inline: .5rem;
+  }
+
+  /* A matrix inside a padded expanded card reaches the card's inset.
+     Other detail content retains its existing padding. */
+  html body #root#root#root :is([data-clean-detail-panel], [data-accounting-card-details]):has(:is([data-universal-item-matrix-scroll="true"], [data-item-matrix-viewport])) {
+    --mobile-panel-inset: .75rem;
+    padding-inline: var(--mobile-panel-inset) !important;
+  }
+  html body #root#root#root :is([data-theme-order-card], [data-theme-inquiry-card], [data-theme-clean-pipeline]):has(> [data-inline-order-row] > [data-clean-detail-panel]:not([hidden]) [data-universal-item-matrix-scroll="true"]) > [data-inline-order-row] > [data-clean-detail-panel] {
+    --mobile-panel-inset: 1.25rem;
+  }
+
+  html body #root#root#root :is([data-clean-detail-panel], [data-accounting-card-details]) > :is(
+    [data-theme-order-item-matrix]:has([data-universal-item-matrix-frame]),
+    [data-universal-item-matrix-frame],
+    [data-history-item-matrix-frame],
+    [data-item-matrix-viewport],
+    [data-universal-item-matrix-scroll="true"]
+  ) {
+    width: calc(100% + var(--mobile-panel-inset) + var(--mobile-panel-inset) - 2mm) !important;
+    max-width: calc(100% + var(--mobile-panel-inset) + var(--mobile-panel-inset) - 2mm) !important;
+    margin-inline: calc(1mm - var(--mobile-panel-inset)) !important;
+  }
+
+  html body #root#root#root [data-theme-order-item-matrix] [data-universal-item-matrix-frame],
+  html body #root#root#root :is([data-universal-item-matrix-frame], [data-history-item-matrix-frame]) > [data-universal-item-matrix-scroll="true"] {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin-inline: 0 !important;
+  }
+
+  html body #root#root#root :is([data-universal-item-matrix-frame], [data-history-item-matrix-frame]) > [data-universal-item-matrix-scroll="true"] {
+    outline: none;
+  }
+
+  html body #root#root#root [data-universal-item-matrix-scroll="true"]:focus-visible {
+    outline: 2px solid var(--theme-accent, #64748b);
+    outline-offset: -2px;
+  }
+}

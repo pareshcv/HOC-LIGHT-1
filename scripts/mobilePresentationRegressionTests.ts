@@ -46,4 +46,14 @@ const pi = renderToStaticMarkup(React.createElement(InternalProformaInvoiceGener
 assert.equal((pi.match(/data-pi-description-sizer/g) || []).length, 2);
 assert.match(pi, /data-pi-editable-lines="true"/);
 assert.match(pi, /aria-label="Description"/);
+
+// The final phone rules must not affect tablet/desktop layouts or table cells.
+const mobileViewportRules = styles.slice(styles.lastIndexOf('/* On phones, size the page'));
+assert.match(mobileViewportRules, /@media \(max-width: 767px\)/);
+assert.match(mobileViewportRules, /html:has\(#admin-layout\)[\s\S]*?overflow: hidden/);
+assert.match(mobileViewportRules, /main:has\(\[data-order-row-list\]\)[\s\S]*?padding-bottom: \.5rem/);
+assert.match(mobileViewportRules, /width: calc\(100% - 2mm\)/);
+assert.match(mobileViewportRules, /outline: 1px solid var\(--theme-surface-border-4/);
+assert.doesNotMatch(mobileViewportRules, /\b(?:table|thead|tbody|tr|th|td)\s*\{/);
+assert.match(mobileViewportRules, /\[data-universal-item-matrix-scroll="true"\]:focus-visible/);
 console.log('Mobile presentation regression tests passed');
