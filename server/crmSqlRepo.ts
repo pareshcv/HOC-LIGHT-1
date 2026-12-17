@@ -82,6 +82,7 @@ export interface CrmListOptions {
   month?: string;
   query?: string;
   slim?: boolean;
+  accountingPiOnly?: boolean;
 }
 
 export interface CrmPage<T = any> {
@@ -284,6 +285,12 @@ export function buildCrmListQuery(options: CrmListOptions): { sql: string; count
   const filters: string[] = [scope.sql];
   const params: any[] = [...scope.params];
 
+  if (options.accountingPiOnly && collection === 'enquiries') {
+    // The accounting selector requires this field. Keep legacy values and
+    // apply the exact truthiness check in the selector after reading.
+    filters.push("JSON_CONTAINS_PATH(CASE WHEN JSON_VALID(data_json) THEN data_json ELSE '{}' END, 'one', '$.inquiryPiRequired') = 1");
+  }
+
   if (options.status && collection === 'enquiries') {
     filters.push("LOWER(COALESCE(status, '')) = LOWER(?)");
     params.push(options.status);
@@ -346,7 +353,7 @@ export function buildCrmListQuery(options: CrmListOptions): { sql: string; count
 
   const baseWhere = filters.join(' AND ');
   const countSql = 'SELECT COUNT(*) AS totalMatches FROM ' + table + ' WHERE ' + baseWhere;
-  const statusCountsSql = collection === 'enquiries'
+  const statusCountsSql = collection === 'enquiries' && !options.accountingPiOnly
     ? "SELECT LOWER(COALESCE(status, 'pending')) AS status, COUNT(*) AS count FROM enquiries WHERE " + baseWhere + ' GROUP BY LOWER(COALESCE(status, \'pending\'))'
     : null;
   const pageFilters = [...filters];

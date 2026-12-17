@@ -242,6 +242,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [factoryOrderCounts, setFactoryOrderCounts] = useState({ total: 0, running: 0, completed: 0, cancelled: 0, rejected: 0 });
   const [inquiryPis, setInquiryPis] = useDashboardSnapshotState<EnquiryRecord[]>('accounting:inquiry-pis', []);
   const inquiryPiLoadedQueryRef = useRef<string | null>(null);
+  const [inquiryHistoryError, setInquiryHistoryError] = useState('');
   const pcbJournalLoadedQueryRef = useRef<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -604,31 +605,40 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       if (requestSequence === ordersRequestSequenceRef.current) setLoading(false);
     });
 
-    const inquiriesResultPromise = (tab === 'inquiry_pi_revisions') ? settle(fetch(`/api/crm/inquiry-pis?status=done&limit=20&historyMonth=${month}&q=${query}`, { signal })).then(async inquiriesResult => {
-      if (!isCurrent()) return;
-      if (inquiriesResult.status === 'fulfilled' && inquiriesResult.value.ok) {
-        try {
-          const payload = await inquiriesResult.value.json();
-          if (!isCurrent()) return;
-          const data = Array.isArray(payload) ? payload : payload.records || [];
-          if (Array.isArray(data)) {
-            setLoadedFeeds(current => current.inquiries ? current : { ...current, inquiries: true });
-            const isPendingInquiryPi = (entry: any) => String(entry.status || '').toLowerCase() !== 'converted' && !entry.wonOrderId &&
-              ['PENDING', 'NONE', 'REJECTED', ''].includes(String(entry.inquiryPiStatus || '').trim().toUpperCase());
-            setInquiryPis(data.filter((entry: any) => !isPendingInquiryPi(entry)));
-
-            setInquiryPiCursor(payload.nextCursor || null);
-            setInquiryPiHasMore(Boolean(payload.hasMore));
-            fetchedInquiryTotal = Number(payload.totalMatches ?? data.length);
-            setInquiryPiTotal(fetchedInquiryTotal);
-
-            setInquiryPiDoneTotal(Number(payload.doneTotal ?? 0));
-          }
-        } catch (err) { if (!signal.aborted) console.warn('Inquiry PIs response warning in accounting:', err); }
-      } else if (inquiriesResult.status === 'rejected') {
-        if (!signal.aborted) console.warn('Inquiry PIs fetch warning in accounting:', inquiriesResult.reason);
+    const inquiriesResultPromise = tab === 'inquiry_pi_revisions' ? (async () => {
+      const historyController = new AbortController();
+      const abortHistory = () => historyController.abort();
+      signal.addEventListener('abort', abortHistory, { once: true });
+      if (signal.aborted) abortHistory();
+      const timeout = window.setTimeout(abortHistory, 25000);
+      try {
+        const response = await fetch(`/api/crm/inquiry-pis?status=done&limit=20&historyMonth=${month}&q=${query}`, { signal: historyController.signal, cache: 'no-store' });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const payload = await response.json();
+        const data = Array.isArray(payload) ? payload : payload.records;
+        if (!Array.isArray(data)) throw new Error('Invalid inquiry PI history response.');
+        if (!isCurrent()) return;
+        setInquiryHistoryError('');
+        setLoadedFeeds(current => current.inquiries ? current : { ...current, inquiries: true });
+        const isPendingInquiryPi = (entry: any) => String(entry.status || '').toLowerCase() !== 'converted' && !entry.wonOrderId &&
+          ['PENDING', 'NONE', 'REJECTED', ''].includes(String(entry.inquiryPiStatus || '').trim().toUpperCase());
+        setInquiryPis(data.filter((entry: any) => !isPendingInquiryPi(entry)));
+        setInquiryPiCursor(payload.nextCursor || null);
+        setInquiryPiHasMore(Boolean(payload.hasMore));
+        fetchedInquiryTotal = Number(payload.totalMatches ?? data.length);
+        setInquiryPiTotal(fetchedInquiryTotal);
+        setInquiryPiDoneTotal(Number(payload.doneTotal ?? 0));
+      } catch (error) {
+        if (isCurrent()) {
+          console.warn('Inquiry PI history request failed:', error);
+          setLoadedFeeds(current => ({ ...current, inquiries: false }));
+          setInquiryHistoryError('Inquiry PI history could not be loaded. Please retry.');
+        }
+      } finally {
+        window.clearTimeout(timeout);
+        signal.removeEventListener('abort', abortHistory);
       }
-    }) : Promise.resolve();
+    })() : Promise.resolve();
 
     const stockJvResultPromise = (tab === 'jv_history') ? settle(fetch(`/api/accounting/stock-jv-history?recordType=MATERIAL_ISSUE&limit=20&historyMonth=${month}&q=${query}`, { signal })).then(async stockJvResult => {
       if (!isCurrent()) return;
@@ -2177,8 +2187,11 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           )}
 
           {/* Tab 5: PI Revision History */}
+          {activeNavTab === 'inquiry_pi_revisions' && inquiryHistoryError && <p role="alert" className="p-4 text-sm">
+            {inquiryHistoryError} <button type="button" className="underline" onClick={() => { setInquiryHistoryError(''); void loadData(); }}>Retry</button>
+          </p>}
           {((activeNavTab === 'pi_revisions' && !isOrderMonthLoaded && !ordersFeedError)
-            || (activeNavTab === 'inquiry_pi_revisions' && !loadedFeeds.inquiries)) && <p role="status" className="p-4 text-sm">Loading monthly PI history…</p>}
+            || (activeNavTab === 'inquiry_pi_revisions' && !loadedFeeds.inquiries && !inquiryHistoryError)) && <p role="status" className="p-4 text-sm">Loading monthly PI history…</p>}
           {((activeNavTab === 'pi_revisions' && isOrderMonthLoaded) || (activeNavTab === 'inquiry_pi_revisions' && loadedFeeds.inquiries)) && (
             <div className="p-1 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">

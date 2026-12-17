@@ -1,5 +1,7 @@
 import { InlineOrderRow, PipelineSplitPane } from '../dashboard/CleanPipelineCard';
 import { CompactOrderHeading } from '../dashboard/CompactOrderHeading';
+import { useMobileViewport } from '../../hooks/useMobileViewport';
+import { OrderActionSymbol } from '../common/OrderActionPresentation';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../../utils/appDataRefresh';
 import React, { useState, useEffect } from 'react';
 import { useDashboardSnapshotState } from '../../utils/dashboardSnapshotState';
@@ -28,6 +30,7 @@ import {
 } from 'lucide-react';
 
 export const AdminOrderRequestsTab: React.FC = () => {
+  const mobile = useMobileViewport();
   const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('admin-order-requests:orders', []);
   const [requests, setRequests] = useDashboardSnapshotState<OrderRequestRecord[]>('admin-order-requests:requests', []);
   const [approvalRequests, setApprovalRequests] = useDashboardSnapshotState<OrderApprovalRequest[]>('admin-order-requests:approvals', []);
@@ -332,14 +335,14 @@ export const AdminOrderRequestsTab: React.FC = () => {
                   const matchedOrder = orders.find(o => o.id === app.orderId || o.masterOrderId === app.masterOrderId);
                   const isPending = app.status === 'PENDING';
 
-                  return (
+                  const fullCard = (
                     <div
                       key={app.id}
                       data-order-id={app.masterOrderId || app.orderId}
                       data-theme-order-card="true"
                       className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4 hover:border-slate-300 transition-all"
                     >
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                      <div data-approval-card-header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
                         <div>
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className={`px-2.5 py-0.5 rounded text-[11px] font-black uppercase tracking-wider ${
@@ -386,6 +389,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
                             href={`#order-detail/${app.orderId}`}
                             className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl border border-slate-300 flex items-center gap-1"
                             title="Inspect Master Order Timeline & Specs"
+                            data-order-action-button data-order-action-kind="history"
                           >
                             <Clock className="w-3 h-3 text-amber-600" />
                             <span>Timeline</span>
@@ -422,6 +426,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
 
                           <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
                             <button
+                              data-order-action-button data-order-action-kind="danger"
                               onClick={() => handleApprovalGateDecision(app.orderId, 'DECLINE')}
                               disabled={processingReqId === app.orderId}
                               className="flex-1 sm:flex-none px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
@@ -431,6 +436,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
                             </button>
 
                             <button
+                              data-order-action-button data-order-action-kind="accept"
                               onClick={() => handleApprovalGateDecision(app.orderId, 'APPROVE')}
                               disabled={processingReqId === app.orderId}
                               className="flex-1 sm:flex-none px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-md flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
@@ -451,6 +457,17 @@ export const AdminOrderRequestsTab: React.FC = () => {
                       )}
                     </div>
                   );
+                  if (!mobile) return fullCard;
+                  return <details key={app.id} data-mobile-approval-card data-order-id={app.masterOrderId || app.orderId} data-theme-order-card="true">
+                    <summary>
+                      <span data-approval-summary-line><strong>{matchedOrder?.shopName || matchedOrder?.customerShopName || 'Order request'}</strong><b>{app.status}</b></span>
+                      <span data-approval-summary-line><strong>#{app.masterOrderId || app.orderId}</strong><small>Gate: {app.type.replace('_', ' ')}</small></span>
+                    </summary>
+                    <div data-approval-card-body>
+                      <a href={`#order-detail/${app.orderId}`} data-order-action-button data-order-action-kind="history"><OrderActionSymbol kind="history" /> Timeline</a>
+                      {fullCard}
+                    </div>
+                  </details>;
                 })}
               </div>
             </div>
@@ -534,6 +551,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
 
                           <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
                             <button
+                              data-order-action-button data-order-action-kind="danger"
                               onClick={() => handleDecision(req.id, 'REJECT')}
                               disabled={processingReqId === req.id}
                               className="flex-1 sm:flex-none px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all disabled:opacity-50"
@@ -543,6 +561,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
                             </button>
 
                             <button
+                              data-order-action-button data-order-action-kind="accept"
                               onClick={() => handleDecision(req.id, 'APPROVE')}
                               disabled={processingReqId === req.id}
                               className="flex-1 sm:flex-none px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-md flex items-center justify-center gap-1.5 cursor-pointer transition-all disabled:opacity-50"

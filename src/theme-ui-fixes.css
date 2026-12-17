@@ -3888,3 +3888,138 @@ html[data-theme-preset] body #root#root #mounting-pcb-party-dashboard [data-pcb-
   }
   [data-accounting-pi-matrix="true"] td { min-width: 0; }
 }
+
+/* Order action colors and outlines are shared by desktop and mobile. */
+:root {
+  --order-action-view: #d0ad60;
+  --order-action-history: #2478a8;
+  --order-action-material: #16769e;
+  --order-action-dispatch: #18764f;
+  --order-action-danger: #b92727;
+  --order-action-neutral: #46566a;
+  --order-action-upload: #b47a24;
+}
+html[data-theme-preset] body #root#root :is([data-order-action-button], [data-order-card-action], [data-clean-timeline], [data-universal-action]),
+html[data-theme-preset] body #root#root [data-theme-order-card] :is(button, a)[data-theme-button] {
+  box-shadow: inset 0 0 0 1.5px #111 !important;
+}
+html[data-theme-preset] body #root#root [data-order-action-kind="history"],
+html[data-theme-preset] body #root#root [data-order-card-action="timeline"],
+html[data-theme-preset] body #root#root [data-clean-timeline] {
+  background-color: var(--order-action-history) !important; color: #fff !important;
+}
+html[data-theme-preset] body #root#root [data-order-action-kind="view"] { background-color: var(--order-action-view) !important; color: #17120a !important; }
+html[data-theme-preset] body #root#root [data-order-action-kind="material"] { background-color: var(--order-action-material) !important; color: #fff !important; }
+html[data-theme-preset] body #root#root [data-order-action-kind="dispatch"] { background-color: var(--order-action-dispatch) !important; color: #fff !important; }
+html[data-theme-preset] body #root#root :is([data-order-action-kind="danger"], [data-order-card-action="cancel"]) { background-color: var(--order-action-danger) !important; color: #fff !important; }
+html[data-theme-preset] body #root#root :is([data-order-action-kind="transfer"], [data-order-action-kind="waiting"], [data-order-action-kind="inspect"], [data-order-action-kind="parcel"]) {
+  background-color: var(--order-action-neutral) !important; color: #fff !important;
+}
+html[data-theme-preset] body #root#root [data-order-action-kind="upload"] { background-color: var(--order-action-upload) !important; color: #16110a !important; }
+html[data-theme-preset] body #root#root :is([data-order-action-button], [data-order-card-action], [data-clean-timeline]) :is(span, svg) {
+  color: inherit; -webkit-text-fill-color: currentColor;
+}
+[data-order-action-symbol] { display: inline-flex; align-items: center; justify-content: center; flex: none; }
+[data-order-action-symbol="mobile"] { display: none !important; }
+@media (max-width: 1023px) {
+  html[data-theme-preset] body #root#root [data-order-heading-controls] {
+    display: flex !important; flex: 1 1 100% !important; width: 100% !important;
+    align-items: stretch !important; gap: .3rem !important; min-width: 0 !important;
+  }
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-controls] :is(div:has(button), div:has(a), section:has(button)) {
+    display: contents !important;
+  }
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-controls] :is(button, a) {
+    container-type: inline-size;
+    display: inline-flex !important; flex: 1 1 0 !important; width: 0 !important; min-width: 0 !important;
+    height: auto !important; min-height: 2.15rem !important; padding: .22rem .24rem !important;
+    align-items: center; justify-content: center; gap: .24rem !important; margin: 0 !important;
+    font-size: clamp(.72rem, 3.2vw, 1rem) !important; line-height: 1.12 !important;
+    border-radius: .55rem; white-space: nowrap !important;
+  }
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-controls] :is(button, a) > span {
+    position: static !important; width: auto !important; height: auto !important; margin: 0 !important;
+    padding: 0 !important; overflow: visible !important; clip: auto !important; clip-path: none !important;
+    font-size: inherit !important; white-space: nowrap !important;
+  }
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-controls] :is(button, a) > svg {
+    display: inline-block !important; width: .95rem !important; height: .95rem !important; flex: none;
+  }
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-controls] :is(button, a):has(> [data-order-action-symbol]) > svg { display: none !important; }
+  [data-order-action-symbol="mobile"] { display: inline-flex !important; }
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-controls] svg {
+    display: inline-block !important; width: .95rem !important; height: .95rem !important; flex: none;
+  }
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-controls] :is(button, a) > [data-order-action-symbol] { display: inline-flex !important; }
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-controls] :is(button, a) [data-action-full] { display: inline !important; }
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-controls] :is(button, a) [data-action-short] { display: none !important; }
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-controls] :is(button, a) [data-mobile-contact-caption] { display: inline !important; }
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-controls] :is(div, span):has(> svg):has(> span):not(:has(button, a)) {
+    flex: 1 1 0 !important; min-width: 0 !important; min-height: 2.15rem; padding: .2rem .25rem !important;
+    display: inline-flex; align-items: center; justify-content: center; gap: .2rem;
+    font-size: clamp(.72rem, 3.2vw, 1rem) !important; white-space: nowrap;
+  }
+  @container (max-width: 105px) {
+    html[data-theme-preset] body #root#root [data-order-heading-controls] :is(button, a) [data-action-full] { display: none !important; }
+    html[data-theme-preset] body #root#root [data-order-heading-controls] :is(button, a) [data-action-short] { display: inline !important; }
+  }
+  [data-mobile-approval-card] { border: 1px solid var(--theme-surface-border-3, #94a3b8); border-radius: .75rem; padding: .4rem .55rem; }
+  [data-mobile-approval-card] > summary { display: grid; gap: .2rem; cursor: pointer; list-style: none; }
+  [data-mobile-approval-card] > summary::-webkit-details-marker { display: none; }
+  [data-approval-summary-line] { display: flex; justify-content: space-between; align-items: baseline; gap: .4rem; min-width: 0; }
+  [data-approval-summary-line] :is(strong, b, small) { overflow-wrap: anywhere; }
+  [data-approval-summary-line] :is(b, small) { font-size: .72rem; }
+  [data-approval-card-body] { margin-top: .4rem; border-top: 1px solid currentColor; padding-top: .4rem; }
+  [data-approval-card-body] [data-approval-card-header] { display: none !important; }
+  [data-approval-card-body] > [data-theme-order-card] { padding: .4rem !important; margin-top: .4rem; }
+  [data-approval-card-body] > a { display: inline-flex; gap: .3rem; align-items: center; padding: .3rem .55rem; border-radius: .5rem; }
+}
+html[data-theme-preset] body #root#root [data-order-action-kind="history"],
+html[data-theme-preset] body #root#root [data-order-card-action="timeline"],
+html[data-theme-preset] body #root#root [data-clean-timeline] { background-image: none !important; }
+html[data-theme-preset] body #root#root [data-order-action-kind="accept"] { background-color: var(--order-action-dispatch) !important; color: white !important; }
+html[data-theme-preset] body #root#root :is([data-order-action-kind="edit"], [data-order-action-kind="route"]) { background-color: var(--order-action-history) !important; color: white !important; }
+html[data-theme-preset] body #root#root [data-order-action-button] { -webkit-text-fill-color: currentColor !important; }
+html[data-theme-preset] body #root#root [data-order-action-button] :is(span, svg) { -webkit-text-fill-color: currentColor !important; }
+@media (max-width: 1023px) {
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-controls] :is(button, a) > span:not([data-order-action-symbol]) {
+    font-size: clamp(.72rem, 8.5cqw, 1.05rem) !important;
+  }
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-controls] :is(button, a) > [data-order-action-symbol] svg {
+    width: clamp(.8rem, 12cqw, 1.15rem) !important;
+    height: clamp(.8rem, 12cqw, 1.15rem) !important;
+  }
+  [data-mobile-approval-card] > summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+}
+
+@media (max-width: 1023px) {
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-controls] [data-action-full] { display: none !important; }
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-controls] [data-action-short] { display: inline !important; }
+  @container (min-width: 190px) {
+    html[data-theme-preset] body #root#root [data-order-heading-controls] :is(button, a) [data-action-full] { display: inline !important; }
+    html[data-theme-preset] body #root#root [data-order-heading-controls] :is(button, a) [data-action-short] { display: none !important; }
+  }
+}
+/* Each order action uses the matching symbol in the existing icon position. */
+html[data-theme-preset] body #root#root [data-order-action-button] > svg { display: none !important; }
+html[data-theme-preset] body #root#root [data-order-action-kind="document"] {
+  background-color: var(--order-action-history) !important; color: #fff !important;
+}
+html[data-theme-preset] body #root#root [data-order-heading-controls] :is([data-universal-action="edit"], [data-universal-action="call"], [data-universal-action="whatsapp"]) {
+  background-color: var(--order-action-history) !important; color: #fff !important;
+}
+@media (max-width: 1023px) {
+  html[data-theme-preset] body #root#root [data-order-heading-controls] [data-order-waiting-status] {
+    flex: 1 1 0 !important; min-width: 0 !important; min-height: 2.15rem;
+    display: inline-flex !important; justify-content: center; align-items: center;
+    background: var(--order-action-neutral) !important; color: #fff !important;
+    box-shadow: inset 0 0 0 1.5px #111 !important; border-radius: .55rem;
+    padding: .22rem .24rem !important; gap: .24rem;
+  }
+}
+html[data-theme-preset] body #root#root [data-order-action-kind="photo"] {
+  background-color: #65549a !important; color: #fff !important;
+}
+html[data-theme-preset] body #root#root [data-order-action-kind="action"] {
+  background-color: var(--order-action-neutral) !important; color: #fff !important;
+}

@@ -267,6 +267,10 @@ export function createCrmEnquiryDraftMiddleware(dependencies: EnquiryHandlerDepe
       }
     }
     const isEnquiryMutation = ['POST','PUT','PATCH','DELETE'].includes(method) && req.path !== '/crm/enquiries';
+    // The PI history GET handler performs its own scoped SQL read. A draft is
+    // only needed for mutations; loading every enquiry here duplicates that
+    // read and delays the accounting response.
+    if (method === 'GET' && /\/crm\/inquiry-pis\/?$/.test(req.path)) return next();
     if (isEnquiryMutation && !user) return res.status(401).json({ error: 'Authentication required to update inquiries.' });
     if (isEnquiryMutation && role === 'CUSTOMER') return res.status(403).json({ error: 'Customer accounts cannot change inquiry workflow records.' });
     if (isEnquiryMutation && role === 'ACCOUNTING' && !isAccountingPiRoute) return res.status(403).json({ error: 'Accounting access is limited to inquiry PI actions.' });

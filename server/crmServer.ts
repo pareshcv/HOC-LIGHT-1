@@ -6214,13 +6214,15 @@ identifier, password } = req.body;
       if (isCrmSqlCutoverEnabled()) {
         const sqlRecords: any[] = [];
         let cursor: string | null = null;
+        const seenCursors = new Set<string>();
         do {
           const page = await listCrmRecords({ collection: 'enquiries',
             actor: { ...(req as any).user, allowEnquiryPi: true }, scopeDatabase: db,
-            limit: 100, cursor, slim: false });
+            limit: 100, cursor, slim: false, accountingPiOnly: true });
           sqlRecords.push(...page.records);
           cursor = page.hasMore ? page.nextCursor : null;
-          if (page.hasMore && !cursor) throw new Error('Inquiry PI continuation is unavailable.');
+          if (page.hasMore && (!cursor || seenCursors.has(cursor))) throw new Error('Inquiry PI continuation is unavailable.');
+          if (cursor) seenCursors.add(cursor);
         } while (cursor);
         records = sqlRecords;
       }

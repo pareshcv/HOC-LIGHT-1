@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { CopyReference } from '../common/CopyReference';
+import { actionText, orderActionKind, OrderActionSymbol } from '../common/OrderActionPresentation';
 import { UrgentStamp } from './UrgentStamp';
 import { getOrderUrgencyInfo } from '../../utils/urgencyUtils';
 import { getDeliveryTiming } from '../../utils/deliveryPerformance';
@@ -10,7 +11,7 @@ import { getMobileOrderStageLabel } from '../../utils/mobileOrderStageLabel';
 
 // Keep the desktop captions intact while giving narrow action rows short labels.
 const mobileActionLabels: Record<string, string> = {
-  'Issue Material (Full / Partial)': 'Issue',
+  'Issue Material (Full / Partial)': 'Issue material',
   'Cancel / Reject Order': 'Cancel',
   'Review / update material request': 'Review',
   'View Order': 'View',
@@ -29,7 +30,16 @@ const mobileActionLabels: Record<string, string> = {
   '✓ Material Accepted by Factory (Store Completed)': 'Factory accepted',
   'Material Issued • Awaiting Factory Acceptance': 'Awaiting acceptance',
   'Awaiting Store Keeper Issue': 'Awaiting issue',
-  'Issue material': 'Issue'
+  'Issue material': 'Issue material',
+  'View JV Voucher': 'JV voucher',
+  'View Parcel': 'Parcel',
+  'Upload Revision': 'Upload',
+  'Revision Chain': 'Revisions',
+  'Create Revision': 'Revision',
+  'Edit Billing': 'Billing',
+  'Inspect order': 'Inspect',
+  'Packing photo': 'Photo',
+  'Order Details': 'Details'
 };
 
 function mobileActionCaptions(node: React.ReactNode): React.ReactNode {
@@ -40,11 +50,21 @@ function mobileActionCaptions(node: React.ReactNode): React.ReactNode {
     }
     if (!React.isValidElement<{ children?: React.ReactNode }>(child) ||
         (typeof child.type !== 'string' && child.type !== React.Fragment)) return child;
-    const props = child.props as { children?: React.ReactNode; 'data-clean-timeline'?: unknown };
-    if (child.type === 'button' && props['data-clean-timeline']) {
-      return React.cloneElement(child, {}, props.children, <span data-mobile-contact-caption>Timeline</span>);
+    const props = child.props as { children?: React.ReactNode; 'data-clean-timeline'?: unknown; title?: string; 'aria-label'?: string; 'data-order-card-action'?: string };
+    if (child.type === 'button' || child.type === 'a') {
+      const label = props['data-order-card-action'] || actionText(props.children) || props.title || props['aria-label'] || '';
+      const kind = orderActionKind(props['data-clean-timeline'] ? 'timeline' : label);
+      const content = props['data-clean-timeline']
+        ? <>{props.children}<span data-mobile-contact-caption>Timeline</span></>
+        : mobileActionCaptions(props.children);
+      return React.cloneElement(child as React.ReactElement<any>, {
+        'data-order-action-kind': kind,
+        'data-order-action-button': true
+      }, <><OrderActionSymbol kind={kind} />{content}</>);
     }
-    return React.cloneElement(child, {}, mobileActionCaptions(props.children));
+    const waiting = (child.type === 'div' || child.type === 'span') &&
+      /^Awaiting Store Keeper Issue$/i.test(actionText(props.children));
+    return React.cloneElement(child as React.ReactElement<any>, waiting ? { 'data-order-waiting-status': true } : {}, mobileActionCaptions(props.children));
   });
 }
 
