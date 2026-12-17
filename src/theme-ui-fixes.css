@@ -2801,13 +2801,13 @@ html[data-theme-preset] body #root#root :is(.order-expand-button, [data-order-he
 }
 @media (min-width: 1024px) {
   html[data-theme-preset] body #root#root [data-compact-order-heading] {
-    grid-template-columns: minmax(160px, 1fr) minmax(180px, .9fr) auto;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, auto) auto;
     align-items: center; gap: .65rem; padding: .55rem .8rem;
   }
-  html[data-theme-preset] body #root#root [data-order-heading-party] { flex-wrap: wrap; }
-  html[data-theme-preset] body #root#root [data-order-heading-identity] { flex-basis: 100%; }
+  html[data-theme-preset] body #root#root [data-order-heading-party] { flex-wrap: nowrap; }
+  html[data-theme-preset] body #root#root [data-order-heading-identity] { flex-basis: auto; }
   html[data-theme-preset] body #root#root [data-order-heading-meta] { flex-wrap: wrap; gap: .25rem .5rem; }
-  html[data-theme-preset] body #root#root [data-order-heading-meta] time { flex-basis: 100%; order: 3; }
+  html[data-theme-preset] body #root#root [data-order-heading-meta] time { flex-basis: auto; }
   html[data-theme-preset] body #root#root [data-order-heading-actions] { justify-content: flex-end; }
   html[data-theme-preset] body #root#root [data-order-heading-controls] { flex: 0 0 auto; }
 }
@@ -3182,9 +3182,6 @@ html[data-theme-preset] body #root#root .order-pending-count:focus-visible {
 [data-operational-controls]:not(:has(button, span, svg, a)) { display: none; }
 
 /* Keep Accounting workflow controls in the card, outside the compact heading. */
-html[data-theme-preset] body #root#root [data-accounting-card-row] > [data-compact-order-heading] {
-  grid-template-columns: minmax(0, 1fr);
-}
 [data-accounting-card-controls] > button { max-width: 100%; }
 [data-accounting-card-details]:empty { display: none; }
 @media (max-width: 639px) {
@@ -3208,7 +3205,7 @@ html[data-theme-preset] body #root#root [data-accounting-compact] > [data-accoun
 }
 @media (min-width: 1024px) {
   html[data-theme-preset] body #root#root [data-accounting-compact] > [data-compact-order-heading] {
-    grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, auto);
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, auto) auto;
     align-items: center;
     column-gap: .75rem;
   }

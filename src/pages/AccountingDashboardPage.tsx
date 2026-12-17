@@ -1938,7 +1938,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                     .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.customerName))
                     .map((order, orderIndex) => {
                       return (
-                        <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className={`${getAlternatingOrderCardClass(orderIndex)} accounting-card-neutral p-2.5 sm:p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2 rounded-xl`}><AccountingOrderRow compact expandDetails={Boolean((((order.piStatus as string) === 'PI_REVISION_REQUIRED' || (order.piStatus as string) === 'PI_REJECTED') && (order as any).piRejectionReason) || (order as any).accountingReviewNotice)}
+                        <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className={`${getAlternatingOrderCardClass(orderIndex)} accounting-card-neutral p-2.5 sm:p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2 rounded-xl`}><AccountingOrderRow order={order} compact expandDetails={Boolean((((order.piStatus as string) === 'PI_REVISION_REQUIRED' || (order.piStatus as string) === 'PI_REJECTED') && (order as any).piRejectionReason) || (order as any).accountingReviewNotice)}
   summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.shopName || order.customerName} city={order.customerCity || order.city}
   reference={order.masterOrderId || order.id} quantity={`Deliverable: ${formatCardQuantity(order.items, order.totalOrderedQty)}`} timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
   badges={<span className="rounded-full border px-2 py-0.5 text-[10px] font-bold">{getPiRevisionCount(order) > 0 ? `Rev #${getPiRevisionCount(order)}` : 'New PI'}</span>} />} controls={<div className="flex items-center gap-2 shrink-0">
@@ -2051,7 +2051,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
                       return (
                         <article key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} aria-label={`Stock journal pending order ${order.masterOrderId || order.id}`} className="w-full min-w-0 rounded-xl border accounting-card-neutral p-2.5 sm:p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2">
-                          <AccountingOrderRow expandDetails={Boolean(rejectedItems.length || ((order as any).mixedPartOrderIds && (order as any).mixedBillingReady !== true) || (order as any).stockJournalReviewRequired || order.productionRequisitionNotes)}
+                          <AccountingOrderRow order={order} expandDetails={Boolean(rejectedItems.length || ((order as any).mixedPartOrderIds && (order as any).mixedBillingReady !== true) || (order as any).stockJournalReviewRequired || order.productionRequisitionNotes)}
   summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.customerName} city={order.customerCity || order.city}
   reference={order.masterOrderId || order.id} quantity={formatCardQuantity(order.items, order.totalOrderedQty)} timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
   badges={<span className="rounded-full px-2 py-0.5 text-[10px] font-bold">Issued · {issuedQty} units</span>} />}
@@ -2106,7 +2106,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                     const request = order.finishedStockChangeRequest!;
                     const changedQty = Number(request.changeQuantity ?? request.items?.reduce((sum, item) => sum + (Number(item.changeQuantity ?? item.quantity) || 0), 0) ?? request.readyStockQty) || 0;
                     return (
-                      <article key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className="w-full min-w-0 rounded-2xl border-2 border-amber-300 accounting-card-neutral p-3 sm:p-4 text-slate-900 flex flex-col lg:flex-row lg:items-center justify-between gap-3 lg:gap-4"><AccountingOrderRow summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.customerName} city={order.customerCity || order.city} reference={order.masterOrderId || order.id} quantity={formatCardQuantity(order.items, order.totalOrderedQty)} timestamp={[order.date, order.time].filter(Boolean).join(" · ")} badges={<span className="text-xs font-bold">Finished Stock Change</span>} />} controls={<button type="button" onClick={() => { setSelectedFinishedStockOrder(order); setFinishedJvNumberInput(''); setFinishedJvError(''); }} className="inline-flex shrink-0 items-center justify-center self-end rounded-xl bg-amber-700 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-amber-800 lg:self-center">
+                      <article key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className="w-full min-w-0 rounded-2xl border-2 border-amber-300 accounting-card-neutral p-3 sm:p-4 text-slate-900 flex flex-col lg:flex-row lg:items-center justify-between gap-3 lg:gap-4"><AccountingOrderRow order={order} summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.customerName} city={order.customerCity || order.city} reference={order.masterOrderId || order.id} quantity={formatCardQuantity(order.items, order.totalOrderedQty)} timestamp={[order.date, order.time].filter(Boolean).join(" · ")} badges={<span className="text-xs font-bold">Finished Stock Change</span>} />} controls={<button type="button" onClick={() => { setSelectedFinishedStockOrder(order); setFinishedJvNumberInput(''); setFinishedJvError(''); }} className="inline-flex shrink-0 items-center justify-center self-end rounded-xl bg-amber-700 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-amber-800 lg:self-center">
                           Verify &amp; Post Finished Stock JV
                         </button>}>
                         <div className="space-y-2 min-w-0 flex-1">
@@ -2171,7 +2171,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
                       return (
                         <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} accounting-card-neutral p-2.5 sm:p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2 rounded-xl`}>
-                          <AccountingOrderRow summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.customerName} city={order.customerCity || order.city}
+                          <AccountingOrderRow order={order} summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.customerName} city={order.customerCity || order.city}
   reference={order.masterOrderId || order.id} quantity={`Deliverable: ${deliverableQty} units`} timestamp={[order.date, order.time].filter(Boolean).join(' · ')} badges={<OrderRouteBadge order={order} />} />}
                             kind="billing" compact expandDetails={Boolean(rejectedItems.length || (order as any).accountingReviewNotice || order.productionRequisitionNotes || order.assemblyNotes)}
                             preview={<div className="space-y-1.5">
@@ -2338,7 +2338,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                           const isApproved = order.piStatus === 'PI_APPROVED';
                           return (
                             <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className="accounting-card-neutral rounded-xl">
-                              <AccountingOrderRow summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.customerName} city={order.customerCity || order.city}
+                              <AccountingOrderRow order={order} summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.customerName} city={order.customerCity || order.city}
                                 reference={order.masterOrderId || order.id} timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
                                 stage={<span data-order-stage-badge>{isApproved ? 'Accepted by sales rep' : 'Review pending'}</span>} />} >
                               <div className="flex w-full sm:w-auto items-center gap-1.5 sm:gap-2 shrink-0">
@@ -2505,116 +2505,32 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   No billing records completed yet. Orders submitted from <strong>4. Billing Pending</strong> will appear here.
                 </div>
               ) : (
-                <div data-theme-surface-level="2" className="border border-slate-200 rounded-2xl overflow-hidden bg-white shadow-2xs">
-                  <MatrixScrollContainer minWidth="min-w-[1000px]">
-                    <table className="w-full text-left text-xs border-collapse">
-                      <thead data-theme-surface-level="3" className="bg-slate-100/90 text-slate-700 font-black text-[10px] uppercase border-b border-slate-200 sticky top-0 z-10 shadow-3xs">
-                        <tr>
-                          <th className="p-3">Order #</th>
-                          <th className="p-3">Customer & City</th>
-                          <th className="p-3">Tax Invoice #</th>
-                          <th className="p-3">Invoice Date</th>
-                          <th className="p-3 text-right">Billed Qty</th>
-                          <th className="p-3 text-right">Total Amount (₹)</th>
-                          <th className="p-3 text-center">Invoice Doc</th>
-                          <th className="p-3">Billing Notes</th>
-                          <th className="p-3 text-right">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {filteredBillingHistoryOrders
-                          .map((order, orderIndex) => {
-                            const invAmt = Number(order.invoiceAmount || order.finalInvoiceAmount || order.billedAmount || order.totalAmount) || 0;
-                            const deliverableQty = calculateOrderDeliverableQty(order);
-                            const hasPdf = Boolean(order.invoicePdfUrl);
-
-                            return (
-                              <tr key={order.id} id={`order-card-${order.id}`} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} accounting-card-neutral hover:bg-slate-100 transition-colors`}>
-                                <td className="p-3 font-mono font-bold">
-                                  <button
-                                    type="button"
-                                    onClick={() => setInspectingOrder(order)}
-                                    className={`text-amber-800 hover:text-amber-900 bg-amber-50 hover:bg-amber-100 border border-amber-300/80 px-2 py-0.5 rounded-md cursor-pointer transition-colors ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}
-                                    title="Click to inspect order"
-                                  >
-                                    #{order.masterOrderId || order.id}
-                                  </button>
-                                </td>
-                                <td className="p-3">
-                                  <span className="font-bold text-slate-900 block truncate max-w-[180px]">
-                                    {order.customerShopName || order.customerName}
-                                  </span>
-                                  <span className="text-[10px] text-slate-500 block truncate">
-                                    📍 {order.customerCity || order.city || 'Surat'}
-                                  </span>
-                                </td>
-                                <td className="p-3 font-mono">
-                                  <span className="font-bold text-blue-900 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md text-xs inline-block">
-                                    {order.invoiceNumber || 'INV-PENDING'}
-                                  </span>
-                                </td>
-                                <td className="p-3 font-mono text-slate-600 whitespace-nowrap">
-                                  {order.invoiceDate || order.date || '-'}
-                                </td>
-                                <td className="p-3 text-right font-mono font-bold text-slate-800">
-                                  {deliverableQty} pcs
-                                </td>
-                                <td className="p-3 text-right font-mono font-black text-slate-950 text-sm whitespace-nowrap">
-                                  ₹{invAmt.toLocaleString('en-IN')}
-                                </td>
-                                <td className="p-3 text-center">
-                                  {hasPdf ? (
-                                    <button
-                                      type="button"
-                                      onClick={() => openDocumentViewer({
-                                        url: order.invoicePdfUrl!,
-                                        title: `Tax Invoice #${order.invoiceNumber || 'Final'} - Order #${order.masterOrderId || order.id}`,
-                                        customerName: order.customerShopName || order.customerName,
-                                        documentType: 'INVOICE'
-                                      })}
-                                      className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-lg text-[11px] font-bold cursor-pointer transition-colors shadow-3xs"
-                                      title="View attached tax invoice document"
-                                    >
-                                      <FileText className="w-3.5 h-3.5 text-emerald-600" />
-                                      <span>View PDF</span>
-                                    </button>
-                                  ) : (
-                                    <span className="text-[10px] text-slate-400 italic">No PDF</span>
-                                  )}
-                                </td>
-                                <td className="p-3 text-slate-600 max-w-[200px]">
-                                  <span className="block truncate text-[11px]" title={order.billingNotes || '-'}>
-                                    {order.billingNotes || '-'}
-                                  </span>
-                                </td>
-                                <td className="p-3 text-right">
-                                  <div className="flex items-center justify-end gap-1.5">
-                                    <button
-                                      type="button"
-                                      onClick={() => handleOpenEditBillingModal(order)}
-                                      className="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 rounded-xl text-xs font-bold shadow-3xs flex items-center gap-1 cursor-pointer transition-all"
-                                      title="Edit submitted billing details"
-                                    >
-                                      <Edit3 className="w-3.5 h-3.5" />
-                                      <span>Edit</span>
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => setInspectingOrder(order)}
-                                      data-accounting-card-action="secondary"
-                                      className="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl cursor-pointer transition-colors"
-                                      title="Inspect Order Details"
-                                    >
-                                      <Eye className="w-3.5 h-3.5" />
-                                    </button>
-                                  </div>
-                                </td>
-                              </tr>
-                            );
-                          })}
-                      </tbody>
-                    </table>
-                  </MatrixScrollContainer>
+                <div className="space-y-2">
+                  {filteredBillingHistoryOrders.map(order => {
+                    const invAmt = Number(order.invoiceAmount || order.finalInvoiceAmount || order.billedAmount || order.totalAmount) || 0;
+                    return <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id}
+                      data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className="accounting-card-neutral rounded-xl">
+                      <AccountingOrderRow order={order} kind="billing" summary={<CompactOrderHeading deliveryOrder={order}
+                        name={order.customerShopName || order.customerName} city={order.customerCity || order.city}
+                        reference={order.masterOrderId || order.id} timestamp={order.invoiceDate || order.date}
+                        stage={<span data-order-stage-badge>Billing completed</span>} />}>
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                          <span>Invoice: <strong>{order.invoiceNumber || 'Pending'}</strong></span>
+                          <span>Qty: <strong>{calculateOrderDeliverableQty(order)} pcs</strong></span>
+                          <span>Amount: <strong>₹{invAmt.toLocaleString('en-IN')}</strong></span>
+                          {order.billingNotes && <span>Notes: {order.billingNotes}</span>}
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {order.invoicePdfUrl && <button type="button" data-theme-button="info" onClick={() => openDocumentViewer({
+                            url: order.invoicePdfUrl!, title: `Tax Invoice #${order.invoiceNumber || 'Final'} - Order #${order.masterOrderId || order.id}`,
+                            customerName: order.customerShopName || order.customerName, documentType: 'INVOICE'
+                          })}>View PDF</button>}
+                          <button type="button" data-theme-button="primary" onClick={() => handleOpenEditBillingModal(order)}>Edit billing</button>
+                          <button type="button" data-theme-button="secondary" onClick={() => setInspectingOrder(order)}>Inspect order</button>
+                        </div>
+                      </AccountingOrderRow>
+                    </div>;
+                  })}
                 </div>
               )}
             </div>
@@ -2648,7 +2564,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                     .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.invoiceNumber))
                     .map((order, orderIndex) => (
                       <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className="accounting-card-neutral rounded-xl">
-                        <AccountingOrderRow summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.customerName} city={order.customerCity || order.city}
+                        <AccountingOrderRow order={order} summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.customerName} city={order.customerCity || order.city}
                           reference={order.masterOrderId || order.id} timestamp={order.date}
                           stage={<span data-order-stage-badge>{order.invoiceNumber ? 'Invoiced' : 'Invoice pending'}</span>} />} >
                         <div className="space-y-1.5">

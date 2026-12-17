@@ -14,18 +14,17 @@ import { fetchOrderWrite } from '../utils/orderWriteIdempotency';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useCatalogue } from '../context/CatalogueContext';
 import { useDocumentViewer } from '../context/DocumentViewerContext';
-import { getApprovedPi, getApprovedPiLinePrice } from '../utils/accountingProvenance';
 import { formatPiSplitShareMessage } from '../utils/piShareMessage';
 import { OrderRecord, OrderAuditTrailItem, OrderApprovalRequest } from '../types';
-import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
+import { calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
 import { getOrderUrgencyInfo, getOrderTimelineLabel, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge } from '../utils/urgencyUtils';
-import { formatOrderItemLine, getSupplyTypeBadgeKey, getOrderItemSupplyLabel, isOrderCancelled, parseToUniversalItem, stripMatchingSupplyTypePrefix } from '../utils/universalOrderItemUtils';
+import { isOrderCancelled, parseToUniversalItem } from '../utils/universalOrderItemUtils';
 import { formatInstructionByline } from '../utils/instructionHistoryUtils';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { MatrixScrollContainer } from '../components/common/MatrixScrollContainer';
-import { OrderHistoryMetricHeaders, OrderHistoryMetricCells } from '../components/dashboard/OrderHistoryMetricColumns';
+import { OrderHistoryItemMatrix } from '../components/dashboard/OrderHistoryItemMatrix';
 import { OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
 import { ReplaceDispatchPhotosModal } from '../components/dashboard/ReplaceDispatchPhotosModal';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
@@ -533,7 +532,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                       ? 'completed'
                       : 'pending';
                     return (
-                      <div key={m.key} className="relative flex min-w-[112px] flex-1 flex-col items-center px-1">
+                      <div key={m.key} className="relative flex min-w-[112px] lg:min-w-0 flex-1 flex-col items-center px-1">
                         {idx < track.length - 1 && (
                           <div
                             data-timeline-stage={lineState}
@@ -642,7 +641,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 {(order.city || order.customerCity) && (
                   <span className="inline-flex items-center gap-1 font-bold text-slate-700 bg-slate-100 border border-slate-200 text-xs sm:text-sm px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full shrink-0 whitespace-nowrap">
                     <MapPin className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                    <span>{order.city || order.customerCity}</span>
+                    <span>{order.customerCity || order.city}</span>
                   </span>
                 )}
               </div>
@@ -855,7 +854,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               {(order.city || order.customerCity) && (
                 <span className="inline-flex items-center gap-1 font-bold text-slate-700 bg-slate-100 border border-slate-200 text-xs px-2.5 py-1 rounded-full shrink-0 whitespace-nowrap shadow-2xs">
                   <MapPin className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                  <span>{order.city || order.customerCity}</span>
+                  <span>{order.customerCity || order.city}</span>
                 </span>
               )}
             </div>
@@ -1503,7 +1502,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
           <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
             Pipeline Progression Stages
           </h3>
-          <div data-scroll-container className="overflow-x-auto scrollbar-thin lg:overflow-x-hidden">
+          <div data-scroll-container className={`overflow-x-auto scrollbar-thin ${isMixedLineOrder ? '' : 'lg:overflow-x-hidden'}`}>
             {isMixedLineOrder && mixedParts.length ? (
               renderMixedPipeline()
             ) : renderMilestoneTrack(milestones)}
@@ -1527,91 +1526,8 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
           {isMixedLineOrder && mixedParts.length > 0 && <MixedPartFilter label="Item matrix parts" value={matrixPartFilter}
             onChange={value => { if (value !== 'shared') setMatrixPartFilter(value); }} />}
           <MatrixScrollContainer itemMatrix label="Scrollable order history item matrix">
-            <table data-theme-order-matrix className="text-left border-collapse text-xs">
-              <thead>
-                <tr className="bg-slate-50 text-slate-700 border-b border-slate-200">
-                  <th className="p-2.5 w-10 text-center font-semibold">#</th>
-                  <th className="p-2.5 pr-3 min-w-[180px] sm:min-w-[220px] font-semibold">Configuration / CCT</th>
-                  <th className="p-2.5 min-w-[96px] font-semibold text-center">Status</th>
-                  <OrderHistoryMetricHeaders showPrice={canViewQuotedPrice} />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200">
-                {visibleMatrixRows.map(({ item: it, part, index: idx }) => {
-                  const partIsSkd = part
-                    ? part.factoryDivision === 'RAW_MATERIAL' || part.orderSource === 'DIRECT_SKD' || part.orderType === 'SKD'
-                    : isSkd;
-                  const { ordQty, readyQty, issuedQty, deliverableQty: itemDeliverableQty, isRej } = calculateItemQuantities(it, partIsSkd);
-                  const parsedItem = parseToUniversalItem(it);
-                  const parentItem = (order.items || []).find(item => item.id === ((it as any).mixedSourceItemId || it.id));
-                  const approvedLine = getApprovedPiLinePrice(getApprovedPi(order), parentItem || it);
-                  const quotedPrice = it.quotedPrice ?? parentItem?.quotedPrice ?? approvedLine?.unitPrice;
-                  const supplyTypeTag = getOrderItemSupplyLabel(it);
-
-                  return (
-                    <tr 
-                      key={idx} 
-                      className={`transition-colors ${
-                        isRej ? 'bg-rose-50/50 text-slate-400 line-through opacity-60' : 'hover:bg-slate-50 text-slate-800'
-                      }`}
-                    >
-                      <td className="p-2.5 text-center font-mono font-bold text-slate-400">{idx + 1}</td>
-                      <td className="p-2.5 pr-3 min-w-[180px] sm:min-w-[220px] text-slate-700 whitespace-nowrap">
-                        <div className="flex min-w-0 items-center gap-1.5">
-                          <span data-order-supply-type={getSupplyTypeBadgeKey(supplyTypeTag)} data-theme-foreground="fixed" className="order-supply-badge inline-flex shrink-0 items-center rounded-full align-middle text-[9px] font-black uppercase tracking-wide">{supplyTypeTag}</span>
-                          <span className="min-w-0">
-                            {part && <span data-theme-foreground="fixed" className="mr-1.5 rounded bg-slate-200 px-1.5 py-0.5 text-[9px] font-black text-slate-900">Part {part.mixedPartCode}</span>}
-                            <span data-order-specification>{stripMatchingSupplyTypePrefix(formatOrderItemLine(it, { includeSupplyType: false }), parsedItem.supplyType)}</span>
-                          </span>
-                        </div>
-                        {it.notes && <span className="text-[10px] text-slate-500 block mt-0.5 italic">Note: {it.notes}</span>}
-                      </td>
-                      <td className="p-2.5 text-center whitespace-nowrap">
-                        {isRej ? (
-                          <span className="no-underline px-2 py-0.5 bg-rose-100 text-rose-800 border border-rose-200 rounded text-[10px] font-black uppercase tracking-wider inline-block">
-                            REJECTED
-                          </span>
-                        ) : (
-                          <span className="px-2 py-0.5 bg-slate-100 text-slate-700 border border-slate-200 rounded text-[10px] font-semibold inline-block">
-                            {part?.factoryStage ? part.factoryStage.replace(/_/g, ' ') : order.factoryStage ? order.factoryStage.replace('_', ' ') : 'Processing'}
-                          </span>
-                        )}
-                      </td>
-                      <OrderHistoryMetricCells showPrice={canViewQuotedPrice} values={{
-                        order: ordQty, price: quotedPrice, ready: readyQty, issued: issuedQty,
-                        total: itemDeliverableQty, unit: it.unit, rejected: isRej
-                      }} />
-                    </tr>
-                  );
-                })}
-              </tbody>
-              <tfoot className="bg-slate-50 font-bold border-t border-slate-200 text-xs text-slate-800">
-                {(() => {
-                  const nonRejectedRows = visibleMatrixRows.filter(({ item: it }) => !it.isRejected && it.status !== 'rejected' && !it.rejected);
-                  const rowIsSkd = (part?: OrderRecord) => part
-                    ? part.factoryDivision === 'RAW_MATERIAL' || part.orderSource === 'DIRECT_SKD' || part.orderType === 'SKD'
-                    : isSkd;
-                  const sumOrdered = nonRejectedRows.reduce((acc, { item: it }) => acc + (Number(it.quantity) || 0), 0);
-                  const sumReady = nonRejectedRows.reduce((acc, { item: it, part }) => acc + calculateItemQuantities(it, rowIsSkd(part)).readyQty, 0);
-                  const sumProduced = nonRejectedRows.reduce((acc, { item: it, part }) => acc + calculateItemQuantities(it, rowIsSkd(part)).issuedQty, 0);
-                  const sumDeliverable = nonRejectedRows.reduce((acc, { item: it, part }) => acc + calculateItemQuantities(it, rowIsSkd(part)).deliverableQty, 0);
-
-                  return (
-                    <tr data-theme-order-total-row data-theme-foreground="fixed">
-                      <td data-theme-order-total-label data-theme-foreground="fixed" colSpan={2} className="p-3 text-slate-700 font-extrabold text-left uppercase tracking-wider">
-                        {matrixPartFilter === 'all' ? 'Total' : `Part ${matrixPartFilter} total`}:
-                      </td>
-                      <td className="p-3 text-center text-slate-600 whitespace-nowrap">
-                        {order.factoryStage ? order.factoryStage.toUpperCase().replace('_', ' ') : 'ACTIVE'}
-                      </td>
-                      <OrderHistoryMetricCells showPrice={canViewQuotedPrice} totalRow values={{
-                        order: sumOrdered, ready: sumReady, issued: sumProduced, total: sumDeliverable
-                      }} />
-                    </tr>
-                  );
-                })()}
-              </tfoot>
-            </table>
+            <OrderHistoryItemMatrix order={order} visibleMatrixRows={visibleMatrixRows} isSkd={isSkd}
+              canViewQuotedPrice={canViewQuotedPrice} matrixPartFilter={matrixPartFilter} />
           </MatrixScrollContainer>
         </div>
 

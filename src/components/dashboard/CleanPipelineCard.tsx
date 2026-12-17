@@ -7,6 +7,7 @@ import type { OrderRecord } from '../../types';
 type ListState = { selected: string | null; select: (id: string | null) => void };
 const OrderListContext = createContext<ListState | null>(null);
 const subscribeNoNotices = () => () => {};
+export const useOrderListSelection = () => useContext(OrderListContext);
 
 export function toggleOrderSelection(selected: string | null, id: string): string | null {
   return selected === id ? null : id;

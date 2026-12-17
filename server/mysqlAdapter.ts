@@ -1,5 +1,6 @@
 import { buildMonthlyOrderSummarySql, monthlySummaryFields } from './monthlyOrderSummarySql';
 import { BoundedReadQueue } from './boundedReadQueue';
+import { projectMixedOrderWorkflow } from '../src/utils/mixedOrderWorkflow';
 import mysql from 'mysql2/promise';
 import { createHash } from 'node:crypto';
 import { TtlSingleFlightCache } from './ttlSingleFlightCache';
@@ -3461,6 +3462,11 @@ async function loadOrderListWindowUncached(options: OrderListWindowOptions): Pro
           try { found.set(String(row.id), JSON.parse(String(row.data_json || '{}'))); } catch {}
         }
       }
+      // Populate the master line quantities from the same operational facts used
+      // by the full order history. Child records remain read-only projections.
+      const children = Array.from(found.values());
+      await hydrateOrderItems(currentPool, children);
+      if (children.length) projectMixedOrderWorkflow([...visibleOrders, ...children]);
       for (const order of visibleOrders) {
         const parts: Record<string, any> = {};
         for (const code of ['A', 'B']) {

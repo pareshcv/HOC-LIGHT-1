@@ -131,13 +131,13 @@ const mixedTrack = renderToStaticMarkup(<MixedPipelineTrack
   partB={['material', 'jv', 'production', 'qc'].map(key => milestone(key, key))}
   cancelled={false} completed={false} />);
 const partAX = mixedTrack.match(/data-mixed-part="A"[^>]*style="left:([^;]+);top:/)?.[1];
-assert.equal(parseFloat(partAX || ''), 460, 'Part A is centered between the fork and join');
-assert.match(mixedTrack, /data-mixed-pipeline-width="900"/);
-assert.match(mixedTrack, /w-\[900px\]/);
-assert.match(mixedTrack, /h-\[110px\]/);
+assert.equal(partAX, '50%', 'Part A is centered between the fork and join');
+assert.match(mixedTrack, /data-mixed-pipeline-width="1120"/);
+assert.match(mixedTrack, /min-w-\[1120px\]/);
+assert.match(mixedTrack, /h-\[158px\]/);
 assert.match(mixedTrack, /data-mixed-lane-caption="B"/);
-assert.match(mixedTrack, /M220 38 H260 L310 15 H610 L660 38/);
-assert.match(mixedTrack, /M220 38 H260 L310 61/);
+assert.match(mixedTrack, /M280 52 H300 L340 20 H780 L820 52/);
+assert.match(mixedTrack, /M280 52 H300 L340 84/);
 
 const css = readFileSync(new URL('../src/theme-ui-fixes.css', import.meta.url), 'utf8');
 assert.doesNotMatch(css, /\[data-operational-actions\]/, 'Operational button overrides must remain removed');

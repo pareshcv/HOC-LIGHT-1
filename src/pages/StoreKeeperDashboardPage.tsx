@@ -1261,9 +1261,9 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                 </div>
 
                 {issuePhotos.length > 0 ? (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  <div className="flex gap-2 overflow-x-auto md:grid md:grid-cols-[repeat(auto-fill,minmax(80px,1fr))]">
                     {issuePhotos.map((url, pIdx) => (
-                      <div key={pIdx} className="relative rounded-xl overflow-hidden border border-purple-400 h-24 bg-slate-900 group">
+                      <div key={pIdx} className="relative w-20 shrink-0 md:w-auto aspect-[3/4] rounded-xl overflow-hidden border border-purple-400 bg-slate-900 group">
                         <img 
                           src={getThumbnailMediaUrl(url) || url} loading="lazy" decoding="async" 
                           alt={`Material Issue #${pIdx + 1}`} 
@@ -1274,7 +1274,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                             title: `Material Verification Photo #${pIdx + 1}`,
                             documentType: 'MATERIAL_ISSUE'
                           })}
-                          className="w-full h-full object-cover cursor-pointer group-hover:scale-105 transition-transform" 
+                          className="w-full h-full object-contain cursor-pointer"
                           title="Click to view full photo in gallery"
                         />
                         <span className="absolute bottom-1 left-1 bg-slate-950/80 text-purple-300 text-[9px] font-mono font-bold px-1.5 py-0.5 rounded">

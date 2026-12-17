@@ -2,6 +2,8 @@ import { InlineOrderRow, PipelineSplitPane } from '../components/dashboard/Clean
 import { shouldShowPendingActionCount } from '../utils/salesPendingActions';
 import { CompactOrderHeading, formatCardQuantity } from '../components/dashboard/CompactOrderHeading';
 import { OrderCardItemMatrix } from '../components/dashboard/OrderCardItemMatrix';
+import { OrderHistoryItemMatrix, getOrderHistoryMatrixRows } from '../components/dashboard/OrderHistoryItemMatrix';
+import { MatrixScrollContainer } from '../components/common/MatrixScrollContainer';
 import { matchesPartySearch } from '../utils/partySearch';
 import { MixedPartStatuses, OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
 import { onAppDataRefresh } from '../utils/appDataRefresh';
@@ -558,7 +560,12 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
                       {ord.salesRepName && <span>Rep: {ord.salesRepName}</span>}
                     </div>
                     <MixedPartStatuses order={ord} />
-                    <OrderCardItemMatrix order={ord} compact showItemsImmediately />
+                    <MatrixScrollContainer itemMatrix label="Order item matrix">
+                      <OrderHistoryItemMatrix order={ord} visibleMatrixRows={getOrderHistoryMatrixRows(ord)}
+                        isSkd={ord.factoryDivision === 'RAW_MATERIAL' || ord.orderSource === 'DIRECT_SKD' || ord.orderType === 'SKD'}
+                        canViewQuotedPrice={['MAIN_ADMIN', 'ADMIN', 'SALES_HEAD', 'SALES_REPRESENTATIVE', 'ACCOUNTING'].includes(String(effectiveRole).toUpperCase())} />
+                    </MatrixScrollContainer>
+                    <OrderCardItemMatrix order={ord} compact instructionsOnly />
                   </InlineOrderRow>
                 </div>
               );

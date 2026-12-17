@@ -111,9 +111,9 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              <div className="flex gap-2 overflow-x-auto md:grid md:grid-cols-[repeat(auto-fill,minmax(80px,1fr))]">
                 {photoList.map((url, idx) => (
-                  <div key={idx} className="relative rounded-2xl overflow-hidden border-2 border-emerald-500 bg-slate-900 group h-32 shadow-2xs">
+                  <div key={idx} className="relative w-20 shrink-0 md:w-auto aspect-[3/4] rounded-xl overflow-hidden border-2 border-emerald-500 bg-slate-900 group shadow-2xs">
                     <img
                       src={getThumbnailMediaUrl(url) || url}
                       loading="lazy"
@@ -127,7 +127,7 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
                         orderNumber: orderNumber,
                         documentType: 'PHOTO'
                       })}
-                      className="w-full h-full object-cover bg-slate-950 cursor-pointer group-hover:scale-105 transition-transform"
+                      className="w-full h-full object-contain bg-slate-950 cursor-pointer"
                     />
                     <div className="absolute top-1.5 left-1.5 bg-slate-900/80 text-white text-[9px] font-mono font-bold px-1.5 py-0.5 rounded-md pointer-events-none">
                       #{idx + 1}

@@ -1,4 +1,5 @@
 import { verifyGeneratedPiReceipt } from './generatedPiReceipt';
+import { withLinkedCustomerCity } from './orderCustomerIdentity';
 import { resolveInquiryCustomerAssignment } from './inquiryCustomerAssignment';
 import { matchesCustomerSearch, matchesPartySearch } from '../src/utils/partySearch';
 import { pageStockRecords } from './stockRecordPage';
@@ -1036,6 +1037,7 @@ function buildStagePhotoPreview(order: any): Array<{ url: string; thumbnailUrl?:
 }
 
 function presentStaffOrder(db: any, user: any, order: any, authRole: string, allowQuotedPrice = true): any {
+  order = withLinkedCustomerCity(order, Array.isArray(db?.customers) ? db.customers : []);
   const operationalRole = ['FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole);
   const permission = !operationalRole && hasOrderAccountingDataPermission(db, user);
   const role = String(user?.role || '').toUpperCase();
@@ -8313,7 +8315,7 @@ identifier, password } = req.body;
             const projectionDb = getDatabase();
             return res.json({
               ...sqlWindow,
-              orders: sqlWindow.orders.map((order: any) => presentStaffOrder(projectionDb, actor, order, actorRole, false))
+              orders: sqlWindow.orders.map((order: any) => presentStaffOrder(projectionDb, actor, order, actorRole))
             });
           }
         }
@@ -8328,6 +8330,7 @@ identifier, password } = req.body;
       // dashboards retain the individual child tasks.
       projectMixedOrderWorkflow(allOrders as any[]);
       allOrders = allOrders.filter((order: any) => !getMixedLineParentId(order));
+      allOrders = allOrders.map((order: any) => withLinkedCustomerCity(order, db.customers || []));
 
       if (query) {
         allOrders = allOrders.filter((ord: any) => {
@@ -8437,7 +8440,7 @@ identifier, password } = req.body;
         const nextCursor = windowMode === 'older' && hasOlderHistory
           ? String(cursorIndex + pageSize)
           : windowMode === 'initial' && hasOlderHistory ? '0' : null;
-        const visible = page.map((order: any) => presentStaffOrder(db, actor, order, actorRole, false));
+        const visible = page.map((order: any) => presentStaffOrder(db, actor, order, actorRole));
         return res.json({
           totalMatches,
           statusCounts,
@@ -8453,7 +8456,7 @@ identifier, password } = req.body;
         const offset = Number.isFinite(rawCursor) && rawCursor > 0 ? Math.floor(rawCursor) : 0;
         const page = allOrders.slice(offset, offset + pageSize);
         const hasMore = offset + pageSize < allOrders.length;
-        const visible = page.map((order: any) => presentStaffOrder(db, actor, order, actorRole, false));
+        const visible = page.map((order: any) => presentStaffOrder(db, actor, order, actorRole));
         return res.json({
           totalMatches: allOrders.length,
           orders: visible,
@@ -8463,7 +8466,7 @@ identifier, password } = req.body;
       }
       return res.json({
         totalMatches: allOrders.length,
-        orders: allOrders.map((order: any) => presentStaffOrder(db, actor, order, actorRole, false))
+        orders: allOrders.map((order: any) => presentStaffOrder(db, actor, order, actorRole))
       });
     } catch (error: any) {
       console.error('[API Error] /orders/universal-search failed:', error);
