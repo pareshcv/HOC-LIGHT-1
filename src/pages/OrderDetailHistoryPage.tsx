@@ -1,9 +1,10 @@
+import { getLatestApprovedInquiryPi } from '../utils/inquiryPiHistory';
 import { getDisplayOrderInstructions } from '../utils/orderInstructionDisplay';
 import { MixedPipelineTrack } from '../components/dashboard/MixedPipelineTrack';
 import { displayStatus, displayStatusInText } from '../utils/displayStatus';
 import { getMixedHistoryRows } from '../utils/mixedOrderEdits';
 import { deduplicateTimelineEvents } from '../utils/orderTimeline';
-import { collectOrderAuditEvents, filterOrderHistoryTimeline, type HistoryPartFilter, type OrderHistoryTimelineEvent } from '../utils/orderHistoryTimeline';
+import { collectOrderAuditEvents, type OrderHistoryTimelineEvent } from '../utils/orderHistoryTimeline';
 import { MixedPartFilter } from '../components/dashboard/MixedPartFilter';
 import { isAccountingBillingPendingOrder, isAccountingBillingCompletedOrder } from '../utils/accountingBillingQueue';
 import { isAccountingStockJvPendingOrder } from '../utils/accountingStockJvQueue';
@@ -93,8 +94,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [matrixPartFilter, setMatrixPartFilter] = useState<'all' | 'A' | 'B'>('all');
-  const [timelinePartFilter, setTimelinePartFilter] = useState<HistoryPartFilter>('all');
-  useEffect(() => { setMatrixPartFilter('all'); setTimelinePartFilter('all'); }, [orderId]);
+  useEffect(() => { setMatrixPartFilter('all'); }, [orderId]);
   const [isBillingExpanded, setIsBillingExpanded] = useState(false);
   const [isPiHistoryModalOpen, setIsPiHistoryModalOpen] = useState(false);
   const [isOlderPiExpanded, setIsOlderPiExpanded] = useState(false);
@@ -346,6 +346,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
     .filter(part => part.mixedPartCode === 'A' || part.mixedPartCode === 'B')
     .slice()
     .sort((a, b) => String(a.mixedPartCode).localeCompare(String(b.mixedPartCode)));
+  const approvedSourceInquiryPi = getLatestApprovedInquiryPi(order.sourceInquiryPiHistory);
   const isMixedLineOrder = Boolean(order.factoryDivision === 'MIXED' || order.mixedPartOrderIds?.A || order.mixedPartOrderIds?.B || mixedParts.length);
   const divisionLabel = isMixedLineOrder
     ? 'MIXED LINE'
@@ -1307,6 +1308,19 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                   </div>
                 </div>
 
+                {order.inquiryId && approvedSourceInquiryPi?.fileUrl && (
+                  <button type="button" onClick={() => openDocumentViewer({
+                    url: approvedSourceInquiryPi.fileUrl,
+                    title: 'Approved Inquiry Estimate PDF',
+                    subtitle: `Source Inquiry #${order.inquiryId}`,
+                    customerName: order.customerShopName || order.customerName,
+                    shareMessage: formatPiSplitShareMessage(approvedSourceInquiryPi.paymentBreakdown),
+                    documentType: 'PI'
+                  })} className="inline-flex items-center gap-1.5 rounded-lg border border-current/25 px-3 py-2 text-xs font-bold">
+                    <FileText className="h-4 w-4" /> View Estimate PDF
+                  </button>
+                )}
+
                 {order.piRevisions && order.piRevisions.length > 0 ? (
                   (() => {
                     const approvedRevision = order.piRevisions.find((revision) => revision.isCurrentApproved);
@@ -1619,28 +1633,8 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               )}
             </div>
 
-            {/* Unified Stage Photos Grid Overview with Badges & Swipeable Multi-Photo Viewer */}
-            {mixedParts.length ? (
-              <div className="space-y-4">
-                <section className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-                  <h4 className="mb-2 text-xs font-black uppercase tracking-wide text-slate-700">Shared dispatch documents · Order {order.masterOrderId || order.id}</h4>
-                  <OrderStagePhotosGrid order={order} showTitle={false} className="rounded-xl" emptyMessage="No shared parcel or bilty photos recorded." />
-                </section>
-                {mixedParts.map(part => (
-                  <section key={`photos-${part.id}`} className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-                    <h4 className="mb-2 text-xs font-black uppercase tracking-wide text-slate-700">Part {part.mixedPartCode} · {part.factoryDivision === 'RAW_MATERIAL' ? 'SKD line' : 'Production line'} photos</h4>
-                    <OrderStagePhotosGrid order={part} showTitle={false} className="rounded-xl" emptyMessage={`No photos recorded for Part ${part.mixedPartCode}.`} />
-                  </section>
-                ))}
-              </div>
-            ) : (
-              <OrderStagePhotosGrid
-                order={order}
-                showTitle={true}
-                className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl"
-              />
-            )}
-
+            <OrderStagePhotosGrid order={order} includeMixedParts showTitle
+              className="rounded-xl" />
 
           </div>
         )}
@@ -1747,32 +1741,6 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
             );
           })()}
 
-          {!!order.inquiryId && (
-            <section className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4 shadow-sm">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-base font-black text-slate-900">Source Inquiry #{order.inquiryId}</h2>
-                <span className="rounded-full bg-indigo-100 px-2.5 py-1 text-xs font-bold text-indigo-800">{order.sourceInquiryPiHistory?.length || 0} Estimate PI versions</span>
-              </div>
-              {order.sourceInquiryPiHistory?.length ? (
-                <div className="flex flex-wrap gap-2">
-                  {order.sourceInquiryPiHistory.map((pi, index) => pi.fileUrl ? (
-                    <button key={pi.id} type="button" onClick={() => openDocumentViewer({
-                      url: pi.fileUrl,
-                      title: `Inquiry Estimate PI ${index + 1}`,
-                      subtitle: `Source Inquiry #${order.inquiryId} • Issued: ${pi.issuedAt || 'Date not recorded'}`,
-                      customerName: order.customerShopName || order.customerName,
-                      shareMessage: formatPiSplitShareMessage(pi.paymentBreakdown),
-                      documentType: 'PI'
-                    })} className="rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs font-bold text-indigo-800">
-                      View Inquiry PI {index + 1} · {displayStatus(pi.status)}
-                    </button>
-                  ) : (
-                    <span key={pi.id} className="rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs text-slate-600">PI {index + 1} · {displayStatus(pi.status)} (file unavailable)</span>
-                  ))}
-                </div>
-              ) : <p className="text-sm text-slate-600">No Inquiry Estimate PI revision history is available for this record.</p>}
-            </section>
-          )}
 
           {/* Timeline Events List */}
           {(() => {
@@ -1826,7 +1794,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
             const eventTime = (value: string) => Number.isFinite(Date.parse(value)) ? Date.parse(value) : Number.MAX_SAFE_INTEGER;
             const uniqueAuditTrail = deduplicateTimelineEvents(displayAuditTrail);
             uniqueAuditTrail.sort((a, b) => eventTime(a.timestamp) - eventTime(b.timestamp));
-            const visibleAuditTrail = isMixedLineOrder ? filterOrderHistoryTimeline(uniqueAuditTrail, timelinePartFilter) : uniqueAuditTrail;
+            const visibleAuditTrail = uniqueAuditTrail;
 
             if (uniqueAuditTrail.length === 0) {
               return (
@@ -1838,9 +1806,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
 
             return (
               <>
-              {isMixedLineOrder && mixedParts.length > 0 && <MixedPartFilter label="Timeline parts" value={timelinePartFilter}
-                onChange={setTimelinePartFilter} includeShared />}
-              {visibleAuditTrail.length === 0 && <p className="px-3 py-4 text-sm text-slate-600">No events recorded for this selection.</p>}
+
               <div className="relative pl-6 sm:pl-8 space-y-2 sm:space-y-6 before:content-[''] before:absolute before:left-2.5 sm:before:left-3 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
                 {visibleAuditTrail.map((item, idx) => {
                   const isHoldEvent = item.stage === 'ORDER_ON_HOLD';
@@ -2138,6 +2104,19 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 <button type="button" onClick={() => setIsPiHistoryModalOpen(false)} aria-label="Close PI history" data-theme-button="close" className="rounded-lg p-1.5"><X className="h-5 w-5" /></button>
               </div>
               <div className="space-y-3 overflow-y-auto p-3 sm:p-4">
+                {order.inquiryId && approvedSourceInquiryPi?.fileUrl && (
+                  <section className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <h3 className="text-sm font-black text-slate-900">Approved Inquiry Estimate</h3>
+                    <button type="button" onClick={() => openDocumentViewer({
+                      url: approvedSourceInquiryPi.fileUrl, title: 'Approved Inquiry Estimate PDF',
+                      subtitle: `Source Inquiry #${order.inquiryId}`,
+                      customerName: order.customerShopName || order.customerName,
+                      shareMessage: formatPiSplitShareMessage(approvedSourceInquiryPi.paymentBreakdown), documentType: 'PI'
+                    })} className="mt-2 inline-flex min-h-10 items-center gap-2 rounded-lg border border-current/25 px-3 py-2 text-xs font-bold">
+                      <FileText className="h-4 w-4" /> View Estimate PDF
+                    </button>
+                  </section>
+                )}
                 {approvedRevision || order.currentApprovedPi ? (
                   <section className="rounded-xl border border-emerald-300 bg-emerald-50 p-3">
                     <div className="flex items-center justify-between gap-2">
