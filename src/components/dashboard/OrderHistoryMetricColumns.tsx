@@ -12,9 +12,9 @@ interface MetricValues {
   rejected?: boolean;
 }
 
-const columns: { key: MetricKey; metric?: 'order' | 'physical' | 'produced' | 'billed'; color: string }[] = [
+const columns: { key: MetricKey; metric?: 'order' | 'orderPrice' | 'physical' | 'produced' | 'billed'; color: string }[] = [
   { key: 'order', metric: 'order', color: 'text-slate-900' },
-  { key: 'price', color: '' },
+  { key: 'price', metric: 'orderPrice', color: '' },
   { key: 'ready', metric: 'physical', color: 'text-emerald-700' },
   { key: 'issued', metric: 'produced', color: 'text-blue-700' },
   { key: 'total', metric: 'billed', color: 'text-amber-800' }

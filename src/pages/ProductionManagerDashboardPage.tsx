@@ -1,3 +1,5 @@
+import { OrderIdentity } from '../components/dashboard/OrderIdentity';
+import { OrderInstructionsDisclosure } from '../components/dashboard/OrderInstructionsDisclosure';
 import { isOperationalBillingPendingOrder } from '../utils/accountingBillingQueue';
 import { InlineOrderRow, PipelineSplitPane } from '../components/dashboard/CleanPipelineCard';
 import { CompactOrderHeading, formatCardQuantity, OrderCardUrgency } from '../components/dashboard/CompactOrderHeading';
@@ -24,7 +26,6 @@ import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { isProductionLineOrder, normalizeOrderStage } from '../utils/orderQueuePredicates';
 import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty, calculatePipelineItemQuantities, hasRecordedMaterialIssue } from '../utils/orderQuantityUtils';
 import { sortByOldestFirst } from '../utils/pipelineDateUtils';
-import { getCleanOrderInstructionEntries } from '../utils/universalOrderItemUtils';
 import { getInstructionAuthor } from '../utils/instructionHistoryUtils';
 import { 
   Wrench, 
@@ -1832,24 +1833,13 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
         <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/80 backdrop-blur-xs overflow-y-auto">
           <div data-theme-surface-level="2" className="bg-white w-full max-w-3xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 my-auto sm:my-0 max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             {/* Modal Header */}
-            <div data-theme-navigation data-vista-order-title-bar="true" className="p-3.5 sm:p-4 flex flex-col gap-1.5 border-b shrink-0">
-              <div className="flex items-center justify-between gap-2">
+            <div data-theme-navigation data-compact-modal-header className="px-3 py-1.5 flex items-center justify-between gap-2 border-b shrink-0">
+              <div className="flex w-full min-w-0 items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
                   <FileText className="w-4 h-4 sm:w-5 sm:h-5 text-amber-400 shrink-0" />
                   <h3 data-theme-foreground="navigation" className="font-bold text-sm sm:text-base text-white truncate">Full Order Details</h3>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      window.location.hash = `order-detail/${encodeURIComponent(String(inspectingOrder.id))}`;
-                    }}
-                    className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] rounded-lg transition-all hidden sm:flex items-center gap-1 cursor-pointer"
-                    title="Open full timeline history page"
-                  >
-                    <ExternalLink className="w-3 h-3" />
-                    <span>Timeline Page</span>
-                  </button>
                   <button
                     type="button"
                     onClick={() => setInspectingOrder(null)}
@@ -1861,30 +1851,17 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                   </button>
                 </div>
               </div>
-              <div className="flex items-center gap-1.5 flex-wrap text-[11px] font-mono">
-                <span data-vista-order-id="true" className="font-bold text-amber-400 shrink-0">
-                  #{inspectingOrder.masterOrderId || inspectingOrder.id}
-                </span>
-                <OrderRouteBadge order={inspectingOrder} />
-                <span className="truncate">
-                  • {inspectingOrder.customerShopName || inspectingOrder.customerName} ({inspectingOrder.city || 'Surat'})
-                </span>
-              </div>
+
             </div>
 
             {/* Modal Body (Internally Scrollable in all directions) */}
             <div className="p-3 sm:p-5 space-y-4 overflow-y-auto overflow-x-auto min-h-0 flex-1 text-xs">
-              <div className="grid grid-cols-2 gap-2 sm:gap-3 text-xs">
-                <div className="p-2.5 sm:p-3 bg-slate-50 rounded-2xl border border-slate-200/60">
-                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Customer</span>
-                  <span className="font-bold text-slate-900 block truncate">{inspectingOrder.customerShopName || inspectingOrder.customerName}</span>
-                  <span className="text-slate-500 block text-[11px] mt-0.5">{inspectingOrder.city || 'Surat'}</span>
-                </div>
-                <div className="p-2.5 sm:p-3 bg-slate-50 rounded-2xl border border-slate-200/60">
-                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Pipeline Status</span>
-                  <span className="font-bold text-slate-900 block uppercase">{getOrderStatusPresentation(inspectingOrder).label}</span>
-                  <span className="text-slate-500 block text-[11px] mt-0.5">QC: {inspectingOrder.qcStatus || 'Pending'}</span>
-                </div>
+              <OrderIdentity order={inspectingOrder} />
+              <OrderInstructionsDisclosure order={inspectingOrder} />
+              <div className="rounded-lg border border-current/20 px-3 py-2">
+                <span className="font-bold">Pipeline Status: </span>
+                <strong>{getOrderStatusPresentation(inspectingOrder).label}</strong>
+                <span className="ml-3">QC: {inspectingOrder.qcStatus || 'Pending'}</span>
               </div>
 
 
@@ -1946,25 +1923,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 );
               })()}
 
-              {/* Order creation and Factory Head routing instructions */}
-              {(() => {
-                const instructionEntries = getCleanOrderInstructionEntries(inspectingOrder);
-                if (!instructionEntries.length) return null;
-                return (
-                  <div className="p-3 bg-amber-50/90 border border-amber-200/90 rounded-2xl">
-                    <span className="text-[10px] uppercase font-bold text-amber-900 block mb-1">
-                      Special Operations Instructions
-                    </span>
-                    <div className="space-y-2 text-xs text-amber-950 font-medium break-words whitespace-pre-wrap leading-relaxed">
-                      {instructionEntries.map((entry, index) => (
-                        <p key={index}>
-                          <strong className="font-bold">{entry.label}:</strong> {entry.text}
-                        </p>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })()}
+
 
               {/* All Packing, Parcel, Bilty & Production Photos Grid */}
               <OrderStagePhotosGrid thumbnailPreviewsOnly 

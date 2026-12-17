@@ -3216,3 +3216,47 @@ html[data-theme-preset] body #root#root [data-accounting-compact] > [data-accoun
     flex-wrap: wrap;
   }
 }
+
+/* Compact, consistently aligned dialog headers and single-line accounting tabs. */
+#root [data-compact-modal-header] {
+  min-height: 0 !important;
+  padding-block: .375rem !important;
+  align-items: center !important;
+}
+#root [data-compact-modal-header] h3 {
+  line-height: 1.25 !important;
+  margin: 0 !important;
+}
+#root [data-compact-modal-header] [data-theme-button="close"] {
+  flex-shrink: 0;
+  padding: .375rem !important;
+}
+#root [data-theme-accounting-subtabs] [role="tab"] {
+  flex: 1 0 auto !important;
+  min-width: max-content !important;
+  white-space: nowrap !important;
+}
+#root [data-theme-accounting-subtabs] [role="tab"] span {
+  white-space: nowrap !important;
+  word-break: normal !important;
+  overflow-wrap: normal !important;
+}
+#root .pcb-usage-matrix {
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+#root .pcb-usage-matrix thead th {
+  background: var(--theme-surface-2, #334155) !important;
+  color: var(--theme-surface-text-2, inherit) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-2, currentColor) !important;
+  border-bottom: 1px solid currentColor;
+  padding: .5rem .625rem;
+  white-space: nowrap;
+  font-weight: 700;
+  text-align: left;
+}
+#root .pcb-usage-matrix tbody td {
+  padding: .5rem .625rem;
+  vertical-align: top;
+}

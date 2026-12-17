@@ -84,7 +84,8 @@ const accountingGenerator = renderToStaticMarkup(<InternalProformaInvoiceGenerat
   referenceId="OD1" party="Test" items={[{ id: '1', productName: 'Light', quantity: 10, rate: 6.5 }]}
   initialSnapshot={{ paymentMode: 'cash', forceGenerate: true }} onGenerated={() => {}} />);
 assert.match(accountingGenerator, /PI items and payment/);
-assert.match(accountingGenerator, /Show PI preview/);
+assert.match(accountingGenerator, /PI preview/);
+assert.doesNotMatch(accountingGenerator, /Show PI preview|Hide PI preview|aria-expanded/);
 assert.match(accountingGenerator, /Charges, old balances and rounding/);
 assert.match(accountingGenerator, /inputMode="decimal"/i);
 assert.doesNotMatch(accountingGenerator, /Bank Amount:/);
@@ -130,12 +131,12 @@ const mixedTrack = renderToStaticMarkup(<MixedPipelineTrack
   partB={['material', 'jv', 'production', 'qc'].map(key => milestone(key, key))}
   cancelled={false} completed={false} />);
 const partAX = mixedTrack.match(/data-mixed-part="A"[^>]*style="left:([^;]+);top:/)?.[1];
-assert.ok(partAX, 'Part A node is rendered');
-assert.ok(Math.abs(parseFloat(partAX) - (255 + 620) / 2 / 900 * 100) < 0.01,
-  'Part A SKD is centered between the fork and join');
-assert.match(mixedTrack, /data-mixed-pipeline-width="880"/);
-assert.match(mixedTrack, /min-w-\[880px\]/);
+assert.equal(parseFloat(partAX || ''), 460, 'Part A is centered between the fork and join');
+assert.match(mixedTrack, /data-mixed-pipeline-width="900"/);
+assert.match(mixedTrack, /w-\[900px\]/);
 assert.match(mixedTrack, /h-\[180px\]/);
+assert.match(mixedTrack, /M220 82 H260 L310 50 H610 L660 82/);
+assert.match(mixedTrack, /M220 82 H260 L310 114/);
 
 const css = readFileSync(new URL('../src/theme-ui-fixes.css', import.meta.url), 'utf8');
 assert.doesNotMatch(css, /\[data-operational-actions\]/, 'Operational button overrides must remain removed');

@@ -1,3 +1,5 @@
+import { OrderIdentity } from '../components/dashboard/OrderIdentity';
+import { OrderInstructionsDisclosure } from '../components/dashboard/OrderInstructionsDisclosure';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { isOperationalBillingPendingOrder } from '../utils/accountingBillingQueue';
 import { InlineOrderRow, PipelineSplitPane } from '../components/dashboard/CleanPipelineCard';
@@ -21,7 +23,7 @@ import { playIncomingChime } from '../utils/incomingChime';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { OrderRecord } from '../types';
 import { calculatePipelineItemQuantities, hasRecordedMaterialIssue } from '../utils/orderQuantityUtils';
-import { formatOrderItemLine, getAlternatingOrderCardClass, getCleanOrderInstructionEntries, isOrderCancelled, getSupplyTypeBadgeKey, tryNormalizeSupplyType, isProductionLineManufacturedItem, getOrderCardStateAttributes } from '../utils/universalOrderItemUtils';
+import { formatOrderItemLine, getAlternatingOrderCardClass, isOrderCancelled, getSupplyTypeBadgeKey, tryNormalizeSupplyType, isProductionLineManufacturedItem, getOrderCardStateAttributes } from '../utils/universalOrderItemUtils';
 import { getInstructionAuthor } from '../utils/instructionHistoryUtils';
 import { sortByOldestFirst } from '../utils/pipelineDateUtils';
 import { 
@@ -1423,21 +1425,10 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
         <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
           <div data-theme-surface-level="2" className="w-full max-w-3xl rounded-2xl sm:rounded-3xl shadow-2xl border my-auto sm:my-0 max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             {/* Modal Header */}
-            <div data-theme-navigation data-vista-order-title-bar="true" className="p-3.5 sm:p-4 flex flex-col gap-1.5 shrink-0 border-b">
-              <div className="flex items-center justify-between gap-2">
+            <div data-theme-navigation data-compact-modal-header className="px-3 py-1.5 flex items-center justify-between gap-2 shrink-0 border-b">
+              <div className="flex w-full min-w-0 items-center justify-between gap-2">
                 <h3 data-theme-foreground="navigation" className="font-bold text-sm sm:text-base text-white truncate">Full Order Details</h3>
                 <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      window.location.hash = `order-detail/${encodeURIComponent(String(inspectingOrder.id))}`;
-                    }}
-                    className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] rounded-lg transition-all hidden sm:flex items-center gap-1 cursor-pointer"
-                    title="Open full timeline history page"
-                  >
-                    <ExternalLink className="w-3 h-3" />
-                    <span>Timeline Page</span>
-                  </button>
                   <button 
                     type="button"
                     onClick={() => setInspectingOrder(null)} 
@@ -1449,11 +1440,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                   </button>
                 </div>
               </div>
-              <div className="flex items-center gap-1.5 flex-wrap text-[11px] font-mono">
-                <span data-vista-order-id="true" className="font-bold text-amber-400 shrink-0">#{inspectingOrder.id}</span>
-                <OrderRouteBadge order={inspectingOrder} />
-                <span className="truncate">• {inspectingOrder.customerShopName || inspectingOrder.customerName} ({inspectingOrder.customerCity || 'Surat'})</span>
-              </div>
+
             </div>
 
             {(() => {
@@ -1477,6 +1464,8 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
 
               return (
                 <div className="p-3 sm:p-5 space-y-4 overflow-y-auto overflow-x-auto min-h-0 flex-1 text-xs">
+                  <OrderIdentity order={inspectingOrder} />
+                  <OrderInstructionsDisclosure order={inspectingOrder} />
                   {/* Summary Metric Cards */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-50 p-2.5 sm:p-3 rounded-2xl border border-slate-200">
                     <div>
@@ -1528,25 +1517,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
 
                   </div>
 
-                  {/* Order creation and Factory Head routing instructions */}
-                  {(() => {
-                    const instructionEntries = getCleanOrderInstructionEntries(inspectingOrder);
-                    if (!instructionEntries.length) return null;
-                    return (
-                      <div className="p-3 bg-amber-50/90 border border-amber-200/90 rounded-2xl">
-                        <span className="text-[10px] uppercase font-bold text-amber-900 block mb-1">
-                          Special Factory & Store Instructions
-                        </span>
-                        <div className="space-y-2 text-xs text-amber-950 font-medium break-words whitespace-pre-wrap leading-relaxed">
-                          {instructionEntries.map((entry, index) => (
-                            <p key={index}>
-                              <strong className="font-bold">{entry.label}:</strong> {entry.text}
-                            </p>
-                          ))}
-                        </div>
-                      </div>
-                    );
-                  })()}
+
 
                   {/* Attached Stage Photos & Documents Grid */}
                   <OrderStagePhotosGrid thumbnailPreviewsOnly 

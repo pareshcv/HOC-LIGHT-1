@@ -1,3 +1,5 @@
+import { OrderIdentity } from '../components/dashboard/OrderIdentity';
+import { OrderInstructionsDisclosure } from '../components/dashboard/OrderInstructionsDisclosure';
 import { OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
 import { PiPaymentSummary } from '../components/dashboard/PiPaymentSummary';
 import { OrderListSelectionProvider } from '../components/dashboard/CleanPipelineCard';
@@ -36,7 +38,7 @@ import { playIncomingChime } from '../utils/incomingChime';
 import { OrderRecord, PIRevision, DeliveryPart, StockJvRecord, EnquiryRecord } from '../types';
 import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
 import { getYearMonth, sortByOldestFirst, sortByNewestFirst } from '../utils/pipelineDateUtils';
-import { formatOrderItemLine, getCleanOrderInstructionEntries, getCleanOrderInstructions, getAlternatingOrderCardClass, isOrderCancelled, getOrderCardStateAttributes } from '../utils/universalOrderItemUtils';
+import { formatOrderItemLine, getCleanOrderInstructionEntries, getAlternatingOrderCardClass, isOrderCancelled, getOrderCardStateAttributes } from '../utils/universalOrderItemUtils';
 import {
   FileText,
   Receipt,
@@ -1128,15 +1130,15 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     }
     return (
       <div data-theme-pcb-journal-usage data-scroll-container data-theme-surface-level="3" className="theme-token-surface mt-2.5 w-full space-y-2.5 overflow-x-auto overflow-y-visible overscroll-x-contain overscroll-y-auto rounded-xl border p-3 sm:p-3.5 text-sm">
-        {grouped.size > 0 && <table data-theme-pcb-journal-table className="w-full min-w-[620px] text-left text-xs sm:text-sm">
-          <thead><tr className="border-b text-[11px] font-bold uppercase"><th className="py-2 pr-4 whitespace-nowrap">Finish PCB returned</th><th className="py-2 pr-4 whitespace-nowrap">Bare PCB used</th><th className="py-2 whitespace-nowrap">SMD used</th></tr></thead>
+        {grouped.size > 0 && <table data-theme-pcb-journal-table className="pcb-usage-matrix w-full min-w-[620px] text-left text-xs sm:text-sm">
+          <thead><tr className="border-b text-[11px] font-bold uppercase"><th scope="col">Finish PCB returned</th><th scope="col">Bare PCB used</th><th scope="col">SMD used</th></tr></thead>
           <tbody>{Array.from(grouped.values()).map((row, index) => <tr key={row.finishedItemId + row.bareItemId + index} className="border-b last:border-0 align-top">
             <td className="py-2 pr-3"><span className="block font-semibold">{finishedNames.get(row.finishedItemId) || row.finishedItemId || 'Finish PCB'}</span><span className="text-[var(--theme-muted)]">{row.finishedQuantity.toLocaleString('en-IN')} pcs returned</span></td>
             <td className="py-2 pr-3"><span className="block font-semibold">{bareNames.get(row.bareItemId) || row.bareItemId || 'Bare PCB'}</span><span className="text-slate-600">{row.bareQuantity.toLocaleString('en-IN')} pcs used</span></td>
             <td className="py-2">{Array.from(row.smd.entries()).length ? Array.from(row.smd.entries()).map(([id, quantity]) => <span key={id} className="block"><strong>{smdNames.get(id) || id || 'SMD'}</strong><span className="text-slate-600"> · {quantity.toLocaleString('en-IN')} pcs</span></span>) : <span className="text-[var(--theme-muted)]">—</span>}</td>
           </tr>)}</tbody>
         </table>}
-        {otherReturns.length > 0 && <table data-theme-pcb-journal-table className="w-full min-w-[420px] text-left text-xs sm:text-sm">
+        {otherReturns.length > 0 && <table data-theme-pcb-journal-table className="pcb-usage-matrix w-full min-w-[420px] text-left text-xs sm:text-sm">
           <thead><tr className="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-700"><th className="py-2 pr-3">Other physical return</th><th className="py-2">Quantity</th></tr></thead>
           <tbody>{otherReturns.map((row, index) => <tr key={row.type + row.itemId + index} className="border-b last:border-0"><td className="py-2 pr-3">{row.type === 'SMD_RETURN' ? 'SMD returned · ' + (smdNames.get(row.itemId) || row.itemId) : 'Bare PCB returned · ' + (bareNames.get(row.itemId) || row.itemId)}</td><td className="py-2 font-semibold">{row.quantity.toLocaleString('en-IN')} pcs</td></tr>)}</tbody>
         </table>}
@@ -1794,7 +1796,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                   <div className="flex w-full gap-1 sm:gap-2 lg:gap-3">
                     {subtabs.map(tab => (
                       <button key={tab.id} type="button" role="tab" aria-selected={activeNavTab === tab.id} data-theme-accounting-tab data-theme-stage-tab="true" onClick={() => preserveAccountingSubtabScroll(() => setActiveNavTab(tab.id))}
-                        className="inline-flex min-w-[54px] flex-1 min-h-12 flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-[11px] font-bold transition-colors sm:min-w-0 sm:flex-1 sm:flex-row sm:gap-2 sm:px-3 sm:py-3 sm:text-sm lg:text-base cursor-pointer">
+                        className="inline-flex min-w-[54px] flex-1 shrink-0 whitespace-nowrap min-h-12 flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-[11px] font-bold transition-colors sm:min-w-0 sm:flex-1 sm:flex-row sm:gap-2 sm:px-3 sm:py-3 sm:text-sm lg:text-base cursor-pointer">
                         <span className="whitespace-nowrap" title={tab.label}>{tab.compactLabel ? <><span className="hidden sm:inline">{tab.label}</span><span className="sm:hidden">{tab.id === 'pcb_mount_pending' ? 'PCB JV' : tab.id === 'pcb_mount_history' ? 'PCB H' : tab.compactLabel}</span></> : tab.label}</span><span data-theme-accounting-count className="pipeline-stage-tab-count shrink-0 rounded-full px-2 py-0.5 text-xs font-black tabular-nums sm:px-3 sm:py-1 sm:text-sm lg:text-base">{tab.count ?? '…'}</span>
                       </button>
                     ))}
@@ -2737,7 +2739,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
       {selectedInquiryForPi && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-1 sm:p-4 pt-12 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
           <div data-theme-surface-level="2" className="bg-white w-full max-w-[calc(100vw-8px)] sm:max-w-3xl rounded-xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[calc(100dvh-3.5rem)] sm:max-h-[92vh] flex flex-col">
-            <div data-theme-navigation className="p-4 flex items-center justify-between border-b shrink-0">
+            <div data-theme-navigation data-compact-modal-header className="px-3 py-1.5 flex items-center justify-between border-b shrink-0">
               <div className="flex items-center gap-2 min-w-0">
                 <FileText className="w-5 h-5 text-amber-400 shrink-0" />
                 <div className="min-w-0">
@@ -2752,15 +2754,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
             </div>
 
             <div className="p-1.5 sm:p-5 space-y-2 sm:space-y-4 overflow-y-auto flex-1">
-              <div className="rounded-xl border border-current/20 px-3 py-2 text-xs">
-                <strong className="text-sm">{selectedInquiryForPi.customerShopName || selectedInquiryForPi.companyName || selectedInquiryForPi.customerName}</strong>
-                <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
-                  <span>Inquiry #{selectedInquiryForPi.id}</span>
-                  <span>{selectedInquiryForPi.customerMobile || selectedInquiryForPi.customerPhone}</span>
-                  <span>{selectedInquiryForPi.salesRepName}</span>
-                  <span>{selectedInquiryForPi.date} {selectedInquiryForPi.time}</span>
-                </div>
-              </div>
+              <OrderIdentity order={selectedInquiryForPi} inquiry showMeta />
 
               <form autoComplete="off" onSubmit={handleSubmitInquiryPi} className="space-y-4 pt-2 border-t border-slate-100">
                 {inquiryPiSuccess && (
@@ -2782,8 +2776,8 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   onDraftChange={() => { if (inquiryPiPaymentBreakdown?.generatorSnapshot) { setInquiryPiFile(''); setInquiryPiFileName(''); setInquiryPiPaymentBreakdown(null); } }}
                   onGenerated={(image, filename, breakdown) => { setInquiryPiFile(image); setInquiryPiFileName(filename); setInquiryPiPaymentBreakdown(breakdown || null); }}
                 />
-                {memberUser?.canUploadExternalPi === true && <details className="rounded-xl border border-current/20 p-2">
-                  <summary className="cursor-pointer text-sm font-bold">Upload existing PI</summary>
+                {memberUser?.canUploadExternalPi === true && <section className="rounded-xl border border-current/20 p-2">
+                  <h4 className="text-sm font-bold">Upload existing PI</h4>
                 <RichWhatsAppPasteBox
                   label=""
                   compact
@@ -2801,7 +2795,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                 {inquiryPiFile && !inquiryPiPaymentBreakdown?.generatorSnapshot &&
                   <ManualPiPaymentFields value={inquiryPiPaymentBreakdown} onChange={setInquiryPiPaymentBreakdown} />}
 
-                </details>}
+                </section>}
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Commercial Notes / Terms</label>
@@ -2843,7 +2837,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
       {selectedOrderForPi && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-12 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
           <div data-theme-surface-level="2" className="bg-white w-full max-w-3xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[calc(100dvh-3.5rem)] sm:max-h-[92vh] flex flex-col">
-            <div data-theme-navigation className="p-4 flex items-center justify-between border-b shrink-0">
+            <div data-theme-navigation data-compact-modal-header className="px-3 py-1.5 flex items-center justify-between border-b shrink-0">
               <div className="flex items-center gap-2 min-w-0">
                 <Plus className="w-5 h-5 text-amber-400 shrink-0" />
                 <div className="min-w-0">
@@ -2858,15 +2852,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
             </div>
 
             <div className="p-2 sm:p-3 space-y-2 sm:space-y-3 overflow-y-auto flex-1" style={{ scrollbarWidth: 'thin' }}>
-              <div className="rounded-xl border border-current/20 px-3 py-2 text-xs">
-                <strong className="text-sm">{selectedOrderForPi.customerShopName || selectedOrderForPi.shopName || selectedOrderForPi.customerName}</strong>
-                <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
-                  <span>Order #{selectedOrderForPi.masterOrderId || selectedOrderForPi.id}</span>
-                  <span>{selectedOrderForPi.customerMobile}</span>
-                  <span>{selectedOrderForPi.salesRepName}</span>
-                  <span>{selectedOrderForPi.date} {selectedOrderForPi.time}</span>
-                </div>
-              </div>
+              <OrderIdentity order={selectedOrderForPi} showMeta />
 
               <form autoComplete="off" onSubmit={handleCreatePiRevision} className="space-y-3">
                 {piSuccessMessage && (
@@ -2893,8 +2879,8 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   onDraftChange={() => { if (piPaymentBreakdown?.generatorSnapshot) { setPiFileUrl(''); setPiFileName(''); setPiPaymentBreakdown(null); } }}
                   onGenerated={(image, filename, breakdown) => { setPiFileUrl(image); setPiFileName(filename); setPiPaymentBreakdown(breakdown || null); }}
                 />
-                {memberUser?.canUploadExternalPi === true && <details className="rounded-xl border border-current/20 p-2.5">
-                  <summary className="cursor-pointer text-sm font-bold">Upload an existing PI</summary>
+                {memberUser?.canUploadExternalPi === true && <section className="rounded-xl border border-current/20 p-2.5">
+                  <h4 className="text-sm font-bold">Upload an existing PI</h4>
                   <div className="mt-2 space-y-2">
                     <RichWhatsAppPasteBox
                   label=""
@@ -2914,11 +2900,11 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   <ManualPiPaymentFields value={piPaymentBreakdown} onChange={setPiPaymentBreakdown} />}
 
                   </div>
-                </details>}
+                </section>}
                 {piFileUrl && <p role="status" className="text-xs font-bold text-emerald-700">PI attached: {piFileName}</p>}
 
-                <details className="rounded-xl border border-current/20 p-2.5">
-                  <summary className="cursor-pointer text-sm font-bold">Terms and revision remarks</summary>
+                <section className="rounded-xl border border-current/20 p-2.5">
+                  <h4 className="text-sm font-bold">Terms and revision remarks</h4>
                   <div className="mt-2 space-y-2">
 
                 <div>
@@ -2944,7 +2930,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                 </div>
 
                   </div>
-                </details>
+                </section>
                 <div className="flex justify-end gap-2 pt-2 border-t border-current/20">
                   <button
                     type="button"
@@ -2992,9 +2978,9 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
         return (
           <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
             <div data-theme-surface-level="2" className="bg-white w-full max-w-6xl max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
-              <div data-theme-navigation className="bg-slate-950 text-white p-3.5 sm:p-5 flex items-start justify-between gap-2 border-b border-slate-800 shrink-0">
-                <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                  <div className="w-9 h-9 rounded-xl bg-blue-500/20 border border-blue-500/40 flex items-center justify-center text-blue-400 shrink-0 mt-0.5">
+              <div data-theme-navigation data-compact-modal-header className="bg-slate-950 text-white px-3 py-1.5 flex items-center justify-between gap-2 border-b border-slate-800 shrink-0">
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <div className="w-7 h-7 rounded-xl bg-blue-500/20 border border-blue-500/40 flex items-center justify-center text-blue-400 shrink-0">
                     <DollarSign className="w-5 h-5" />
                   </div>
                   <div className="min-w-0 flex-1">
@@ -3050,13 +3036,8 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   </div>
                 )}
 
-                <div className="rounded-xl border border-current/20 px-3 py-2 text-xs">
-                  <strong>{selectedOrderForBilling.customerShopName || selectedOrderForBilling.customerName}</strong>
-                  <button type="button" className="ml-2 font-mono underline" onClick={() => {
-                    const id = selectedOrderForBilling.masterOrderId || selectedOrderForBilling.id;
-                    void navigator.clipboard.writeText(String(id));
-                  }}>Order #{selectedOrderForBilling.masterOrderId || selectedOrderForBilling.id}</button>
-                </div>
+                <OrderIdentity order={selectedOrderForBilling} />
+                <OrderInstructionsDisclosure order={selectedOrderForBilling} />
                 <div className="text-xs">Source: <strong>{selectedOrderForBilling.factoryDivision === 'MIXED' ? 'Mixed Line' : selectedOrderForBilling.factoryDivision === 'RAW_MATERIAL' || selectedOrderForBilling.orderType === 'SKD' ? 'SKD Packing Floor' : 'Production Line (QC Passed)'}</strong></div>
 
                 {/* Production Items Matrix View */}
@@ -3264,7 +3245,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
       {selectedOrderForJvPosting && (
         <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
           <div data-theme-surface-level="2" className="bg-white w-full max-w-6xl max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
-            <div data-theme-navigation className="px-3 py-2 flex items-center justify-between border-b shrink-0">
+            <div data-theme-navigation data-compact-modal-header className="px-3 py-1.5 flex items-center justify-between border-b shrink-0">
               <h3 data-theme-foreground="navigation" className="font-bold text-sm">Stock Journal Verification</h3>
               <button type="button" onClick={() => setSelectedOrderForJvPosting(null)} data-theme-button="close" aria-label="Close stock journal verification" className="p-1.5 rounded-xl cursor-pointer"><X className="w-5 h-5" /></button>
             </div>
@@ -3644,29 +3625,12 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
       {inspectingOrder && (
         <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/80 backdrop-blur-xs">
           <div data-theme-surface-level="2" className="bg-white w-full max-w-2xl max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            <div data-theme-navigation className="bg-slate-950 text-white p-3.5 sm:p-4 flex items-start justify-between gap-2 border-b border-slate-800 shrink-0">
-              <div className="flex items-start gap-2 min-w-0 flex-1">
-                <FileText className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
-                <div className="min-w-0 flex-1 space-y-0.5">
-                  <h3 data-theme-foreground="navigation" className="font-bold text-sm text-white truncate">Full Order Details</h3>
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span data-vista-order-id="true" className="text-[11px] text-amber-400 font-mono font-bold shrink-0">#{inspectingOrder.masterOrderId || inspectingOrder.id}</span>
-                    <span className="text-[11px] font-mono truncate">• {inspectingOrder.customerShopName || inspectingOrder.customerName} ({inspectingOrder.city || 'Surat'})</span>
-                  </div>
-                </div>
+            <div data-theme-navigation data-compact-modal-header className="bg-slate-950 text-white px-3 py-1.5 flex items-center justify-between gap-2 border-b border-slate-800 shrink-0">
+              <div className="flex items-center gap-2 min-w-0 flex-1">
+                <FileText className="w-5 h-5 text-amber-400 shrink-0" />
+                <h3 data-theme-foreground="navigation" className="font-bold text-sm text-white truncate">Full Order Details</h3>
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    window.location.hash = `order-detail/${inspectingOrder.id}`;
-                  }}
-                  className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] rounded-lg transition-all hidden sm:flex items-center gap-1 cursor-pointer"
-                  title="Open full timeline history page"
-                >
-                  <ExternalLink className="w-3 h-3" />
-                  <span>Timeline Page</span>
-                </button>
                 <button type="button" onClick={() => setInspectingOrder(null)} data-theme-button="close" aria-label="Close Order Details" className="p-1.5 rounded-xl text-slate-400 hover:text-white cursor-pointer">
                   <X className="w-5 h-5" />
                 </button>
@@ -3675,17 +3639,10 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
 
             <div className="p-3.5 pb-10 sm:p-5 sm:pb-6 space-y-4 overflow-y-auto overflow-x-auto min-h-0 flex-1 text-xs">
 
-            <div className="grid grid-cols-2 gap-2 sm:gap-3 text-xs">
-                <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200">
-                  <span className="text-[10px] font-bold text-slate-400 block uppercase">Customer</span>
-                  <span className="font-bold text-slate-900 block truncate">{inspectingOrder.customerShopName || inspectingOrder.customerName}</span>
-                  <span className="text-slate-500 block text-[11px] mt-0.5">{inspectingOrder.city || 'Surat'}</span>
-                </div>
-                <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200">
-                  <span className="text-[10px] font-bold text-slate-400 block uppercase">Billing Status</span>
-                  <span className="font-bold text-slate-900 block">{inspectingOrder.billingStatus || 'Pending'}</span>
-                  <span className="text-slate-500 block text-[11px] mt-0.5">Inv: {inspectingOrder.invoiceNumber || 'None'}</span>
-                </div>
+              <OrderIdentity order={inspectingOrder} />
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-current/20 px-3 py-2">
+                <span>Billing: <strong>{inspectingOrder.billingStatus || 'Pending'}</strong></span>
+                <span>Invoice: <strong>{inspectingOrder.invoiceNumber || 'None'}</strong></span>
               </div>
 
               <div>
@@ -3702,20 +3659,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                 })()}
               </div>
 
-              {(() => {
-                const cleanInst = getCleanOrderInstructions(inspectingOrder);
-                if (!cleanInst) return null;
-                return (
-                  <div className="p-3 bg-amber-50/90 border border-amber-200/90 rounded-2xl">
-                    <span className="text-[10px] uppercase font-bold text-amber-900 block mb-1">
-                      Order Remarks & Instructions
-                    </span>
-                    <p className="text-xs text-amber-950 font-medium break-words whitespace-pre-wrap leading-relaxed">
-                      {cleanInst}
-                    </p>
-                  </div>
-                );
-              })()}
+              <OrderInstructionsDisclosure order={inspectingOrder} />
 
               {/* Attached Photos & Documents (Direct Multi-Photo Gallery Viewer & Grid) */}
               {(() => {

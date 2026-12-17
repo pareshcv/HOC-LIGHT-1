@@ -97,8 +97,7 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ layout = 'de
   const [bankDetails, setBankDetails] = useState<BankDetails | null>(null);
   const [error, setError] = useState('');
   const [working, setWorking] = useState(false);
-  const [showPreview, setShowPreview] = useState(false);
-  const [showCharges, setShowCharges] = useState(() => ['transportation', 'roundOff', 'oldBankAmount', 'oldCashAmount', 'bankRoundOff', 'cashRoundOff'].some(key => Number(initialSnapshot?.[key]) !== 0 && Number.isFinite(Number(initialSnapshot?.[key]))));
+
   const previewRef = useRef<HTMLDivElement>(null);
   const previewScrollRef = useRef<HTMLDivElement>(null);
 
@@ -310,8 +309,8 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ layout = 'de
       {paymentMode === 'split' && <label className="flex min-w-0 flex-col gap-0.5">Bank % <input aria-label="Bank percentage" className="h-7 w-full rounded border bg-white px-1.5 text-[11px] text-slate-900 sm:w-20 sm:px-2" type="number" min="0" max="100" value={bankPercent || ''} onChange={event => setBankPercent(event.target.value === '' ? 0 : Number(event.target.value))}/></label>}
       <label className="inline-flex items-center gap-1 rounded-md border border-slate-400 px-1 py-1 font-semibold whitespace-nowrap"><input aria-label="Force to Generate" type="checkbox" checked={forceGenerate} onChange={event => setForceGenerate(event.target.checked)} /><span>Force to Generate</span></label>
     </div>
-    {layout === 'accounting' && <button type="button" aria-expanded={showCharges} onClick={() => setShowCharges(value => !value)} className="text-xs font-bold underline underline-offset-2">Charges, old balances and rounding</button>}
-    <div className={layout === 'accounting' ? (showCharges ? "grid grid-cols-2 gap-2 rounded-lg border border-current/20 p-2 text-xs sm:grid-cols-3" : "hidden") : "grid grid-cols-3 gap-1 rounded-lg border p-1 sm:gap-1.5 sm:p-2 text-[10px] sm:text-[11px]"}>
+    {layout === 'accounting' && <h5 className="text-xs font-bold">Charges, old balances and rounding</h5>}
+    <div className={layout === 'accounting' ? "grid grid-cols-2 gap-2 rounded-lg border border-current/20 p-2 text-xs sm:grid-cols-3" : "grid grid-cols-3 gap-1 rounded-lg border p-1 sm:gap-1.5 sm:p-2 text-[10px] sm:text-[11px]"}>
       {([
         { label: 'Delivery Charge', value: transportation, update: (value: string) => setTransportation(value === '' ? 0 : Number(value)), signed: false },
         { label: 'Add Old Bank Amount', compactLabel: 'Add Bank Amt', value: oldBankAmount, update: (value: string) => setOldBankAmount(value === '' ? 0 : Number(value)), signed: false },
@@ -335,8 +334,8 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ layout = 'de
         </label>
       ))}
     </div>
-    {layout === 'accounting' && canGenerateDocument && <button type="button" aria-expanded={showPreview} onClick={() => setShowPreview(value => !value)} className="text-xs font-bold underline underline-offset-2">{showPreview ? 'Hide PI preview' : 'Show PI preview'}</button>}
-    {canGenerateDocument ? <div ref={previewScrollRef} aria-hidden={layout === 'accounting' && !showPreview ? true : undefined} style={layout === 'accounting' && !showPreview ? { position: 'absolute', left: '-10000px', top: 0, width: 760, pointerEvents: 'none' } : undefined} className="min-w-0 max-w-full overflow-x-auto overscroll-x-contain touch-pan-x">
+    {layout === 'accounting' && invoiceTotals && <h5 className="text-xs font-bold">PI preview</h5>}
+    {canGenerateDocument || (layout === 'accounting' && invoiceTotals) ? <div ref={previewScrollRef} className="min-w-0 max-w-full overflow-x-auto overscroll-x-contain touch-pan-x">
       <div ref={previewRef} data-pi-document-canvas="true" className="w-full min-w-[760px] max-w-none box-border px-2 pt-2 pb-[2px] text-xs font-sans border border-black sm:px-3 sm:text-sm" style={{ backgroundColor: '#ffffff', color: '#000000' }}>
         <h2 className="text-center font-bold text-base mb-2 sm:text-xl sm:mb-3">PROFORMA INVOICE</h2>
         <div className="flex min-w-0 justify-between gap-2 mb-2 text-[11px] sm:gap-4 sm:mb-3 sm:text-sm">

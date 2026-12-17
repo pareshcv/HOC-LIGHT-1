@@ -1,3 +1,4 @@
+import { getDisplayOrderInstructions } from '../utils/orderInstructionDisplay';
 import { MixedPipelineTrack } from '../components/dashboard/MixedPipelineTrack';
 import { displayStatus, displayStatusInText } from '../utils/displayStatus';
 import { getMixedHistoryRows } from '../utils/mixedOrderEdits';
@@ -19,7 +20,7 @@ import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAc
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
 import { getOrderUrgencyInfo, getOrderTimelineLabel, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge } from '../utils/urgencyUtils';
 import { formatOrderItemLine, getSupplyTypeBadgeKey, getOrderItemSupplyLabel, isOrderCancelled, parseToUniversalItem, stripMatchingSupplyTypePrefix } from '../utils/universalOrderItemUtils';
-import { formatInstructionByline, getOrderInstructionHistory } from '../utils/instructionHistoryUtils';
+import { formatInstructionByline } from '../utils/instructionHistoryUtils';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { MatrixScrollContainer } from '../components/common/MatrixScrollContainer';
@@ -1704,7 +1705,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
 
           {/* Central order instruction history */}
           {(() => {
-            const instructions = getOrderInstructionHistory(order);
+            const instructions = getDisplayOrderInstructions(order);
             if (instructions.length === 0) return null;
             return (
               <section data-theme-surface-level="3" className="mb-4 rounded-2xl border border-slate-300 bg-white overflow-hidden shadow-sm">

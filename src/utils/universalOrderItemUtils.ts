@@ -920,7 +920,7 @@ export function getCleanOrderInstructionEntries(orderOrEnquiry?: any): CleanOrde
       ? String(orderOrEnquiry.factoryRoutingNoteBy || '').trim() || authorFromHistory(cleaned, source) || 'Unknown'
       : authorFromHistory(cleaned, source)
         || String(orderOrEnquiry.createdByName || orderOrEnquiry.createdBy || orderOrEnquiry.salesRepName || orderOrEnquiry.visitorName || orderOrEnquiry.customerName || 'Unknown').trim();
-    const key = `${normalizeInstruction(cleaned)}::${normalizeInstruction(author)}`;
+    const key = normalizeInstruction(cleaned);
     if (seen.has(key)) return [];
     seen.add(key);
     return [{ label: author, text: cleaned }];
