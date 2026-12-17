@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import type { OrderStatusDistributionItem } from '../../utils/crmOrderStatusUtils';
 
@@ -10,6 +10,14 @@ interface Props {
 }
 
 export function RunningOrderStatusChart({ tab, data, selectedStatus, onStatusChange }: Props) {
+  const [desktop, setDesktop] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches);
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 1024px)');
+    const update = () => setDesktop(media.matches);
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
   if (tab !== 'running' || data.length === 0) return null;
 
   return (
@@ -24,13 +32,28 @@ export function RunningOrderStatusChart({ tab, data, selectedStatus, onStatusCha
           </button>
         )}
       </div>
-      <div className="h-52 w-full sm:h-60" aria-hidden="true">
+      <div data-running-order-chart-plot className="h-52 w-full sm:h-60" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Pie data={data} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={0}
-              outerRadius="86%" paddingAngle={1}
-              onClick={(_, index) => { if (data[index]) onStatusChange(data[index].statusKey); }}>
-              {data.map(entry => <Cell key={entry.statusKey} fill={entry.color} />)}
+              outerRadius={desktop ? 105 : '86%'} paddingAngle={desktop ? 1.5 : 1} labelLine={false}
+              label={desktop ? ({ cx, cy, midAngle, outerRadius, percent, name, value }: any) => {
+                if (!value || !percent) return null;
+                const angle = -midAngle * Math.PI / 180;
+                const x = cx + outerRadius * 0.58 * Math.cos(angle);
+                const y = cy + outerRadius * 0.58 * Math.sin(angle);
+                const percentage = `${Math.round(percent * 100)}%`;
+                return <text data-running-chart-label x={x} y={y} textAnchor="middle" dominantBaseline="central"
+                  fill="#fff" style={{ fontSize: 11, fontWeight: 800, pointerEvents: 'none' }}>
+                  {percent >= 0.06 && <tspan x={x} dy="-0.5em">{name}</tspan>}
+                  <tspan x={x} dy={percent >= 0.06 ? '1.2em' : '0'}>{value} ({percentage})</tspan>
+                </text>;
+              } : false}
+              onClick={(entry: any, index) => {
+                const key = entry?.statusKey || entry?.payload?.statusKey || data[index]?.statusKey;
+                if (key) onStatusChange(key);
+              }}>
+              {data.map(entry => <Cell key={entry.statusKey} fill={entry.color} stroke={desktop ? '#fff' : undefined} strokeWidth={desktop ? 1.5 : undefined} />)}
             </Pie>
             <Tooltip formatter={(value: number) => [`${value} orders`, '']} />
           </PieChart>
