@@ -14,6 +14,7 @@ export interface OrderStagePhotosGridProps {
   emptyMessage?: string;
   thumbnailPreviewsOnly?: boolean;
   includeMixedParts?: boolean;
+  compactGallery?: boolean;
 }
 
 
@@ -24,7 +25,8 @@ export const OrderStagePhotosGrid: React.FC<OrderStagePhotosGridProps> = ({
   className = '',
   emptyMessage,
   thumbnailPreviewsOnly = false,
-  includeMixedParts = false
+  includeMixedParts = false,
+  compactGallery = false
 }) => {
   const { openDocumentViewer } = useDocumentViewer();
   const photos = includeMixedParts ? extractTimelineOrderPhotos(order) : extractAllOrderPhotos(order);
@@ -125,12 +127,12 @@ export const OrderStagePhotosGrid: React.FC<OrderStagePhotosGridProps> = ({
       )}
 
       {/* Responsive Grid with Badges */}
-      <div className="flex gap-2 overflow-x-auto overscroll-x-contain pb-2 snap-x snap-mandatory sm:grid sm:grid-cols-3 md:grid-cols-4 sm:gap-2.5 sm:overflow-visible sm:pb-0 sm:snap-none">
+      <div className={`flex gap-2 overflow-x-auto overscroll-x-contain snap-x snap-mandatory sm:grid sm:grid-cols-3 md:grid-cols-4 sm:gap-2.5 sm:overflow-visible sm:pb-0 sm:snap-none ${compactGallery ? 'pb-0' : 'pb-2'}`}>
         {photos.map((item, idx) => (
           <div
             key={idx}
             onClick={() => handlePhotoClick(idx)}
-            className="group relative w-[calc((100%_-_1rem)/3)] shrink-0 snap-start rounded-xl sm:w-auto sm:shrink sm:rounded-2xl overflow-hidden border border-slate-200 hover:border-amber-400 bg-slate-950 shadow-2xs cursor-pointer transition-all duration-150 hover:shadow-md h-28 sm:h-36 flex flex-col justify-between"
+            className={`group relative w-[calc((100%_-_1rem)/3)] shrink-0 snap-start rounded-xl sm:w-auto sm:shrink sm:rounded-2xl overflow-hidden border border-slate-200 hover:border-amber-400 bg-slate-950 shadow-2xs cursor-pointer transition-all duration-150 hover:shadow-md flex flex-col justify-between ${compactGallery ? 'h-24 sm:h-28' : 'h-28 sm:h-36'}`}
           >
             {/* Background Image */}
             {previewUrl(item) && <AuthenticatedMediaImage

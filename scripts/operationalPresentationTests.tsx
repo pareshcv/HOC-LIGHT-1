@@ -134,10 +134,10 @@ const partAX = mixedTrack.match(/data-mixed-part="A"[^>]*style="left:([^;]+);top
 assert.equal(parseFloat(partAX || ''), 460, 'Part A is centered between the fork and join');
 assert.match(mixedTrack, /data-mixed-pipeline-width="900"/);
 assert.match(mixedTrack, /w-\[900px\]/);
-assert.match(mixedTrack, /h-\[200px\]/);
+assert.match(mixedTrack, /h-\[110px\]/);
 assert.match(mixedTrack, /data-mixed-lane-caption="B"/);
-assert.match(mixedTrack, /M220 82 H260 L310 50 H610 L660 82/);
-assert.match(mixedTrack, /M220 82 H260 L310 114/);
+assert.match(mixedTrack, /M220 38 H260 L310 15 H610 L660 38/);
+assert.match(mixedTrack, /M220 38 H260 L310 61/);
 
 const css = readFileSync(new URL('../src/theme-ui-fixes.css', import.meta.url), 'utf8');
 assert.doesNotMatch(css, /\[data-operational-actions\]/, 'Operational button overrides must remain removed');

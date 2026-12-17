@@ -39,7 +39,7 @@ assert.equal((metrics.match(/data-theme-metric="orderPrice"/g) || []).length, 2)
 const stage = (key: string) => ({ key, label: key, done: true, active: false, notApplicable: false });
 const track = renderToStaticMarkup(<MixedPipelineTrack shared={['placed','pi','accepted','billing','packing','dispatch'].map(stage)}
   partA={['material'].map(stage)} partB={['material','jv','production','qc'].map(stage)} cancelled={false} completed />);
-assert.match(track, /M220 82 H260 L310 50 H610 L660 82/);
-assert.match(track, /M220 82 H260 L310 114/);
+assert.match(track, /M220 38 H260 L310 15 H610 L660 38/);
+assert.match(track, /M220 38 H260 L310 61/);
 assert.match(track, /data-mixed-stage-key="b-qc"/);
 console.log('Accounting presentation, instruction deduplication and mixed pipeline checks passed.');
