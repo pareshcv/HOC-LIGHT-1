@@ -14,7 +14,8 @@ export function UniversalActionButton({ action, onClick, href, label, disabled =
   const icon = action === 'edit' ? <Pencil size={21} /> : action === 'call' ? <Phone size={22} /> :
     action === 'close' ? <X size={22} /> : <WhatsAppIcon size={25} />;
   const props = { 'data-universal-action': action, 'aria-label': label, title: label, className: 'universal-action-button' };
+  const content = <>{icon}<span data-mobile-contact-caption hidden>{action === 'whatsapp' ? 'WhatsApp' : action === 'call' ? 'Call' : action === 'edit' ? 'Edit' : 'Close'}</span></>;
   return href && !disabled
-    ? <a {...props} href={href} onClick={onClick}>{icon}</a>
-    : <button {...props} type="button" disabled={disabled} onClick={onClick}>{icon}</button>;
+    ? <a {...props} href={href} onClick={onClick}>{content}</a>
+    : <button {...props} type="button" disabled={disabled} onClick={onClick}>{content}</button>;
 }

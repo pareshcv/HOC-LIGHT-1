@@ -38,6 +38,7 @@ import { deleteFromR2ByKey, isR2Url } from './r2Storage';
 import { resolveHostingerPersistentUploadsDir } from './uploadStorageUtils';
 import { isOrderCancelled, isProductionLineManufacturedItem, parseFinishedStockChangeQuantity } from '../src/utils/universalOrderItemUtils';
 import { isProductionLineOrder, normalizeOrderStage } from '../src/utils/orderQueuePredicates';
+import { isCustomerOrderArchive } from '../src/utils/customerOrderArchive';
 import { verifiedStockJvItems } from '../src/utils/stockJvUtils';
 import { summarizeMountingPcbAutomaticUsage, summarizeMountingPcbJobWork, summarizeMountingPcbSmdStock } from '../src/utils/mountingPcbUtils';
 import { appendInstructionHistory } from '../src/utils/instructionHistoryUtils';
@@ -8015,7 +8016,7 @@ identifier, password } = req.body;
         else if (isOrderCancelled(order)) factoryOrderCounts.cancelled++;
         else factoryOrderCounts.rejected++;
       }
-      const dashboardStageCounts: Record<string, number> = {};
+      const dashboardStageCounts: Record<string, number> = { store_customer_completed: 0 };
       const incrementDashboardCount = (key: string, matches: boolean) => {
         if (matches) dashboardStageCounts[key] = (dashboardStageCounts[key] || 0) + 1;
       };
@@ -8095,6 +8096,7 @@ identifier, password } = req.body;
           incrementDashboardCount('store_packing', !cancelled && storeDirectSkd && order.factoryStage === 'packing');
           incrementDashboardCount('store_dispatch', !cancelled && !dispatchedToArchive && storeDirectSkd && order.factoryStage === 'dispatch');
           incrementDashboardCount('store_completed', storeCompleted);
+          incrementDashboardCount('store_customer_completed', isCustomerOrderArchive(order));
         }
       }
 

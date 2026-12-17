@@ -8,6 +8,46 @@ import type { OrderRecord } from '../../types';
 import { summarizeSalesCardQuantity } from '../../utils/salesPendingActions';
 import { getMobileOrderStageLabel } from '../../utils/mobileOrderStageLabel';
 
+// Keep the desktop captions intact while giving narrow action rows short labels.
+const mobileActionLabels: Record<string, string> = {
+  'Issue Material (Full / Partial)': 'Issue',
+  'Cancel / Reject Order': 'Cancel',
+  'Review / update material request': 'Review',
+  'View Order': 'View',
+  'View Order Details': 'View',
+  'Modify Items': 'Modify',
+  'Cancel Order': 'Cancel',
+  'Complete Production → Send to QC': 'Send to QC',
+  'Upload Packing Photo': 'Packing photo',
+  'Dispatch & Bilty Photos': 'Dispatch',
+  'Check Ready Stock & Request Material': 'Check stock',
+  'Accept Material & Start Production': 'Accept',
+  'Edit Department / Transfer': 'Transfer',
+  'Where to Send': 'Route',
+  'Reject Order': 'Reject',
+  'Accept Order': 'Accept',
+  '✓ Material Accepted by Factory (Store Completed)': 'Factory accepted',
+  'Material Issued • Awaiting Factory Acceptance': 'Awaiting acceptance',
+  'Awaiting Store Keeper Issue': 'Awaiting issue',
+  'Issue material': 'Issue'
+};
+
+function mobileActionCaptions(node: React.ReactNode): React.ReactNode {
+  return React.Children.map(node, child => {
+    if (typeof child === 'string') {
+      const short = mobileActionLabels[child.trim()];
+      return short ? <><span data-action-full>{child}</span><span data-action-short>{short}</span></> : child;
+    }
+    if (!React.isValidElement<{ children?: React.ReactNode }>(child) ||
+        (typeof child.type !== 'string' && child.type !== React.Fragment)) return child;
+    const props = child.props as { children?: React.ReactNode; 'data-clean-timeline'?: unknown };
+    if (child.type === 'button' && props['data-clean-timeline']) {
+      return React.cloneElement(child, {}, props.children, <span data-mobile-contact-caption>Timeline</span>);
+    }
+    return React.cloneElement(child, {}, mobileActionCaptions(props.children));
+  });
+}
+
 export function formatCardQuantity(items: any[] | undefined, fallback?: number | string) {
   const { quantity, quantityUnit } = summarizeSalesCardQuantity(items || [], fallback);
   return `${quantity} ${quantityUnit}`;
@@ -154,7 +194,7 @@ export function CompactOrderHeading({ name, city, reference, timestamp, badges, 
     </div>
     <AdaptiveIndicators urgent={urgent} stage={stage} timingBadge={timingBadge} badges={badges} quantity={quantity} />
     {operationalActions ? toggle : (controls || toggle) ? <div data-order-heading-actions>
-      <div data-order-heading-controls>{controls}</div>
+      <div data-order-heading-controls>{mobileActionCaptions(controls)}</div>
       {toggle}
     </div> : null}
   </header>;

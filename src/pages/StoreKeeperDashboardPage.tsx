@@ -14,6 +14,8 @@ import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
 import { OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect, useRef } from 'react';
+import { useMobileViewport } from '../hooks/useMobileViewport';
+import { isCustomerOrderArchive } from '../utils/customerOrderArchive';
 import { fetchOrderWrite } from '../utils/orderWriteIdempotency';
 import { mergeServerOrderAfterVersionConflict } from '../utils/orderVersionConflict';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
@@ -94,6 +96,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
   setCurrentView,
   embeddedInAdmin = false
 }) => {
+  const mobileViewport = useMobileViewport();
   const { memberUser, logout } = useCustomerAuth();
   const { openDocumentViewer } = useDocumentViewer();
 
@@ -446,7 +449,9 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     { id: 'issued', label: '2. Material Issued', count: stageCount('store_issued', allStoreOrders.filter(isStoreIssued).length) },
     { id: 'packing', label: '3. Packing (SKD)', count: stageCount('store_packing', allStoreOrders.filter(isStorePacking).length) },
     { id: 'dispatch', label: '4. Delivery / Dispatch', count: stageCount('store_dispatch', allStoreOrders.filter(isStoreDispatch).length) },
-    { id: 'completed', label: '5. Completed / Cancelled', count: stageCount('store_completed', allStoreOrders.filter(isStoreCompleted).length) },
+    { id: 'completed', label: '5. Completed / Cancelled', count: mobileViewport
+      ? (dashboardStageCounts.store_customer_completed ?? allStoreOrders.filter(isCustomerOrderArchive).length)
+      : stageCount('store_completed', allStoreOrders.filter(isStoreCompleted).length) },
     { id: 'all', label: '6. All Orders', count: stageCount('store_total', allStoreOrders.length) }
   ];
 
@@ -456,7 +461,9 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     { id: 'issued', label: '2. Material Issued', icon: Layers, badge: (stageCount('store_issued', allStoreOrders.filter(isStoreIssued).length)) || undefined },
     { id: 'packing', label: '3. Packing (SKD)', icon: Package, badge: (stageCount('store_packing', allStoreOrders.filter(isStorePacking).length)) || undefined },
     { id: 'dispatch', label: '4. Delivery / Dispatch', icon: Truck, badge: (stageCount('store_dispatch', allStoreOrders.filter(isStoreDispatch).length)) || undefined },
-    { id: 'completed', label: '5. Completed / Cancelled', icon: CheckCircle2, badge: (stageCount('store_completed', allStoreOrders.filter(isStoreCompleted).length)) || undefined },
+    { id: 'completed', label: '5. Completed / Cancelled', icon: CheckCircle2, badge: (mobileViewport
+      ? (dashboardStageCounts.store_customer_completed ?? allStoreOrders.filter(isCustomerOrderArchive).length)
+      : stageCount('store_completed', allStoreOrders.filter(isStoreCompleted).length)) || undefined },
     { id: 'all', label: '6. All Orders', icon: Boxes, badge: stageCount('store_total', allStoreOrders.length) }
   ];
 
@@ -719,7 +726,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
   } else if (currentStage === 'dispatch') {
     displayedOrders = allStoreOrders.filter(isStoreDispatch);
   } else if (currentStage === 'completed') {
-    displayedOrders = allStoreOrders.filter(isStoreCompleted);
+    displayedOrders = allStoreOrders.filter(mobileViewport ? isCustomerOrderArchive : isStoreCompleted);
   } else {
     displayedOrders = allStoreOrders;
   }

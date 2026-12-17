@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { OrderRecord } from '../../types';
-import { getRevisionSummary, RevisionStep, revisionBillingBlocked, returnableMaterial, pendingFinishedReceipt, unverifiedSurplus, type MaterialReturnLine } from '../../utils/orderQuantityRevision';
+import { getRevisionSummary, RevisionStep, revisionBillingBlocked, revisionIssueQuantities, returnableMaterial, pendingFinishedReceipt, unverifiedSurplus, type MaterialReturnLine } from '../../utils/orderQuantityRevision';
 import { fetchOrderWrite } from '../../utils/orderWriteIdempotency';
 import { StagePhotoPicker } from './StagePhotoPicker';
-import { RevisionIssueMatrix } from './RevisionIssueMatrix';
+import { MobileRevisionIssueMatrix, RevisionIssueMatrix } from './RevisionIssueMatrix';
 
 type Audience = 'production' | 'store' | 'factory' | 'accounting';
 type Action = { kind: 'request' | 'issue' | 'return' | 'propose-return' | 'verify-surplus' | 'advance' | 'post-finished-receipt' | 'post-return-correction'; batchId?: string; step?: RevisionStep };
@@ -76,6 +76,7 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged, compact
   const revision = order.quantityRevision;
   const [action, setAction] = useState<Action | null>(null);
   const [amounts, setAmounts] = useState<Record<string, string>>({});
+  const [issueMode, setIssueMode] = useState<'FULL' | 'PARTIAL'>('FULL');
   const [notes, setNotes] = useState('');
   const [reference, setReference] = useState('');
   const [materials, setMaterials] = useState<MaterialReturnLine[]>([]);
@@ -105,7 +106,7 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged, compact
     }
     setMaterials(next.kind === 'propose-return' ? revision!.lines.filter(l => l.production && returnableMaterial(l) > 0)
       .map(l => ({ orderLineId: l.id, material: '', quantity: 0, unit: '', issueReference: '' })) : []);
-    setAmounts(values); setNotes(''); setReference(''); setPhotos([]); setBiltyPhoto(''); setLocalDelivery(false);
+    setAmounts(values); setIssueMode('FULL'); setNotes(''); setReference(''); setPhotos([]); setBiltyPhoto(''); setLocalDelivery(false);
     setError(''); setAction(next);
     if (next.kind === 'request') {
       setKeeperId(order.materialStoreKeeperId || '');
@@ -127,12 +128,27 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged, compact
     if (action.step === 'DISPATCH' && !localDelivery && !biltyPhoto) {
       setError('Attach a bilty photo or select local delivery.'); return;
     }
+    const batch = revision?.batches.find(b => b.id === action.batchId);
+    if (action.kind === 'issue') {
+      const invalid = batch?.lines.find(line => {
+        const amount = Number(amounts[line.id] || 0);
+        return !Number.isFinite(amount) || amount < 0 || amount > line.quantity - line.issued;
+      });
+      if (invalid) {
+        const label = revision?.lines.find(line => line.id === invalid.id)?.label || invalid.id;
+        setError(`${label}: enter a quantity between 0 and ${invalid.quantity - invalid.issued}.`); return;
+      }
+    }
+    // An issue batch can contain only a subset of the order's lines.
+    const submittedAmounts = action.kind === 'issue'
+      ? revisionIssueQuantities(batch, amounts)
+      : Object.fromEntries(Object.entries(amounts).map(([k,v]) => [k, Number(v)]));
     setBusy(true); setError('');
     try {
       const response = await fetchOrderWrite('/api/orders/' + encodeURIComponent(order.id) + '/quantity-revision', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ version: Number(order.version) || 1, action: action.kind, batchId: action.batchId,
-          step: action.step, quantities: Object.fromEntries(Object.entries(amounts).map(([k,v]) => [k, Number(v)])),
+          step: action.step, quantities: submittedAmounts,
           notes, photos, biltyPhoto, localDelivery, reference, storeKeeperId: keeperId,
           materials: materials.filter(m => Number(amounts[m.orderLineId]) > 0), correctionId: action.batchId, proposalId: revision?.returnProposal?.id })
       });
@@ -145,6 +161,7 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged, compact
     } finally { setBusy(false); }
   }
   const currentBatch = revision.batches.find(b => b.id === action?.batchId);
+  const balances = Object.fromEntries((currentBatch?.lines || []).map(line => [line.id, Math.max(0, line.quantity - line.issued)]));
   const relevantLines = revision.lines.filter(l => action?.kind === 'issue'
     ? currentBatch?.lines.some(x => x.id === l.id && x.quantity > x.issued)
     : action?.kind === 'return' ? Boolean(revision.returnProposal?.quantities[l.id]) :
@@ -217,6 +234,12 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged, compact
             </label>}
           {action.kind === 'issue' && <RevisionIssueMatrix lines={relevantLines} amounts={amounts}
             onAmountChange={(id, value) => setAmounts(current => ({ ...current, [id]: value }))} />}
+          {action.kind === 'issue' && <MobileRevisionIssueMatrix lines={relevantLines} balances={balances} amounts={amounts} mode={issueMode}
+            onAmountChange={(id, value) => setAmounts(current => ({ ...current, [id]: value }))}
+            onModeChange={mode => {
+              setIssueMode(mode);
+              if (mode === 'FULL') setAmounts(current => ({ ...current, ...Object.fromEntries(Object.entries(balances).map(([id, value]) => [id, String(value)])) }));
+            }} />}
           <div data-revision-line-cards={action.kind === 'issue' ? 'true' : undefined} className="space-y-3">
           {relevantLines.map(l => <div key={l.id} className="rounded-lg border border-slate-200 p-3">
             <p className="break-words text-sm font-bold">{l.label}</p>

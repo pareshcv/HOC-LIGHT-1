@@ -1,4 +1,5 @@
 import { OrderCardItemMatrix } from '../../components/dashboard/OrderCardItemMatrix';
+import { MobileEnquiryCard } from '../../components/dashboard/MobileEnquiryCard';
 import React, { useEffect, useState } from 'react';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { EnquiryRecord } from '../../types';
@@ -227,9 +228,11 @@ export const AdminEnquiriesPage: React.FC = () => {
             const displayName = shopName || (hasRealCustomerName ? customerName : '') || enq.createdByName || 'Enquiry';
             const showContactName = Boolean(shopName && hasRealCustomerName && customerName.toLowerCase() !== shopName.toLowerCase());
             return (
+            <div key={enq.id} id={`enquiry-card-${enq.id}`} data-enquiry-wrapper>
+            <MobileEnquiryCard enquiry={enq} name={displayName} onDelete={() => { void handleDeleteEnquiry(enq.id); }} />
             <div
               key={enq.id}
-              id={`enquiry-card-${enq.id}`}
+              data-desktop-enquiry-card
               data-enquiry-id={enq.id}
               data-theme-order-card="true"
               aria-label={`WhatsApp enquiry ${enq.id}`}
@@ -341,6 +344,7 @@ export const AdminEnquiriesPage: React.FC = () => {
                   <span>Delete</span>
                 </button>
               </div>
+            </div>
             </div>
             );
           })}

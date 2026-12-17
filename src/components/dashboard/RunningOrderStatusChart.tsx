@@ -37,18 +37,25 @@ export function RunningOrderStatusChart({ tab, data, selectedStatus, onStatusCha
           <PieChart>
             <Pie data={data} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={0}
               outerRadius={desktop ? 105 : '86%'} paddingAngle={desktop ? 1.5 : 1} labelLine={false}
-              label={desktop ? ({ cx, cy, midAngle, outerRadius, percent, name, value }: any) => {
+              label={({ cx, cy, midAngle, outerRadius, percent, name, value }: any) => {
                 if (!value || !percent) return null;
                 const angle = -midAngle * Math.PI / 180;
-                const x = cx + outerRadius * 0.58 * Math.cos(angle);
-                const y = cy + outerRadius * 0.58 * Math.sin(angle);
+                const x = cx + outerRadius * (desktop ? 0.58 : 0.65) * Math.cos(angle);
+                const y = cy + outerRadius * (desktop ? 0.58 : 0.65) * Math.sin(angle);
                 const percentage = `${Math.round(percent * 100)}%`;
+                const words = String(name).split(' ');
+                if (!desktop && words.length > 1) return <text data-running-chart-label x={x} y={y} textAnchor="middle"
+                  dominantBaseline="central" fill="#fff" style={{ fontSize: 8.5, fontWeight: 800, pointerEvents: 'none' }}>
+                  <tspan x={x} dy="-1em">{words.slice(0, -1).join(' ')}</tspan>
+                  <tspan x={x} dy="1.1em">{words.at(-1)}</tspan>
+                  <tspan x={x} dy="1.1em">{value} ({percentage})</tspan>
+                </text>;
                 return <text data-running-chart-label x={x} y={y} textAnchor="middle" dominantBaseline="central"
-                  fill="#fff" style={{ fontSize: 11, fontWeight: 800, pointerEvents: 'none' }}>
+                  fill="#fff" style={{ fontSize: desktop ? 11 : 9, fontWeight: 800, pointerEvents: 'none' }}>
                   {percent >= 0.06 && <tspan x={x} dy="-0.5em">{name}</tspan>}
                   <tspan x={x} dy={percent >= 0.06 ? '1.2em' : '0'}>{value} ({percentage})</tspan>
                 </text>;
-              } : false}
+              }}
               onClick={(entry: any, index) => {
                 const key = entry?.statusKey || entry?.payload?.statusKey || data[index]?.statusKey;
                 if (key) onStatusChange(key);

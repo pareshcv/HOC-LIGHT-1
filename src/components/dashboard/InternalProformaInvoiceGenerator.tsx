@@ -5,6 +5,7 @@ import { sanitizePiRateDraft } from '../../utils/piRateInput';
 import { getDefaultItemTaxPercentage, parseItemTaxPercentage, type ItemTaxPercentage } from '../../utils/orderItemTax';
 import { compressImageDataUrlForUpload } from '../../utils/imageCompression';
 import { PiPaymentSummary } from './PiPaymentSummary';
+import { PiPreviewViewport } from './PiPreviewViewport';
 import { formatOrderItemLine, getOrderItemSupplyLabel } from '../../utils/universalOrderItemUtils';
 
 type BankDetails = {
@@ -336,7 +337,7 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ layout = 'de
       ))}
     </div>
     {layout === 'accounting' && invoiceTotals && <h5 className="text-xs font-bold">PI preview</h5>}
-    {canGenerateDocument || (layout === 'accounting' && invoiceTotals) ? <div ref={previewScrollRef} className="min-w-0 max-w-full overflow-x-auto overscroll-x-contain touch-pan-x">
+    {canGenerateDocument || (layout === 'accounting' && invoiceTotals) ? <PiPreviewViewport enabled={layout === 'accounting'}><div ref={previewScrollRef} data-pi-preview-source className="min-w-0 max-w-full overflow-x-auto overscroll-x-contain touch-pan-x">
       <div ref={previewRef} data-pi-document-canvas="true" className="w-full min-w-[760px] max-w-none box-border px-2 pt-2 pb-[2px] text-xs font-sans border border-black sm:px-3 sm:text-sm" style={{ backgroundColor: '#ffffff', color: '#000000' }}>
         <h2 className="text-center font-bold text-base mb-2 sm:text-xl sm:mb-3">PROFORMA INVOICE</h2>
         <div className="flex min-w-0 justify-between gap-2 mb-2 text-[11px] sm:gap-4 sm:mb-3 sm:text-sm">
@@ -382,7 +383,7 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ layout = 'de
           </div>
         </div>
       </div>
-    </div>
+    </div></PiPreviewViewport>
     : <p role="status" className="text-xs font-semibold">{documentBlockReason}</p>}
     {totals && layout === 'accounting' && <PiPaymentSummary payment={{ paymentMode, cashAmount: totals.cashPayableTotal, bankAmount: totals.bankPayableTotal, billingComparableTotal: totals.billingComparableTotal }} />}
     {totals && layout !== 'accounting' && <div className="grid grid-cols-2 gap-2 rounded-lg border p-2 text-xs font-semibold" aria-label="Internal bank and cash calculation">

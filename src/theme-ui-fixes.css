@@ -3719,3 +3719,172 @@ html[data-theme-preset] body #root#root #mounting-pcb-party-dashboard [data-pcb-
   html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-meta] :is(button, time) { font-size: .68rem !important; }
   html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-controls] :is(button, a) { padding-inline: .35rem !important; }
 }
+
+/* Phone order cards use four compact lines. The header remains the expand target. */
+@media (max-width: 1023px) {
+  html[data-theme-preset] body #root#root [data-theme-order-card]:has(> [data-inline-order-row]) {
+    padding: .35rem .5rem !important;
+    gap: 0 !important;
+  }
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-compact-order-heading] {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: .18rem !important;
+    padding: .15rem .2rem !important;
+    min-width: 0;
+  }
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-identity] {
+    min-width: 0; line-height: 1.15;
+  }
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-meta] {
+    gap: .2rem; flex-wrap: nowrap !important; min-width: 0;
+  }
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-meta] time {
+    font-size: .65rem !important; white-space: nowrap;
+  }
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-indicators] {
+    gap: .2rem .35rem; line-height: 1.15;
+  }
+  /* The old expand control stays keyboard-accessible without reserving a line. */
+  html[data-theme-preset] body #root#root [data-inline-order-row] .order-expand-button:not(:focus-visible) {
+    position: absolute !important; width: 1px !important; height: 1px !important;
+    min-height: 0 !important; padding: 0 !important; margin: -1px !important;
+    overflow: hidden !important; clip-path: inset(50%); white-space: nowrap;
+  }
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-actions] {
+    display: flex !important; flex-flow: row nowrap !important; width: 100% !important;
+    gap: .25rem !important; margin: 0 !important; padding: 0 !important;
+    align-items: stretch;
+  }
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-controls],
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-controls] :is(div:has(button), div:has(a), section:has(button), .quantity-revision-inline-actions) {
+    display: contents !important;
+  }
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-controls] :is(button, a) {
+    display: inline-flex !important; flex: 1 1 0 !important; width: 0 !important;
+    min-width: 0 !important; height: 1.95rem !important; min-height: 1.95rem !important;
+    margin: 0 !important; padding: .15rem .18rem !important; gap: .15rem !important;
+    align-items: center; justify-content: center; white-space: nowrap !important;
+    font-size: clamp(.62rem, 2.8vw, .76rem) !important; line-height: 1.1;
+    border-radius: .45rem;
+  }
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-controls] :is(button, a) > span {
+    position: static !important; width: auto !important; height: auto !important; margin: 0 !important;
+    padding: 0 !important; overflow: visible !important; clip: auto !important;
+    clip-path: none !important; white-space: nowrap !important; font-size: inherit !important;
+  }
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-controls] svg {
+    width: .85rem !important; height: .85rem !important; flex-shrink: 0;
+  }
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-controls] [data-action-full] { display: none !important; }
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-controls] [data-action-short],
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-controls] [data-mobile-contact-caption] { display: inline !important; }
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-controls]:has([data-mobile-contact-caption]) svg { display: none; }
+  /* Narrow multi-action rows retain captions without icon crowding. */
+  @media (max-width: 420px) {
+    html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-controls] svg { display: none; }
+  }
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-clean-detail-panel] {
+    margin: 0 !important;
+  }
+  [data-running-order-status-chart] [data-running-chart-label] {
+    fill: #fff !important; stroke: #172033 !important; stroke-width: 2px;
+    paint-order: stroke; stroke-linejoin: round;
+  }
+  [data-accounting-pi-matrix="true"] table { width: 100% !important; min-width: 650px; table-layout: fixed; display: table; }
+  [data-accounting-pi-matrix="true"] tbody { display: table-row-group; }
+  [data-accounting-pi-matrix="true"] thead { display: table-header-group; }
+  [data-accounting-pi-matrix="true"] colgroup { display: table-column-group; }
+  [data-accounting-pi-matrix="true"] tbody tr { display: table-row; }
+  [data-accounting-pi-matrix="true"] td { display: table-cell; padding: .25rem .2rem; }
+  [data-accounting-pi-matrix="true"] td::before { display: none; }
+  [data-accounting-pi-matrix="true"] [data-pi-field="description"] input { min-width: 0; }
+  [data-revision-issue-matrix-mobile] { display: block; }
+  [data-quantity-action-dialog="issue"] [data-revision-line-cards] { display: none; }
+  [data-revision-issue-matrix-mobile] table { min-width: 570px; }
+  [data-revision-issue-matrix-mobile] :is(th, td) { white-space: nowrap; padding: .4rem .5rem; }
+  [data-revision-issue-matrix-mobile] input { width: 5rem; background: white; color: #172033; -webkit-text-fill-color: #172033; border: 1px solid #94a3b8; border-radius: .35rem; padding: .3rem; }
+}
+[data-action-short], [data-mobile-contact-caption], [data-revision-issue-matrix-mobile] { display: none; }
+@media (max-width: 1023px) {
+  [data-revision-issue-matrix-mobile] { display: block; }
+}
+
+[data-pi-mobile-preview] { display: none; }
+@media (max-width: 1023px) {
+  [data-pi-preview-viewport] { position: relative; min-width: 0; }
+  [data-pi-preview-viewport] [data-pi-preview-source] {
+    position: fixed !important; left: -100000px !important; top: 0 !important;
+    width: 760px !important; max-width: none !important; overflow: visible !important;
+    pointer-events: none;
+  }
+  [data-pi-mobile-preview] { display: block; min-width: 0; }
+  [data-pi-mobile-preview] > div { border-radius: .3rem; }
+  [data-pi-mobile-preview] [aria-label="Proforma invoice preview"] { cursor: zoom-in; }
+  [data-quantity-action-dialog="issue"] > div { max-width: 96vw !important; }
+  [data-quantity-action-dialog="issue"] [data-revision-line-cards] { display: none !important; }
+  [data-quantity-action-dialog="issue"] [data-revision-issue-matrix] { display: none !important; }
+  [data-revision-issue-matrix-mobile] :is(th, td) {
+    border-bottom: 1px solid #cbd5e1; color: #172033; -webkit-text-fill-color: #172033;
+    background: #fff; font-size: .75rem;
+  }
+  [data-revision-issue-matrix-mobile] thead th { background: #e2e8f0; }
+  [data-revision-issue-matrix-mobile] button {
+    border: 1px solid #94a3b8; border-radius: .5rem; padding: .45rem .3rem;
+    color: #172033; background: #f1f5f9;
+  }
+  [data-revision-issue-matrix-mobile] button[aria-pressed="true"] { background: #047857; color: white; }
+}
+
+[data-enquiry-wrapper] { display: contents; }
+[data-mobile-enquiry-card] { display: none; }
+@media (max-width: 1023px) {
+  [data-desktop-enquiry-card] { display: none !important; }
+  [data-mobile-enquiry-card] {
+    display: block; border: 1px solid var(--theme-surface-border-3, #94a3b8);
+    border-radius: .75rem; padding: .4rem .55rem; cursor: pointer;
+  }
+  [data-mobile-enquiry-card] [data-enquiry-heading] {
+    display: grid; gap: .2rem; text-align: left; width: 100%;
+  }
+  [data-enquiry-heading] > span { display: flex; justify-content: space-between; align-items: baseline; gap: .35rem; min-width: 0; }
+  [data-enquiry-heading] :is(strong, small) { overflow-wrap: anywhere; }
+  [data-enquiry-heading] small { font-size: .65rem; }
+  [data-enquiry-actions] { display: flex; align-items: center; gap: .3rem; margin-top: .2rem; }
+  [data-enquiry-actions] :is(a, button) { display: inline-flex; align-items: center; justify-content: center; padding: .3rem; border-radius: .4rem; background: var(--theme-surface-3, #e2e8f0); }
+  [data-enquiry-actions] button { color: #b91c1c; }
+  [data-enquiry-detail] { margin-top: .4rem; padding-top: .35rem; border-top: 1px solid currentColor; }
+  [data-theme-order-matrix] :is(th, td),
+  [data-theme-order-matrix] :is(th, td) :is(span, div),
+  [data-accounting-pi-matrix] :is(th, td) {
+    white-space: nowrap !important; overflow-wrap: normal !important; word-break: normal !important;
+  }
+  [data-theme-order-matrix] { width: max-content; min-width: 100%; table-layout: auto; }
+}
+
+@media (max-width: 1023px) {
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-controls] :is(span, div):has(> svg):has(> span):not(:has(button, a)) {
+    flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center;
+    gap: .15rem; padding: .2rem .15rem !important; margin: 0 !important;
+    min-height: 1.95rem; line-height: 1.1; white-space: nowrap;
+    font-size: clamp(.62rem, 2.8vw, .76rem) !important;
+  }
+  html[data-theme-preset] body #root#root [data-inline-order-row] [data-order-heading-controls] :is(span, div):has(> svg):has(> span) > span {
+    font-size: inherit !important; padding: 0 !important; margin: 0 !important;
+  }
+  [data-running-order-status-chart] [data-running-order-chart-plot] { height: 16rem; }
+}
+
+@media (max-width: 1023px) {
+  html[data-theme-preset] body #root#root [data-theme-order-card]:has(> [data-inline-order-row]) {
+    display: block !important;
+  }
+  html[data-theme-preset] body #root#root [data-theme-order-card] > [data-inline-order-row] {
+    width: 100%;
+  }
+  [data-accounting-pi-matrix="true"] tbody tr {
+    padding: 0;
+    border-bottom: 1px solid var(--theme-surface-border-3, #94a3b8);
+  }
+  [data-accounting-pi-matrix="true"] td { min-width: 0; }
+}
