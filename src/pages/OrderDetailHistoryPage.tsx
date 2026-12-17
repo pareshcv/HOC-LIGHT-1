@@ -1502,7 +1502,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
           <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
             Pipeline Progression Stages
           </h3>
-          <div data-scroll-container className={`overflow-x-auto scrollbar-thin ${isMixedLineOrder ? '' : 'lg:overflow-x-hidden'}`}>
+          <div data-scroll-container data-order-pipeline-scroll="true" className={`overflow-x-auto scrollbar-thin ${isMixedLineOrder ? '' : 'lg:overflow-x-hidden'}`}>
             {isMixedLineOrder && mixedParts.length ? (
               renderMixedPipeline()
             ) : renderMilestoneTrack(milestones)}

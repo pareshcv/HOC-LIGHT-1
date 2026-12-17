@@ -6,6 +6,8 @@ import { OrderListSelectionProvider } from '../components/dashboard/CleanPipelin
 import { AccountingOrderRow } from '../components/dashboard/AccountingOrderRow';
 import { CompactOrderHeading, formatCardQuantity } from '../components/dashboard/CompactOrderHeading';
 import { matchesPartySearch } from '../utils/partySearch';
+import { OrderQuantityRevisionPanel } from '../components/dashboard/OrderQuantityRevisionPanel';
+import { isQuantityRevisionBillable } from '../utils/orderQuantityRevision';
 import { hasInquiryPiInMonth, hasOrderPiInMonth } from '../utils/accountingHistoryMonth';
 import { formatPiSplitShareMessage } from '../utils/piShareMessage';
 import { InternalProformaInvoiceGenerator } from '../components/dashboard/InternalProformaInvoiceGenerator';
@@ -648,7 +650,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       }
     }) : Promise.resolve();
 
-    const finishedStockHistoryResultPromise = (tab === 'finished_stock_history') ? settle(fetch(`/api/accounting/stock-jv-history?recordType=FINISHED_STOCK_CHANGE&limit=20&historyMonth=${month}&q=${query}`, { signal })).then(async finishedStockHistoryResult => {
+    const finishedStockHistoryResultPromise = (tab === 'finished_stock_history') ? settle(fetch(`/api/accounting/stock-jv-history?recordType=FINISHED_STOCK&limit=20&historyMonth=${month}&q=${query}`, { signal })).then(async finishedStockHistoryResult => {
       if (!isCurrent()) return;
       if (finishedStockHistoryResult.status === 'fulfilled' && finishedStockHistoryResult.value.ok) {
         try {
@@ -733,7 +735,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       const requests: Array<{ kind: 'inquiry' | 'stock-jv' | 'finished-stock-jv' | 'pcb'; promise: Promise<Response> }> = [];
       if (activeNavTab === 'inquiry_pi_revisions' && inquiryPiHasMore && inquiryPiCursor) requests.push({ kind: 'inquiry', promise: fetch(`/api/crm/inquiry-pis?status=done&limit=20&historyMonth=${orderMonth}&cursor=${encodeURIComponent(inquiryPiCursor)}&q=${encodeURIComponent(searchQuery.trim())}`) });
       if (activeNavTab === 'jv_history' && stockJvHasMore && stockJvCursor) requests.push({ kind: 'stock-jv', promise: fetch(`/api/accounting/stock-jv-history?recordType=MATERIAL_ISSUE&limit=20&historyMonth=${orderMonth}&cursor=${encodeURIComponent(stockJvCursor)}&q=${encodeURIComponent(searchQuery.trim())}`) });
-      if (activeNavTab === 'finished_stock_history' && finishedStockJvHasMore && finishedStockJvCursor) requests.push({ kind: 'finished-stock-jv', promise: fetch(`/api/accounting/stock-jv-history?recordType=FINISHED_STOCK_CHANGE&limit=20&historyMonth=${orderMonth}&cursor=${encodeURIComponent(finishedStockJvCursor)}&q=${encodeURIComponent(searchQuery.trim())}`) });
+      if (activeNavTab === 'finished_stock_history' && finishedStockJvHasMore && finishedStockJvCursor) requests.push({ kind: 'finished-stock-jv', promise: fetch(`/api/accounting/stock-jv-history?recordType=FINISHED_STOCK&limit=20&historyMonth=${orderMonth}&cursor=${encodeURIComponent(finishedStockJvCursor)}&q=${encodeURIComponent(searchQuery.trim())}`) });
       if (activeNavTab === 'pcb_mount_history' && mountPcbHistoryHasMore && mountPcbHistoryCursor) requests.push({ kind: 'pcb', promise: fetch(`/api/accounting/mounting-pcb?limit=20&stockJournalHistoryMonth=${orderMonth}&stockJournalCursor=${encodeURIComponent(mountPcbHistoryCursor)}&q=${encodeURIComponent(searchQuery.trim())}`) });
       const results = await Promise.allSettled(requests.map(request => request.promise));
       let loadedAnyPage = false;
@@ -2022,10 +2024,16 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 </div>
               )}
 
-              {activeNavTab === 'finished_stock_change' && finishedStockChangePendingOrders.length > 0 && (
+              {activeNavTab === 'finished_stock_change' && finishedStockChangePendingOrders.map(order => {
+                const parts = (order as any).quantityRevisionParts || [];
+                const revisions = [...(order.quantityRevision ? [order] : []), ...parts];
+                return revisions.map((part: any) => <OrderQuantityRevisionPanel key={part.id} order={part}
+                  audience="accounting" onChanged={() => { void loadData(true); }} />);
+              })}
+              {activeNavTab === 'finished_stock_change' && finishedStockChangePendingOrders.some(order => order.finishedStockChangeRequest?.status === 'PENDING') && (
                 <section className="space-y-3 border-t-2 border-amber-300 pt-4" aria-label="Finished stock change journal queue">
                   <h3 className="text-sm font-black text-amber-950">Finished Stock Change JVs ({finishedStockChangePendingOrders.length} Pending)</h3>
-                  {finishedStockChangePendingOrders.filter(order => matchesSearch(order.masterOrderId) || matchesSearch(order.customerShopName) || matchesSearch(order.customerName)).map(order => {
+                  {finishedStockChangePendingOrders.filter(order => order.finishedStockChangeRequest?.status === 'PENDING' && (matchesSearch(order.masterOrderId) || matchesSearch(order.customerShopName) || matchesSearch(order.customerName))).map(order => {
                     const request = order.finishedStockChangeRequest!;
                     const changedQty = Number(request.changeQuantity ?? request.items?.reduce((sum, item) => sum + (Number(item.changeQuantity ?? item.quantity) || 0), 0) ?? request.readyStockQty) || 0;
                     return (
@@ -2091,7 +2099,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                       const producedDisplayQty = itemProducedQty || Number(order.producedQty ?? order.materialIssuedQty ?? order.stockJournalQuantity) || 0;
                       const reportedProducedQty = order.productionReportedQty == null ? undefined : Number(order.productionReportedQty);
                       const approvedPayment = getApprovedPiPaymentBreakdown(order);
-                      const mixedBillingBlocked = Boolean((order as any).mixedPartOrderIds && (order as any).mixedBillingReady !== true);
+                      const revisionBlocked = !isQuantityRevisionBillable(order);
+                      const mixedBillingBlocked = revisionBlocked || Boolean((order as any).mixedPartOrderIds && (order as any).mixedBillingReady !== true);
 
                       return (
                         <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} accounting-card-neutral p-2.5 sm:p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2 rounded-xl`}>
@@ -2109,6 +2118,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                             </div>} controls={<button
                             disabled={mixedBillingBlocked}
                             onClick={() => {
+                              if (order.quantityRevision && order.invoiceNumber) { handleOpenEditBillingModal(order); return; }
                               setSelectedOrderForBilling(order);
                               setInvoiceNumber('');
                               setInvoiceAmount('');
@@ -2129,7 +2139,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                             className="px-4 py-2.5 text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white rounded-xl shadow-xs cursor-pointer disabled:cursor-not-allowed disabled:bg-slate-400 flex items-center gap-1.5 shrink-0"
                           >
                             <DollarSign className="w-3.5 h-3.5" />
-                            <span>{mixedBillingBlocked ? 'Waiting for Both Parts' : 'View Matrix & Add Invoice'}</span>
+                            <span>{revisionBlocked ? 'Quantity Revision Pending' : mixedBillingBlocked ? 'Waiting for Both Parts' : order.quantityRevision && order.invoiceNumber ? 'Edit Billing Details' : 'View Matrix & Add Invoice'}</span>
                           </button>}>
 <div className="space-y-1.5 flex-1">
 
@@ -2354,7 +2364,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                       <div key={jv.id} data-theme-order-card="true" data-vista-accounting-ledger-card="true" className="accounting-card-neutral rounded-xl">
                         <AccountingOrderRow summary={<CompactOrderHeading name={jv.customerShopName || jv.masterOrderId || 'Stock journal'} city={jv.customerCity}
                           reference={jv.masterOrderId || jv.orderId || jv.jvNumber || jv.id} timestamp={jv.formattedDate || jv.date} quantity={`${jv.totalQuantity} pcs`}
-                          stage={<span data-order-stage-badge>{jv.recordType === 'FINISHED_STOCK_CHANGE' ? 'Finished stock change' : jv.recordType === 'PCB_MOUNTING_USAGE' ? 'PCB mounting usage' : 'Material issue'}</span>} />} controls={<button
+                          stage={<span data-order-stage-badge>{jv.recordType === 'FINISHED_STOCK_RECEIPT' ? 'Finished stock receipt' : jv.recordType === 'FINISHED_STOCK_CHANGE' ? 'Finished stock change' : jv.recordType === 'PCB_MOUNTING_USAGE' ? 'PCB mounting usage' : jv.recordType === 'MATERIAL_RETURN_CORRECTION' ? 'Material return correction' : 'Material issue'}</span>} />} controls={<button
                           onClick={() => setSelectedJvForVoucher(jv)}
                           data-accounting-card-action="secondary"
                           className="px-3.5 py-2 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
@@ -2518,6 +2528,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                                 documentType: 'PARCEL'
                               })}
                               data-accounting-card-action="secondary"
+                              data-accounting-delivery-action="gold"
                               className="px-3 py-1.5 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl flex items-center justify-center gap-1 cursor-pointer transition-colors"
                             >
                               <ExternalLink className="w-3.5 h-3.5 shrink-0" />
@@ -2545,6 +2556,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                             onClick={() => setInspectingOrder(order)}
                             data-theme-button="secondary"
                             data-accounting-card-action="secondary"
+                              data-accounting-delivery-action="gold"
                             className="px-3 py-1.5 text-xs font-bold rounded-xl border flex items-center justify-center gap-1 cursor-pointer transition-colors"
                           >
                             <Eye className="w-3.5 h-3.5 shrink-0" />

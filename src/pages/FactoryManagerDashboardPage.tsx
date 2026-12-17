@@ -1,3 +1,4 @@
+import { OrderQuantityRevisionPanel } from '../components/dashboard/OrderQuantityRevisionPanel';
 import { OrderIdentity } from '../components/dashboard/OrderIdentity';
 import { OrderInstructionsDisclosure } from '../components/dashboard/OrderInstructionsDisclosure';
 import { InlineOrderRow, PipelineSplitPane } from '../components/dashboard/CleanPipelineCard';
@@ -1085,6 +1086,8 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                   })()}
                   </div>
                 </InlineOrderRow>
+                {((order as any).quantityRevisionParts || []).map((part: any) => <OrderQuantityRevisionPanel key={part.id} order={part} audience="factory" onChanged={() => { void fetchOrders(true); }} />)}
+                <OrderQuantityRevisionPanel order={order} audience="factory" onChanged={() => { void fetchOrders(true); }} />
                   </div>
               );
             })}</PipelineSplitPane>

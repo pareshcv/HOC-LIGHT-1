@@ -1,3 +1,4 @@
+import { pendingFinishedReceipt } from './orderQuantityRevision';
 import { getYearMonth } from './pipelineDateUtils';
 import { isAccountingBillingPendingOrder, isAccountingBillingCompletedOrder } from './accountingBillingQueue';
 import { isAccountingStockJvPendingOrder } from './accountingStockJvQueue';
@@ -50,7 +51,10 @@ export const isAccountingMixedStockQueuePart = (order: AccountingOrderQueueRecor
   isMixedLinePart(order) && normalizedCode(order.mixedPartCode) === 'B' && isAccountingStockJournalPending(order);
 
 export const isAccountingFinishedStockChangePending = (order: AccountingOrderQueueRecord): boolean =>
-  !isOrderCancelled(order) && !isOrderRejected(order) && normalizedCode(order.finishedStockChangeRequest?.status) === 'PENDING';
+  !isOrderCancelled(order) && !isOrderRejected(order) && (normalizedCode(order.finishedStockChangeRequest?.status) === 'PENDING' ||
+    [order.quantityRevision, ...(order.quantityRevisionParts || []).map((p: any) => p.quantityRevision)]
+      .some((r: any) => r && (r.journalCorrections?.some((c: any) => !c.postedAt) ||
+        r.lines.some((l: any) => pendingFinishedReceipt(l) > 0))));
 
 export const isAccountingBillingPending = (order: AccountingOrderQueueRecord): boolean =>
   !isMixedLinePart(order) && !isOrderCancelled(order) && !isOrderRejected(order) && isAccountingBillingPendingOrder(normalizedBillingOrder(order));

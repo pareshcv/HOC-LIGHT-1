@@ -1,3 +1,4 @@
+import { OrderQuantityRevisionPanel } from '../components/dashboard/OrderQuantityRevisionPanel';
 import { OrderIdentity } from '../components/dashboard/OrderIdentity';
 import { OrderInstructionsDisclosure } from '../components/dashboard/OrderInstructionsDisclosure';
 import { isOperationalBillingPendingOrder } from '../utils/accountingBillingQueue';
@@ -462,7 +463,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     }
     if (activeNavTab === 'ready_stock') {
       const stage = normalizeOrderStage(order.factoryStage);
-      return !isProductionTerminal(order) && (stage === 'material_requested' || stage === 'material_issued');
+      return !isProductionTerminal(order) && (stage === 'material_requested' || stage === 'material_issued' || Boolean(order.quantityRevision && (order.quantityRevision.needsRequest || order.quantityRevision.batches.some(b => b.step !== 'DONE'))));
     }
     if (activeNavTab === 'qc_queue') {
       return !isProductionTerminal(order) && normalizeOrderStage(order.factoryStage) === 'qc_inspection';
@@ -1170,6 +1171,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                       
                     </div>
                   </InlineOrderRow>
+                <OrderQuantityRevisionPanel order={order} audience="production" onChanged={() => { void fetchOrders(true); }} />
                   </div>
                 );
               })}</PipelineSplitPane>

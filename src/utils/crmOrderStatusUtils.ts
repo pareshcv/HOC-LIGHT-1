@@ -1,3 +1,4 @@
+import { revisionBillingBlocked } from './orderQuantityRevision';
 import type { OrderRecord } from '../types';
 import { isOrderCancelled, isOrderRejected } from './universalOrderItemUtils';
 import { isDispatchSubmittedOrder } from './mixedOrderWorkflow';
@@ -201,6 +202,7 @@ export function classifyFactoryOrderTab(ord: OrderRecord | any): FactoryOrderTab
   if (cancelled || fullyRejected) {
     return 'cancelled_rejected';
   }
+  if (revisionBillingBlocked(ord.quantityRevision) || ord.quantityRevisionParts?.length) return 'running';
   const completed = Boolean(ord.factoryStage === 'completed' || statusStr === 'completed');
   if (completed) {
     return 'completed';

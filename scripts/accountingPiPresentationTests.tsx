@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
 import React from 'react';
+import { readFileSync } from 'node:fs';
+import { sanitizePiRateDraft } from '../src/utils/piRateInput';
+import { InternalProformaInvoiceGenerator } from '../src/components/dashboard/InternalProformaInvoiceGenerator';
+import { isAccountingFinishedStockChangePending } from '../src/utils/accountingOrderQueuePredicates';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AccountingPiItemMatrix, getAccountingPiRows } from '../src/components/dashboard/AccountingPiItemMatrix';
 import { AccountingOrderRow } from '../src/components/dashboard/AccountingOrderRow';
@@ -24,3 +28,23 @@ const row = renderToStaticMarkup(<AccountingOrderRow order={order} pi summary={<
 assert.ok(row.indexOf('Generate PI') < row.indexOf('data-accounting-card-details'));
 assert.doesNotMatch(row, /parcel.jpg|pack.jpg|Operations &amp; Delivery Photos/);
 console.log('Accounting PI columns, billing metrics and visible action checks passed.');
+
+const generator = renderToStaticMarkup(<InternalProformaInvoiceGenerator layout="accounting"
+  referenceId="OD-1" party="Test" items={[{ id: '1', productName: 'Panel', quantity: 4, rate: 6.5 }]} onGenerated={() => {}} />);
+for (const field of ['description', 'type', 'quantity', 'rate', 'tax', 'mode']) {
+  assert.ok(generator.includes('data-pi-field="' + field + '"'));
+}
+assert.match(generator, /inputMode="decimal"/);
+assert.match(generator, /maxLength="7"/i);
+assert.equal(sanitizePiRateDraft('6.8'), '6.8');
+assert.equal(sanitizePiRateDraft('9999.99'), '9999.99');
+assert.equal(sanitizePiRateDraft('12345.678'), '1234.67');
+const styles = readFileSync(new URL('../src/theme-ui-fixes.css', import.meta.url), 'utf8');
+assert.match(styles, /@container \(max-width: 620px\)/);
+assert.match(styles, /data-accounting-delivery-action="gold"/);
+assert.match(styles, /data-order-pipeline-scroll="true"\] \{ padding-block: 12px 4px/);
+const revision = { lines: [{ required: 5, produced: 8, qcPassed: 8 }], journalCorrections: [] };
+assert.equal(isAccountingFinishedStockChangePending({ quantityRevision: revision }), true);
+assert.equal(isAccountingFinishedStockChangePending({ quantityRevision: { ...revision, lines: [{ required: 8, produced: 8, qcPassed: 8 }] } }), false);
+assert.equal(isAccountingFinishedStockChangePending({ quantityRevision: revision, orderStatus: 'cancelled' }), false);
+console.log('Accounting responsive controls and quantity revision integration checks passed.');

@@ -1,5 +1,6 @@
 export interface OrderItemQuantitySource {
   quantity?: number | string;
+  customerAllocatedQuantity?: number;
   readyStockQty?: number;
   issuedQuantity?: number;
   actualIssuedQty?: number;
@@ -49,10 +50,10 @@ export function calculateItemQuantities(it: OrderItemQuantitySource, isSkd: bool
     };
   }
 
-  const readyQty = isSkd ? 0 : (Number(it.readyStockQty) || 0);
+  const readyQty = isSkd ? 0 : Math.min(Math.max(0, ordQty), Math.max(0, Number(it.readyStockQty) || 0));
 
   // Required quantity item-wise to be manufactured / requested by production manager
-  const reqQty = it.toManufactureQty !== undefined
+  const reqQty = it.customerAllocatedQuantity != null ? Math.max(0, ordQty - readyQty) : it.toManufactureQty !== undefined
     ? Number(it.toManufactureQty)
     : (it.materialRequestedQty !== undefined
       ? Number(it.materialRequestedQty)
@@ -62,7 +63,9 @@ export function calculateItemQuantities(it: OrderItemQuantitySource, isSkd: bool
   const actual = Number(it.issuedQuantity ?? it.actualIssuedQty ?? it.producedQuantity ?? 0);
   const issuedQty = Number.isFinite(actual) ? Math.max(0, actual) : 0;
 
-  const deliverableQty = isSkd ? issuedQty : (readyQty + issuedQty);
+  const physicalQty = isSkd ? issuedQty : (readyQty + issuedQty);
+  const deliverableQty = it.customerAllocatedQuantity == null ? physicalQty :
+    Math.min(physicalQty, Math.max(0, Number(it.customerAllocatedQuantity) || 0));
 
   return {
     ordQty,
@@ -96,7 +99,10 @@ export function calculatePipelineItemQuantities(
   return {
     ...quantities,
     issuedQty: produceQty,
-    deliverableQty: quantities.isRej ? 0 : (isSkd ? produceQty : quantities.readyQty + produceQty)
+    deliverableQty: quantities.isRej ? 0 : item.customerAllocatedQuantity == null
+      ? (isSkd ? produceQty : quantities.readyQty + produceQty)
+      : Math.min(quantities.ordQty, Math.max(0, Number(item.customerAllocatedQuantity) || 0),
+        isSkd ? produceQty : quantities.readyQty + produceQty)
   };
 }
 
