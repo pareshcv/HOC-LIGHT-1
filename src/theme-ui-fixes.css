@@ -4232,3 +4232,75 @@ html[data-theme-preset] body #root#root [data-order-action-kind="action"] {
     outline-offset: -2px;
   }
 }
+
+/* Phone order details and PI previews use the card's full inner width. */
+@media (max-width: 767px) {
+  html body #root#root#root :is(
+    [data-universal-item-matrix-frame],
+    [data-history-item-matrix-frame],
+    [data-item-matrix-viewport],
+    [data-universal-item-matrix-scroll="true"]:not([data-universal-item-matrix-frame] *):not([data-history-item-matrix-frame] *)
+  ) {
+    outline-width: 2px;
+    outline-offset: -2px;
+  }
+
+  html body #root#root#root [data-order-contact-phone],
+  html body #root#root#root [data-order-contact-phone]:visited {
+    color: var(--theme-surface-text-3, var(--theme-page-text, #172033)) !important;
+    -webkit-text-fill-color: var(--theme-surface-text-3, var(--theme-page-text, #172033)) !important;
+  }
+
+  /* Match the existing cancelled order card color. */
+  html[data-theme-preset] body #root#root#root [data-mobile-approval-card][data-mobile-approval-cancel="true"] {
+    --theme-surface-text-3: #fff;
+    --theme-surface-link-3: #fff;
+    --theme-surface-body-3: #fff;
+    background: #A85E75 !important;
+    background-image: none !important;
+    border-color: #D991A2 !important;
+    color: #fff !important;
+  }
+
+  html body #root#root#root [data-mobile-history-identity] {
+    min-width: 0;
+    align-self: center;
+  }
+  html body #root#root#root [data-mobile-history-date] {
+    color: var(--theme-surface-muted-2, var(--theme-surface-text-2, #475569)) !important;
+    -webkit-text-fill-color: currentColor !important;
+    font-size: 8px !important;
+    line-height: 1.1 !important;
+  }
+
+  /* Read-only PI tables fill the frame, including the final price column. */
+  html body #root#root#root table[data-accounting-pi-matrix] {
+    width: 100% !important;
+    min-width: 100% !important;
+    table-layout: fixed !important;
+  }
+  html body #root#root#root table[data-accounting-pi-matrix] :is(th, td):nth-child(1) {
+    width: 51% !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+  }
+  html body #root#root#root table[data-accounting-pi-matrix] :is(th, td):nth-child(2) {
+    width: 21% !important;
+  }
+  html body #root#root#root table[data-accounting-pi-matrix] :is(th, td):nth-child(3) {
+    width: 28% !important;
+  }
+  html body #root#root#root table[data-accounting-pi-matrix] :is(th, td) {
+    box-sizing: border-box;
+    padding-inline: .25rem !important;
+  }
+}
+
+@media (max-width: 767px) {
+  /* Universal Search renders instructions beside its separately framed matrix. */
+  html body #root#root#root [data-clean-detail-panel]:has(> [data-universal-item-matrix-scroll="true"]) > [data-theme-order-item-matrix]:has([data-theme-recorded-instructions]):not(:has([data-universal-item-matrix-frame])) {
+    width: calc(100% + var(--mobile-panel-inset) + var(--mobile-panel-inset) - 2mm) !important;
+    max-width: calc(100% + var(--mobile-panel-inset) + var(--mobile-panel-inset) - 2mm) !important;
+    margin-inline: calc(1mm - var(--mobile-panel-inset)) !important;
+  }
+}

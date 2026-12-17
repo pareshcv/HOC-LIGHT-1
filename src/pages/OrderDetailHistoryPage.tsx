@@ -632,18 +632,22 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                   );
                 })()}
 
-                {/* 2. Shop Name */}
-                <h2 className="text-lg sm:text-2xl font-black text-slate-950 tracking-tight leading-tight truncate shrink min-w-0">
-                  {order.customerShopName || order.shopName || 'Trade Buyer Shop'}
-                </h2>
-
-                {/* 3. City Name */}
-                {(order.city || order.customerCity) && (
-                  <span className="inline-flex items-center gap-1 font-bold text-slate-700 bg-slate-100 border border-slate-200 text-xs sm:text-sm px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full shrink-0 whitespace-nowrap">
-                    <MapPin className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                    <span>{order.customerCity || order.city}</span>
-                  </span>
-                )}
+                <div data-mobile-history-identity className="min-w-0 flex-1">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <h2 className="text-lg sm:text-2xl font-black text-slate-950 tracking-tight leading-tight truncate shrink min-w-0">
+                      {order.customerShopName || order.shopName || 'Trade Buyer Shop'}
+                    </h2>
+                    {(order.city || order.customerCity) && (
+                      <span className="inline-flex items-center gap-1 font-bold text-slate-700 bg-slate-100 border border-slate-200 text-xs sm:text-sm px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full shrink-0 whitespace-nowrap">
+                        <MapPin className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                        <span>{order.customerCity || order.city}</span>
+                      </span>
+                    )}
+                  </div>
+                  <time data-mobile-history-date className="block truncate font-mono text-[8px] leading-tight text-slate-600">
+                    {order.date || 'Today'}{order.time ? ` · ${order.time}` : ''}
+                  </time>
+                </div>
               </div>
 
               {/* Keep customer phone on the existing title row without adding another row. */}
@@ -695,11 +699,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 })()}
               </div>
 
-              {/* 4. Date and Time */}
-              <div className="flex flex-col text-right font-mono text-[7.5px] sm:text-[9px] leading-tight text-slate-600 shrink-0 whitespace-nowrap pl-1">
-                <span className="font-extrabold text-slate-800">{order.date || 'Today'}</span>
-                {order.time && <span className="text-slate-500 font-medium">{order.time}</span>}
-              </div>
+
             </div>
 
             {/* ROW 3: Print Button, Active Tag, Hold Order, and Cancel Order */}

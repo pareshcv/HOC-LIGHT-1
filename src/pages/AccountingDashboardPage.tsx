@@ -19,6 +19,7 @@ import { useOrderMonthOptions } from '../components/dashboard/MonthlyOrderReport
 import { MonthSelect } from '../components/dashboard/MonthSelect';
 import { currentReportMonth } from '../utils/reportMonth';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
+import { fetchMobileRead, isPhoneViewport } from '../utils/mobileReadRetry';
 import { getApprovedPi, getApprovedPiPaymentBreakdown } from '../utils/accountingProvenance';
 import { compareFinalInvoiceToPi, getPiBillingPaymentExpectation } from '../utils/billingReconciliation';
 import { getInquiryPiHistory } from '../utils/inquiryPiHistory';
@@ -230,6 +231,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [ordersLastSuccessfulRefresh, setOrdersLastSuccessfulRefresh] = useState<string | null>(null);
   const ordersRequestSequenceRef = useRef(0);
   const accountingRequestRef = useRef<AbortController | null>(null);
+  const mobileLoadRef = useRef<{ key: string; promise: Promise<void> } | null>(null);
   const [loadedFeeds, setLoadedFeeds] = useState({
     orders: false, inquiryPending: false, inquiries: false, material: false, finished: false, pcb: false
   });
@@ -514,7 +516,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     throw lastError instanceof Error ? lastError : new Error('Orders request failed.');
   };
 
-  const loadData = async (isSilent = false) => {
+  const loadDataInternal = async (isSilent = false) => {
     const requestSequence = ++ordersRequestSequenceRef.current;
     accountingRequestRef.current?.abort();
     const controller = new AbortController();
@@ -538,7 +540,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       ? Promise.resolve(null)
       : (async () => {
           const params = new URLSearchParams({ status: 'pending', limit: '20', q: search });
-          const response = await fetch(`/api/crm/inquiry-pis?${params.toString()}`, { signal });
+          const response = await fetchMobileRead(`/api/crm/inquiry-pis?${params.toString()}`, { signal });
           if (!response.ok) throw new Error(`Inquiry PI pending request failed (HTTP ${response.status}).`);
           const payload = await response.json();
           return {
@@ -736,6 +738,21 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       hasInitializedRef.current = true;
     }
     await Promise.all([stockJvResultPromise, finishedStockHistoryResultPromise, mountingResultPromise, pipelineCountsPromise]);
+  };
+
+  const loadData = (isSilent = false): Promise<void> => {
+    if (!isPhoneViewport()) return loadDataInternal(isSilent);
+    const key = [activeNavTabRef.current, orderMonthRef.current, searchQueryRef.current.trim()].join('|');
+    if (isSilent && mobileLoadRef.current?.key === key && !accountingRequestRef.current?.signal.aborted) {
+      return mobileLoadRef.current.promise;
+    }
+    const promise = loadDataInternal(isSilent);
+    mobileLoadRef.current = { key, promise };
+    const clear = () => {
+      if (mobileLoadRef.current?.promise === promise) mobileLoadRef.current = null;
+    };
+    void promise.then(clear, clear);
+    return promise;
   };
 
   const loadNextAccountingHistoryPage = async (): Promise<boolean> => {

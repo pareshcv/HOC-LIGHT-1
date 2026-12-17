@@ -556,7 +556,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
                     </button>}>
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
                       {ord.customerName && <span>{ord.customerName}</span>}
-                      {ord.customerMobile && <a href={`tel:+91${ord.customerMobile}`}>{ord.customerMobile}</a>}
+                      {ord.customerMobile && <a data-order-contact-phone href={`tel:+91${ord.customerMobile}`}>{ord.customerMobile}</a>}
                       {ord.salesRepName && <span>Rep: {ord.salesRepName}</span>}
                     </div>
                     <MixedPartStatuses order={ord} />
