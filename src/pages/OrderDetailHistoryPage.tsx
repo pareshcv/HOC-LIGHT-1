@@ -90,6 +90,7 @@ function HistoryShopIdentity({ name, city }: { name: string; city?: string | nul
       heading.style.removeProperty('white-space');
       heading.style.removeProperty('overflow-wrap');
       if (badge) badge.style.removeProperty('font-size');
+      if (window.matchMedia('(min-width: 1024px)').matches) return;
       const base = parseFloat(getComputedStyle(heading).fontSize);
       const cityBase = badge ? parseFloat(getComputedStyle(badge).fontSize) : 0;
       const cityText = badge?.querySelector<HTMLElement>('span');

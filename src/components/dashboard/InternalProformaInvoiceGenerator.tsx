@@ -283,13 +283,13 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ layout = 'de
 
   return <section className={layout === 'accounting' ? "min-w-0 space-y-3 rounded-xl border border-current/20 p-3" : "min-w-0 space-y-1.5 rounded-xl border p-1.5 sm:space-y-2 sm:p-2"} data-theme-surface-level="3">
     <h4 className="text-sm font-bold">{layout === 'accounting' ? 'PI items and payment' : 'Generate PI – Editable Lines'}</h4>
-    <div data-accounting-pi-matrix={layout === 'accounting' ? 'true' : undefined} className={layout === 'accounting' ? "min-w-0 max-w-full overflow-x-auto overscroll-x-contain" : "min-w-0 max-w-full overflow-x-auto overscroll-x-contain touch-pan-x"}>
-      <table data-pi-editable-lines={layout === 'accounting' ? 'true' : undefined} className={layout === 'accounting' ? "w-full table-fixed text-xs text-left border-collapse" : "min-w-[480px] w-full table-fixed text-xs text-left"}>
+    <div data-pi-editor data-accounting-pi-matrix={layout === 'accounting' ? 'true' : undefined} className={layout === 'accounting' ? "min-w-0 max-w-full overflow-x-auto overscroll-x-contain" : "min-w-0 max-w-full overflow-x-auto overscroll-x-contain touch-pan-x"}>
+      <table data-pi-editable-lines="true" className={layout === 'accounting' ? "w-full table-fixed text-xs text-left border-collapse" : "min-w-[480px] w-full table-fixed text-xs text-left"}>
         {layout === 'accounting' && <colgroup><col/><col style={{ width: '5.5rem' }}/><col style={{ width: '4.5rem' }}/><col style={{ width: '5.5rem' }}/><col style={{ width: '4rem' }}/><col style={{ width: '7rem' }}/></colgroup>}
         <thead>
           <tr>
             <th className="p-2 align-middle">Description</th>
-            {layout === 'accounting' && <th className="p-2 whitespace-nowrap">Line Type</th>}
+            {<th className={layout === 'accounting' ? 'p-2 whitespace-nowrap' : 'hidden p-2 whitespace-nowrap lg:table-cell'}>Line Type</th>}
             <th className="p-2 whitespace-nowrap align-middle">Order Qty</th>
             <th className="p-2 whitespace-nowrap align-middle">Rate (₹)</th>
             <th className="p-2 whitespace-nowrap align-middle">{layout === 'accounting' ? 'Tax' : <label className="inline-flex items-center gap-1"><input type="checkbox" aria-label="Edit line tax rates" checked={needTaxChange} onChange={event => setNeedTaxChange(event.target.checked)} />Tax</label>}</th>
@@ -297,8 +297,8 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ layout = 'de
           </tr>
         </thead>
         <tbody>{lines.map((line, index) => <tr key={line.id + '-' + index}>
-          <td data-pi-field="description" data-label="Description" className="p-1">{layout === 'accounting' && <span data-pi-description-sizer aria-hidden="true">{line.description || ' '}</span>}<input aria-label="Description" autoComplete="off" className="h-7 w-full min-w-[180px] rounded border px-1.5 py-0.5 text-[11px] text-slate-900 bg-white" value={line.description} onChange={event => updateLine(index, { description: event.target.value })}/></td>
-          {layout === 'accounting' && <td data-pi-field="type" data-label="Line type" className="p-2 whitespace-nowrap">{lineType(line, index)}</td>}
+          <td data-pi-field="description" data-label="Description" className="p-1">{<span data-pi-description-sizer aria-hidden="true">{line.description || ' '}</span>}<input aria-label="Description" autoComplete="off" className="h-7 w-full min-w-[180px] rounded border px-1.5 py-0.5 text-[11px] text-slate-900 bg-white" value={line.description} onChange={event => updateLine(index, { description: event.target.value })}/></td>
+          {<td data-pi-field="type" data-label="Line type" className={layout === 'accounting' ? 'p-2 whitespace-nowrap' : 'hidden p-2 whitespace-nowrap lg:table-cell'}>{lineType(line, index)}</td>}
           <td data-pi-field="quantity" data-label="Order qty" className="p-0.5">{layout === 'accounting' ? <span className="block px-2 tabular-nums">{line.quantity}</span> : <input aria-label="Quantity" type="text" inputMode="numeric" maxLength={4} className="h-6 w-full rounded border px-1 py-0.5 text-[11px] text-slate-900 bg-white" value={line.quantity || ''} onChange={event => updateLine(index, { quantity: Number(event.target.value.replace(/\D/g, '').slice(0, 4)) || 0 })}/>}</td>
           <td data-pi-field="rate" data-label="Rate (₹)" className="p-0.5"><input maxLength={layout === 'accounting' ? 7 : undefined} aria-label="Rate" autoComplete="off" type="text" inputMode="decimal" className="h-6 w-full rounded border px-1 py-0.5 text-[11px] text-slate-900 bg-white" value={rateDrafts[index] ?? (line.unitRate || '')} onChange={event => { const draft = sanitizePiRateDraft(event.target.value); setRateDrafts(current => current.map((value, i) => i === index ? draft : value)); updateLine(index, { unitRate: Number(draft) || 0 }); }}/></td>
           <td data-pi-field="tax" data-label="Tax" className="p-0.5 text-center">{(layout === 'accounting' || needTaxChange) ? <select aria-label="Tax percentage" className="h-6 w-full rounded border px-0.5 py-0.5 text-[10px] text-slate-900 bg-white" value={line.gstRate} onChange={event => updateLine(index, { gstRate: Number(event.target.value) as ItemTaxPercentage })}>{[0, 5, 12, 18, 28].map(rate => <option key={rate} value={rate}>{rate}%</option>)}</select> : <span aria-label={`Tax percentage ${line.gstRate}%`}>{line.gstRate}%</span>}</td>

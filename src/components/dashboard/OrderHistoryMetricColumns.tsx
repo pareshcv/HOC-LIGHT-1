@@ -9,6 +9,7 @@ interface MetricValues {
   total: number;
   price?: string | number | null;
   unit?: string;
+  formattedTotals?: Partial<Record<'order' | 'ready' | 'issued' | 'total', string>>;
   rejected?: boolean;
 }
 
@@ -42,8 +43,8 @@ export function OrderHistoryMetricCells({ showPrice, values, totalRow = false }:
     } else if (values.rejected && key !== 'order') {
       content = '-';
     } else {
-      const unit = key === 'order' && !totalRow ? values.unit || 'pcs' : 'pcs';
-      content = `${values[key]} ${unit}`;
+      const unit = key !== 'order' && (!values.unit || /^pcs$/i.test(values.unit)) ? 'pcs' : values.unit || 'Pcs';
+      content = (totalRow && values.formattedTotals?.[key]) || `${values[key]} ${unit}`;
     }
     return <td key={key} data-theme-metric={metric} data-theme-foreground={metric ? 'fixed' : undefined}
       data-history-metric={key} aria-label={key === 'price' && totalRow ? 'No quoted price total' : undefined}

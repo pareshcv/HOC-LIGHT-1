@@ -20,6 +20,11 @@ function waitForRetry(ms: number, signal?: AbortSignal | null): Promise<void> {
 
 export async function fetchMobileRead(url: string, options: RequestInit = {}): Promise<Response> {
   if (!isPhoneViewport()) return fetch(url, options);
+  return fetchReadWithRetry(url, options);
+}
+
+/** Retry transient read failures consistently at every viewport width. */
+export async function fetchReadWithRetry(url: string, options: RequestInit = {}): Promise<Response> {
   const signal = options.signal;
   for (let attempt = 0; ; attempt += 1) {
     try {

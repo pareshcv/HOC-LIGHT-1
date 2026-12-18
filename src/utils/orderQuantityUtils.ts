@@ -1,5 +1,18 @@
+import { formatQuantityUnit, normalizeShortUnit } from './universalOrderItemUtils';
+
+/** Keep totals with different units separate. */
+export function formatGroupedOrderQuantities<T>(rows: T[], quantity: (row: T) => number, unit: (row: T) => string | undefined): string {
+  const totals = new Map<string, number>();
+  for (const row of rows) {
+    const key = normalizeShortUnit(unit(row));
+    totals.set(key, (totals.get(key) || 0) + (Number(quantity(row)) || 0));
+  }
+  return Array.from(totals, ([key, value]) => formatQuantityUnit(value, key, ' ')).join(' · ') || '0 Pcs';
+}
+
 export interface OrderItemQuantitySource {
   quantity?: number | string;
+  unit?: string;
   customerAllocatedQuantity?: number;
   readyStockQty?: number;
   issuedQuantity?: number;
@@ -111,6 +124,15 @@ export function calculatePipelineItemQuantities(
  * Total Deliverable Qty = Total Ready Stock + Total Actual Issued Material
  * And Accepted Quantity = Total Deliverable Quantity
  */
+/** Display deliverable quantities without combining unlike units. */
+export function formatOrderDeliverableQuantities(order: OrderRecordQuantitySource): string {
+  const items = (order.items || []).filter(item => !item.isRejected && !item.rejected && item.status !== 'rejected');
+  if (!items.length) return formatQuantityUnit(calculateOrderDeliverableQty(order), undefined, ' ');
+  const isSkd = order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL' ||
+    (order.factoryDivision !== 'PRODUCTION_LINE' && order.orderType === 'SKD');
+  return formatGroupedOrderQuantities(items, item => calculateItemQuantities(item, isSkd).deliverableQty, item => item.unit);
+}
+
 export function calculateOrderDeliverableQty(order: OrderRecordQuantitySource): number {
   const isSkd = order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL' || (order.factoryDivision !== 'PRODUCTION_LINE' && order.orderType === 'SKD');
   const activeItems = (order.items || []).filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected);

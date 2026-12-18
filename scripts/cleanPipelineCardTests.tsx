@@ -96,6 +96,14 @@ for (const showPrice of [true, false]) {
   assert.match(footer, /data-history-metric="ready"[^>]*>0 pcs<\/td>/);
   assert.match(footer, /data-history-metric="issued"[^>]*>50 pcs<\/td>/);
 }
+const metreCells = renderToStaticMarkup(<table><tbody><tr><OrderHistoryMetricCells showPrice={false}
+  values={{ order: 24, ready: 24, issued: 0, total: 24, unit: 'Mtr' }} /></tr></tbody></table>);
+for (const key of ['order', 'ready', 'issued', 'total']) {
+  assert.match(metreCells, new RegExp('data-history-metric="' + key + '"[^>]*>\\d+ Mtr</td>'));
+}
+import { formatGroupedOrderQuantities } from '../src/utils/orderQuantityUtils';
+assert.equal(formatGroupedOrderQuantities([{ qty: 2, unit: 'Mtr' }, { qty: 3, unit: 'meters' }, { qty: 4, unit: 'Pair' }],
+  row => row.qty, row => row.unit), '5 Mtr · 4 Pair');
 for (const initialView of ['home', 'products', 'product-detail', 'auth']) {
   for (const memberRole of ['SALES_HEAD', 'SALES_REPRESENTATIVE', 'FACTORY_MANAGER', 'ACCOUNTING']) {
     assert.equal(getStaffStartupLanding({ initialView, memberRole, adminAuthenticated: false, repAuthenticated: false }), getLoginLandingView(memberRole));

@@ -6,6 +6,7 @@ import { UrgentStamp } from './UrgentStamp';
 import { getOrderUrgencyInfo } from '../../utils/urgencyUtils';
 import { getDeliveryTiming } from '../../utils/deliveryPerformance';
 import type { OrderRecord } from '../../types';
+import { formatGroupedOrderQuantities } from '../../utils/orderQuantityUtils';
 import { summarizeSalesCardQuantity } from '../../utils/salesPendingActions';
 import { getMobileOrderStageLabel } from '../../utils/mobileOrderStageLabel';
 
@@ -92,7 +93,9 @@ function mobileActionCaptions(node: React.ReactNode, operational = false): React
     if (child.type === 'button' || child.type === 'a') {
       const label = props['data-order-card-action'] || actionText(props.children) || props.title || props['aria-label'] || '';
       const kind = orderActionKind(props['data-clean-timeline'] ? 'timeline' : label);
-      const content = props['data-clean-timeline']
+      const content = (child.props as any)['data-accounting-card-action'] === 'inspect'
+        ? <span data-accounting-inspect-caption>Inspect order</span>
+        : props['data-clean-timeline']
         ? <>{props.children}<span data-mobile-contact-caption>Timeline</span></>
         : mobileActionCaptions(props.children, operational);
       return React.cloneElement(child as React.ReactElement<any>, {
@@ -114,6 +117,8 @@ function mobileActionCaptions(node: React.ReactNode, operational = false): React
 }
 
 export function formatCardQuantity(items: any[] | undefined, fallback?: number | string) {
+  const active = (items || []).filter(item => !item.isRejected && !item.rejected && item.status !== 'rejected');
+  if (active.length) return formatGroupedOrderQuantities(active, item => Number(item.quantity) || 0, item => item.unit);
   const { quantity, quantityUnit } = summarizeSalesCardQuantity(items || [], fallback);
   return `${quantity} ${quantityUnit}`;
 }

@@ -439,3 +439,187 @@ html body #root#root#root [data-store-action-layout][data-operational-row][data-
     white-space: nowrap !important;
   }
 }
+
+@media (min-width: 1024px) {
+/* Material requests use the same dialog and backdrop across workflow versions. */
+html body [data-material-request-overlay] {
+  background: rgb(15 23 42 / .48) !important;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+html[data-theme-preset] body [data-material-request-dialog] {
+  background: var(--theme-surface-2, #fff) !important;
+  color: var(--theme-surface-text-2, #172033) !important;
+  border-color: var(--theme-surface-border-2, #94a3b8) !important;
+  max-height: 90dvh;
+}
+html[data-theme-preset] body [data-material-request-dialog] select {
+  background: var(--theme-input, #fff) !important;
+  color: var(--theme-input-text, #172033) !important;
+  border-color: var(--theme-input-border, #94a3b8) !important;
+}
+
+}
+
+/* Both collapsed and expanded cancellation cards retain the same status surface. */
+html[data-theme-preset] body #root#root#root [data-desktop-approval-card][data-order-cancelled="true"],
+html[data-theme-preset] body #root#root#root [data-mobile-approval-card][data-order-cancelled="true"] {
+  --theme-surface-text-3: #fff;
+  --theme-surface-link-3: #fff;
+  --theme-surface-body-3: #fff;
+  --theme-surface-heading-3: #fff;
+  background: #A85E75 !important;
+  border-color: #D991A2 !important;
+  color: #fff !important;
+}
+html[data-theme-preset] body #root#root#root :is([data-desktop-approval-card], [data-mobile-approval-card])[data-order-cancelled="true"] [data-theme-order-card] {
+  background: #A85E75 !important;
+  border-color: #D991A2 !important;
+  color: #fff !important;
+}
+[data-desktop-approval-card] { border: 1px solid var(--theme-surface-border-3, #94a3b8); border-radius: 1rem; overflow: hidden; }
+[data-desktop-approval-card] > summary { cursor: pointer; padding: .7rem 1rem; list-style: none; }
+[data-desktop-approval-card] > summary::-webkit-details-marker { display: none; }
+[data-desktop-approval-card] [data-approval-summary-line] { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
+[data-desktop-approval-card] > [data-approval-card-body] { padding: .5rem; }
+
+@media (min-width: 1024px) {
+  html body #root#root#root [data-history-shop-identity] { overflow: visible !important; }
+  html body #root#root#root [data-history-shop-name] {
+    line-height: 1.25 !important;
+    padding-bottom: .08em;
+    overflow: visible !important;
+    text-overflow: clip !important;
+  }
+  html body #root#root#root [data-history-city] { max-width: none !important; padding: .18rem .5rem !important; flex: 0 0 auto; }
+  html body #root#root#root [data-history-city] > span { overflow: visible !important; text-overflow: clip !important; }
+  html body #root#root#root [data-order-contact-phone],
+  html body #root#root#root [data-order-contact-phone]:visited {
+    color: var(--theme-surface-text-3, var(--theme-page-text, #172033)) !important;
+    -webkit-text-fill-color: var(--theme-surface-text-3, var(--theme-page-text, #172033)) !important;
+    text-decoration: underline;
+  }
+  [data-inquiry-routing-list] > article { width: 100%; min-width: 0; }
+
+  /* A single compact header row, regardless of the available actions. */
+  html body #root#root#root [data-operational-row] [data-compact-order-heading] {
+    box-sizing: border-box !important;
+    height: 44px !important;
+    min-height: 44px !important;
+    max-height: 44px !important;
+    align-items: center !important;
+    padding: 4px 8px !important;
+    gap: 6px !important;
+    grid-template-columns: minmax(5rem, 1fr) minmax(0, max-content) max-content max-content !important;
+  }
+  html body #root#root#root [data-operational-row] [data-order-heading-actions],
+  html body #root#root#root [data-operational-row] [data-order-heading-controls] {
+    display: flex !important;
+    flex-flow: row nowrap !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    width: auto !important;
+    gap: 5px !important;
+    min-width: 0 !important;
+  }
+  html body #root#root#root [data-operational-row] [data-order-heading-controls] :is(.quantity-revision-inline, .quantity-revision-inline-actions, .operational-card-actions) {
+    display: contents !important;
+  }
+  html body #root#root#root [data-operational-row] [data-order-heading-controls] :is(button, a, [data-operational-readonly-status]) {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex: 0 0 auto !important;
+    box-sizing: border-box !important;
+    width: auto !important;
+    height: 30px !important;
+    min-height: 30px !important;
+    max-height: 30px !important;
+    padding: 0 8px !important;
+    margin: 0 !important;
+    gap: 5px !important;
+    font-size: 12px !important;
+    line-height: 1.1 !important;
+    white-space: nowrap !important;
+  }
+  html body #root#root#root [data-operational-row] [data-order-heading-controls] :is([data-operational-action-caption], [data-material-action-icons], [data-order-action-symbol], button > span, a > span) {
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    margin: 0 !important;
+    clip: auto !important;
+    overflow: visible !important;
+    white-space: nowrap !important;
+    font-size: 12px !important;
+    line-height: 1.1 !important;
+  }
+  html body #root#root#root [data-operational-row] [data-order-heading-controls] :is(svg, [data-order-action-symbol] svg, [data-material-action-icons] svg) {
+    width: 15px !important;
+    height: 15px !important;
+    flex: 0 0 15px !important;
+    margin: 0 !important;
+  }
+  html body #root#root#root [data-operational-row] [data-clean-pipeline-toggle] {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+  }
+  html body #root#root#root [data-operational-row] [data-clean-pipeline-toggle]:focus-visible {
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    clip: auto !important;
+    margin: 0 !important;
+    padding: 2px 6px !important;
+  }
+
+  /* The original document remains measurable for printing and export. */
+  [data-pi-preview-desktop] { position: relative; min-width: 0; }
+  [data-pi-preview-desktop] [data-pi-preview-source] {
+    position: fixed !important;
+    left: -100000px !important;
+    top: 0 !important;
+    width: 760px !important;
+    max-width: none !important;
+    overflow: visible !important;
+    pointer-events: none;
+  }
+  [data-pi-preview-desktop] [data-pi-mobile-preview] { display: block; }
+  [data-pi-preview-desktop] [aria-label="Proforma invoice preview"] { cursor: zoom-in; }
+  html body #root#root#root [data-pi-editor] table[data-pi-editable-lines] {
+    width: 100% !important;
+    table-layout: auto !important;
+    border-collapse: collapse !important;
+  }
+  html body #root#root#root [data-pi-editor] :is(th, td) {
+    border: 1px solid var(--theme-surface-border-3, #94a3b8) !important;
+    padding: .35rem .45rem !important;
+    vertical-align: middle;
+  }
+  html body #root#root#root [data-pi-editor] [data-pi-description-sizer] {
+    display: block !important;
+    width: max-content;
+    min-width: 8rem;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    white-space: pre !important;
+    font-size: 11px;
+    padding-inline: .375rem;
+  }
+  html body #root#root#root [data-pi-editor] [data-pi-field="description"] input {
+    width: 100% !important;
+    min-width: 100% !important;
+    box-sizing: border-box;
+  }
+  html body #root#root#root [data-pi-editor] [data-pi-field]:not([data-pi-field="description"]) { white-space: nowrap; }
+}
+
+/* Keep the action icon separate from its caption in both views. */
+html body #root#root#root [data-operational-details-action] { display: inline-flex !important; align-items: center; gap: .35rem !important; }
+html body #root#root#root [data-accounting-card-action="inspect"] [data-accounting-inspect-caption] { display: inline !important; }

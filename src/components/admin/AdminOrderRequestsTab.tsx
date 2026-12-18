@@ -1,7 +1,7 @@
 import { InlineOrderRow, PipelineSplitPane } from '../dashboard/CleanPipelineCard';
 import { CompactOrderHeading } from '../dashboard/CompactOrderHeading';
 import { useMobileViewport } from '../../hooks/useMobileViewport';
-import { fetchMobileRead, isPhoneViewport } from '../../utils/mobileReadRetry';
+import { fetchReadWithRetry } from '../../utils/mobileReadRetry';
 import { OrderActionSymbol } from '../common/OrderActionPresentation';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../../utils/appDataRefresh';
 import React, { useState, useEffect } from 'react';
@@ -57,13 +57,13 @@ export const AdminOrderRequestsTab: React.FC = () => {
   const [loadError, setLoadError] = useState('');
   const loadController = React.useRef<AbortController | null>(null);
   const loadData = async () => {
-    if (isPhoneViewport() && loadController.current && !loadController.current.signal.aborted) return;
+    if (loadController.current && !loadController.current.signal.aborted) return;
     loadController.current?.abort();
     const controller = new AbortController();
     loadController.current = controller;
     setLoading(true);
     try {
-      const response = await fetchMobileRead('/api/admin/order-approval-center', { signal: controller.signal });
+      const response = await fetchReadWithRetry('/api/admin/order-approval-center', { signal: controller.signal });
       if (!response.ok) throw new Error('Order approval history could not be loaded.');
       const data = await response.json();
       if (controller.signal.aborted) return;
@@ -335,9 +335,8 @@ export const AdminOrderRequestsTab: React.FC = () => {
 
               <div className="space-y-3.5">
                 {filteredApprovals.map(app => {
-                  const matchedOrder = mobile
-                    ? orders.find(o => o.id === app.orderId || Boolean(app.masterOrderId && (o.id === app.masterOrderId || o.masterOrderId === app.masterOrderId)))
-                    : orders.find(o => o.id === app.orderId || o.masterOrderId === app.masterOrderId);
+                  const matchedOrder = orders.find(o => o.id === app.orderId ||
+                    Boolean(app.masterOrderId && (o.id === app.masterOrderId || o.masterOrderId === app.masterOrderId)));
                   const isPending = app.status === 'PENDING';
 
                   const fullCard = (
@@ -345,7 +344,8 @@ export const AdminOrderRequestsTab: React.FC = () => {
                       key={app.id}
                       data-order-id={app.masterOrderId || app.orderId}
                       data-theme-order-card="true"
-                      data-order-cancelled={mobile && ((app.type === 'CANCEL' && app.status === 'APPROVED') || isOrderCancelled(matchedOrder)) ? 'true' : undefined}
+                      data-order-cancelled={((app.type === 'CANCEL' && app.status === 'APPROVED') || isOrderCancelled(matchedOrder)) ? 'true' : undefined}
+                      data-order-rejected={((app.type === 'REJECT' && app.status === 'APPROVED') || isOrderRejected(matchedOrder)) ? 'true' : undefined}
                       className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4 hover:border-slate-300 transition-all"
                     >
                       <div data-approval-card-header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
@@ -463,10 +463,9 @@ export const AdminOrderRequestsTab: React.FC = () => {
                       )}
                     </div>
                   );
-                  if (!mobile) return fullCard;
                   const terminalDecision = (app.type === 'CANCEL' || app.type === 'REJECT') && app.status === 'APPROVED';
                   const terminalOrder = isOrderCancelled(matchedOrder) || isOrderRejected(matchedOrder);
-                  return <details key={app.id} data-mobile-approval-card
+                  return <details key={app.id} data-desktop-approval-card={!mobile || undefined} data-order-cancelled={((app.type === 'CANCEL' && app.status === 'APPROVED') || isOrderCancelled(matchedOrder)) ? 'true' : undefined} data-order-rejected={terminalOrder && !isOrderCancelled(matchedOrder) ? 'true' : undefined} data-mobile-approval-card={mobile || undefined}
                     data-mobile-approval-terminal={terminalDecision || terminalOrder ? 'true' : undefined}
                     data-mobile-approval-cancel={((app.type === 'CANCEL' && app.status === 'APPROVED') || isOrderCancelled(matchedOrder)) ? 'true' : undefined}
                     data-order-id={app.masterOrderId || app.orderId} data-theme-order-card="true">

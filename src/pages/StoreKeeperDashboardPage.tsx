@@ -26,7 +26,7 @@ import { playSirenAlarm } from '../utils/sirenAlarm';
 import { playIncomingChime } from '../utils/incomingChime';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { OrderRecord } from '../types';
-import { calculatePipelineItemQuantities, hasRecordedMaterialIssue } from '../utils/orderQuantityUtils';
+import { formatGroupedOrderQuantities, calculatePipelineItemQuantities, hasRecordedMaterialIssue } from '../utils/orderQuantityUtils';
 import { formatOrderItemLine, getAlternatingOrderCardClass, isOrderCancelled, getSupplyTypeBadgeKey, tryNormalizeSupplyType, isProductionLineManufacturedItem, getOrderCardStateAttributes } from '../utils/universalOrderItemUtils';
 import { getInstructionAuthor } from '../utils/instructionHistoryUtils';
 import { sortByOldestFirst } from '../utils/pipelineDateUtils';
@@ -86,6 +86,7 @@ export interface ItemIssueRow {
   readyStockQty: number;
   toManufactureQty: number;
   issuedQty: number;
+  unit?: string;
   isRejected: boolean;
 }
 
@@ -467,6 +468,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
         readyStockQty: ready,
         toManufactureQty: toMfg,
         issuedQty: toMfg,
+        unit: it.unit,
         isRejected: isRej
       };
     });
@@ -966,6 +968,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                       quantityResolver={(item) => calculatePipelineItemQuantities(item, isDirectSkd, hasRecordedMaterialIssue(order))}
                       hideMatrixTitle={true}
                     />
+                  <div className="hidden lg:block"><OrderInstructionsDisclosure order={order} loadOnOpen /></div>
                       </>
                   </div>
 
@@ -1039,7 +1042,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                       {isDirectSkd ? 'Requested SKD Component Quantity:' : 'Material to Issue:'}
                     </span>
                     <strong className="text-sm font-black text-slate-950 font-mono bg-amber-400 px-3 py-0.5 rounded-lg border border-amber-500 shadow-2xs shrink-0">
-                      {activeIssueQty} Units
+                      {formatGroupedOrderQuantities(itemIssueSplits.filter(row => !row.isRejected), row => row.toManufactureQty, row => row.unit)}
                     </strong>
                   </div>
 
@@ -1070,9 +1073,10 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                             onChange={e => handleItemIssuedQtyChange(idx, Number(e.target.value))} />
                           : `${required} ${it.unit || 'Pcs'}`] };
                     }).filter((row): row is NonNullable<typeof row> => row !== null)} totals={[
-                      activeItems.reduce((sum, it) => sum + (Number(it.quantity) || 0), 0),
-                      activeItems.reduce((sum, it) => sum + (Number(it.readyStockQty) || 0), 0),
-                      issueType === 'PARTIAL' ? issuedQuantity : activeIssueQty
+                      formatGroupedOrderQuantities(activeItems, it => Number(it.quantity) || 0, it => it.unit),
+                      formatGroupedOrderQuantities(activeItems, it => Number(it.readyStockQty) || 0, it => it.unit),
+                      formatGroupedOrderQuantities(itemIssueSplits.filter(row => !row.isRejected),
+                        row => issueType === 'PARTIAL' ? row.issuedQty : row.toManufactureQty, row => row.unit)
                     ]} />
                   </div>
 
@@ -1085,7 +1089,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                     <div className="bg-amber-50/50 p-3 rounded-xl border border-amber-200 text-slate-800 space-y-1">
                       <span className="text-xs font-black text-slate-700 block">Total Issued Quantity (Calculated from rows):</span>
                       <strong className="text-sm font-black font-mono text-amber-950 bg-white border border-amber-300 px-2.5 py-1 rounded-lg inline-block">
-                        {issuedQuantity} pcs / {activeIssueQty} pcs
+                        {formatGroupedOrderQuantities(itemIssueSplits.filter(row => !row.isRejected), row => row.issuedQty, row => row.unit)} / {formatGroupedOrderQuantities(itemIssueSplits.filter(row => !row.isRejected), row => row.toManufactureQty, row => row.unit)}
                       </strong>
                       <span className="text-[11px] text-slate-500 block">Enter material available item-wise in the table rows above.</span>
                     </div>

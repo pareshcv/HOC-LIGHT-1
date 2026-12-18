@@ -1,6 +1,6 @@
 import React from 'react';
 import type { OrderRecord } from '../../types';
-import { calculateItemQuantities } from '../../utils/orderQuantityUtils';
+import { calculateItemQuantities, formatGroupedOrderQuantities } from '../../utils/orderQuantityUtils';
 import { getApprovedPi, getApprovedPiLinePrice } from '../../utils/accountingProvenance';
 import { formatOrderItemLine, getSupplyTypeBadgeKey, getOrderItemSupplyLabel, parseToUniversalItem, stripMatchingSupplyTypePrefix } from '../../utils/universalOrderItemUtils';
 import { getMixedHistoryRows } from '../../utils/mixedOrderEdits';
@@ -106,7 +106,13 @@ export function OrderHistoryItemMatrix({ order, visibleMatrixRows, isSkd, canVie
                         {order.factoryStage ? order.factoryStage.toUpperCase().replace('_', ' ') : 'ACTIVE'}
                       </td>
                       <OrderHistoryMetricCells showPrice={canViewQuotedPrice} totalRow values={{
-                        order: sumOrdered, ready: sumReady, issued: sumProduced, total: sumDeliverable
+                        order: sumOrdered, ready: sumReady, issued: sumProduced, total: sumDeliverable,
+                        formattedTotals: Object.fromEntries((['order', 'ready', 'issued', 'total'] as const).map(key => [
+                          key, formatGroupedOrderQuantities(nonRejectedRows, ({ item, part }) => {
+                            const q = calculateItemQuantities(item, rowIsSkd(part));
+                            return ({ order: q.ordQty, ready: q.readyQty, issued: q.issuedQty, total: q.deliverableQty })[key];
+                          }, ({ item }) => item.unit)
+                        ]))
                       }} />
                     </tr>
                   );

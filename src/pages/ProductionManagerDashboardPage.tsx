@@ -25,7 +25,7 @@ import { OrderRecord } from '../types';
 import { formatOrderItemLine, getAlternatingOrderCardClass, getSupplyTypeBadgeKey, isOrderCancelled, isProductionLineManufacturedItem, parseFinishedStockChangeQuantity, tryNormalizeSupplyType, getOrderCardStateAttributes } from '../utils/universalOrderItemUtils';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { isProductionLineOrder, normalizeOrderStage } from '../utils/orderQueuePredicates';
-import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty, calculatePipelineItemQuantities, hasRecordedMaterialIssue } from '../utils/orderQuantityUtils';
+import { formatGroupedOrderQuantities, calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty, calculatePipelineItemQuantities, hasRecordedMaterialIssue } from '../utils/orderQuantityUtils';
 import { sortByOldestFirst } from '../utils/pipelineDateUtils';
 import { getInstructionAuthor } from '../utils/instructionHistoryUtils';
 import {
@@ -214,6 +214,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     rejected?: boolean;
     status?: string;
     originalQty?: number;
+    unit?: string;
   }>>([]);
   const [stockCheckNotes, setStockCheckNotes] = useState<string>('');
   const [requestFinishedStockChange, setRequestFinishedStockChange] = useState<boolean>(false);
@@ -519,6 +520,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
         itemType: it.itemType,
         orderedQty: isRej ? 0 : qty,
         originalQty: Number(it.quantity) || 0,
+        unit: it.unit,
         isRejected: isRej,
         readyStockQty: ready,
         toManufactureQty: make,
@@ -1144,6 +1146,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                             quantityResolver={(item) => calculatePipelineItemQuantities(item, order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL' || order.orderType === 'SKD', hasRecordedMaterialIssue(order))}
                             hideMatrixTitle={true}
                           />
+                  <div className="hidden lg:block"><OrderInstructionsDisclosure order={order} loadOnOpen /></div>
                       </>
                         </div>
 
@@ -1276,16 +1279,16 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                             </td>
                             <td className="p-2.5 text-center font-mono font-bold">
                               {isRej ? (
-                                <span className="line-through text-slate-400">{item.originalQty || 0} pcs</span>
+                                <span className="line-through text-slate-400">{item.originalQty || 0} {item.unit || 'Pcs'}</span>
                               ) : (
-                                <span className="text-slate-800">{item.orderedQty}</span>
+                                <span className="text-slate-800">{item.orderedQty} {item.unit || 'Pcs'}</span>
                               )}
                             </td>
                             <td className="p-2.5 text-center">
 {isRej ? <span className="text-rose-700">REJECTED</span> : <input aria-label={`Ready stock for ${item.modelNumber}`} type="number" min="0" max={item.orderedQty} value={item.readyStockQty || ''} onChange={e => { const val=Math.max(0,Math.min(item.orderedQty,Number(e.target.value)||0)); setItemSplits(prev=>prev.map((p,pIdx)=>pIdx===idx?{...p,readyStockQty:val,toManufactureQty:p.requiresProduction?Math.max(0,p.orderedQty-val):0,materialRequestQty:p.requiresProduction?Math.max(0,p.orderedQty-val):0}:p)); }} className="w-16 px-2 py-1 bg-emerald-50 border border-emerald-300 rounded-lg text-center font-bold text-emerald-900 font-mono text-xs" />}
 </td>
-                            <td className="p-2.5 text-center">{isRej || readyStockOnly ? '0 pcs' : item.requiresProduction ? <span className="font-mono font-bold text-orange-800">{item.toManufactureQty} pcs</span> : <span className="text-slate-500">Ready-made</span>}</td>
-                          <td className="p-2.5 text-center font-mono font-bold">{isRej || readyStockOnly ? 0 : item.toManufactureQty} pcs</td></tr>
+                            <td className="p-2.5 text-center">{isRej || readyStockOnly ? `0 ${item.unit || 'Pcs'}` : item.requiresProduction ? <span className="font-mono font-bold text-orange-800">{item.toManufactureQty} {item.unit || 'Pcs'}</span> : <span className="text-slate-500">Ready-made</span>}</td>
+                          <td className="p-2.5 text-center font-mono font-bold">{isRej || readyStockOnly ? 0 : item.toManufactureQty} {item.unit || 'Pcs'}</td></tr>
                         );
                       })}
                     </tbody>
@@ -1293,10 +1296,10 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                       <tr>
                         <td className="p-2.5 text-slate-700">Total Active Sum:</td>
                         <td className="p-2.5 text-center font-mono text-slate-900">
-                          {itemSplits.reduce((acc, it) => acc + (it.isRejected || it.status === 'rejected' ? 0 : it.orderedQty), 0)} pcs
+                          {formatGroupedOrderQuantities(itemSplits.filter(it => !it.isRejected && it.status !== 'rejected'), it => it.orderedQty, it => it.unit)}
                         </td>
                         <td className="p-2.5 text-center font-mono text-emerald-700">
-                          {itemSplits.reduce((acc, it) => acc + (it.isRejected || it.status === 'rejected' ? 0 : it.readyStockQty), 0)} Ready
+                          {formatGroupedOrderQuantities(itemSplits.filter(it => !it.isRejected && it.status !== 'rejected'), it => it.readyStockQty, it => it.unit)}
                         </td>
                         <td className="p-2.5 text-center font-mono text-orange-700">{stockMakeQuantity} Mfg</td>
                         <td className="p-2.5 text-center font-mono">{stockMakeQuantity} Request</td>
@@ -1445,8 +1448,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
                           <div className="text-right">
-                            <span className="text-[10px] text-slate-400 block">Req: {reqQty}</span>
-                            <span className="text-xs font-black text-cyan-800 bg-cyan-50 border border-cyan-200 px-1.5 py-0.5 rounded font-mono">Issued: {issQty} pcs</span>
+                            <span className="text-[10px] text-slate-400 block">Req: {reqQty} {it.unit || 'Pcs'}</span>
+                            <span className="text-xs font-black text-cyan-800 bg-cyan-50 border border-cyan-200 px-1.5 py-0.5 rounded font-mono">Issued: {issQty} {it.unit || 'Pcs'}</span>
                           </div>
                           <input
                             type="checkbox"

@@ -6,6 +6,7 @@ import {
   getSupplyTypeBadgeKey,
   getOrderItemSupplyLabel
 } from '../../utils/universalOrderItemUtils';
+import { formatGroupedOrderQuantities } from '../../utils/orderQuantityUtils';
 import { getInstructionStageShortLabel, getOrderInstructionHistory } from '../../utils/instructionHistoryUtils';
 
 export interface OrderCardItemMatrixProps {
@@ -52,8 +53,8 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
       createdRole: 'Recorded'
     }));
   const instructions = [...instructionHistory, ...extraInstructions];
-  const totalQty = Number(order?.totalOrderedQty ?? order?.totalQuantity) ||
-    items.reduce((sum: number, item: any) => sum + (Number(item?.quantity) || 0), 0);
+  const totalQty = formatGroupedOrderQuantities(items.filter((item: any) => !item.isRejected && !item.rejected && item.status !== 'rejected'),
+    (item: any) => Number(item.quantity) || 0, (item: any) => item.unit);
   const firstInstruction = instructions.find((entry: any) => String(entry.instruction || '').trim());
 
   return (
@@ -61,13 +62,13 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
       {!instructionsOnly && (compact && !showItemsImmediately ? (
         <button type="button" aria-expanded={itemsExpanded} onClick={() => setItemsExpanded(value => !value)}
           className="mb-1 flex min-h-9 w-full items-center justify-between gap-2 rounded-lg border border-slate-200 px-2.5 py-1.5 text-left text-[12px] font-semibold text-slate-700">
-          <span>Items · {items.length} {items.length === 1 ? 'line' : 'lines'}{showTotalQuantity ? ` · ${totalQty} pcs` : ''}</span>
+          <span>Items · {items.length} {items.length === 1 ? 'line' : 'lines'}{showTotalQuantity ? ` · ${totalQty}` : ''}</span>
           <span aria-hidden="true">{itemsExpanded ? '−' : '+'}</span>
         </button>
       ) : (
         <div className="mb-1 flex items-center justify-between gap-2">
           <h4 className="text-[12px] font-bold uppercase tracking-wide text-slate-500">Itemized Matrix</h4>
-          <span className="shrink-0 text-[12px] font-semibold text-slate-500">{items.length} {items.length === 1 ? 'line' : 'lines'}{showTotalQuantity ? ` · ${totalQty} pcs` : ''}</span>
+          <span className="shrink-0 text-[12px] font-semibold text-slate-500">{items.length} {items.length === 1 ? 'line' : 'lines'}{showTotalQuantity ? ` · ${totalQty}` : ''}</span>
         </div>
       ))}
       {!instructionsOnly && (showItemsImmediately || itemsExpanded) && <div

@@ -2,12 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { formatInstructionByline } from '../../utils/instructionHistoryUtils';
 import { getDisplayOrderInstructions } from '../../utils/orderInstructionDisplay';
 
-export function OrderInstructionsDisclosure({ order }: { order: any }) {
+export function OrderInstructionsDisclosure({ order, loadOnOpen = false }: { order: any; loadOnOpen?: boolean }) {
+  const [opened, setOpened] = useState(false);
   const [loaded, setLoaded] = useState<{ id: string; order?: any; error?: boolean }>({ id: '' });
   const [attempt, setAttempt] = useState(0);
   const id = String(order?.id || '');
   useEffect(() => {
-    if (!id) return;
+    if (!id || (loadOnOpen && !opened)) return;
     const controller = new AbortController();
     fetch(`/api/orders/${encodeURIComponent(id)}`, { signal: controller.signal })
       .then(async response => {
@@ -17,12 +18,12 @@ export function OrderInstructionsDisclosure({ order }: { order: any }) {
       })
       .catch(() => { if (!controller.signal.aborted) setLoaded({ id, error: true }); });
     return () => controller.abort();
-  }, [id, attempt]);
+  }, [id, attempt, loadOnOpen, opened]);
   const current = loaded.id === id ? loaded : undefined;
   const entries = getDisplayOrderInstructions(current?.order || order);
-  if (!entries.length && !current?.error) return null;
-  return <details key={id} className="rounded-xl border border-current/20 px-3 py-2 text-xs">
-    <summary className="cursor-pointer font-bold">Order Instructions ({entries.length})</summary>
+  if (!entries.length && !current?.error && !loadOnOpen) return null;
+  return <details key={id} onToggle={event => { if (event.currentTarget.open) setOpened(true); }} className="rounded-xl border border-current/20 px-3 py-2 text-xs">
+    <summary className="cursor-pointer font-bold">Order Instructions{entries.length ? ` (${entries.length})` : ''}</summary>
     {current?.error && <button type="button" className="mt-2 underline" onClick={() => { setLoaded({ id: '' }); setAttempt(n => n + 1); }}>Retry loading instructions</button>}
     <div className="mt-2 space-y-2">
       {entries.map(entry => <div key={entry.id} className="border-t border-current/15 pt-2">

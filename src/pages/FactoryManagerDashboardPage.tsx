@@ -22,7 +22,7 @@ import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { OrderRecord } from '../types';
 import { formatOrderItemLine, getAlternatingOrderCardClass, isOrderCancelled, getOrderCardStateAttributes } from '../utils/universalOrderItemUtils';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
-import { calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
+import { formatGroupedOrderQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
 import { sortByOldestFirst, sortByNewestFirst } from '../utils/pipelineDateUtils';
 import { UniversalOrderSortOption, sortOrdersUniversally, UNIVERSAL_SORT_OPTIONS } from '../utils/orderSortingUtils';
 import { getOrderUrgencyInfo, getOrderTimelineLabel, sortOrdersByUrgency, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge, DUE_DAYS_OPTIONS, filterOrdersByDueDays } from '../utils/urgencyUtils';
@@ -1036,6 +1036,10 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   factoryDivision={order.factoryDivision} isAllocated={Boolean(order.factoryDivision)}
   showSupplyTypeWhenUnallocated hideMatrixTitle
  />
+                  <div className="hidden space-y-2 lg:block">
+                    <OrderInstructionsDisclosure order={order} loadOnOpen />
+                    <OrderStagePhotosGrid order={order} variant="compact" showTitle={false} thumbnailPreviewsOnly includeMixedParts />
+                  </div>
 
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -1068,7 +1072,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                 <div>
                   <h3 className="font-bold text-sm">Route Order #{routingOrder.masterOrderId || routingOrder.id}</h3>
                   <p className="text-[11px] text-slate-400">
-                    {routingOrder.customerShopName || routingOrder.customerName || 'Customer'} • {routingOrder.items?.reduce((s, i) => s + ((i.isRejected || i.status === 'rejected' || i.rejected) ? 0 : (Number(i.quantity) || 0)), 0) || 0} Pcs Active
+                    {routingOrder.customerShopName || routingOrder.customerName || 'Customer'} • {formatGroupedOrderQuantities((routingOrder.items || []).filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected), i => Number(i.quantity) || 0, i => i.unit)} Active
                   </p>
                 </div>
               </div>

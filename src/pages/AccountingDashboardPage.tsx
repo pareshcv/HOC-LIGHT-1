@@ -19,7 +19,7 @@ import { useOrderMonthOptions } from '../components/dashboard/MonthlyOrderReport
 import { MonthSelect } from '../components/dashboard/MonthSelect';
 import { currentReportMonth } from '../utils/reportMonth';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
-import { fetchMobileRead, isPhoneViewport } from '../utils/mobileReadRetry';
+import { fetchReadWithRetry } from '../utils/mobileReadRetry';
 import { getApprovedPi, getApprovedPiPaymentBreakdown } from '../utils/accountingProvenance';
 import { compareFinalInvoiceToPi, getPiBillingPaymentExpectation } from '../utils/billingReconciliation';
 import { getInquiryPiHistory } from '../utils/inquiryPiHistory';
@@ -38,7 +38,7 @@ import { getAppNavigationSnapshotValue, isAppNavigationState, replaceAppNavigati
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { playIncomingChime } from '../utils/incomingChime';
 import { OrderRecord, PIRevision, DeliveryPart, StockJvRecord, EnquiryRecord } from '../types';
-import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
+import { formatOrderDeliverableQuantities, calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
 import { getYearMonth, sortByOldestFirst, sortByNewestFirst } from '../utils/pipelineDateUtils';
 import { formatOrderItemLine, getCleanOrderInstructionEntries, getAlternatingOrderCardClass, isOrderCancelled, getOrderCardStateAttributes } from '../utils/universalOrderItemUtils';
 import {
@@ -499,22 +499,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     return { response, payload };
   };
 
-  const fetchOrdersWithRetry = async (url: string, signal?: AbortSignal): Promise<Response> => {
-    let lastError: unknown = null;
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      try {
-        signal?.throwIfAborted();
-        const response = await fetch(url, { cache: 'no-store', signal });
-        if (response.status < 500 || attempt === 2) return response;
-        lastError = new Error(`Orders request failed (HTTP ${response.status}).`);
-      } catch (error) {
-        lastError = error;
-        if (signal?.aborted || attempt === 2) throw error;
-      }
-      await new Promise(resolve => window.setTimeout(resolve, 300 * (attempt + 1)));
-    }
-    throw lastError instanceof Error ? lastError : new Error('Orders request failed.');
-  };
+  const fetchOrdersWithRetry = (url: string, signal?: AbortSignal): Promise<Response> =>
+    fetchReadWithRetry(url, { signal });
 
   const loadDataInternal = async (isSilent = false) => {
     const requestSequence = ++ordersRequestSequenceRef.current;
@@ -540,7 +526,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       ? Promise.resolve(null)
       : (async () => {
           const params = new URLSearchParams({ status: 'pending', limit: '20', q: search });
-          const response = await fetchMobileRead(`/api/crm/inquiry-pis?${params.toString()}`, { signal });
+          const response = await fetchReadWithRetry(`/api/crm/inquiry-pis?${params.toString()}`, { signal });
           if (!response.ok) throw new Error(`Inquiry PI pending request failed (HTTP ${response.status}).`);
           const payload = await response.json();
           return {
@@ -741,7 +727,6 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   };
 
   const loadData = (isSilent = false): Promise<void> => {
-    if (!isPhoneViewport()) return loadDataInternal(isSilent);
     const key = [activeNavTabRef.current, orderMonthRef.current, searchQueryRef.current.trim()].join('|');
     if (isSilent && mobileLoadRef.current?.key === key && !accountingRequestRef.current?.signal.aborted) {
       return mobileLoadRef.current.promise;
@@ -2486,7 +2471,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                         </div>}>
                         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
                           <span>Invoice: <strong>{order.invoiceNumber || 'Pending'}</strong></span>
-                          <span>Qty: <strong>{calculateOrderDeliverableQty(order)} pcs</strong></span>
+                          <span>Qty: <strong>{formatOrderDeliverableQuantities(order)}</strong></span>
                           <span>Amount: <strong>₹{invAmt.toLocaleString('en-IN')}</strong></span>
                           {order.billingNotes && <span>Notes: {order.billingNotes}</span>}
                         </div>
@@ -3676,7 +3661,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   </div>
                   <div className="flex justify-between items-center text-blue-950">
                     <span className="font-bold">Total Deliverable Units:</span>
-                    <span className="font-mono font-bold text-sm text-blue-900">{calculateOrderDeliverableQty(editingBillingOrder)} pcs</span>
+                    <span className="font-mono font-bold text-sm text-blue-900">{formatOrderDeliverableQuantities(editingBillingOrder)}</span>
                   </div>
                 </div>
 

@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useMobileViewport } from '../../hooks/useMobileViewport';
 import { OrderRecord } from '../../types';
 import { getRevisionSummary, RevisionStep, revisionBillingBlocked, revisionIssueQuantities, returnableMaterial, pendingFinishedReceipt, unverifiedSurplus, type MaterialReturnLine } from '../../utils/orderQuantityRevision';
 import { fetchOrderWrite } from '../../utils/orderWriteIdempotency';
@@ -16,14 +17,41 @@ const labels: Record<RevisionStep, string> = {
   PACKING: 'Packing', DISPATCH: 'Dispatch', DONE: 'Complete'
 };
 
+function useMaterialRequestDialog(open: boolean, close: () => void, busy: boolean) {
+  const closeRef = useRef(close);
+  closeRef.current = close;
+  useEffect(() => {
+    if (!open || !window.matchMedia('(min-width: 1024px)').matches) return;
+    const previous = document.activeElement;
+    const dialog = document.querySelector<HTMLElement>('[data-material-request-dialog]');
+    dialog?.querySelector<HTMLElement>('button, select, input')?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !busy) { event.preventDefault(); closeRef.current(); }
+      if (event.key !== 'Tab' || !dialog) return;
+      const controls = Array.from(dialog.querySelectorAll<HTMLElement>('button:not(:disabled), select:not(:disabled), input:not(:disabled), a[href]'));
+      if (!controls.length) return;
+      const first = controls[0], last = controls[controls.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
+    };
+  }, [open, busy]);
+}
+
 function LegacyRequestReview({ order, audience, onChanged, compact = false }: {
   order: OrderRecord; audience: Audience; onChanged: () => void; compact?: boolean;
 }) {
+  const mobile = useMobileViewport();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [keeperId, setKeeperId] = useState(order.materialStoreKeeperId || '');
   const [keepers, setKeepers] = useState<Array<{ id: string; name: string }>>([]);
+  useMaterialRequestDialog(!mobile && open, () => setOpen(false), busy);
   const skd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD';
   const allowed = audience === 'factory' || (skd ? audience === 'store' : audience === 'production');
   if (!allowed || ['cancelled', 'canceled', 'completed'].includes(String(order.orderStatus).toLowerCase()) ||
@@ -58,6 +86,7 @@ function LegacyRequestReview({ order, audience, onChanged, compact = false }: {
     {audience === 'production'
       ? <button type="button" data-material-request-action className={btn} onClick={() => void show()}><OrderActionIcon kind="edit" /> <span>Update Mat Req</span></button>
       : <MaterialActionButton kind="update" onClick={() => void show()} />}
+    {mobile ? <>
     {open && (compact ? createPortal(<div role="dialog" aria-modal="true" aria-label="Review material request" className="quantity-revision-dialog">
       <p className="text-xs">Recalculate the outstanding request from current order quantities and preserve previously issued material.</p>
       {!order.materialStoreKeeperId && audience !== "store" && <select aria-label="Storekeeper" value={keeperId} onChange={e => setKeeperId(e.target.value)} className="rounded-lg border bg-white p-2 text-sm"><option value="">Select Storekeeper</option>{keepers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</select>}
@@ -72,6 +101,28 @@ function LegacyRequestReview({ order, audience, onChanged, compact = false }: {
         <button className={btn} disabled={busy} onClick={() => setOpen(false)}>Cancel</button></div>
       {error && <p role="alert" className="text-xs text-red-900">{error}</p>}
     </div>)}
+    </> : <>
+    {open && createPortal(<div data-material-request-overlay className="fixed inset-0 z-[100] flex items-center justify-center p-3"
+      onMouseDown={event => { if (event.target === event.currentTarget && !busy) setOpen(false); }}>
+      <div role="dialog" aria-modal="true" aria-label="Update material request" data-material-request-dialog
+        className="w-full max-w-md overflow-y-auto rounded-2xl border p-4 shadow-2xl">
+        <header className="mb-3 flex items-start justify-between gap-3 border-b pb-3">
+          <div><h2 className="font-bold">Update material request</h2><p className="text-xs">Order #{order.id}</p></div>
+          <button type="button" aria-label="Close" disabled={busy} onClick={() => setOpen(false)} className="rounded-lg border p-1.5"><X size={18}/></button>
+        </header>
+        <p className="text-sm">The outstanding request will be recalculated. Previously issued material remains recorded.</p>
+        {!order.materialStoreKeeperId && audience !== 'store' && <label className="mt-3 block text-xs font-semibold">Storekeeper
+          <select aria-label="Storekeeper" value={keeperId} onChange={e => setKeeperId(e.target.value)} className="mt-1 block w-full rounded-lg border p-2 text-sm">
+            <option value="">Select Storekeeper</option>{keepers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+          </select></label>}
+        {error && <p role="alert" className="mt-2 text-xs">{error}</p>}
+        <footer className="mt-4 flex justify-end gap-2 border-t pt-3">
+          <button type="button" className="rounded-lg border px-3 py-2 text-xs font-bold" disabled={busy} onClick={() => setOpen(false)}>Cancel</button>
+          <button type="button" className="rounded-lg bg-blue-700 px-3 py-2 text-xs font-bold text-white" disabled={busy} onClick={() => void confirm()}>Confirm update</button>
+        </footer>
+      </div>
+    </div>, document.body)}
+    </>}
   </div>;
 }
 
@@ -93,6 +144,7 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged, compact
   const [error, setError] = useState('');
   const [keepers, setKeepers] = useState<Array<{ id: string; name: string }>>([]);
   const [keeperId, setKeeperId] = useState('');
+  useMaterialRequestDialog(action?.kind === 'request', () => setAction(null), busy || uploading);
   if (!revision) return <LegacyRequestReview order={order} audience={audience} onChanged={onChanged} compact={compact} />;
   if (!revisionBillingBlocked(revision)) return null;
   const summary = getRevisionSummary(revision);
@@ -220,8 +272,10 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged, compact
         </div>;
       })}
     </div>
-    {action && createPortal(<div data-quantity-action-dialog={action.kind} className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/65 p-3" role="dialog" aria-modal="true" aria-label="Quantity revision action">
-      <div className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-300 bg-white text-slate-950 shadow-2xl">
+    {action && createPortal(<div onMouseDown={event => {
+      if (action.kind === 'request' && event.target === event.currentTarget && !busy && !uploading && window.matchMedia('(min-width: 1024px)').matches) setAction(null);
+    }} data-material-request-overlay={action.kind === 'request' || undefined} data-quantity-action-dialog={action.kind} className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/65 p-3" role="dialog" aria-modal="true" aria-label="Quantity revision action">
+      <div data-material-request-dialog={action.kind === 'request' || undefined} className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-300 bg-white text-slate-950 shadow-2xl">
         <header className="flex items-center justify-between border-b border-slate-200 p-4">
           <div><h2 className="font-bold">{action.kind === 'advance' ? labels[action.step!] : action.kind === 'return' ? 'Verify material return' : action.kind === 'propose-return' ? 'Propose material return' :
             action.kind === 'verify-surplus' ? 'Confirm surplus segregation' : action.kind === 'post-finished-receipt' ? 'Post finished stock receipt' :

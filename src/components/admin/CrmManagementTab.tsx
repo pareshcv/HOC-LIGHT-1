@@ -2110,9 +2110,9 @@ export const CrmManagementTab: React.FC = () => {
             onCompleteReminder={handleCompleteReminder}
           />
 
-          <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+          <div data-inquiry-routing-list className="grid grid-cols-1 gap-3">
             {inquiries.length === 0 ? (
-              !inquiryLoading && !inquiryLoadError && <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-sm font-semibold text-slate-400 shadow-sm xl:col-span-2">
+              !inquiryLoading && !inquiryLoadError && <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-sm font-semibold text-slate-400 shadow-sm ">
                 No inquiries recorded yet.
               </div>
             ) : (
