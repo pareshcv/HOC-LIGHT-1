@@ -1,8 +1,8 @@
 import { pendingFinishedReceipt } from './orderQuantityRevision';
 import { getYearMonth } from './pipelineDateUtils';
-import { isAccountingBillingPendingOrder } from './accountingBillingQueue';
+import { isAccountingBillingPendingOrder, isAccountingBillingCompletedOrder } from './accountingBillingQueue';
 import { isAccountingStockJvPendingOrder } from './accountingStockJvQueue';
-import { isOrderCancelled } from './universalOrderItemUtils';
+import { isOrderCancelled, isOrderRejected } from './universalOrderItemUtils';
 import { isMixedLineParent, isMixedLinePart } from './mixedOrderWorkflow';
 
 export type AccountingOrderQueueRecord = Record<string, any>;
@@ -19,7 +19,7 @@ const normalizedBillingOrder = (order: AccountingOrderQueueRecord): AccountingOr
 });
 
 export const isAccountingOrderPiPending = (order: AccountingOrderQueueRecord): boolean => {
-  if (isMixedLinePart(order) || isOrderCancelled(order) || !order.piRequired || order.billingReviewRequired) return false;
+  if (isMixedLinePart(order) || isOrderCancelled(order) || isOrderRejected(order) || !order.piRequired || order.billingReviewRequired) return false;
   const piStatus = normalizedCode(order.piStatus);
   if (piStatus === 'PI_APPROVED' || piStatus === 'PI_NOT_REQUIRED') return false;
   // An uploaded/generated PI still needs Accounting verification unless the
@@ -35,7 +35,7 @@ export const isAccountingOrderPiRevision = (order: AccountingOrderQueueRecord): 
 
 export const isAccountingStockJournalPending = (order: AccountingOrderQueueRecord): boolean =>
   !isMixedLineParent(order) && (!isMixedLinePart(order) || normalizedCode(order.mixedPartCode) === 'B') &&
-  !isOrderCancelled(order) && normalizedCode(order.factoryDivision) !== 'RAW_MATERIAL' && normalizedCode(order.orderSource) !== 'DIRECT_SKD' &&
+  !isOrderCancelled(order) && !isOrderRejected(order) && normalizedCode(order.factoryDivision) !== 'RAW_MATERIAL' && normalizedCode(order.orderSource) !== 'DIRECT_SKD' &&
   normalizedCode(order.orderType) !== 'SKD' &&
   !['POSTED', 'NOT_APPLICABLE'].includes(normalizedCode(order.stockJournalStatus)) &&
   (normalizedCode(order.stockJournalStatus) === 'PENDING' ||
@@ -51,23 +51,21 @@ export const isAccountingMixedStockQueuePart = (order: AccountingOrderQueueRecor
   isMixedLinePart(order) && normalizedCode(order.mixedPartCode) === 'B' && isAccountingStockJournalPending(order);
 
 export const isAccountingFinishedStockChangePending = (order: AccountingOrderQueueRecord): boolean =>
-  !isOrderCancelled(order) && (normalizedCode(order.finishedStockChangeRequest?.status) === 'PENDING' ||
+  !isOrderCancelled(order) && !isOrderRejected(order) && (normalizedCode(order.finishedStockChangeRequest?.status) === 'PENDING' ||
     [order.quantityRevision, ...(order.quantityRevisionParts || []).map((p: any) => p.quantityRevision)]
       .some((r: any) => r && (r.journalCorrections?.some((c: any) => !c.postedAt) ||
         r.lines.some((l: any) => pendingFinishedReceipt(l) > 0))));
 
 export const isAccountingBillingPending = (order: AccountingOrderQueueRecord): boolean =>
-  !isMixedLinePart(order) && !isOrderCancelled(order) && isAccountingBillingPendingOrder(normalizedBillingOrder(order));
+  !isMixedLinePart(order) && !isOrderCancelled(order) && !isOrderRejected(order) && isAccountingBillingPendingOrder(normalizedBillingOrder(order));
 
 export const isAccountingBillingHistory = (order: AccountingOrderQueueRecord): boolean =>
-  !isMixedLinePart(order) && !order.billingReviewRequired &&
-  !['BILLING_PENDING', 'BILLING_IN_PROGRESS'].includes(normalizedCode(order.accountingQueue?.billingStatus ?? order.billingStatus)) &&
-  (normalizedCode(order.accountingQueue?.billingStatus ?? order.billingStatus) === 'BILLING_COMPLETED' || Boolean(order.accountingQueue?.hasInvoiceNumber || String(order.invoiceNumber || '').trim()));
+  !isMixedLinePart(order) && isAccountingBillingCompletedOrder(normalizedBillingOrder(order));
 
 export const isAccountingDispatch = (order: AccountingOrderQueueRecord): boolean => {
   const factoryStage = normalizedCode(order.factoryStage);
   const orderStatus = normalizedCode(order.orderStatus);
-  return !isMixedLinePart(order) && !isOrderCancelled(order) && (
+  return !isMixedLinePart(order) && !isOrderCancelled(order) && !isOrderRejected(order) && (
     factoryStage === 'DISPATCH' || factoryStage === 'COMPLETED' ||
     orderStatus === 'DISPATCHED' || orderStatus === 'COMPLETED'
   );

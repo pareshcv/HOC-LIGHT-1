@@ -172,6 +172,11 @@ export function issueRevisionBatch(revision: OrderQuantityRevision, batchId: str
   return undefined;
 }
 
+/** Only the selected batch's line IDs belong in an issue submission. */
+export function revisionIssueQuantities(batch: RevisionBatch | undefined, amounts: Record<string, string>): Record<string, number> {
+  return Object.fromEntries((batch?.lines || []).map(line => [line.id, Number(amounts[line.id] || 0)]));
+}
+
 export function advanceRevisionBatch(revision: OrderQuantityRevision, batchId: string, step: RevisionStep,
   actor: string, at: string, skd: boolean, photos: string[], notes?: string): string | undefined {
   const batch = revision.batches.find(b => b.id === batchId);

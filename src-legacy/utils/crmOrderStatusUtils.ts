@@ -1,0 +1,210 @@
+import { revisionBillingBlocked } from './orderQuantityRevision';
+import type { OrderRecord } from '../types';
+import { isOrderCancelled, isOrderRejected } from './universalOrderItemUtils';
+import { isDispatchSubmittedOrder } from './mixedOrderWorkflow';
+
+export interface OrderStatusPresentation {
+  /** Canonical value used by order-status filters and badges. */
+  key: string;
+  /** Customer-facing stage shown in the CRM list. */
+  label: string;
+  /** Tailwind classes for the stage badge. */
+  className: string;
+}
+
+export interface OrderStatusDistributionItem {
+  name: string;
+  value: number;
+  color: string;
+  statusKey: string;
+}
+
+const STATUS_STYLES: Record<string, string> = {
+  pending: 'bg-amber-100 text-amber-800',
+  confirmed: 'bg-blue-100 text-blue-800',
+  new_order: 'bg-sky-100 text-sky-800',
+  material_skd: 'bg-amber-100 text-amber-800',
+  material_requested: 'bg-orange-100 text-orange-800',
+  material_issued: 'bg-cyan-100 text-cyan-800',
+  in_production: 'bg-purple-100 text-purple-800',
+  qc: 'bg-pink-100 text-pink-800',
+  packing: 'bg-emerald-100 text-emerald-800',
+  packed: 'bg-emerald-100 text-emerald-800',
+  parcel_packed: 'bg-emerald-100 text-emerald-800',
+  billing_pending: 'bg-amber-100 text-amber-800',
+  billing_completed: 'bg-emerald-100 text-emerald-800',
+  dispatched: 'bg-indigo-100 text-indigo-800',
+  completed: 'bg-emerald-100 text-emerald-800',
+  cancelled: 'cancelled-status-badge',
+  HOLD: 'bg-rose-100 text-rose-800'
+};
+
+/**
+ * Resolve the CRM list/filter status from the active factory stage first.
+ * orderStatus remains the commercial lifecycle field and often stays "pending"
+ * while an order moves through its factory pipeline.
+ */
+export function getOrderStatusPresentation(order: OrderRecord): OrderStatusPresentation {
+  const orderStatus = String(order.orderStatus || '').toLowerCase();
+  const factoryStage = String(order.factoryStage || '').toLowerCase();
+
+  if (isOrderCancelled(order)) {
+    return { key: 'cancelled', label: 'CANCELLED', className: STATUS_STYLES.cancelled };
+  }
+
+  if (order.isHold || order.holdStatus === 'ON_HOLD' || orderStatus === 'hold') {
+    return { key: 'HOLD', label: 'ON HOLD', className: STATUS_STYLES.HOLD };
+  }
+
+  if (orderStatus === 'completed' || factoryStage === 'completed') {
+    return { key: 'completed', label: 'COMPLETED', className: STATUS_STYLES.completed };
+  }
+
+  if ((order as any).dispatchSubmittedAt || (order as any).dispatchCompletedAt) {
+    const accountingPending: string[] = [];
+    if (order.piRequired && !['PI_APPROVED', 'PI_NOT_REQUIRED'].includes(String(order.piStatus || '').toUpperCase())) accountingPending.push('PI');
+    if (String(order.stockJournalStatus || '').toUpperCase() === 'PENDING') accountingPending.push('STOCK JV');
+    if (String((order as any).accountingQueue?.billingStatus || order.billingStatus || '').toUpperCase() !== 'BILLING_COMPLETED' && !String((order as any).invoiceNumber || '').trim()) accountingPending.push('BILLING');
+    return {
+      key: 'dispatched',
+      label: accountingPending.length ? `DISPATCHED · ${accountingPending.join(' / ')} PENDING` : 'DISPATCHED · ACCOUNTING CLEAR',
+      className: accountingPending.length ? STATUS_STYLES.billing_pending : STATUS_STYLES.dispatched
+    };
+  }
+
+  if (orderStatus === 'dispatched' || factoryStage === 'dispatch') {
+    return { key: 'dispatched', label: 'DISPATCHED', className: STATUS_STYLES.dispatched };
+  }
+
+  if (factoryStage === 'billing') {
+    const billingComplete = order.billingStatus === 'BILLING_COMPLETED';
+    const key = billingComplete ? 'BILLING_COMPLETED' : 'BILLING_PENDING';
+    return {
+      key,
+      label: billingComplete ? 'BILLING CLEARED' : 'BILLING PENDING',
+      className: STATUS_STYLES[billingComplete ? 'billing_completed' : 'billing_pending']
+    };
+  }
+
+  const stageLabels: Record<string, { key: string; label: string }> = {
+    new_order: { key: 'new_order', label: 'NEW ORDER' },
+    order_confirmed: { key: 'confirmed', label: 'CONFIRMED' },
+    material_skd: { key: 'material_skd', label: 'MATERIAL / SKD' },
+    material_requested: { key: 'material_requested', label: 'MATERIAL REQUESTED' },
+    in_production: { key: 'in_production', label: 'IN PRODUCTION' },
+    qc: { key: 'qc', label: 'QC INSPECTION' },
+    qc_inspection: { key: 'qc', label: 'QC INSPECTION' },
+    packing: { key: 'packing', label: 'PACKING' },
+    packed: { key: 'packing', label: 'PACKED' },
+    parcel_packed: { key: 'packing', label: 'PACKED' },
+    dispatch: { key: 'dispatched', label: 'DISPATCHED' },
+    completed: { key: 'completed', label: 'COMPLETED' }
+  };
+
+  if (factoryStage === 'material_issued') {
+    const partial = order.materialStatus === 'PARTIAL_ISSUED' || order.materialStatus === 'PARTIALLY_ISSUED';
+    return {
+      key: 'material_issued',
+      label: partial ? 'MATERIAL ISSUED · PARTIAL' : 'MATERIAL ISSUED',
+      className: STATUS_STYLES.material_issued
+    };
+  }
+
+  const stage = stageLabels[factoryStage];
+  if (stage) {
+    return {
+      ...stage,
+      className: STATUS_STYLES[stage.key] || STATUS_STYLES.pending
+    };
+  }
+
+  const fallback = orderStatus || 'pending';
+  const labels: Record<string, string> = {
+    pending: 'PENDING',
+    confirmed: 'CONFIRMED',
+    dispatched: 'DISPATCHED',
+    completed: 'COMPLETED',
+    cancelled: 'CANCELLED',
+    hold: 'ON HOLD'
+  };
+
+  return {
+    key: fallback === 'hold' ? 'HOLD' : fallback,
+    label: labels[fallback] || fallback.replace(/_/g, ' ').toUpperCase(),
+    className: STATUS_STYLES[fallback === 'hold' ? 'HOLD' : fallback] || STATUS_STYLES.pending
+  };
+}
+
+/** Running orders pipeline status distribution with distinct non-repeating colors */
+export function getOrderStatusDistribution(orders: OrderRecord[]): OrderStatusDistributionItem[] {
+  const stageMap: Record<string, { label: string; count: number; color: string }> = {
+    new_order: { label: 'New Order', count: 0, color: '#3b82f6' },
+    order_confirmed: { label: 'Confirmed', count: 0, color: '#6366f1' },
+    material_skd: { label: 'Material SKD', count: 0, color: '#0ea5e9' },
+    material_requested: { label: 'Material Requested', count: 0, color: '#f59e0b' },
+    material_issued: { label: 'Material Issued', count: 0, color: '#06b6d4' },
+    in_production: { label: 'In Production', count: 0, color: '#8b5cf6' },
+    qc: { label: 'QC Inspection', count: 0, color: '#ec4899' },
+    packing: { label: 'Packing', count: 0, color: '#10b981' },
+    billing_pending: { label: 'Billing Pending', count: 0, color: '#d97706' },
+    dispatch: { label: 'Dispatch', count: 0, color: '#14b8a6' },
+    HOLD: { label: 'On Hold', count: 0, color: '#f43f5e' }
+  };
+
+  orders.forEach(order => {
+    // Exclude terminal completed, cancelled, or rejected orders
+    if (classifyFactoryOrderTab(order) !== 'running') return;
+
+    if (order.isHold || order.orderStatus === 'HOLD' || order.holdStatus === 'ON_HOLD') {
+      stageMap.HOLD.count += 1;
+      return;
+    }
+
+    const stage = order.factoryStage || order.orderStatus || 'new_order';
+    if (stage === 'qc' || stage === 'qc_inspection') {
+      stageMap.qc.count += 1;
+    } else if (stage === 'packing' || stage === 'packed' || stage === 'parcel_packed') {
+      stageMap.packing.count += 1;
+    } else if (stage === 'dispatch' || stage === 'dispatched') {
+      stageMap.dispatch.count += 1;
+    } else if (stage === 'billing' || order.billingStatus === 'BILLING_PENDING') {
+      stageMap.billing_pending.count += 1;
+    } else if (stageMap[stage]) {
+      stageMap[stage].count += 1;
+    } else {
+      stageMap.new_order.count += 1;
+    }
+  });
+
+  return Object.entries(stageMap)
+    .filter(([, item]) => item.count > 0)
+    .map(([statusKey, item]) => ({
+      name: item.label,
+      value: item.count,
+      color: item.color,
+      statusKey
+    }));
+}
+
+/** @deprecated Use getOrderStatusPresentation from all order views. */
+export const getCrmOrderStatusPresentation = getOrderStatusPresentation;
+
+export type FactoryOrderTabType = 'running' | 'completed' | 'cancelled_rejected';
+
+export function classifyFactoryOrderTab(ord: OrderRecord | any): FactoryOrderTabType {
+  if (!ord) return 'running';
+  const cancelled = isOrderCancelled(ord);
+  const statusStr = String(ord.orderStatus || ord.status || '').toLowerCase();
+  const fullyRejected = isOrderRejected(ord);
+  if (cancelled || fullyRejected) {
+    return 'cancelled_rejected';
+  }
+  if (revisionBillingBlocked(ord.quantityRevision) || ord.quantityRevisionParts?.length) return 'running';
+  const completed = Boolean(ord.factoryStage === 'completed' || statusStr === 'completed');
+  if (completed) {
+    return 'completed';
+  }
+  if (isDispatchSubmittedOrder(ord)) return 'completed';
+  return 'running';
+}
+

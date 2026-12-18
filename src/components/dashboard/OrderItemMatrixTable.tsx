@@ -1,8 +1,9 @@
 import { getApprovedPiLinePrice } from '../../utils/accountingProvenance';
 import React from 'react';
-import { calculateItemQuantities } from '../../utils/orderQuantityUtils';
+import { ITEM_MATRIX_LABELS } from '../../utils/itemMatrixLabels';
+import { calculateItemQuantities, formatGroupedOrderQuantities } from '../../utils/orderQuantityUtils';
 import { MatrixScrollContainer } from '../common/MatrixScrollContainer';
-import { formatOrderItemLine, formatQuantityUnit, getSupplyTypeBadgeKey, parseToUniversalItem } from '../../utils/universalOrderItemUtils';
+import { formatOrderItemLine, formatQuantityUnit, getSupplyTypeBadgeKey, parseToUniversalItem, getOrderItemSupplyLabel } from '../../utils/universalOrderItemUtils';
 
 export interface OrderItemMatrixTableProps {
   items: any[];
@@ -107,29 +108,29 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
                 DELIVERABLE BILL QTY
               </span>
               <span data-theme-foreground="fixed" className="text-xs sm:text-sm md:text-base font-black font-mono leading-none">
-                {totalBill} Pcs Units
+                {formatGroupedOrderQuantities(activeItems, row => row.deliverableQty, row => row.it.unit)}
               </span>
             </div>
           </div>
         </div>
       )}
 
-      <div data-theme-order-matrix data-theme-surface-level="2" className="theme-token-surface border rounded-2xl overflow-hidden shadow-2xs dashboard-card-outline">
+      <div data-theme-order-matrix data-universal-item-matrix-frame="true" data-theme-surface-level="2" className="theme-token-surface border rounded-2xl overflow-hidden shadow-2xs dashboard-card-outline">
         {/* Unified Scroll-Fix Container ensuring seamless mobile page scroll with ~2x desktop scaling */}
-        <MatrixScrollContainer maxHeightClass={maxHeightClass} minWidth="min-w-[620px] md:min-w-[920px]">
-          <table className={`w-full ${showQuotedPrice ? 'min-w-[720px] md:min-w-[980px]' : 'min-w-[620px] md:min-w-[920px]'} text-left border-collapse text-xs md:text-base`}>
+        <MatrixScrollContainer itemMatrix maxHeightClass={maxHeightClass}>
+          <table className="text-left border-collapse text-xs md:text-base">
             <thead>
               <tr className="bg-slate-200/95 text-slate-950 font-black uppercase tracking-wider text-[10px] md:text-sm border-b-2 border-slate-300 sticky top-0 z-10 shadow-2xs">
                 {selection && <th className="px-2"><input type="checkbox" aria-label="Verify all active items" checked={processedItems.some(i => !i.isRej) && processedItems.every((i, index) => i.isRej || selection.checked[index])} onChange={e => selection.onToggleAll(e.target.checked)} /></th>}
                 <th className="py-2 md:py-3.5 px-1.5 md:px-3 w-8 md:w-12 text-slate-950 font-black text-center">#</th>
-                <th className="py-2 md:py-3.5 px-2.5 md:px-4 min-w-[220px] md:min-w-[320px] text-slate-950 font-black">Universal Item Line Specification</th>
+                <th className="py-2 md:py-3.5 px-2.5 md:px-4 min-w-[220px] md:min-w-[320px] text-slate-950 font-black" title="Universal Item Line Specification">Item Spec</th>
                 <th className="py-2 md:py-3.5 px-2 md:px-3 text-slate-950 font-black">Line / Type</th>
-                <th data-theme-metric="order" data-theme-foreground="fixed" className="py-2 md:py-3.5 px-2 md:px-3 text-right text-slate-950 font-black">Order Quantity</th>
+                <th data-theme-metric="order" data-theme-foreground="fixed" className="py-2 md:py-3.5 px-2 md:px-3 text-right text-slate-950 font-black" title={ITEM_MATRIX_LABELS.order.full}>{ITEM_MATRIX_LABELS.order.short}</th>
                 {showQuotedPrice && <th data-theme-metric="orderPrice" data-theme-foreground="fixed" className="py-2 md:py-3.5 px-2 md:px-3 text-right text-indigo-950 font-black bg-indigo-100/70">Quoted Price</th>}
                 {showApprovedPrices && <><th data-theme-metric="pricing" data-theme-foreground="fixed" className="px-3 text-right bg-indigo-100">Approved PI Rate{approvedPi ? ` · Rev ${approvedPi.revisionNumber}` : ''}</th><th data-theme-metric="pricing" data-theme-foreground="fixed" className="px-3 text-right bg-indigo-100">Approved PI Amount / Qty</th></>}
-                <th data-theme-metric="physical" data-theme-foreground="fixed" className="py-2 md:py-3.5 px-2 md:px-3 text-right text-emerald-950 font-black bg-emerald-100/90">Ready Stock</th>
-                <th data-theme-metric="produced" data-theme-foreground="fixed" className="py-2 md:py-3.5 px-2 md:px-3 text-right text-blue-950 font-black bg-blue-100/90">Actual Produce Quantity</th>
-                <th data-theme-metric="billed" data-theme-foreground="fixed" className="py-2 md:py-3.5 px-2 md:px-3 text-right text-emerald-950 font-black bg-emerald-200/90 border-x border-emerald-300">Total Bill Quantity</th>
+                <th data-theme-metric="physical" data-theme-foreground="fixed" className="py-2 md:py-3.5 px-2 md:px-3 text-right text-emerald-950 font-black bg-emerald-100/90" title={ITEM_MATRIX_LABELS.ready.full}>{ITEM_MATRIX_LABELS.ready.short}</th>
+                <th data-theme-metric="produced" data-theme-foreground="fixed" className="py-2 md:py-3.5 px-2 md:px-3 text-right text-blue-950 font-black bg-blue-100/90" title={ITEM_MATRIX_LABELS.produce.full}>{ITEM_MATRIX_LABELS.produce.short}</th>
+                <th data-theme-metric="billed" data-theme-foreground="fixed" className="py-2 md:py-3.5 px-2 md:px-3 text-right text-emerald-950 font-black bg-emerald-200/90 border-x border-emerald-300" title={ITEM_MATRIX_LABELS.bill.full}>{ITEM_MATRIX_LABELS.bill.short}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 font-medium">
@@ -141,8 +142,8 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
                 </tr>
               ) : (
                 processedItems.map(({ it, u, isRej, universalLine, ordQty, readyQty, reqQty, issuedQty, deliverableQty }, idx) => {
-                  const rawSupplyTypeTag = u.supplyType || (isActuallySkd ? 'SKD' : 'Finish');
-                  const supplyTypeTag = rawSupplyTypeTag === 'SKD' ? 'Strip' : rawSupplyTypeTag;
+                  const rawSupplyTypeTag = getOrderItemSupplyLabel(it) || (isActuallySkd ? 'SKD' : 'Finish');
+                  const supplyTypeTag = rawSupplyTypeTag;
                   const isHousing = supplyTypeTag === 'Housing';
                   const isSkd = rawSupplyTypeTag === 'SKD';
 
@@ -198,10 +199,10 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
                       )}
                       {showApprovedPrices && (() => { const price = getApprovedPiLinePrice(approvedPi, it); return <><td data-theme-metric="pricing" data-theme-foreground="fixed" className="px-3 text-right bg-indigo-50">{price ? `₹${price.unitPrice}` : 'Not recorded / changed item'}</td><td data-theme-metric="pricing" data-theme-foreground="fixed" className="px-3 text-right bg-indigo-50">{price ? `₹${price.amount} / ${price.quantity}` : '—'}</td></>; })()}
                       <td data-theme-metric="physical" data-theme-foreground="fixed" className="py-2 md:py-3.5 px-2 md:px-3 text-right font-mono font-bold md:font-black text-xs md:text-base bg-emerald-50/40">
-                        {isRej ? '0 pcs' : `${readyQty} pcs`}
+                        {formatQuantityUnit(isRej ? 0 : readyQty, it.unit, ' ')}
                       </td>
                       <td data-theme-metric="produced" data-theme-foreground="fixed" className="py-2 md:py-3.5 px-2 md:px-3 text-right font-mono font-bold md:font-black text-xs md:text-base bg-blue-50/40">
-                        {isRej ? '0 pcs' : `${issuedQty} pcs`}
+                        {formatQuantityUnit(isRej ? 0 : issuedQty, it.unit, ' ')}
                       </td>
                       <td data-theme-metric="billed" data-theme-foreground="fixed" className="py-2 md:py-3.5 px-2 md:px-3 text-right font-mono font-black text-xs md:text-base bg-emerald-100/60 border-x border-emerald-200">
                         {isRej ? (
@@ -209,7 +210,7 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
                             REJECTED (0)
                           </span>
                         ) : (
-                          `${deliverableQty} pcs`
+                          formatQuantityUnit(deliverableQty, it.unit, ' ')
                         )}
                       </td>
                     </tr>
@@ -224,18 +225,18 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
                   Total Quantities Summary:
                 </td>
                 <td data-theme-metric="order" data-theme-foreground="fixed" className="py-2.5 md:py-4 px-2 md:px-3 text-right font-mono text-xs md:text-base font-black">
-                  {totalOrd} pcs
+                  {formatGroupedOrderQuantities(activeItems, row => row.ordQty, row => row.it.unit)}
                 </td>
                 {showQuotedPrice && <td data-theme-metric="orderPrice" data-theme-foreground="fixed" className="py-2.5 md:py-4 px-2 md:px-3 text-right text-[9px] md:text-xs font-semibold text-indigo-800 bg-indigo-50/50">Reference only</td>}
                 {showApprovedPrices && <td colSpan={2} data-theme-foreground="fixed" className="px-3 text-right text-xs">Verified PI snapshot; excludes unrecorded charges</td>}
                 <td data-theme-metric="physical" data-theme-foreground="fixed" className="py-2.5 md:py-4 px-2 md:px-3 text-right font-mono text-xs md:text-base font-black">
-                  {totalReady} pcs
+                  {formatGroupedOrderQuantities(activeItems, row => row.readyQty, row => row.it.unit)}
                 </td>
                 <td data-theme-metric="produced" data-theme-foreground="fixed" className="py-2.5 md:py-4 px-2 md:px-3 text-right font-mono text-xs md:text-base font-black">
-                  {totalIssued} pcs
+                  {formatGroupedOrderQuantities(activeItems, row => row.issuedQty, row => row.it.unit)}
                 </td>
                 <td data-theme-metric="billed" data-theme-foreground="fixed" className="py-2.5 md:py-4 px-2 md:px-3 text-right font-mono text-sm md:text-lg font-black border-x-2">
-                  {totalBill} pcs
+                  {formatGroupedOrderQuantities(activeItems, row => row.deliverableQty, row => row.it.unit)}
                 </td>
               </tr>
             </tfoot>

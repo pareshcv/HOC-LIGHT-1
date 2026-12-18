@@ -1,6 +1,12 @@
+import { getLatestApprovedInquiryPi } from '../utils/inquiryPiHistory';
+import { getDisplayOrderInstructions } from '../utils/orderInstructionDisplay';
+import { MixedPipelineTrack } from '../components/dashboard/MixedPipelineTrack';
+import { displayStatus, displayStatusInText } from '../utils/displayStatus';
 import { getMixedHistoryRows } from '../utils/mixedOrderEdits';
 import { deduplicateTimelineEvents } from '../utils/orderTimeline';
-import { isAccountingBillingPendingOrder } from '../utils/accountingBillingQueue';
+import { collectOrderAuditEvents, type OrderHistoryTimelineEvent } from '../utils/orderHistoryTimeline';
+import { MixedPartFilter } from '../components/dashboard/MixedPartFilter';
+import { isAccountingBillingPendingOrder, isAccountingBillingCompletedOrder } from '../utils/accountingBillingQueue';
 import { isAccountingStockJvPendingOrder } from '../utils/accountingStockJvQueue';
 import { auditDepartment, formatAuditTimestamp } from '../utils/orderAuditUtils';
 import React, { useState, useEffect, useRef } from 'react';
@@ -8,19 +14,21 @@ import { fetchOrderWrite } from '../utils/orderWriteIdempotency';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useCatalogue } from '../context/CatalogueContext';
 import { useDocumentViewer } from '../context/DocumentViewerContext';
-import { getApprovedPi, getApprovedPiLinePrice } from '../utils/accountingProvenance';
 import { formatPiSplitShareMessage } from '../utils/piShareMessage';
 import { OrderRecord, OrderAuditTrailItem, OrderApprovalRequest } from '../types';
-import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
+import { calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
 import { getOrderUrgencyInfo, getOrderTimelineLabel, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge } from '../utils/urgencyUtils';
-import { formatOrderItemLine, getSupplyTypeBadgeKey, isOrderCancelled, parseToUniversalItem, stripMatchingSupplyTypePrefix } from '../utils/universalOrderItemUtils';
-import { formatInstructionByline, getOrderInstructionHistory } from '../utils/instructionHistoryUtils';
+import { isOrderCancelled, parseToUniversalItem } from '../utils/universalOrderItemUtils';
+import { formatInstructionByline } from '../utils/instructionHistoryUtils';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
+import { MatrixScrollContainer } from '../components/common/MatrixScrollContainer';
+import { OrderHistoryItemMatrix } from '../components/dashboard/OrderHistoryItemMatrix';
 import { OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
 import { ReplaceDispatchPhotosModal } from '../components/dashboard/ReplaceDispatchPhotosModal';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
+import { extractTimelineOrderPhotos } from '../utils/orderStagePhotos';
 import { onAppDataRefresh } from '../utils/appDataRefresh';
 import { 
   ArrowLeft, 
@@ -62,37 +70,78 @@ interface OrderDetailHistoryPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
 }
 
-const isSharedPlacementEvent = (event: { stage?: string; title?: string }) =>
-  ['ORDER_PLACED', 'ORDER_ENTRY_CONTEXT'].includes(String(event.stage || '').toUpperCase()) ||
-  /^(direct factory order placed|order entry source recorded)$/i.test(String(event.title || '').trim());
-
-const collectOrderAuditEvents = (order: OrderRecord): OrderAuditTrailItem[] => {
-  const result: OrderAuditTrailItem[] = [];
-  const ids = new Set<string>();
-  const fingerprints = new Set<string>();
-  const placement = new Set<string>();
-  const add = (event: OrderAuditTrailItem, part?: string) => {
-    const stage = String(event.stage || '').toUpperCase();
-    if (part && stage === 'FACTORY_ACCEPTED') return;
-    if (event.id && ids.has(event.id)) return;
-    const shared = isSharedPlacementEvent(event);
-    const sharedKey = /entry source recorded/i.test(event.title) ? 'ORDER_ENTRY_CONTEXT' : stage;
-    if (shared && placement.has(sharedKey)) return;
-    const fingerprint = [stage, event.timestamp, event.title, event.description, event.actorName]
-      .map(value => String(value || '').trim().replace(/\s+/g, ' ').toLowerCase()).join('|');
-    if (fingerprints.has(fingerprint)) return;
-    if (event.id) ids.add(event.id);
-    fingerprints.add(fingerprint);
-    if (shared) placement.add(sharedKey);
-    result.push(part && !shared ? { ...event, id: `mixed-${part}-${event.id}`, title: `Part ${part} · ${event.title}` } : event);
-  };
-  (order.orderAuditTrail || []).forEach(event => add(event));
-  (order.mixedChildren || []).forEach(part => (part.orderAuditTrail || []).forEach(event => add(event, part.mixedPartCode || '?')));
-  return deduplicateTimelineEvents(result);
-};
-
 const countRecordedOrderEvents = (order: OrderRecord) =>
   collectOrderAuditEvents(order).length + (order.sourceInquiryTimeline?.length || 0);
+
+/** Fit the shop and city within the existing title row. */
+function HistoryShopIdentity({ name, city }: { name: string; city?: string | null }) {
+  const container = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = container.current;
+    if (!element) return;
+    const heading = element.querySelector<HTMLElement>('[data-history-shop-name]');
+    const badge = element.querySelector<HTMLElement>('[data-history-city]');
+    if (!heading) return;
+    let frame = 0;
+    let active = true;
+    const fit = () => {
+      if (!active || !element.clientWidth) return;
+      heading.style.removeProperty('font-size');
+      heading.style.removeProperty('white-space');
+      heading.style.removeProperty('overflow-wrap');
+      if (badge) badge.style.removeProperty('font-size');
+      if (window.matchMedia('(min-width: 1024px)').matches) return;
+      const base = parseFloat(getComputedStyle(heading).fontSize);
+      const cityBase = badge ? parseFloat(getComputedStyle(badge).fontSize) : 0;
+      const cityText = badge?.querySelector<HTMLElement>('span');
+      if (cityText) {
+        for (let size = cityBase; size > 8 && cityText.scrollWidth > cityText.clientWidth + 1; size--) {
+          badge!.style.fontSize = (size - 1) + 'px';
+        }
+      }
+      const fits = () => heading.scrollWidth <= heading.clientWidth + 1;
+      for (let size = base; size > 12 && !fits(); size--) {
+        heading.style.fontSize = (size - 1) + 'px';
+        if (badge) badge.style.fontSize = Math.max(9, cityBase - (base - size + 1) / 2) + 'px';
+      }
+      if (!fits()) {
+        heading.style.whiteSpace = 'normal';
+        heading.style.overflowWrap = 'anywhere';
+        for (let size = parseFloat(getComputedStyle(heading).fontSize); size > 8 && heading.scrollHeight > 40; size--) {
+          heading.style.fontSize = (size - 1) + 'px';
+        }
+      }
+    };
+    const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(fit); };
+    let width = -1;
+    const observer = new ResizeObserver(() => {
+      if (width !== element.clientWidth) { width = element.clientWidth; schedule(); }
+    });
+    observer.observe(element);
+    void document.fonts?.ready.then(() => { if (active) schedule(); });
+    fit();
+    return () => { active = false; cancelAnimationFrame(frame); observer.disconnect(); };
+  }, [name, city]);
+  return (
+    <div ref={container} data-history-shop-identity className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
+      <h2 data-history-shop-name title={name} className="min-w-0 flex-1 md:flex-initial truncate text-lg sm:text-xl md:text-base lg:text-lg xl:text-xl font-black text-slate-950 tracking-tight leading-[1.05]">{name}</h2>
+      {city && <span data-history-city title={city} className="inline-flex min-w-0 max-w-[35%] items-center gap-1 font-bold text-slate-700 bg-slate-100 border border-slate-200 text-xs px-2 py-0.5 rounded-full shrink-0">
+        <MapPin className="w-3.5 h-3.5 text-slate-500 shrink-0" /><span className="truncate">{city}</span>
+      </span>}
+    </div>
+  );
+}
+
+function HistoryMobileSalesMeta({ order }: { order: OrderRecord }) {
+  return <div data-history-sales-meta className="flex min-w-0 items-center justify-between gap-2 text-[10px]">
+    <div className="flex min-w-0 items-center gap-1">
+      <span className="shrink-0 font-black uppercase text-blue-700">Sales Rep:</span>
+      <span className="min-w-0 truncate font-bold text-slate-800">{order.salesRepName || 'Sales Department'}</span>
+      {order.salesRepMobile && <a href={`tel:${order.salesRepMobile}`} className="shrink-0 whitespace-nowrap font-mono text-blue-700">— {order.salesRepMobile}</a>}
+    </div>
+    <time className="shrink-0 text-right font-mono text-[8px] leading-tight text-slate-600">{order.date || 'Today'}{order.time ? ` · ${order.time}` : ''}</time>
+  </div>;
+}
 
 export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   orderId,
@@ -114,6 +163,8 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   const [order, setOrder] = useState<OrderRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [matrixPartFilter, setMatrixPartFilter] = useState<'all' | 'A' | 'B'>('all');
+  useEffect(() => { setMatrixPartFilter('all'); }, [orderId]);
   const [isBillingExpanded, setIsBillingExpanded] = useState(false);
   const [isPiHistoryModalOpen, setIsPiHistoryModalOpen] = useState(false);
   const [isOlderPiExpanded, setIsOlderPiExpanded] = useState(false);
@@ -365,6 +416,8 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
     .filter(part => part.mixedPartCode === 'A' || part.mixedPartCode === 'B')
     .slice()
     .sort((a, b) => String(a.mixedPartCode).localeCompare(String(b.mixedPartCode)));
+  const approvedSourceInquiryPi = getLatestApprovedInquiryPi(order.sourceInquiryPiHistory);
+  const timelinePhotoCount = canViewFullHistoryAndFinancials ? extractTimelineOrderPhotos(order).length : 0;
   const isMixedLineOrder = Boolean(order.factoryDivision === 'MIXED' || order.mixedPartOrderIds?.A || order.mixedPartOrderIds?.B || mixedParts.length);
   const divisionLabel = isMixedLineOrder
     ? 'MIXED LINE'
@@ -375,6 +428,8 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
         item,
         part: isMixedLineOrder ? mixedParts.find(candidate => candidate.factoryDivision === (item as any).workflowDivision) : undefined
       }));
+  const visibleMatrixRows = matrixRows.map((row, index) => ({ ...row, index }))
+    .filter(row => matrixPartFilter === 'all' || row.part?.mixedPartCode === matrixPartFilter);
   // Determine if SKD / Housing or Finished
   const isSkd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD' || order.orderType === 'SKD' || (order.items && order.items.some(i => i.itemType === 'SKD' || i.modelNumber === 'SKD'));
   const hasOnlySkdOrHousingItems = activeItems.length > 0 && activeItems.every(it => {
@@ -401,7 +456,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   const buildMilestones = (record: OrderRecord) => {
   const recordIsSkd = record.factoryDivision === 'RAW_MATERIAL' || record.orderSource === 'DIRECT_SKD' || record.orderType === 'SKD' || (!isMixedLineOrder && isSkdOrHousing);
   const billingPending = isAccountingBillingPendingOrder(record);
-  const billingDone = !billingPending && (record.billingStatus === 'BILLING_COMPLETED' || Boolean(String(record.invoiceNumber || '').trim()));
+  const billingDone = !billingPending && isAccountingBillingCompletedOrder(record);
   const stockJvPending = isAccountingStockJvPendingOrder(record);
   const piApplicable = record.piStatus !== 'PI_NOT_REQUIRED' && Boolean(record.piRequired || record.piFileUrl || record.piRevisions?.length);
   const piPending = piApplicable && record.piStatus !== 'PI_APPROVED';
@@ -490,7 +545,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   return milestones;
   };
   const milestones = buildMilestones(order);
-  const billingDone = !isAccountingBillingPendingOrder(order) && (order.billingStatus === 'BILLING_COMPLETED' || Boolean(String(order.invoiceNumber || '').trim()));
+  const billingDone = !isAccountingBillingPendingOrder(order) && isAccountingBillingCompletedOrder(order);
   const lastDoneMilestoneIndex = milestones.reduce((lastIdx, milestone, index) => (milestone.done ? index : lastIdx), 0);
   const firstApplicableAfterDoneIdx = milestones.findIndex(
     (item, idx) => idx > lastDoneMilestoneIndex && !item.done && !item.notApplicable
@@ -507,33 +562,8 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   const renderMixedPipeline = () => {
     const partA = mixedParts.find(part => part.mixedPartCode === 'A');
     const partB = mixedParts.find(part => part.mixedPartCode === 'B');
-    const a = partA ? buildMilestones(partA) : [];
-    const b = partB ? buildMilestones(partB) : [];
-    const node = (m: ReturnType<typeof buildMilestones>[number], column: number, row: string, shared = false, caption?: string) => {
-      const track = shared ? milestones : row === '1' ? a : b;
-      const lastDone = track.reduce((last, step, index) => step.done ? index : last, -1);
-      const explicit = track.findIndex((step, index) => index > lastDone && !step.done && !step.notApplicable && step.active);
-      const next = explicit >= 0 ? explicit : track.findIndex((step, index) => index > lastDone && !step.done && !step.notApplicable);
-      const active = !isCancelled && !isOrderCompleted && track[next]?.key === m.key;
-      const state = isCancelled ? 'cancelled' : m.done ? 'completed' : m.notApplicable ? 'bounced' : active ? 'active' : 'pending';
-      const color = state === 'cancelled' ? 'bg-rose-600 text-white' : state === 'completed' ? 'bg-[#2fb36c] text-white shadow-sm' : state === 'bounced' ? 'bg-[#14532d] text-white shadow-sm' : state === 'active' ? 'bg-[#f59e0b] text-white motion-safe:animate-pulse' : 'bg-[#7a7a7a] text-white';
-      return <div key={column + '-' + row} style={{ gridColumn: column, gridRow: row }} className={`relative z-10 flex flex-col items-center px-1 text-center ${shared ? 'pt-[70px]' : 'pt-1'}`}>
-        <span data-timeline-stage={state} data-timeline-part="circle" className={`flex h-10 w-10 items-center justify-center rounded-full text-xs font-black ${color}`}>
-          {state === 'pending' ? <span className="h-2 w-2 rounded-full bg-white/70" /> : state === 'bounced' || state === 'cancelled' ? <X className="h-4 w-4" /> : <Check className="h-5 w-5 stroke-[3]" />}
-        </span>
-        <span data-timeline-stage={state} data-timeline-part="label" className={`mt-2 text-[11px] font-bold leading-tight ${state === 'cancelled' ? 'text-rose-700' : state === 'completed' || state === 'active' ? 'text-emerald-700' : state === 'bounced' ? 'text-emerald-900' : 'text-slate-500'}`}>{m.label.replace(/^\d+\.\s*/, '')}</span>
-        {caption && <span className="mt-0.5 text-[10px] font-black text-rose-600 dark:text-rose-300">{caption}</span>}
-      </div>;
-    };
-    return <div className="relative grid min-w-[850px] grid-cols-10 grid-rows-[120px_120px]">
-      <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 1000 240" preserveAspectRatio="none">
-        <path d="M50 90 H250 L350 24 H650 L750 90 H950 M250 90 L350 144 H650 L750 90" fill="none" stroke="currentColor" strokeOpacity=".45" strokeWidth="3" vectorEffect="non-scaling-stroke" />
-      </svg>
-      {milestones.slice(0, 3).map((m, i) => node(m, i + 1, '1 / span 2', true))}
-      {a.filter(m => m.key === 'material').map(m => node(m, 4, '1', false, 'Part A · SKD'))}
-      {b.filter(m => ['material', 'jv', 'production', 'qc'].includes(m.key)).map(m => node(m, milestones.findIndex(x => x.key === m.key) + 1, '2', false, m.key === 'material' ? 'Part B · Production' : undefined))}
-      {milestones.slice(7).map((m, i) => node(m, i + 8, '1 / span 2', true))}
-    </div>;
+    return <MixedPipelineTrack shared={milestones} partA={partA ? buildMilestones(partA) : []}
+      partB={partB ? buildMilestones(partB) : []} cancelled={isCancelled} completed={isOrderCompleted} />;
   };
 
   const renderMilestoneTrack = (track: ReturnType<typeof buildMilestones>) => {
@@ -572,7 +602,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                       ? 'completed'
                       : 'pending';
                     return (
-                      <div key={m.key} className="relative flex min-w-[112px] flex-1 flex-col items-center px-1">
+                      <div key={m.key} className="relative flex min-w-[112px] lg:min-w-0 flex-1 flex-col items-center px-1">
                         {idx < track.length - 1 && (
                           <div
                             data-timeline-stage={lineState}
@@ -650,7 +680,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                   const logoUrl = (order.shopLogoUrl || (order as any).customerPhotoUrl || '').trim();
                   if (!logoUrl) {
                     return (
-                      <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 flex items-center justify-center font-black text-sm shadow-2xs border border-amber-300 shrink-0">
+                      <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 flex items-center justify-center font-black text-2xl leading-none shadow-2xs border border-amber-300 shrink-0">
                         {(order.customerShopName || order.shopName || 'S').charAt(0).toUpperCase()}
                       </div>
                     );
@@ -672,18 +702,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                   );
                 })()}
 
-                {/* 2. Shop Name */}
-                <h2 className="text-lg sm:text-2xl font-black text-slate-950 tracking-tight leading-tight truncate shrink min-w-0">
-                  {order.customerShopName || order.shopName || 'Trade Buyer Shop'}
-                </h2>
-
-                {/* 3. City Name */}
-                {(order.city || order.customerCity) && (
-                  <span className="inline-flex items-center gap-1 font-bold text-slate-700 bg-slate-100 border border-slate-200 text-xs sm:text-sm px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full shrink-0 whitespace-nowrap">
-                    <MapPin className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                    <span>{order.city || order.customerCity}</span>
-                  </span>
-                )}
+                <HistoryShopIdentity name={order.customerShopName || order.shopName || 'Trade Buyer Shop'} city={order.customerCity || order.city} />
               </div>
 
               {/* Keep customer phone on the existing title row without adding another row. */}
@@ -735,11 +754,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 })()}
               </div>
 
-              {/* 4. Date and Time */}
-              <div className="flex flex-col text-right font-mono text-[7.5px] sm:text-[9px] leading-tight text-slate-600 shrink-0 whitespace-nowrap pl-1">
-                <span className="font-extrabold text-slate-800">{order.date || 'Today'}</span>
-                {order.time && <span className="text-slate-500 font-medium">{order.time}</span>}
-              </div>
+
             </div>
 
             {/* ROW 3: Print Button, Active Tag, Hold Order, and Cancel Order */}
@@ -778,7 +793,6 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsResumeModalOpen(true)}
-                  data-order-detail-action="hold"
                   disabled={!canHoldOrCancel || isPackingOrDispatchStage || isCancelled}
                   className={`w-full px-1.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold rounded-lg flex items-center justify-center gap-1 shadow-2xs transition-all whitespace-nowrap ${
                     !canHoldOrCancel || isPackingOrDispatchStage || isCancelled
@@ -860,8 +874,8 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                   const logoUrl = (order.shopLogoUrl || (order as any).customerPhotoUrl || '').trim();
                   if (!logoUrl) {
                     return (
-                      <div className="w-12 h-12 lg:w-14 lg:h-14 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 flex items-center justify-center font-black text-lg shadow-2xs border border-amber-300">
-                        <Store className="w-6 h-6 lg:w-7 lg:h-7 text-slate-950 shrink-0" />
+                      <div className="w-12 h-12 lg:w-14 lg:h-14 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 flex items-center justify-center font-black text-3xl leading-none shadow-2xs border border-amber-300">
+                        {(order.customerShopName || order.shopName || 'S').charAt(0).toUpperCase()}
                       </div>
                     );
                   }
@@ -883,20 +897,9 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 })()}
               </div>
 
-              {/* 2. Shop Name (Sufficient Space) */}
-              <div className="min-w-0 max-w-[280px] lg:max-w-[360px]">
-                <h2 className="text-base lg:text-lg xl:text-xl font-black text-slate-950 truncate leading-tight" title={order.customerShopName || order.shopName}>
-                  {order.customerShopName || order.shopName || 'Trade Buyer Shop'}
-                </h2>
+              <div className="min-w-0 max-w-[360px] lg:max-w-[440px]">
+                <HistoryShopIdentity name={order.customerShopName || order.shopName || 'Trade Buyer Shop'} city={order.customerCity || order.city} />
               </div>
-
-              {/* 3. City Name */}
-              {(order.city || order.customerCity) && (
-                <span className="inline-flex items-center gap-1 font-bold text-slate-700 bg-slate-100 border border-slate-200 text-xs px-2.5 py-1 rounded-full shrink-0 whitespace-nowrap shadow-2xs">
-                  <MapPin className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                  <span>{order.city || order.customerCity}</span>
-                </span>
-              )}
             </div>
 
             {/* Right Side: Order Number + Badges + Action Buttons + Date/Time + Close */}
@@ -984,6 +987,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                   </button>
                 ) : (
                   <button
+                    data-order-detail-action="hold"
                     onClick={() => setIsHoldModalOpen(true)}
                     disabled={!canHoldOrCancel || isPackingOrDispatchStage || isCancelled}
                     className={`px-3 py-1.5 h-8 text-[11px] font-black rounded-lg flex items-center justify-center gap-1.5 border transition-all whitespace-nowrap ${
@@ -1029,12 +1033,6 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                   {!canHoldOrCancel || isPackingOrDispatchStage ? <Lock className="w-3.5 h-3.5 shrink-0" /> : <X className="w-3.5 h-3.5 shrink-0" />}
                   <span>Cancel</span>
                 </button>
-              </div>
-
-              {/* 7. Date and Time */}
-              <div className="flex flex-col text-right font-mono text-[10px] lg:text-xs leading-tight text-slate-600 shrink-0 whitespace-nowrap px-1">
-                <span className="font-extrabold text-slate-800">{order.date || 'Today'}</span>
-                {order.time && <span className="text-slate-500 font-medium">{order.time}</span>}
               </div>
 
               {/* 8. Close Button (Last right corner) */}
@@ -1230,19 +1228,15 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
             <span className="text-[10px] font-bold text-blue-700 uppercase tracking-wider flex items-center gap-1">
               <User className="w-3.5 h-3.5" /> Assigned Sales Executive
             </span>
-            <h3 className="text-sm sm:text-base font-bold text-slate-900">
-              {order.salesRepName || 'Sales Department'}
-            </h3>
-            {order.salesRepMobile && (
-              <p className="text-xs text-slate-500">
-                Contact: <span className="font-mono text-slate-800">+91 {order.salesRepMobile}</span>
-              </p>
-            )}
+            <div className="flex min-w-0 items-start justify-between gap-2">
+              <div className="min-w-0">
+                <h3 className="text-sm sm:text-base font-bold text-slate-900">{order.salesRepName || 'Sales Department'}</h3>
+                {order.salesRepMobile && <a href={`tel:${order.salesRepMobile}`} className="text-xs font-mono text-slate-500">+91 {order.salesRepMobile}</a>}
+              </div>
+              <time className="shrink-0 text-right text-[10px] font-mono text-slate-600">{order.date || 'Today'}{order.time ? ` · ${order.time}` : ''}</time>
+            </div>
             <p className="text-xs text-slate-500">
               Order Type: <strong className="text-amber-700 font-mono">{orderTypeLabel}</strong>
-            </p>
-            <p className="text-xs text-slate-500">
-              Placed On: <strong className="text-slate-800">{order.date} at {order.time}</strong>
             </p>
           </div>
 
@@ -1280,29 +1274,29 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               <div className="flex items-center justify-between">
                 <span className="text-[10px] text-slate-500 font-bold uppercase">Bill Status:</span>
                 <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${
-                  isCancelled ? 'bg-rose-100 text-rose-800 border border-rose-300' : order.billingStatus === 'BILLING_COMPLETED' 
+                  isCancelled ? 'bg-rose-100 text-rose-800 border border-rose-300' : billingDone
                     ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' 
                     : 'bg-amber-100 text-amber-900 border border-amber-300 animate-pulse'
                 }`}>
-                  {isCancelled ? 'CANCELLED' : order.billingStatus === 'BILLING_COMPLETED' ? 'COMPLETED ✓' : 'PENDING'}
+                  {isCancelled ? 'CANCELLED' : billingDone ? 'COMPLETED ✓' : 'PENDING'}
                 </span>
               </div>
               {canViewFullHistoryAndFinancials ? (
                 <>
                   <details className="rounded-lg border border-slate-200 bg-white/80 px-2 py-1.5">
                     <summary className="cursor-pointer text-[11px] font-black text-slate-800">
-                      Billing details · {order.invoiceNumber ? `#${order.invoiceNumber}` : 'Invoice pending'}
+                      Billing details · {order.invoiceNumber ? `#${order.invoiceNumber}` : billingDone ? 'Invoice recorded' : isCancelled ? 'Cancelled' : 'Invoice pending'}
                     </summary>
                     <div className="mt-2 space-y-1">
   <p className="text-sm font-mono font-black text-slate-900 truncate">
-                      {order.invoiceNumber ? `#${order.invoiceNumber}` : isCancelled ? 'Cancelled — no further billing' : 'Pending Invoice'}
+                      {order.invoiceNumber ? `#${order.invoiceNumber}` : isCancelled ? 'Cancelled — no further billing' : billingDone ? 'Invoice recorded' : 'Pending Invoice'}
                     </p>
                     <div className="pt-1 border-t border-slate-200 flex items-center justify-between">
                       <span className="text-[10px] text-slate-500">Bill Amount:</span>
                       <span className="text-xs font-mono font-black text-emerald-700">
                         {order.invoiceAmount || order.billedAmount || order.finalInvoiceAmount || order.amount
                           ? `₹${Number(order.invoiceAmount || order.billedAmount || order.finalInvoiceAmount || order.amount).toLocaleString('en-IN')}`
-                          : 'Pending Billing'}
+                          : billingDone ? 'Amount unavailable' : 'Pending Billing'}
                       </span>
                     </div>
                     </div>
@@ -1310,7 +1304,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 </>
               ) : (
                 <p className="text-xs font-medium text-slate-500 pt-1 border-t border-slate-200">
-                  Processing in Accounting
+                  {isCancelled ? 'Cancelled — no further billing' : billingDone ? 'Billing completed' : 'Processing in Accounting'}
                 </p>
               )}
             </div>
@@ -1348,6 +1342,19 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                     </span>
                   </div>
                 </div>
+
+                {order.inquiryId && approvedSourceInquiryPi?.fileUrl && (
+                  <button type="button" onClick={() => openDocumentViewer({
+                    url: approvedSourceInquiryPi.fileUrl,
+                    title: 'Approved Inquiry Estimate PDF',
+                    subtitle: `Source Inquiry #${order.inquiryId}`,
+                    customerName: order.customerShopName || order.customerName,
+                    shareMessage: formatPiSplitShareMessage(approvedSourceInquiryPi.paymentBreakdown),
+                    documentType: 'PI'
+                  })} className="inline-flex items-center gap-1.5 rounded-lg border border-current/25 px-3 py-2 text-xs font-bold">
+                    <FileText className="h-4 w-4" /> View Estimate PDF
+                  </button>
+                )}
 
                 {order.piRevisions && order.piRevisions.length > 0 ? (
                   (() => {
@@ -1462,32 +1469,24 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
           </div>
         </div>
 
-        {/* Compact mobile overview. Shop, city, order type, and date already appear in the sticky title. */}
+        {/* Compact mobile overview. Shop, city and order type appear in the sticky title. */}
         <section data-theme-surface-level="2" className="sm:hidden rounded-2xl border border-slate-200 bg-white p-2.5 shadow-xs space-y-2">
-          <div className="flex min-w-0 items-center gap-1 border-b border-slate-100 pb-1.5 text-[10px]">
-            <span className="shrink-0 font-black uppercase text-blue-700">Sales Rep:</span>
-            <span className="min-w-0 truncate font-bold text-slate-800">{order.salesRepName || 'Sales Department'}</span>
-            {order.salesRepMobile && (
-              <a href={`tel:${order.salesRepMobile}`} className="shrink-0 whitespace-nowrap font-mono text-blue-700">
-                — {order.salesRepMobile}
-              </a>
-            )}
-          </div>
+          <div className="border-b border-slate-100 pb-1.5"><HistoryMobileSalesMeta order={order} /></div>
           <div className="grid grid-cols-2 gap-2">
             <div className="min-w-0">
               <button type="button" onClick={() => setIsBillingExpanded(value => !value)} aria-expanded={isBillingExpanded} className="flex w-full items-center justify-between gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-left">
-                <span className="min-w-0 truncate text-[10px] font-bold text-slate-700">Bill · {isCancelled ? 'Cancelled' : order.billingStatus === 'BILLING_COMPLETED' ? 'Completed' : 'Pending'}</span>
+                <span className="min-w-0 truncate text-[10px] font-bold text-slate-700">Bill · {isCancelled ? 'Cancelled' : billingDone ? 'Completed' : 'Pending'}</span>
                 <ChevronRight className={`h-3.5 w-3.5 shrink-0 transition-transform ${isBillingExpanded ? 'rotate-90' : ''}`} />
               </button>
               {isBillingExpanded && (
                 <div className="mt-1 rounded-lg border border-slate-200 bg-white p-2 text-[10px]">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-slate-500">Bill Status</span>
-                    <strong className={order.billingStatus === 'BILLING_COMPLETED' ? 'text-emerald-700' : 'text-amber-700'}>{isCancelled ? 'Cancelled' : order.billingStatus === 'BILLING_COMPLETED' ? 'Completed' : 'Pending'}</strong>
+                    <strong className={billingDone ? 'text-emerald-700' : 'text-amber-700'}>{isCancelled ? 'Cancelled' : billingDone ? 'Completed' : 'Pending'}</strong>
                   </div>
                   {canViewFullHistoryAndFinancials && (
                     <div className="mt-1 flex items-center justify-between gap-2 border-t border-slate-100 pt-1">
-                      <span className="min-w-0 truncate font-mono text-slate-700">{order.invoiceNumber ? `#${order.invoiceNumber}` : 'No bill number yet'}</span>
+                      <span className="min-w-0 truncate font-mono text-slate-700">{order.invoiceNumber ? `#${order.invoiceNumber}` : billingDone ? 'Invoice recorded' : 'No bill number yet'}</span>
                       <strong className="shrink-0 font-mono text-emerald-700">
                         {order.invoiceAmount || order.billedAmount || order.finalInvoiceAmount || order.amount ? `₹${Number(order.invoiceAmount || order.billedAmount || order.finalInvoiceAmount || order.amount).toLocaleString('en-IN')}` : '—'}
                       </strong>
@@ -1525,11 +1524,11 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
         </section>
 
         {/* PIPELINE MILESTONE STEPPER */}
-        <div data-theme-surface-level="2" className="bg-white border border-slate-200 p-2.5 sm:p-5 rounded-2xl space-y-2 sm:space-y-3 shadow-xs">
+        <div data-theme-surface-level="2" className="bg-white border border-slate-200 p-2.5 sm:p-3 rounded-2xl space-y-1.5 shadow-xs">
           <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
             Pipeline Progression Stages
           </h3>
-          <div data-scroll-container className="overflow-x-auto pb-2 pt-1.5 scrollbar-thin lg:overflow-x-hidden lg:pb-0">
+          <div data-scroll-container data-order-pipeline-scroll="true" className={`overflow-x-auto scrollbar-thin ${isMixedLineOrder ? '' : 'lg:overflow-x-hidden'}`}>
             {isMixedLineOrder && mixedParts.length ? (
               renderMixedPipeline()
             ) : renderMilestoneTrack(milestones)}
@@ -1537,7 +1536,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
         </div>
 
         {/* ORDER ITEMS & MODELS TABLE */}
-        <div data-theme-surface-level="2" className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
+        <div data-theme-surface-level="2" data-history-item-matrix-frame className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
           <div className="p-4 border-b border-slate-200 flex items-center justify-between flex-wrap gap-2">
             <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
               <Package className="w-4 h-4 text-amber-600" />
@@ -1545,132 +1544,30 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
             </h3>
             <div className="flex items-center gap-2">
               <span className="text-xs text-slate-500 font-mono">
-                {matrixRows.length} Item Types{mixedParts.length ? ' · Part A / Part B' : ''}
+                {visibleMatrixRows.length} Item Types{matrixPartFilter !== 'all' ? ` · Part ${matrixPartFilter}` : mixedParts.length ? ' · Part A / Part B' : ''}
               </span>
             </div>
           </div>
 
-          <div data-scroll-container className="overflow-x-auto scrollbar-thin w-full">
-            <table data-theme-order-matrix className="w-full min-w-[640px] text-left border-collapse text-xs">
-              <thead>
-                <tr className="bg-slate-50 text-slate-700 border-b border-slate-200">
-                  <th className="p-2.5 w-10 text-center font-semibold">#</th>
-                  <th className="p-2.5 pr-3 min-w-[180px] sm:min-w-[220px] font-semibold">Configuration / CCT</th>
-                  <th className="p-2.5 min-w-[96px] font-semibold text-center">Status</th>
-                  <th data-theme-metric="order" data-theme-foreground="fixed" className="p-2.5 min-w-[88px] font-semibold text-right">Ordered Qty</th>
-                  {canViewQuotedPrice && <th className="p-2.5 min-w-[90px] text-right font-semibold">Quoted Price</th>}
-                  <th data-theme-metric="physical" data-theme-foreground="fixed" className="p-2.5 min-w-[110px] font-semibold text-right text-emerald-700">Total Finished Qty / Ready Stock</th>
-                  <th data-theme-metric="produced" data-theme-foreground="fixed" className="p-2.5 min-w-[110px] font-semibold text-right text-blue-700">Material Issued by Storekeeper</th>
-                  <th data-theme-metric="billed" data-theme-foreground="fixed" className="p-2.5 min-w-[110px] font-semibold text-right text-amber-800 font-extrabold">Total Acceptable Quantity</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200">
-                {matrixRows.map(({ item: it, part }, idx) => {
-                  const partIsSkd = part
-                    ? part.factoryDivision === 'RAW_MATERIAL' || part.orderSource === 'DIRECT_SKD' || part.orderType === 'SKD'
-                    : isSkd;
-                  const { ordQty, readyQty, issuedQty, deliverableQty: itemDeliverableQty, isRej } = calculateItemQuantities(it, partIsSkd);
-                  const parsedItem = parseToUniversalItem(it);
-                  const parentItem = (order.items || []).find(item => item.id === ((it as any).mixedSourceItemId || it.id));
-                  const approvedLine = getApprovedPiLinePrice(getApprovedPi(order), parentItem || it);
-                  const quotedPrice = it.quotedPrice ?? parentItem?.quotedPrice ?? approvedLine?.unitPrice;
-                  const supplyTypeTag = parsedItem.supplyType === 'SKD' ? 'Strip' : parsedItem.supplyType || 'Finish';
-
-                  return (
-                    <tr 
-                      key={idx} 
-                      className={`transition-colors ${
-                        isRej ? 'bg-rose-50/50 text-slate-400 line-through opacity-60' : 'hover:bg-slate-50 text-slate-800'
-                      }`}
-                    >
-                      <td className="p-2.5 text-center font-mono font-bold text-slate-400">{idx + 1}</td>
-                      <td className="p-2.5 pr-3 min-w-[180px] sm:min-w-[220px] text-slate-700 whitespace-nowrap">
-                        <div className="flex min-w-0 items-center gap-1.5">
-                          <span data-order-supply-type={getSupplyTypeBadgeKey(supplyTypeTag)} data-theme-foreground="fixed" className="order-supply-badge inline-flex shrink-0 items-center rounded-full align-middle text-[9px] font-black uppercase tracking-wide">{supplyTypeTag}</span>
-                          <span className="min-w-0">
-                            {part && <span data-theme-foreground="fixed" className="mr-1.5 rounded bg-slate-200 px-1.5 py-0.5 text-[9px] font-black text-slate-900">Part {part.mixedPartCode}</span>}
-                            <span data-order-specification>{stripMatchingSupplyTypePrefix(formatOrderItemLine(it, { includeSupplyType: false }), parsedItem.supplyType)}</span>
-                          </span>
-                        </div>
-                        {it.notes && <span className="text-[10px] text-slate-500 block mt-0.5 italic">Note: {it.notes}</span>}
-                      </td>
-                      <td className="p-2.5 text-center whitespace-nowrap">
-                        {isRej ? (
-                          <span className="no-underline px-2 py-0.5 bg-rose-100 text-rose-800 border border-rose-200 rounded text-[10px] font-black uppercase tracking-wider inline-block">
-                            REJECTED
-                          </span>
-                        ) : (
-                          <span className="px-2 py-0.5 bg-slate-100 text-slate-700 border border-slate-200 rounded text-[10px] font-semibold inline-block">
-                            {part?.factoryStage ? part.factoryStage.replace(/_/g, ' ') : order.factoryStage ? order.factoryStage.replace('_', ' ') : 'Processing'}
-                          </span>
-                        )}
-                      </td>
-                      <td data-theme-metric="order" data-theme-foreground="fixed" className={`p-3 font-mono font-bold text-right ${isRej ? 'text-slate-400' : 'text-slate-900'}`}>
-                        {ordQty}{it.unit ? ` ${it.unit}` : ' pcs'}
-                      </td>
-                      {canViewQuotedPrice && <td className="p-3 text-right font-mono font-bold">{quotedPrice !== undefined && quotedPrice !== null && quotedPrice !== '' ? `₹${quotedPrice}` : '—'}</td>}
-                      {canViewQuotedPrice && <td aria-label="Quoted Price has no quantity total" className="p-3 text-right text-slate-500">—</td>}
-                      <td data-theme-metric="physical" data-theme-foreground="fixed" className="p-3 font-mono font-bold text-emerald-700 text-right">
-                        {isRej ? '-' : `${readyQty} pcs`}
-                      </td>
-                      <td data-theme-metric="produced" data-theme-foreground="fixed" className="p-3 font-mono font-bold text-blue-700 text-right">
-                        {isRej ? '-' : `${issuedQty} pcs`}
-                      </td>
-                      <td data-theme-metric="billed" data-theme-foreground="fixed" className="p-3 font-mono font-black text-amber-800 text-right text-xs">
-                        {isRej ? '-' : `${itemDeliverableQty} pcs`}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-              <tfoot className="bg-slate-50 font-bold border-t border-slate-200 text-xs text-slate-800">
-                {(() => {
-                  const nonRejectedRows = matrixRows.filter(({ item: it }) => !it.isRejected && it.status !== 'rejected' && !it.rejected);
-                  const rowIsSkd = (part?: OrderRecord) => part
-                    ? part.factoryDivision === 'RAW_MATERIAL' || part.orderSource === 'DIRECT_SKD' || part.orderType === 'SKD'
-                    : isSkd;
-                  const sumOrdered = nonRejectedRows.reduce((acc, { item: it }) => acc + (Number(it.quantity) || 0), 0);
-                  const sumReady = nonRejectedRows.reduce((acc, { item: it, part }) => acc + calculateItemQuantities(it, rowIsSkd(part)).readyQty, 0);
-                  const sumProduced = nonRejectedRows.reduce((acc, { item: it, part }) => acc + calculateItemQuantities(it, rowIsSkd(part)).issuedQty, 0);
-                  const sumDeliverable = nonRejectedRows.reduce((acc, { item: it, part }) => acc + calculateItemQuantities(it, rowIsSkd(part)).deliverableQty, 0);
-
-                  return (
-                    <tr data-theme-order-total-row data-theme-foreground="fixed">
-                      <td data-theme-order-total-label data-theme-foreground="fixed" colSpan={2} className="p-3 text-slate-700 font-extrabold text-left uppercase tracking-wider">
-                        Total Sum Compilation:
-                      </td>
-                      <td className="p-3 text-center text-slate-600 whitespace-nowrap">
-                        {order.factoryStage ? order.factoryStage.toUpperCase().replace('_', ' ') : 'ACTIVE'}
-                      </td>
-                      <td data-theme-metric="order" data-theme-foreground="fixed" className="p-3 font-mono font-bold text-right text-slate-900">
-                        {sumOrdered} pcs
-                      </td>
-                      {canViewQuotedPrice && <td aria-label="Quoted Price has no quantity total" className="p-3 text-right text-slate-500">—</td>}
-                      <td data-theme-metric="physical" data-theme-foreground="fixed" className="p-3 font-mono font-bold text-emerald-700 text-right">
-                        {sumReady} pcs
-                      </td>
-                      <td data-theme-metric="produced" data-theme-foreground="fixed" className="p-3 font-mono font-bold text-blue-700 text-right">
-                        {sumProduced} pcs
-                      </td>
-                      <td data-theme-metric="billed" data-theme-foreground="fixed" className="p-3 font-mono font-black text-amber-800 text-right text-xs">
-                        {sumDeliverable} pcs
-                      </td>
-                    </tr>
-                  );
-                })()}
-              </tfoot>
-            </table>
-          </div>
+          {isMixedLineOrder && mixedParts.length > 0 && <MixedPartFilter label="Item matrix parts" value={matrixPartFilter}
+            onChange={value => { if (value !== 'shared') setMatrixPartFilter(value); }} />}
+          <MatrixScrollContainer itemMatrix label="Scrollable order history item matrix">
+            <OrderHistoryItemMatrix order={order} visibleMatrixRows={visibleMatrixRows} isSkd={isSkd}
+              canViewQuotedPrice={canViewQuotedPrice} matrixPartFilter={matrixPartFilter} />
+          </MatrixScrollContainer>
         </div>
 
         {/* DOCUMENTS & MEDIA VAULT */}
         {canViewFullHistoryAndFinancials && (
-          <div data-theme-surface-level="2" className="bg-white border border-slate-200 p-5 rounded-2xl space-y-4 shadow-xs">
-            <div className="flex items-center justify-between gap-3">
-              <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2 min-w-0">
-                <Camera className="w-4 h-4 text-blue-600 shrink-0" />
-                <span>Document & Media Vault (Audited Attachments)</span>
-              </h3>
+          <div data-theme-surface-level="2" className="bg-white border border-slate-200 p-2.5 sm:p-3 rounded-2xl space-y-2 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <h3 className="font-bold text-sm text-slate-900 flex items-center gap-1.5 min-w-0">
+                  <Camera className="w-4 h-4 text-blue-600 shrink-0" />
+                  <span>Document & Media Vault</span>
+                </h3>
+                <span className="rounded-full bg-amber-100 text-amber-900 px-2 py-0.5 text-[10px] font-bold">{timelinePhotoCount} Total Photos</span>
+              </div>
               {(isMainAdmin || memberRole === 'FACTORY_MANAGER' || String(memberRole) === 'FACTORY_HEAD') && (
                 <button
                   type="button"
@@ -1683,28 +1580,8 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               )}
             </div>
 
-            {/* Unified Stage Photos Grid Overview with Badges & Swipeable Multi-Photo Viewer */}
-            {mixedParts.length ? (
-              <div className="space-y-4">
-                <section className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-                  <h4 className="mb-2 text-xs font-black uppercase tracking-wide text-slate-700">Shared dispatch documents · Order {order.masterOrderId || order.id}</h4>
-                  <OrderStagePhotosGrid order={order} showTitle={false} className="rounded-xl" emptyMessage="No shared parcel or bilty photos recorded." />
-                </section>
-                {mixedParts.map(part => (
-                  <section key={`photos-${part.id}`} className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-                    <h4 className="mb-2 text-xs font-black uppercase tracking-wide text-slate-700">Part {part.mixedPartCode} · {part.factoryDivision === 'RAW_MATERIAL' ? 'SKD line' : 'Production line'} photos</h4>
-                    <OrderStagePhotosGrid order={part} showTitle={false} className="rounded-xl" emptyMessage={`No photos recorded for Part ${part.mixedPartCode}.`} />
-                  </section>
-                ))}
-              </div>
-            ) : (
-              <OrderStagePhotosGrid
-                order={order}
-                showTitle={true}
-                className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl"
-              />
-            )}
-
+            <OrderStagePhotosGrid order={order} includeMixedParts compactGallery showTitle={false}
+              className="rounded-xl" />
 
           </div>
         )}
@@ -1745,31 +1622,22 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
         )}
 
         {/* COMPLETE INTERACTIVE TIMELINE & TIMESTAMP AUDIT TRAIL */}
-        <div data-theme-surface-level="2" className="bg-white border border-slate-200 p-2.5 sm:p-6 rounded-2xl space-y-3 sm:space-y-6 shadow-xs">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-4">
+        <div data-theme-surface-level="2" className="bg-white border border-slate-200 p-2.5 sm:p-3 rounded-2xl space-y-2 shadow-xs">
+          <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-2">
             <div>
               <h3 className="text-sm sm:text-base font-black text-slate-900 flex items-center gap-2">
                 <Clock className="w-5 h-5 text-amber-600" />
-                <span>Audited Timestamp History & Stage Movements</span>
+                <span>Timeline History</span>
               </h3>
-              <p className="line-clamp-2 text-[10px] sm:text-xs text-slate-600 mt-0.5">
-                Every division transfer, acceptance, hold, and approval recorded with permanent date & time stamp.
-              </p>
             </div>
             <span className="text-xs font-mono text-slate-700 bg-slate-100 px-3 py-1 rounded-lg border border-slate-200 self-start sm:self-auto">
-              {countRecordedOrderEvents(order)} Audited Events
+              {countRecordedOrderEvents(order)} Events
             </span>
           </div>
 
-          {!!order.mixedChildren?.length && (
-            <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-bold text-amber-950">
-              Shared dispatch: {order.mixedPackingReady ? 'Both packing confirmations received; the Store Keeper completes one dispatch.' : 'Waiting for Part A and Part B packing confirmations.'} · Final billing: {order.mixedBillingReady ? 'Both parts are ready for one parent invoice.' : order.mixedBillingGateMessage || 'Waiting for both parts.'}
-            </div>
-          )}
-
           {/* Central order instruction history */}
           {(() => {
-            const instructions = getOrderInstructionHistory(order);
+            const instructions = getDisplayOrderInstructions(order);
             if (instructions.length === 0) return null;
             return (
               <section data-theme-surface-level="3" className="mb-4 rounded-2xl border border-slate-300 bg-white overflow-hidden shadow-sm">
@@ -1811,36 +1679,10 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
             );
           })()}
 
-          {!!order.inquiryId && (
-            <section className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4 shadow-sm">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-base font-black text-slate-900">Source Inquiry #{order.inquiryId}</h2>
-                <span className="rounded-full bg-indigo-100 px-2.5 py-1 text-xs font-bold text-indigo-800">{order.sourceInquiryPiHistory?.length || 0} Estimate PI versions</span>
-              </div>
-              {order.sourceInquiryPiHistory?.length ? (
-                <div className="flex flex-wrap gap-2">
-                  {order.sourceInquiryPiHistory.map((pi, index) => pi.fileUrl ? (
-                    <button key={pi.id} type="button" onClick={() => openDocumentViewer({
-                      url: pi.fileUrl,
-                      title: `Inquiry Estimate PI ${index + 1}`,
-                      subtitle: `Source Inquiry #${order.inquiryId} • Issued: ${pi.issuedAt || 'Date not recorded'}`,
-                      customerName: order.customerShopName || order.customerName,
-                      shareMessage: formatPiSplitShareMessage(pi.paymentBreakdown),
-                      documentType: 'PI'
-                    })} className="rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs font-bold text-indigo-800">
-                      View Inquiry PI {index + 1} · {pi.status}
-                    </button>
-                  ) : (
-                    <span key={pi.id} className="rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs text-slate-600">PI {index + 1} · {pi.status} (file unavailable)</span>
-                  ))}
-                </div>
-              ) : <p className="text-sm text-slate-600">No Inquiry Estimate PI revision history is available for this record.</p>}
-            </section>
-          )}
 
           {/* Timeline Events List */}
           {(() => {
-            const displayAuditTrail = collectOrderAuditEvents(order);
+            const displayAuditTrail: OrderHistoryTimelineEvent[] = collectOrderAuditEvents(order);
             (order.sourceInquiryTimeline || []).forEach((event) => displayAuditTrail.push({
               id: `source-${event.id}`,
               stage: `INQUIRY_${event.stage}`,
@@ -1857,7 +1699,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               e => e.stage === 'BILLING_COMPLETED' || e.stage === 'BILLING' || e.title?.toLowerCase().includes('billing completed')
             );
 
-            if (order.billingStatus === 'BILLING_COMPLETED' && !hasBillingCompletedEvent) {
+            if (isAccountingBillingCompletedOrder(order) && !hasBillingCompletedEvent) {
               displayAuditTrail.push({
                 id: `synth-billing-${order.id}`,
                 stage: 'BILLING_COMPLETED',
@@ -1868,7 +1710,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 actorName: 'Name not recorded (legacy)',
                 actorRole: 'ACCOUNTING_TEAM'
               });
-            } else if (order.billingStatus === 'BILLING_PENDING') {
+            } else if (isAccountingBillingPendingOrder(order)) {
               const hasBillingPendingEvent = displayAuditTrail.some(
                 e => e.stage === 'BILLING_PENDING' || e.title?.toLowerCase().includes('billing pending')
               );
@@ -1890,6 +1732,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
             const eventTime = (value: string) => Number.isFinite(Date.parse(value)) ? Date.parse(value) : Number.MAX_SAFE_INTEGER;
             const uniqueAuditTrail = deduplicateTimelineEvents(displayAuditTrail);
             uniqueAuditTrail.sort((a, b) => eventTime(a.timestamp) - eventTime(b.timestamp));
+            const visibleAuditTrail = uniqueAuditTrail;
 
             if (uniqueAuditTrail.length === 0) {
               return (
@@ -1900,8 +1743,10 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
             }
 
             return (
-              <div className="relative pl-6 sm:pl-8 space-y-2 sm:space-y-6 before:content-[''] before:absolute before:left-2.5 sm:before:left-3 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
-                {uniqueAuditTrail.map((item, idx) => {
+              <>
+
+              <div className="relative pl-6 sm:pl-8 space-y-2 before:content-[''] before:absolute before:left-2.5 sm:before:left-3 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
+                {visibleAuditTrail.map((item, idx) => {
                   const isHoldEvent = item.stage === 'ORDER_ON_HOLD';
                   const isResumeEvent = item.stage === 'ORDER_RESUMED';
                   const isApprovalEvent = item.stage.includes('APPROVAL') || item.stage.includes('ADMIN');
@@ -1921,10 +1766,10 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                       {/* Circle Node */}
                       <div className={`absolute -left-[27px] sm:-left-[31px] top-1 w-4 h-4 rounded-full border-2 ${dotColor} shadow-xs`} />
 
-                      <div className="bg-slate-50 hover:bg-slate-100/80 p-2 sm:p-4 rounded-xl border border-slate-200 transition-all space-y-1.5 sm:space-y-2">
+                      <div className="bg-slate-50 hover:bg-slate-100/80 p-2 sm:p-2.5 rounded-xl border border-slate-200 transition-all space-y-1">
                         
                         {/* Member Photo + Name + Designation Header at Top of Card */}
-                        <div className="flex items-center gap-3 pb-2 border-b border-slate-200/80">
+                        <div className="flex items-center gap-2">
                           <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-full overflow-hidden bg-amber-100 border border-amber-300 shrink-0 flex items-center justify-center font-extrabold text-amber-900 text-[10px] sm:text-xs shadow-2xs">
                             {item.actorPhotoUrl ? (
                               <img
@@ -1944,50 +1789,45 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                             )}
                           </div>
 
-                          <div className="flex flex-col min-w-0">
+                          <div className="flex flex-wrap items-baseline gap-x-2 min-w-0">
                             <span className="font-extrabold text-xs sm:text-sm text-slate-900 leading-tight break-words whitespace-normal">
                               {item.actorName || 'Name not recorded (legacy)'}
                             </span>
                             <span className="text-[11px] font-semibold text-slate-500 leading-tight">
-                              Department: <span className="text-amber-800 font-bold">{item.actorDepartment || auditDepartment(item.actorRole)}</span>
+                              {item.actorDepartment || auditDepartment(item.actorRole)}
                             </span>
                           </div>
+                          <time className="ml-auto text-[10px] text-slate-600 text-right">{formatAuditTimestamp(item.timestamp, item.formattedDate)}</time>
                         </div>
 
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pt-0.5">
                           <div className="flex items-center gap-2 flex-wrap">
                             <h4 className="font-bold text-xs sm:text-sm text-slate-900 break-words">
-                              {item.title}
+                              {displayStatusInText(item.title)}
                             </h4>
                             <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-slate-200 text-slate-700 shrink-0">
                               {item.actorRole?.replace(/_/g, ' ') || 'SYSTEM'}
                             </span>
                           </div>
-                          <div className="flex items-center gap-1.5 text-xs text-amber-800 font-mono shrink-0">
-                            <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                            <span>{formatAuditTimestamp(item.timestamp, item.formattedDate)}</span>
-                          </div>
                         </div>
 
                         <p className="text-[10px] sm:text-xs text-slate-700 leading-snug sm:leading-relaxed break-words whitespace-pre-wrap">
                           {canViewQuotedPrice
-                            ? item.description
-                            : item.description
+                            ? displayStatusInText(item.description)
+                            : displayStatusInText(item.description)
                                 .replace(/Tax Invoice No\.?\s*[\w-]+\s*/gi, '')
                                 .replace(/issued for ₹\s*[\d,]+/gi, 'issued.')
                                 .replace(/for ₹\s*[\d,]+/gi, '')
                                 .replace(/₹\s*[\d,]+/gi, '')}
                         </p>
 
-                        <div className="flex items-center justify-between text-[9px] sm:text-[11px] text-slate-500 pt-1 border-t border-slate-200/80 flex-wrap gap-1">
-                          <span>Action Operator: <strong className="text-slate-800">{item.actorName}</strong></span>
-                          <span className="font-mono text-[10px]">Stage: {item.stage}</span>
-                        </div>
+                        <span className="block font-mono text-[10px] text-slate-500">{displayStatus(item.stage)}</span>
                       </div>
                     </div>
                   );
                 })}
               </div>
+              </>
             );
           })()}
         </div>
@@ -2071,7 +1911,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
             </div>
 
             <p className="text-xs text-slate-600">
-              The order will be unlocked at its current stage (<strong>{order.factoryStage || 'Current Stage'}</strong>).
+              The order will be unlocked at its current stage (<strong>{displayStatus(order.factoryStage) || 'Current Stage'}</strong>).
             </p>
 
             <div>
@@ -2196,6 +2036,19 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 <button type="button" onClick={() => setIsPiHistoryModalOpen(false)} aria-label="Close PI history" data-theme-button="close" className="rounded-lg p-1.5"><X className="h-5 w-5" /></button>
               </div>
               <div className="space-y-3 overflow-y-auto p-3 sm:p-4">
+                {order.inquiryId && approvedSourceInquiryPi?.fileUrl && (
+                  <section className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <h3 className="text-sm font-black text-slate-900">Approved Inquiry Estimate</h3>
+                    <button type="button" onClick={() => openDocumentViewer({
+                      url: approvedSourceInquiryPi.fileUrl, title: 'Approved Inquiry Estimate PDF',
+                      subtitle: `Source Inquiry #${order.inquiryId}`,
+                      customerName: order.customerShopName || order.customerName,
+                      shareMessage: formatPiSplitShareMessage(approvedSourceInquiryPi.paymentBreakdown), documentType: 'PI'
+                    })} className="mt-2 inline-flex min-h-10 items-center gap-2 rounded-lg border border-current/25 px-3 py-2 text-xs font-bold">
+                      <FileText className="h-4 w-4" /> View Estimate PDF
+                    </button>
+                  </section>
+                )}
                 {approvedRevision || order.currentApprovedPi ? (
                   <section className="rounded-xl border border-emerald-300 bg-emerald-50 p-3">
                     <div className="flex items-center justify-between gap-2">

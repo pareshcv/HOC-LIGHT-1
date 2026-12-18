@@ -1,3 +1,4 @@
+import { getLoginLandingView, getStaffStartupLanding } from './utils/loginLanding';
 import React, { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { canGoBackInApp, ensureAppNavigationRoot, getAppNavigationDepth, getAppNavigationSnapshotValue, isAppNavigationState, markCurrentAppNavigation, pushAppNavigation, pushAppNavigationSnapshot, goBackInApp, replaceAppNavigationRoute } from './utils/appNavigationHistory';
 import { CheckCircle2 } from 'lucide-react';
@@ -189,7 +190,15 @@ function CatalogueAppContent() {
     authModalInitialTab
   } = useCustomerAuth();
 
-  const [currentView, setCurrentView] = useState<string>(getInitialViewFromHash);
+  // Authentication providers restore saved identities synchronously. Capture the
+  // landing decision once so the explicit Live Site button still works later.
+  const startupLandingRef = useRef(getStaffStartupLanding({
+    initialView: getInitialViewFromHash(),
+    adminAuthenticated: isAdminAuthenticated,
+    memberRole: isMemberAuthenticated ? memberRole : null,
+    repAuthenticated: isRepAuthenticated
+  }));
+  const [currentView, setCurrentView] = useState<string>(() => startupLandingRef.current || getInitialViewFromHash());
   const [activeProductSlug, setActiveProductSlug] = useState<string>('');
   const [activeOrderId, setActiveOrderId] = useState<string>('');
   const [adminDashboardPreview, setAdminDashboardPreview] = useState<{ view: string; identity: any; identityKind: 'member' | 'customer' | null } | null>(null);
@@ -452,38 +461,6 @@ function CatalogueAppContent() {
     };
   }, [isAdminAuthenticated, isRepAuthenticated, isMemberAuthenticated, memberUser, role, memberRole]);
 
-  // Enforce Member Role Auto-Redirect to Respective Dashboard upon Login
-  useEffect(() => {
-    if (!isMemberAuthenticated || !memberUser) return;
-    const hash = window.location.hash.replace('#', '').trim();
-    if (memberRole === 'FACTORY_MANAGER') {
-      if (!hash || hash === 'home' || hash === 'auth' || hash === 'login') {
-        setCurrentView('factory-manager');
-        window.location.hash = 'factory-manager';
-      }
-    } else if (memberRole === 'STORE_KEEPER_WAREHOUSE') {
-      if (!hash || hash === 'home' || hash === 'auth' || hash === 'login') {
-        setCurrentView('store-keeper');
-        window.location.hash = 'store-keeper';
-      }
-    } else if (memberRole === 'PRODUCTION_TEAM') {
-      if (!hash || hash === 'home' || hash === 'auth' || hash === 'login') {
-        setCurrentView('production-manager');
-        window.location.hash = 'production-manager';
-      }
-    } else if (memberRole === 'ACCOUNTING') {
-      if (!hash || hash === 'home' || hash === 'auth' || hash === 'login') {
-        setCurrentView('accounting-dashboard');
-        window.location.hash = 'accounting-dashboard';
-      }
-    } else if (memberRole === 'PCB_JOB_WORK_PARTY') {
-      if (!hash || hash === 'home' || hash === 'auth' || hash === 'login') {
-        setCurrentView('mounting-pcb-party-dashboard');
-        window.location.hash = 'mounting-pcb-party-dashboard';
-      }
-    }
-  }, [isMemberAuthenticated, memberUser, isRepAuthenticated, role, memberRole]);
-
   const handleAdminTabChange = (tab: string) => {
     if (tab !== adminActiveTab) {
       navigationDepthRef.current = pushAppNavigationSnapshot({ hocView: 'admin-panel', hocAdminTab: tab });
@@ -492,14 +469,14 @@ function CatalogueAppContent() {
   };
 
   // Record each in-app route in browser history so Back restores the previous app screen.
-  const navigateTo = (view: string, slug?: string, options: { replaceHistory?: boolean } = {}) => {
+  const navigateTo = (view: string, slug?: string, options: { replaceHistory?: boolean; skipLiveSiteRestore?: boolean } = {}) => {
     let restoreLiveScrollY: number | null = null;
     // Remember the current public route and scroll position when entering a
     // dashboard so returning to the live site does not always start at Home.
     if (DASHBOARD_ROUTE_VIEWS.has(view) && LIVE_SITE_ROUTE_VIEWS.has(currentView)) {
       saveLiveSiteRoute(currentView, currentView === 'product-detail' ? activeProductSlug : undefined);
     }
-    if (view === 'home' && DASHBOARD_ROUTE_VIEWS.has(currentView)) {
+    if (view === 'home' && !options.skipLiveSiteRestore && DASHBOARD_ROUTE_VIEWS.has(currentView)) {
       const savedRoute = readSavedLiveSiteRoute();
       if (savedRoute) {
         view = savedRoute.view;
@@ -548,6 +525,20 @@ function CatalogueAppContent() {
     } else {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
+  };
+
+  useEffect(() => {
+    const destination = startupLandingRef.current;
+    if (!destination) return;
+    startupLandingRef.current = null;
+    if (destination === 'admin-panel') setAdminActiveTab('dashboard');
+    navigateTo(destination, undefined, { replaceHistory: true, skipLiveSiteRestore: true });
+  }, []);
+
+  const handleLoginSuccess = (roleFromAuth?: string) => {
+    const destination = getLoginLandingView(roleFromAuth);
+    if (destination === 'admin-panel') setAdminActiveTab('dashboard');
+    navigateTo(destination, undefined, { replaceHistory: true, skipLiveSiteRestore: true });
   };
 
   const closeOrderDetailToOrigin = () => {
@@ -690,27 +681,7 @@ function CatalogueAppContent() {
       return (
         <AuthPortal
           onClose={() => navigateTo('home')}
-          onAuthSuccess={(roleFromAuth) => {
-            if (roleFromAuth === 'admin' || roleFromAuth === 'MAIN_ADMIN') {
-              navigateTo('admin-panel');
-            } else if (roleFromAuth === 'SALES_HEAD') {
-              navigateTo('sales-head-dashboard');
-            } else if (roleFromAuth === 'sales_rep' || roleFromAuth === 'SALES_REPRESENTATIVE') {
-              navigateTo('rep-dashboard');
-            } else if (roleFromAuth === 'PCB_JOB_WORK_PARTY') {
-              navigateTo('mounting-pcb-party-dashboard');
-            } else if (roleFromAuth === 'ACCOUNTING') {
-              navigateTo('accounting-dashboard');
-            } else if (roleFromAuth === 'FACTORY_MANAGER') {
-              navigateTo('factory-manager');
-            } else if (roleFromAuth === 'STORE_KEEPER_WAREHOUSE') {
-              navigateTo('store-keeper');
-            } else if (roleFromAuth === 'PRODUCTION_TEAM') {
-              navigateTo('production-manager');
-            } else if (roleFromAuth === 'customer' || roleFromAuth === 'CUSTOMER') {
-              navigateTo('home');
-            }
-          }}
+          onAuthSuccess={handleLoginSuccess}
         />
       );
     }
@@ -759,29 +730,7 @@ function CatalogueAppContent() {
     return (
       <AuthPortal
         onClose={() => navigateTo('home')}
-        onAuthSuccess={(roleFromAuth) => {
-          if (roleFromAuth === 'PCB_JOB_WORK_PARTY') {
-            navigateTo('mounting-pcb-party-dashboard');
-          } else if (roleFromAuth === 'ACCOUNTING') {
-            navigateTo('accounting-dashboard');
-          } else if (roleFromAuth === 'FACTORY_MANAGER') {
-            navigateTo('factory-manager');
-          } else if (roleFromAuth === 'STORE_KEEPER_WAREHOUSE') {
-            navigateTo('store-keeper');
-          } else if (roleFromAuth === 'PRODUCTION_TEAM') {
-            navigateTo('production-manager');
-          } else if (roleFromAuth === 'MAIN_ADMIN' || roleFromAuth === 'admin') {
-            navigateTo('admin-panel');
-          } else if (roleFromAuth === 'SALES_HEAD') {
-            navigateTo('sales-head-dashboard');
-          } else if (roleFromAuth === 'SALES_REPRESENTATIVE' || roleFromAuth === 'sales_rep') {
-            navigateTo('rep-dashboard');
-          } else if (roleFromAuth === 'customer' || roleFromAuth === 'CUSTOMER') {
-            navigateTo('home');
-          } else {
-            navigateTo('home');
-          }
-        }}
+        onAuthSuccess={handleLoginSuccess}
       />
     );
   }
@@ -793,7 +742,7 @@ function CatalogueAppContent() {
         <AuthPortal
           initialTab="login"
           onClose={() => navigateTo('home')}
-          onAuthSuccess={() => navigateTo('customer-dashboard')}
+          onAuthSuccess={handleLoginSuccess}
         />
       );
     }
@@ -803,7 +752,7 @@ function CatalogueAppContent() {
   // Sales Head Team Dashboard (role-gated; Sales Rep route remains unchanged)
   if (currentView === 'sales-head-dashboard') {
     if ((!isMemberAuthenticated || memberRole !== 'SALES_HEAD') && !isMainAdmin) {
-      return <AuthPortal initialTab="member_login" onClose={() => navigateTo('home')} onAuthSuccess={() => navigateTo('sales-head-dashboard')} />;
+      return <AuthPortal initialTab="member_login" onClose={() => navigateTo('home')} onAuthSuccess={handleLoginSuccess} />;
     }
     return <SalesRepDashboardPage key={adminDashboardPreview?.view === currentView ? adminDashboardPreview.identity?.id || 'admin-preview-head' : 'sales-head-self'} setCurrentView={navigateTo} overrideSalesRep={adminDashboardPreview?.view === currentView && adminDashboardPreview.identityKind === 'member' ? adminDashboardPreview.identity : undefined} isSalesHead />;
   }
@@ -819,7 +768,7 @@ function CatalogueAppContent() {
         <AuthPortal
           initialTab="member_login"
           onClose={() => navigateTo('home')}
-          onAuthSuccess={() => navigateTo('rep-dashboard')}
+          onAuthSuccess={handleLoginSuccess}
         />
       );
     }
@@ -834,7 +783,7 @@ function CatalogueAppContent() {
         <AuthPortal
           initialTab="member_login"
           onClose={() => navigateTo('home')}
-          onAuthSuccess={() => navigateTo('accounting-dashboard')}
+          onAuthSuccess={handleLoginSuccess}
         />
       );
     }
@@ -844,7 +793,7 @@ function CatalogueAppContent() {
   // PCB job-work party dashboard (isolated from all staff and accounting dashboards).
   if (currentView === 'mounting-pcb-party-dashboard') {
     if ((!isMemberAuthenticated || memberRole !== 'PCB_JOB_WORK_PARTY') && !isMainAdmin) {
-      return <AuthPortal initialTab="member_login" onClose={() => navigateTo('home')} onAuthSuccess={() => navigateTo('mounting-pcb-party-dashboard')} />;
+      return <AuthPortal initialTab="member_login" onClose={() => navigateTo('home')} onAuthSuccess={handleLoginSuccess} />;
     }
     return <MountingPcbPartyDashboardPage key={adminDashboardPreview?.view === currentView ? adminDashboardPreview.identity?.id || 'admin-preview-pcb' : 'pcb-self'} setCurrentView={navigateTo} adminPreviewPartyId={adminDashboardPreview?.view === currentView && adminDashboardPreview.identityKind === 'member' ? String(adminDashboardPreview.identity?.id || '') : undefined} />;
   }
@@ -857,7 +806,7 @@ function CatalogueAppContent() {
         <AuthPortal
           initialTab="member_login"
           onClose={() => navigateTo('home')}
-          onAuthSuccess={() => navigateTo('factory-manager')}
+          onAuthSuccess={handleLoginSuccess}
         />
       );
     }
@@ -872,7 +821,7 @@ function CatalogueAppContent() {
         <AuthPortal
           initialTab="member_login"
           onClose={() => navigateTo('home')}
-          onAuthSuccess={() => navigateTo('store-keeper')}
+          onAuthSuccess={handleLoginSuccess}
         />
       );
     }
@@ -887,7 +836,7 @@ function CatalogueAppContent() {
         <AuthPortal
           initialTab="member_login"
           onClose={() => navigateTo('home')}
-          onAuthSuccess={() => navigateTo('production-manager')}
+          onAuthSuccess={handleLoginSuccess}
         />
       );
     }
@@ -902,7 +851,7 @@ function CatalogueAppContent() {
         <AuthPortal
           initialTab="member_login"
           onClose={() => navigateTo('home')}
-          onAuthSuccess={() => navigateTo('factory-dashboard')}
+          onAuthSuccess={handleLoginSuccess}
         />
       );
     }
@@ -922,7 +871,7 @@ function CatalogueAppContent() {
         <AuthPortal
           initialTab="login"
           onClose={() => navigateTo('home')}
-          onAuthSuccess={() => navigateTo('order-detail', activeOrderId)}
+          onAuthSuccess={handleLoginSuccess}
         />
       );
     }
@@ -940,27 +889,7 @@ function CatalogueAppContent() {
     return (
       <AuthPortal
         onClose={() => navigateTo('home')}
-        onAuthSuccess={(roleFromAuth) => {
-          if (roleFromAuth === 'ACCOUNTING') {
-            navigateTo('accounting-dashboard');
-          } else if (roleFromAuth === 'FACTORY_MANAGER') {
-            navigateTo('factory-manager');
-          } else if (roleFromAuth === 'STORE_KEEPER_WAREHOUSE') {
-            navigateTo('store-keeper');
-          } else if (roleFromAuth === 'PRODUCTION_TEAM') {
-            navigateTo('production-manager');
-          } else if (roleFromAuth === 'MAIN_ADMIN' || roleFromAuth === 'admin') {
-            navigateTo('admin-panel');
-          } else if (roleFromAuth === 'SALES_HEAD') {
-            navigateTo('sales-head-dashboard');
-          } else if (roleFromAuth === 'SALES_REPRESENTATIVE' || roleFromAuth === 'sales_rep') {
-            navigateTo('rep-dashboard');
-          } else if (roleFromAuth === 'customer' || roleFromAuth === 'CUSTOMER') {
-            navigateTo('home');
-          } else {
-            navigateTo('home');
-          }
-        }}
+        onAuthSuccess={handleLoginSuccess}
       />
     );
   }
@@ -973,7 +902,7 @@ function CatalogueAppContent() {
         <AuthPortal
           initialTab="member_login"
           onClose={() => navigateTo('home')}
-          onAuthSuccess={() => navigateTo('order-search')}
+          onAuthSuccess={handleLoginSuccess}
         />
       );
     }
@@ -1120,28 +1049,7 @@ function CatalogueAppContent() {
         <AuthPortal
           initialTab={authModalInitialTab || 'login'}
           onClose={closeAuthModal}
-          onAuthSuccess={(authRole) => {
-            closeAuthModal();
-            if (authRole === 'SALES_HEAD') {
-              navigateTo('sales-head-dashboard');
-            } else if (authRole === 'sales_rep' || authRole === 'SALES_REPRESENTATIVE') {
-              navigateTo('rep-dashboard');
-            } else if (authRole === 'admin' || authRole === 'MAIN_ADMIN') {
-              navigateTo('admin-panel');
-            } else if (authRole === 'ACCOUNTING') {
-              navigateTo('accounting-dashboard');
-            } else if (authRole === 'PCB_JOB_WORK_PARTY') {
-              navigateTo('mounting-pcb-party-dashboard');
-            } else if (authRole === 'FACTORY_MANAGER') {
-              navigateTo('factory-manager');
-            } else if (authRole === 'STORE_KEEPER_WAREHOUSE') {
-              navigateTo('store-keeper');
-            } else if (authRole === 'PRODUCTION_TEAM') {
-              navigateTo('production-manager');
-            } else if (authRole === 'customer' || authRole === 'CUSTOMER') {
-              navigateTo('home');
-            }
-          }}
+          onAuthSuccess={handleLoginSuccess}
         />
       )}
     </div>

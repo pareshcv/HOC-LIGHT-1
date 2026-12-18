@@ -1,9 +1,15 @@
-import { OrderQuantityRevisionPanel } from '../components/dashboard/OrderQuantityRevisionPanel';
+import { OperationalMobileOrderDetails } from '../components/dashboard/OperationalMobileOrderDetails';
+import { OrderQuantityRevisionPanel, QuantityRevisionSummary } from '../components/dashboard/OrderQuantityRevisionPanel';
+import { OrderIdentity } from '../components/dashboard/OrderIdentity';
+import { OrderInstructionsDisclosure } from '../components/dashboard/OrderInstructionsDisclosure';
+import { isOperationalBillingPendingOrder } from '../utils/accountingBillingQueue';
+import { InlineOrderRow, PipelineSplitPane } from '../components/dashboard/CleanPipelineCard';
+import { CompactOrderHeading, formatCardQuantity, OrderCardUrgency } from '../components/dashboard/CompactOrderHeading';
+import { ITEM_MATRIX_LABELS } from '../utils/itemMatrixLabels';
 import { classifyFactoryOrderTab } from '../utils/crmOrderStatusUtils';
 import { currentReportMonth } from '../utils/reportMonth';
 import { getYearMonth } from '../utils/pipelineDateUtils';
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
-import { useEnsureQueueRows } from '../hooks/useEnsureQueueRows';
 import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
 import { OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
@@ -19,23 +25,22 @@ import { OrderRecord } from '../types';
 import { formatOrderItemLine, getAlternatingOrderCardClass, getSupplyTypeBadgeKey, isOrderCancelled, isProductionLineManufacturedItem, parseFinishedStockChangeQuantity, tryNormalizeSupplyType, getOrderCardStateAttributes } from '../utils/universalOrderItemUtils';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { isProductionLineOrder, normalizeOrderStage } from '../utils/orderQueuePredicates';
-import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty, calculatePipelineItemQuantities, hasRecordedMaterialIssue } from '../utils/orderQuantityUtils';
+import { formatGroupedOrderQuantities, calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty, calculatePipelineItemQuantities, hasRecordedMaterialIssue } from '../utils/orderQuantityUtils';
 import { sortByOldestFirst } from '../utils/pipelineDateUtils';
-import { getCleanOrderInstructionEntries } from '../utils/universalOrderItemUtils';
 import { getInstructionAuthor } from '../utils/instructionHistoryUtils';
-import { 
-  Wrench, 
-  Factory, 
-  CheckCircle2, 
-  Clock, 
-  Search, 
-  Eye, 
-  AlertCircle, 
-  Layers, 
-  Check, 
-  X, 
-  Upload, 
-  FileText, 
+import {
+  Wrench,
+  Factory,
+  CheckCircle2,
+  Clock,
+  Search,
+  Eye,
+  AlertCircle,
+  Layers,
+  Check,
+  X,
+  Upload,
+  FileText,
   Send,
   Camera,
   Truck,
@@ -61,7 +66,6 @@ import { DispatchPhotoFields } from '../components/dashboard/DispatchPhotoFields
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { PhotoUploadModal } from '../components/dashboard/PhotoUploadModal';
 import { sortOrdersByUrgency, getOrderUrgencyInfo, getOrderTimelineLabel, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge, DUE_DAYS_OPTIONS, filterOrdersByDueDays } from '../utils/urgencyUtils';
-import { UrgentStamp } from '../components/dashboard/UrgentStamp';
 import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
 import { QrCodeScannerModal } from '../components/common/QrCodeScannerModal';
@@ -72,7 +76,7 @@ export interface ProductionManagerDashboardPageProps {
   embeddedInAdmin?: boolean;
 }
 
-export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboardPageProps> = ({ 
+export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboardPageProps> = ({
   setCurrentView,
   embeddedInAdmin = false
 }) => {
@@ -130,8 +134,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   const handleScanSuccess = (scannedText: string) => {
     setIsScannerOpen(false);
     const q = scannedText.toLowerCase().trim();
-    const matched = orders.find(o => 
-      String(o.id).toLowerCase() === q || 
+    const matched = orders.find(o =>
+      String(o.id).toLowerCase() === q ||
       String(o.masterOrderId).toLowerCase() === q ||
       String((o as any).orderNumber || '').toLowerCase() === q ||
       q.includes(String(o.id).toLowerCase()) ||
@@ -210,6 +214,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     rejected?: boolean;
     status?: string;
     originalQty?: number;
+    unit?: string;
   }>>([]);
   const [stockCheckNotes, setStockCheckNotes] = useState<string>('');
   const [requestFinishedStockChange, setRequestFinishedStockChange] = useState<boolean>(false);
@@ -272,7 +277,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       if (!isBackground && orders.length === 0) {
         setLoading(true);
       }
-      const res = await fetchOrderWrite(`/api/orders?window=initial&pendingFirst=1&orderMonth=${currentReportMonth()}&queueScope=production`, {
+      const res = await fetchOrderWrite(`/api/orders?window=initial&limit=20&pendingFirst=1&orderMonth=${currentReportMonth()}&queueScope=production`, {
         headers: getAuthHeaders(),
         credentials: 'same-origin'
       });
@@ -387,28 +392,28 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     classifyFactoryOrderTab(order) !== 'running';
 
   // Sub-stages for Production Line
-  const newQueue = productionOrders.filter(o => 
+  const newQueue = productionOrders.filter(o =>
     !isProductionTerminal(o) && (['order_confirmed', '', 'new_order'].includes(normalizeOrderStage(o.factoryStage)))
   );
-  const stockCheckQueue = productionOrders.filter(o => 
+  const stockCheckQueue = productionOrders.filter(o =>
     !isProductionTerminal(o) && ['order_confirmed', '', 'new_order'].includes(normalizeOrderStage(o.factoryStage)) && !o.readyStockQty && !o.materialRequestedQty
   );
-  const materialReqQueue = productionOrders.filter(o => 
+  const materialReqQueue = productionOrders.filter(o =>
     !isProductionTerminal(o) && normalizeOrderStage(o.factoryStage) === 'material_requested'
   );
-  const materialIssuedQueue = productionOrders.filter(o => 
+  const materialIssuedQueue = productionOrders.filter(o =>
     !isProductionTerminal(o) && (normalizeOrderStage(o.factoryStage) === 'material_issued' || (!normalizeOrderStage(o.factoryStage) && normalizeOrderStage(o.productionStatus) === 'material_issued'))
   );
-  const inProductionQueue = productionOrders.filter(o => 
+  const inProductionQueue = productionOrders.filter(o =>
     !isProductionTerminal(o) && (normalizeOrderStage(o.factoryStage) === 'in_production' || (!normalizeOrderStage(o.factoryStage) && normalizeOrderStage(o.productionStatus) === 'started'))
   );
-  const qcQueue = productionOrders.filter(o => 
+  const qcQueue = productionOrders.filter(o =>
     !isProductionTerminal(o) && normalizeOrderStage(o.factoryStage) === 'qc_inspection'
   );
-  const packingQueue = productionOrders.filter(o => 
+  const packingQueue = productionOrders.filter(o =>
     !isProductionTerminal(o) && normalizeOrderStage(o.factoryStage) === 'packing'
   );
-  const dispatchQueue = productionOrders.filter(o => 
+  const dispatchQueue = productionOrders.filter(o =>
     !isProductionTerminal(o) && normalizeOrderStage(o.factoryStage) === 'dispatch' && !(o as any).dispatchSubmittedAt && !(o as any).dispatchCompletedAt
   );
   const completedQueue = productionOrders.filter(isProductionTerminal);
@@ -444,7 +449,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     // Search query
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
-      const match = 
+      const match =
         (order.masterOrderId || '').toLowerCase().includes(q) ||
         (order.customerName || '').toLowerCase().includes(q) ||
         (order.customerShopName || '').toLowerCase().includes(q) ||
@@ -515,6 +520,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
         itemType: it.itemType,
         orderedQty: isRej ? 0 : qty,
         originalQty: Number(it.quantity) || 0,
+        unit: it.unit,
         isRejected: isRej,
         readyStockQty: ready,
         toManufactureQty: make,
@@ -720,8 +726,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       }
       if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === qcOrder.id ? { ...o, version: Number(data.order.version) || 1 } : o));
 
-      alert(status === 'MATCH' 
-        ? 'QC Verification Passed! Order forwarded to Packing stage.' 
+      alert(status === 'MATCH'
+        ? 'QC Verification Passed! Order forwarded to Packing stage.'
         : 'QC Mismatch logged. Order placed on hold.'
       );
       if (status === 'MATCH') {
@@ -824,23 +830,6 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     }
   };
 
-  const activeQueueCount =
-    activeNavTab === 'new_orders' ? (stageCount('production_stock_check', stockCheckQueue.length)) :
-    activeNavTab === 'ready_stock' ? ((stageCount('production_material_requested', materialReqQueue.length)) + (stageCount('production_material_issued', materialIssuedQueue.length))) :
-    activeNavTab === 'qc_queue' ? (stageCount('production_qc_inspection', qcQueue.length)) :
-    activeNavTab === 'packing_dispatch' ? ((stageCount('production_packing', packingQueue.length)) + (stageCount('production_dispatch', dispatchQueue.length))) :
-    activeNavTab === 'completed' ? (stageCount('production_completed', completedQueue.length)) :
-    activeNavTab === 'all_orders' ? (stageCount('production_total', productionOrders.length)) :
-    (stageTabs.find(stage => stage.id === activeStage)?.count ?? 0);
-  useEnsureQueueRows({
-    queueKey: `production:${activeNavTab}:${activeStage}`,
-    expectedCount: activeQueueCount,
-    visibleCount: filteredOrders.length,
-    hasMore: !monthlyOrders && hasOlderOrders,
-    loadingMore: loadingOlderOrders,
-    searchActive: Boolean(searchQuery.trim()) || dueDaysFilter !== 'ALL',
-    loadMore: loadOlderOrders
-  });
 
   return (
     <OperationalDashboardLayout
@@ -989,10 +978,10 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
             </div>
           ) : (
             <div className="divide-y divide-slate-100">
-              {filteredOrders.map((order, orderIndex) => {
+              <PipelineSplitPane>{filteredOrders.map((order, orderIndex) => {
                 const activeItems = (order.items || []).filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected);
                 const rejectedItems = (order.items || []).filter(i => Boolean(i.isRejected || i.status === 'rejected' || i.rejected));
-                const orderedQty = activeItems.length > 0 
+                const orderedQty = activeItems.length > 0
                   ? activeItems.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0)
                   : (order.totalOrderedQty || 100);
                 const rQty = order.readyStockQty ?? 0;
@@ -1001,93 +990,135 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 const producedQty = order.producedQty ?? 0;
                 const deliverableQty = calculateOrderDeliverableQty(order);
 
-                const uInfo = getOrderUrgencyInfo(order);
-                const perfInfo = getCompletedOrderPerformanceInfo(order);
+                  const perfInfo = getCompletedOrderPerformanceInfo(order);
                 const cancelled = isOrderCancelled(order);
                 const isOrderCompleted = cancelled || perfInfo.isCompleted;
 
                 return (
-                  <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className={`${getAlternatingOrderCardClass(orderIndex)} p-2 sm:p-4 md:p-6 transition-colors relative overflow-hidden rounded-2xl`}>
-                    {cancelled && <div data-cancelled-stamp="true" className="absolute top-5 right-5 z-20 pointer-events-none rotate-[-12deg] border-4 border-rose-600 bg-rose-50/95 px-4 py-2 text-rose-700 rounded-xl shadow-lg font-black tracking-widest text-lg sm:text-2xl">✕ CANCELLED ORDER</div>}
-                    {/* Urgency Overlapping Stamp (Only for active running orders) */}
-                    {!isOrderCompleted && (
-                      <UrgentStamp isEmergency={uInfo.isEmergency} isTodayUrgent={uInfo.isTodayUrgent} remainingDays={uInfo.remainingDays} />
-                    )}
+                  <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" data-production-desktop-card="true"
+                    data-production-material-requested={activeNavTab === 'production_line' && activeStage === 'material_requested' ? 'true' : undefined}
+                    {...getOrderCardStateAttributes(order)} className={`${getAlternatingOrderCardClass(orderIndex)} p-2 sm:p-4 md:p-6 transition-colors relative overflow-hidden rounded-2xl`}>
+<InlineOrderRow operationalActions="workflow"
+  extraControls={<><OrderQuantityRevisionPanel compact order={order} audience="production" onChanged={() => { void fetchOrders(true); }} /> <button type="button" onClick={() => setInspectingOrder(order)} className="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold rounded-lg flex items-center gap-1.5" title="View complete specifications and order details"><Info className="w-3.5 h-3.5 shrink-0" /><span>View Order</span></button></>} extraDetails={<QuantityRevisionSummary order={order} />}
+  summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.shopName || order.customerName}
+  city={order.city || order.customerCity} reference={order.masterOrderId || order.id} quantity={formatCardQuantity(order.items, order.totalOrderedQty)}
+  timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
+  stage={<span data-order-stage-badge data-theme-foreground="fixed" className={getOrderStatusPresentation(order).className}>{getOrderStatusPresentation(order).label}</span>}
+  urgent={<OrderCardUrgency order={order} />} badges={<OrderRouteBadge order={order} />} />} controls={<div className="flex flex-wrap items-center justify-end gap-2">
+                        <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
+                          {/* 1. If in order_confirmed or needs stock check */}
+                          {!cancelled && (order.factoryStage === 'order_confirmed' || (!order.readyStockQty && !order.materialRequestedQty)) && (
+                            <button data-workflow-action="production-stock"
+                              onClick={() => handleOpenStockCheck(order)}
+                              className="px-3 sm:px-3.5 py-2 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+                            >
+                              <Boxes className="w-3.5 h-3.5 shrink-0" />
+                              <span>Check Ready Stock & Request Material</span>
+                            </button>
+                          )}
 
+                          {/* 2. If material requested, awaiting store keeper */}
+                          {!cancelled && order.factoryStage === 'material_requested' && (
+                            <div className="px-3 py-1.5 text-xs font-semibold bg-orange-50 border border-orange-200 text-orange-700 rounded-xl flex items-center gap-1.5">
+                              <Clock className="w-3.5 h-3.5 animate-spin shrink-0" />
+                              <span>Awaiting Store Keeper Issue</span>
+                            </div>
+                          )}
+
+                          {/* 3. If material issued by store keeper -> Accept Material */}
+                          {!cancelled && (order.factoryStage === 'material_issued' || order.productionStatus === 'MATERIAL_ISSUED') && (
+                            <button data-workflow-action="production-accept"
+                              onClick={() => {
+                                setAcceptingMaterialOrder(order);
+                                setAcceptMaterialNotes('');
+                              }}
+                              className="px-3 sm:px-3.5 py-2 text-xs font-bold bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                              <span>Accept Material & Start Production</span>
+                            </button>
+                          )}
+
+                          {/* 4. If In Production -> Complete Production */}
+                          {!cancelled && (order.factoryStage === 'in_production' || order.productionStatus === 'STARTED') && (
+                            <button data-workflow-action="production-complete"
+                              onClick={() => {
+                                setCompletingOrder(order);
+                                setProducedQuantityInput((order.materialIssuedQty || order.toManufactureQty || order.totalOrderedQty || 100).toString());
+                                setCompleteNotes('');
+                              }}
+                              className="px-3 sm:px-3.5 py-2 text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+                            >
+                              <Wrench className="w-3.5 h-3.5 shrink-0" />
+                              <span>Complete Production → Send to QC</span>
+                            </button>
+                          )}
+
+                          {/* 5. If QC Inspection */}
+                          {!cancelled && order.factoryStage === 'qc_inspection' && (
+                            <button data-workflow-action="production-qc"
+                              onClick={() => {
+                                setQcOrder(order);
+                                setLedCheck(true);
+                                setDriverCheck(true);
+                                setThreeInOneCheck(true);
+                                setQtyCheck(true);
+                                setQcMismatchNotes('');
+                              }}
+                              className="px-3 sm:px-3.5 py-2 text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+                            >
+                              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                              <span>Conduct 4-Point QC Check</span>
+                            </button>
+                          )}
+
+                          {/* 6. If Packing */}
+                          {!cancelled && order.factoryStage === 'packing' && !order.mixedPackingReady &&
+                            (!order.mixedPartCode || (embeddedInAdmin && order.mixedPartCode === 'B' && order.mixedCounterpartReadyForPacking)) && (
+                            <button data-workflow-action="production-pack"
+                              onClick={() => setPackingOrder(order)}
+                              className="px-3 sm:px-3.5 py-2 text-xs font-bold bg-pink-600 hover:bg-pink-500 text-white rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+                            >
+                              <Camera className="w-3.5 h-3.5 shrink-0" />
+                              <span>Upload Packing Photo</span>
+                            </button>
+                          )}
+                          {!cancelled && order.mixedPartCode === 'B' && order.factoryStage === 'packing' && !order.mixedPackingReady &&
+                            !(embeddedInAdmin && order.mixedCounterpartReadyForPacking) && (
+                            <span className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">Part B ready · Store Keeper confirms the shared parcel after both parts are ready</span>
+                          )}
+                          {!cancelled && order.mixedPartCode === 'B' && order.mixedBothPacked && !embeddedInAdmin && (
+                            <span className="rounded-xl border border-blue-300 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-900">Both parts packed · Store Keeper completes the shared dispatch</span>
+                          )}
+
+                          {/* 7. If Dispatch */}
+                          {!cancelled && order.factoryStage === 'dispatch' &&
+                            (order.mixedPartCode !== 'B' || (embeddedInAdmin && order.mixedBothPacked)) &&
+                            !(order as any).dispatchSubmittedAt && !(order as any).dispatchCompletedAt && (
+                            <button data-workflow-action="production-dispatch"
+                              onClick={() => {
+                                setDispatchOrder(order);
+                                setParcelPhotos([]);
+                                setBiltyPhoto('');
+                                setIsLocalDelivery(false);
+                              }}
+                              className="px-3 sm:px-3.5 py-2 text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+                            >
+                              <Truck className="w-3.5 h-3.5 shrink-0" />
+                              <span>Dispatch Parcel & Upload Bilty</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>}>
+
+                  <OperationalMobileOrderDetails order={order} />
+                  <div className="hidden md:contents">
                     <div className="flex flex-col justify-between gap-3">
                       {/* Top & Middle: Order Info, Customer & Item Matrix */}
                       <div className="space-y-2 flex-1">
-                        <OrderQuantityRevisionPanel order={order} audience="production" onChanged={() => { void fetchOrders(true); }} />
-                  {/* Primary Card Title: Shop Logo + Big Shop Name */}
-                        <div className="pb-2 border-b border-slate-100">
-                          <ShopCardTitle
-                            shopName={order.customerShopName || order.shopName}
-                            shopLogoUrl={order.shopLogoUrl || (order as any).customerPhotoUrl}
-                            city={order.city || order.customerCity}
-                          />
-                        </div>
 
-                        {/* Top Bar: Single Row for Order ID -> SKD/Finish Badge -> Emergency / Days Badge */}
-                        <div className="pb-1.5 border-b border-slate-100">
-                          {/* MOBILE VIEW (Single Row: Order ID -> SKD/Finish Badge -> Circular Days Badge) */}
-                          <div className="sm:hidden flex items-center gap-1.5 flex-nowrap overflow-x-auto scrollbar-none w-full">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                const oid = String(order.id);
-                                navigator.clipboard.writeText(oid);
-                                setCopyToast(`Order ID #${oid} copied!`);
-                                setTimeout(() => setCopyToast(''), 2000);
-                              }}
-                              title="Tap to copy Order ID"
-                              className={`font-mono font-black text-xs text-amber-800 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 px-2 py-0.5 rounded-md border border-amber-300 shrink-0 whitespace-nowrap cursor-pointer transition-colors ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}
-                            >
-                              #{order.id}
-                            </button>
-                            <span className="hidden sm:contents"><OrderRouteBadge order={order} /></span>
-                            {(() => {
-                              const mobileBadge = getMobileCircleDaysBadge(order);
-                              return (
-                                <span title={getOrderTimelineLabel(order)} data-order-timeline-badge data-theme-foreground="fixed" className={`px-2 py-0.5 rounded-full text-[10px] font-black tracking-tight shrink-0 whitespace-nowrap shadow-2xs ${mobileBadge.badgeColorClass}`}>
-
-                                  {mobileBadge.label}
-                                </span>
-                              );
-                            })()}
-                          </div>
-
-                          {/* DESKTOP VIEW (1 Single Row: Order ID -> SKD/Finish Badge -> Delivery Timeline / Performance Tag) */}
-                          <div className="hidden sm:flex sm:items-center gap-2.5 flex-nowrap overflow-x-auto scrollbar-none">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                const oid = String(order.id);
-                                navigator.clipboard.writeText(oid);
-                                setCopyToast(`Order ID #${oid} copied!`);
-                                setTimeout(() => setCopyToast(''), 2000);
-                              }}
-                              title="Tap to copy Order ID"
-                              className={`font-mono font-black text-sm text-amber-800 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 px-2.5 py-0.5 rounded-lg border border-amber-300 shrink-0 whitespace-nowrap cursor-pointer transition-colors ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}
-                            >
-                              #{order.id}
-                            </button>
-                            <span className="hidden sm:contents"><OrderRouteBadge order={order} /></span>
-                            {isOrderCompleted ? (
-                              <span className={`text-xs font-black font-sans px-2.5 py-0.5 rounded-md uppercase tracking-wide shrink-0 whitespace-nowrap ${cancelled ? 'bg-rose-100 border border-rose-300 text-rose-800' : perfInfo.badgeColorClass}`}>
-                                {cancelled ? 'CANCELLED' : perfInfo.label}
-                              </span>
-                            ) : (
-                              <span data-theme-foreground="fixed" className={`text-xs font-black font-mono px-2 py-0.5 rounded-md shrink-0 whitespace-nowrap ${getMobileCircleDaysBadge(order).badgeColorClass}`}>
-                                {getOrderTimelineLabel(order)}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Billing Status Badge */}
-                        {!cancelled && order.billingStatus === 'BILLING_PENDING' && (
+{/* Billing Status Badge */}
+                        {!cancelled && isOperationalBillingPendingOrder(order) && (
                           <div className="mb-1">
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-slate-950">
                               Billing Pending in Accounting
@@ -1110,156 +1141,35 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
                         {/* Multi-Item Specifications Breakdown Matrix Table */}
                         <div className="mt-2">
-                          <OrderItemMatrixTable
+                          <>
+<OrderItemMatrixTable
                             items={order.items || []}
                             isSkdOrder={order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL' || order.orderType === 'SKD'}
                             quantityResolver={(item) => calculatePipelineItemQuantities(item, order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL' || order.orderType === 'SKD', hasRecordedMaterialIssue(order))}
                             hideMatrixTitle={true}
-                        mobileMiddleBadge={<OrderRouteBadge order={order} />}
-                            headerAction={
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setInspectingOrder(order);
-                                }}
-                                className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black rounded-lg flex items-center gap-1.5 cursor-pointer transition-all shadow-2xs active:scale-95 shrink-0"
-                                title="View complete specifications and order details"
-                              >
-                                <Info className="w-3.5 h-3.5 shrink-0" />
-                                <span>View Order</span>
-                              </button>
-                            }
                           />
+                  <div className="hidden lg:block"><OrderInstructionsDisclosure order={order} loadOnOpen /></div>
+                      </>
                         </div>
 
                         {/* Attached Operations, Packing & Parcel Photos */}
-                        <OrderStagePhotosGrid thumbnailPreviewsOnly 
-                          order={order} 
-                          variant="compact" 
-                          showTitle={false} 
+                        <OrderStagePhotosGrid thumbnailPreviewsOnly
+                          order={order}
+                          variant="compact"
+                          showTitle={false}
                           className="pt-2"
                         />
                       </div>
 
-                      {/* Bottom Footer: Left Date & Time + Right Stage-Specific Action Buttons */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70 shrink-0">
-                        <div className="font-mono text-[11px] sm:text-xs text-slate-600 shrink-0 leading-tight">
-                          <span className="font-bold text-slate-800 block sm:inline">{order.date}</span>
-                          <span className="text-[10px] sm:text-[11px] text-slate-500 block sm:inline sm:ml-2">{order.time}</span>
-                        </div>
+                      {/* Stage actions */}
 
-                        <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
-                          {/* 1. If in order_confirmed or needs stock check */}
-                          {cancelled ? (
-                            <div className="px-3 py-2 text-xs font-black uppercase bg-rose-100 border border-rose-300 text-rose-800 rounded-xl flex items-center gap-2"><X className="w-4 h-4" /><span>Cancelled — material issue and production stopped</span></div>
-                          ) : (order.factoryStage === 'order_confirmed' || (!order.readyStockQty && !order.materialRequestedQty)) && (
-                            <button
-                              onClick={() => handleOpenStockCheck(order)}
-                              className="px-3 sm:px-3.5 py-2 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
-                            >
-                              <Boxes className="w-3.5 h-3.5 shrink-0" />
-                              <span>Check Ready Stock & Request Material</span>
-                            </button>
-                          )}
-
-                          {/* 2. If material requested, awaiting store keeper */}
-                          {!cancelled && order.factoryStage === 'material_requested' && (
-                            <div className="px-3 py-1.5 text-xs font-semibold bg-orange-50 border border-orange-200 text-orange-700 rounded-xl flex items-center gap-1.5">
-                              <Clock className="w-3.5 h-3.5 animate-spin shrink-0" />
-                              <span>Awaiting Store Keeper Issue</span>
-                            </div>
-                          )}
-
-                          {/* 3. If material issued by store keeper -> Accept Material */}
-                          {!cancelled && (order.factoryStage === 'material_issued' || order.productionStatus === 'MATERIAL_ISSUED') && (
-                            <button
-                              onClick={() => {
-                                setAcceptingMaterialOrder(order);
-                                setAcceptMaterialNotes('');
-                              }}
-                              className="px-3 sm:px-3.5 py-2 text-xs font-bold bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
-                            >
-                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                              <span>Accept Material & Start Production</span>
-                            </button>
-                          )}
-
-                          {/* 4. If In Production -> Complete Production */}
-                          {!cancelled && (order.factoryStage === 'in_production' || order.productionStatus === 'STARTED') && (
-                            <button
-                              onClick={() => {
-                                setCompletingOrder(order);
-                                setProducedQuantityInput((order.materialIssuedQty || order.toManufactureQty || order.totalOrderedQty || 100).toString());
-                                setCompleteNotes('');
-                              }}
-                              className="px-3 sm:px-3.5 py-2 text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
-                            >
-                              <Wrench className="w-3.5 h-3.5 shrink-0" />
-                              <span>Complete Production → Send to QC</span>
-                            </button>
-                          )}
-
-                          {/* 5. If QC Inspection */}
-                          {!cancelled && order.factoryStage === 'qc_inspection' && (
-                            <button
-                              onClick={() => {
-                                setQcOrder(order);
-                                setLedCheck(true);
-                                setDriverCheck(true);
-                                setThreeInOneCheck(true);
-                                setQtyCheck(true);
-                                setQcMismatchNotes('');
-                              }}
-                              className="px-3 sm:px-3.5 py-2 text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
-                            >
-                              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                              <span>Conduct 4-Point QC Check</span>
-                            </button>
-                          )}
-
-                          {/* 6. If Packing */}
-                          {!cancelled && order.factoryStage === 'packing' && !order.mixedPackingReady &&
-                            (!order.mixedPartCode || (embeddedInAdmin && order.mixedPartCode === 'B' && order.mixedCounterpartReadyForPacking)) && (
-                            <button
-                              onClick={() => setPackingOrder(order)}
-                              className="px-3 sm:px-3.5 py-2 text-xs font-bold bg-pink-600 hover:bg-pink-500 text-white rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
-                            >
-                              <Camera className="w-3.5 h-3.5 shrink-0" />
-                              <span>Upload Packing Photo</span>
-                            </button>
-                          )}
-                          {!cancelled && order.mixedPartCode === 'B' && order.factoryStage === 'packing' && !order.mixedPackingReady &&
-                            !(embeddedInAdmin && order.mixedCounterpartReadyForPacking) && (
-                            <span className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">Part B ready · Store Keeper confirms the shared parcel after both parts are ready</span>
-                          )}
-                          {!cancelled && order.mixedPartCode === 'B' && order.mixedBothPacked && !embeddedInAdmin && (
-                            <span className="rounded-xl border border-blue-300 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-900">Both parts packed · Store Keeper completes the shared dispatch</span>
-                          )}
-
-                          {/* 7. If Dispatch */}
-                          {!cancelled && order.factoryStage === 'dispatch' &&
-                            (order.mixedPartCode !== 'B' || (embeddedInAdmin && order.mixedBothPacked)) &&
-                            !(order as any).dispatchSubmittedAt && !(order as any).dispatchCompletedAt && (
-                            <button
-                              onClick={() => {
-                                setDispatchOrder(order);
-                                setParcelPhotos([]);
-                                setBiltyPhoto('');
-                                setIsLocalDelivery(false);
-                              }}
-                              className="px-3 sm:px-3.5 py-2 text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
-                            >
-                              <Truck className="w-3.5 h-3.5 shrink-0" />
-                              <span>Dispatch Parcel & Upload Bilty</span>
-                            </button>
-                          )}
-                        </div>
-                      </div>
                     </div>
+                    </div>
+                </InlineOrderRow>
+
                   </div>
                 );
-              })}
+              })}</PipelineSplitPane>
             </div>
           )}
         </div>
@@ -1341,15 +1251,15 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 </div>
 
                 <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white shadow-2xs">
-                  <MatrixScrollContainer minWidth="min-w-[700px]" maxHeightClass="max-h-60">
-                    <table className="w-full text-left text-xs min-w-[700px]">
+                  <MatrixScrollContainer itemMatrix maxHeightClass="max-h-60">
+                    <table className="text-left text-xs">
                     <thead className="bg-slate-100 text-[10px] uppercase font-bold text-slate-600 border-b border-slate-200 sticky top-0">
                       <tr>
                         <th className="p-2.5">Supply Type & Product</th>
-                        <th className="p-2.5 text-center">Ordered</th>
-                        <th className="p-2.5 text-center">Ready Stock</th>
-                        <th className="p-2.5 text-center">To Manufacture</th>
-                        <th className="p-2.5 text-center">Store Keeper Request</th>
+                        <th className="p-2.5 text-center" title={ITEM_MATRIX_LABELS.order.full}>{ITEM_MATRIX_LABELS.order.short}</th>
+                        <th className="p-2.5 text-center" title={ITEM_MATRIX_LABELS.ready.full}>{ITEM_MATRIX_LABELS.ready.short}</th>
+                        <th className="p-2.5 text-center" title="Quantity to manufacture">To Mfg QTY</th>
+                        <th className="p-2.5 text-center" title="Storekeeper request quantity">Request QTY</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -1371,16 +1281,16 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                             </td>
                             <td className="p-2.5 text-center font-mono font-bold">
                               {isRej ? (
-                                <span className="line-through text-slate-400">{item.originalQty || 0} pcs</span>
+                                <span className="line-through text-slate-400">{item.originalQty || 0} {item.unit || 'Pcs'}</span>
                               ) : (
-                                <span className="text-slate-800">{item.orderedQty}</span>
+                                <span className="text-slate-800">{item.orderedQty} {item.unit || 'Pcs'}</span>
                               )}
                             </td>
                             <td className="p-2.5 text-center">
 {isRej ? <span className="text-rose-700">REJECTED</span> : <input aria-label={`Ready stock for ${item.modelNumber}`} type="number" min="0" max={item.orderedQty} value={item.readyStockQty || ''} onChange={e => { const val=Math.max(0,Math.min(item.orderedQty,Number(e.target.value)||0)); setItemSplits(prev=>prev.map((p,pIdx)=>pIdx===idx?{...p,readyStockQty:val,toManufactureQty:p.requiresProduction?Math.max(0,p.orderedQty-val):0,materialRequestQty:p.requiresProduction?Math.max(0,p.orderedQty-val):0}:p)); }} className="w-16 px-2 py-1 bg-emerald-50 border border-emerald-300 rounded-lg text-center font-bold text-emerald-900 font-mono text-xs" />}
 </td>
-                            <td className="p-2.5 text-center">{isRej || readyStockOnly ? '0 pcs' : item.requiresProduction ? <span className="font-mono font-bold text-orange-800">{item.toManufactureQty} pcs</span> : <span className="text-slate-500">Ready-made</span>}</td>
-                          <td className="p-2.5 text-center font-mono font-bold">{isRej || readyStockOnly ? 0 : item.toManufactureQty} pcs</td></tr>
+                            <td className="p-2.5 text-center">{isRej || readyStockOnly ? `0 ${item.unit || 'Pcs'}` : item.requiresProduction ? <span className="font-mono font-bold text-orange-800">{item.toManufactureQty} {item.unit || 'Pcs'}</span> : <span className="text-slate-500">Ready-made</span>}</td>
+                          <td className="p-2.5 text-center font-mono font-bold">{isRej || readyStockOnly ? 0 : item.toManufactureQty} {item.unit || 'Pcs'}</td></tr>
                         );
                       })}
                     </tbody>
@@ -1388,10 +1298,10 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                       <tr>
                         <td className="p-2.5 text-slate-700">Total Active Sum:</td>
                         <td className="p-2.5 text-center font-mono text-slate-900">
-                          {itemSplits.reduce((acc, it) => acc + (it.isRejected || it.status === 'rejected' ? 0 : it.orderedQty), 0)} pcs
+                          {formatGroupedOrderQuantities(itemSplits.filter(it => !it.isRejected && it.status !== 'rejected'), it => it.orderedQty, it => it.unit)}
                         </td>
                         <td className="p-2.5 text-center font-mono text-emerald-700">
-                          {itemSplits.reduce((acc, it) => acc + (it.isRejected || it.status === 'rejected' ? 0 : it.readyStockQty), 0)} Ready
+                          {formatGroupedOrderQuantities(itemSplits.filter(it => !it.isRejected && it.status !== 'rejected'), it => it.readyStockQty, it => it.unit)}
                         </td>
                         <td className="p-2.5 text-center font-mono text-orange-700">{stockMakeQuantity} Mfg</td>
                         <td className="p-2.5 text-center font-mono">{stockMakeQuantity} Request</td>
@@ -1540,8 +1450,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
                           <div className="text-right">
-                            <span className="text-[10px] text-slate-400 block">Req: {reqQty}</span>
-                            <span className="text-xs font-black text-cyan-800 bg-cyan-50 border border-cyan-200 px-1.5 py-0.5 rounded font-mono">Issued: {issQty} pcs</span>
+                            <span className="text-[10px] text-slate-400 block">Req: {reqQty} {it.unit || 'Pcs'}</span>
+                            <span className="text-xs font-black text-cyan-800 bg-cyan-50 border border-cyan-200 px-1.5 py-0.5 rounded font-mono">Issued: {issQty} {it.unit || 'Pcs'}</span>
                           </div>
                           <input
                             type="checkbox"
@@ -1561,8 +1471,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
               </div>
 
               {/* Attached Storekeeper Material Photos */}
-              <OrderStagePhotosGrid thumbnailPreviewsOnly 
-                order={acceptingMaterialOrder} 
+              <OrderStagePhotosGrid thumbnailPreviewsOnly
+                order={acceptingMaterialOrder}
                 showTitle={true}
                 className="p-3 bg-slate-50 border border-slate-200 rounded-2xl"
               />
@@ -1902,24 +1812,13 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
         <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/80 backdrop-blur-xs overflow-y-auto">
           <div data-theme-surface-level="2" className="bg-white w-full max-w-3xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 my-auto sm:my-0 max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             {/* Modal Header */}
-            <div data-theme-navigation data-vista-order-title-bar="true" className="p-3.5 sm:p-4 flex flex-col gap-1.5 border-b shrink-0">
-              <div className="flex items-center justify-between gap-2">
+            <div data-theme-navigation data-compact-modal-header className="px-3 py-1.5 flex items-center justify-between gap-2 border-b shrink-0">
+              <div className="flex w-full min-w-0 items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
                   <FileText className="w-4 h-4 sm:w-5 sm:h-5 text-amber-400 shrink-0" />
                   <h3 data-theme-foreground="navigation" className="font-bold text-sm sm:text-base text-white truncate">Full Order Details</h3>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      window.location.hash = `order-detail/${encodeURIComponent(String(inspectingOrder.id))}`;
-                    }}
-                    className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] rounded-lg transition-all hidden sm:flex items-center gap-1 cursor-pointer"
-                    title="Open full timeline history page"
-                  >
-                    <ExternalLink className="w-3 h-3" />
-                    <span>Timeline Page</span>
-                  </button>
                   <button
                     type="button"
                     onClick={() => setInspectingOrder(null)}
@@ -1931,30 +1830,17 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                   </button>
                 </div>
               </div>
-              <div className="flex items-center gap-1.5 flex-wrap text-[11px] font-mono">
-                <span data-vista-order-id="true" className="font-bold text-amber-400 shrink-0">
-                  #{inspectingOrder.masterOrderId || inspectingOrder.id}
-                </span>
-                <OrderRouteBadge order={inspectingOrder} />
-                <span className="truncate">
-                  • {inspectingOrder.customerShopName || inspectingOrder.customerName} ({inspectingOrder.city || 'Surat'})
-                </span>
-              </div>
+
             </div>
 
             {/* Modal Body (Internally Scrollable in all directions) */}
-            <div className="p-3 sm:p-5 space-y-4 overflow-y-auto overflow-x-auto min-h-0 flex-1 text-xs">
-              <div className="grid grid-cols-2 gap-2 sm:gap-3 text-xs">
-                <div className="p-2.5 sm:p-3 bg-slate-50 rounded-2xl border border-slate-200/60">
-                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Customer</span>
-                  <span className="font-bold text-slate-900 block truncate">{inspectingOrder.customerShopName || inspectingOrder.customerName}</span>
-                  <span className="text-slate-500 block text-[11px] mt-0.5">{inspectingOrder.city || 'Surat'}</span>
-                </div>
-                <div className="p-2.5 sm:p-3 bg-slate-50 rounded-2xl border border-slate-200/60">
-                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Pipeline Status</span>
-                  <span className="font-bold text-slate-900 block uppercase">{getOrderStatusPresentation(inspectingOrder).label}</span>
-                  <span className="text-slate-500 block text-[11px] mt-0.5">QC: {inspectingOrder.qcStatus || 'Pending'}</span>
-                </div>
+            <div data-mobile-order-dialog-body className="p-3 sm:p-5 space-y-4 overflow-y-auto overflow-x-auto min-h-0 flex-1 text-xs">
+              <OrderIdentity order={inspectingOrder} />
+              <OrderInstructionsDisclosure order={inspectingOrder} />
+              <div className="rounded-lg border border-current/20 px-3 py-2">
+                <span className="font-bold">Pipeline Status: </span>
+                <strong>{getOrderStatusPresentation(inspectingOrder).label}</strong>
+                <span className="ml-3">QC: {inspectingOrder.qcStatus || 'Pending'}</span>
               </div>
 
 
@@ -1971,7 +1857,6 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 <OrderItemMatrixTable
                   items={inspectingOrder.items || []}
                   isSkdOrder={inspectingOrder.orderSource === 'DIRECT_SKD' || inspectingOrder.factoryDivision === 'RAW_MATERIAL' || inspectingOrder.orderType === 'SKD'}
-                  showQuotedPrice
                   showTitleHeader={false}
                   maxHeightClass="max-h-96"
                   quantityResolver={(item) => calculatePipelineItemQuantities(
@@ -1993,7 +1878,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                     : (inspectingOrder.producedQty !== undefined
                       ? Number(inspectingOrder.producedQty)
                       : 0));
-                
+
                 const deliverableTotal = calculateOrderDeliverableQty(inspectingOrder);
 
                 return (
@@ -2017,29 +1902,11 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 );
               })()}
 
-              {/* Order creation and Factory Head routing instructions */}
-              {(() => {
-                const instructionEntries = getCleanOrderInstructionEntries(inspectingOrder);
-                if (!instructionEntries.length) return null;
-                return (
-                  <div className="p-3 bg-amber-50/90 border border-amber-200/90 rounded-2xl">
-                    <span className="text-[10px] uppercase font-bold text-amber-900 block mb-1">
-                      Special Operations Instructions
-                    </span>
-                    <div className="space-y-2 text-xs text-amber-950 font-medium break-words whitespace-pre-wrap leading-relaxed">
-                      {instructionEntries.map((entry, index) => (
-                        <p key={index}>
-                          <strong className="font-bold">{entry.label}:</strong> {entry.text}
-                        </p>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })()}
+
 
               {/* All Packing, Parcel, Bilty & Production Photos Grid */}
-              <OrderStagePhotosGrid thumbnailPreviewsOnly 
-                order={inspectingOrder} 
+              <OrderStagePhotosGrid thumbnailPreviewsOnly
+                order={inspectingOrder}
                 showTitle={true}
                 className="p-3 bg-slate-50 border border-slate-200 rounded-2xl"
               />

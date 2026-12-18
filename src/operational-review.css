@@ -1,0 +1,952 @@
+
+/* Selected tab counts keep their own readable foreground across palettes. */
+html[data-theme-preset] body #root#root#root [data-theme-stage-tab][aria-selected="true"] .pipeline-stage-tab-count {
+  background: #172033 !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  border: 1px solid #64748b !important;
+}
+html[data-theme-preset] body #root#root#root [data-theme-stage-tab]:not([aria-selected="true"]) .pipeline-stage-tab-count {
+  background: var(--theme-surface-4, #e2e8f0) !important;
+  color: var(--theme-surface-text-4, #172033) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-4, #172033) !important;
+}
+
+/* Expanded sales rows start at the matrix without an empty band. */
+html body #root#root#root [data-sales-detail-row] > [data-clean-detail-panel] {
+  padding-top: 0 !important;
+  border-top: 0 !important;
+}
+html body #root#root#root [data-sales-detail-row] [data-theme-order-item-matrix] {
+  margin-top: 0 !important;
+  padding-top: .25rem !important;
+  border-top: 0 !important;
+}
+
+html body [data-material-issue-matrix] {
+  border: 2px solid var(--theme-surface-border-4, #94a3b8);
+  border-radius: .85rem;
+  overflow: hidden;
+  min-width: 0;
+}
+html body [data-material-issue-matrix] [data-universal-item-matrix-scroll="true"] {
+  max-height: 16rem !important;
+  overflow: auto !important;
+  min-width: 0;
+}
+html body [data-material-issue-matrix] table {
+  width: max-content !important;
+  min-width: 100% !important;
+  border-collapse: collapse;
+}
+html body [data-material-issue-matrix] :is(th, td) {
+  padding: .45rem .55rem;
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--theme-surface-border-3, #94a3b8);
+}
+html body [data-material-issue-matrix] :is(th, td):not([data-theme-metric]) {
+  background: var(--theme-surface-2, #e2e8f0) !important;
+  color: var(--theme-surface-text-2, #172033) !important;
+}
+html body [data-material-issue-matrix] [data-theme-metric] {
+  font-weight: 700;
+}
+html body [data-material-issue-matrix] input {
+  width: 4.75rem;
+  padding: .3rem;
+  border: 1px solid #64748b;
+  border-radius: .35rem;
+  background: #fff !important;
+  color: #172033 !important;
+  -webkit-text-fill-color: #172033 !important;
+}
+html body :is([data-material-issue-dialog], [data-quantity-action-dialog="issue"]) [data-material-dialog-close] {
+  display: inline-flex !important;
+  width: 2.25rem !important;
+  height: 2.25rem !important;
+  min-width: 2.25rem !important;
+  min-height: 2.25rem !important;
+  padding: 0 !important;
+  align-items: center;
+  justify-content: center;
+  border-radius: .55rem !important;
+  flex: none;
+}
+html body :is([data-material-issue-dialog], [data-quantity-action-dialog="issue"]) [data-material-forward-mode],
+html body [data-material-issue-dialog] [data-material-forward-submit] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  border: 1.5px solid #172033 !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+}
+html body :is([data-material-issue-dialog], [data-quantity-action-dialog="issue"]) [data-material-forward-mode="full"],
+html body [data-material-issue-dialog] [data-material-forward-submit] {
+  background: linear-gradient(135deg, #087cb5, #174b87) !important;
+}
+html body :is([data-material-issue-dialog], [data-quantity-action-dialog="issue"]) [data-material-forward-mode="partial"] {
+  background: linear-gradient(135deg, #7755ad, #483278) !important;
+}
+html body [data-material-forward-mode][aria-pressed="true"] {
+  outline: 2px solid var(--theme-surface-text-3, #64748b);
+  outline-offset: 1px;
+}
+html body [data-material-request-action] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  padding-inline: .65rem;
+  white-space: nowrap;
+}
+html body [data-order-waiting-status] [data-waiting-clock] {
+  animation: hoc-waiting-clock 2.5s linear infinite !important;
+  transform-origin: center;
+}
+html body #root#root#root [data-order-waiting-status] {
+  background: #46566a !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  border: 1.5px solid #172033 !important;
+}
+@keyframes hoc-waiting-clock { to { transform: rotate(360deg); } }
+[data-dispatched-symbol] { position: relative; display: inline-flex; }
+[data-dispatched-symbol] svg:last-child { position: absolute; right: -.3rem; bottom: -.2rem; background: #294438; border-radius: 50%; }
+@media (prefers-reduced-motion: reduce) {
+  html body [data-order-waiting-status] [data-waiting-clock] { animation: none !important; }
+}
+@media (max-width: 767px) {
+  html body #root#root#root [data-order-detail-action="hold"]:not(:disabled) {
+    background: #f59e0b !important;
+    border-color: #d97706 !important;
+    color: #0f172a !important;
+    -webkit-text-fill-color: #0f172a !important;
+  }
+  html body #root#root#root [data-order-detail-action="hold"] :is(svg, span) {
+    color: inherit !important;
+    -webkit-text-fill-color: inherit !important;
+  }
+  html body #root#root#root [data-theme-order-card]:has([data-operational-row]),
+  html body #root#root#root [data-operational-row],
+  html body #root#root#root [data-operational-row] > div:first-child,
+  html body #root#root#root [data-operational-row] [data-clean-detail-panel] {
+    transform: none !important;
+    scale: none !important;
+    animation: none !important;
+    transition: none !important;
+  }
+  html body #root#root#root [data-operational-row] [data-order-heading-controls] :is(button, a):active {
+    transform: none !important;
+    scale: none !important;
+  }
+
+}
+html[data-theme-preset] body #root#root#root :is(button[aria-pressed="true"], button[aria-selected="true"]) :is([data-theme-tab-count], .pipeline-stage-tab-count) {
+  background: #172033 !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  border: 1px solid #64748b !important;
+}
+html body [data-quantity-action-dialog="issue"] [data-material-forward-submit] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  background: linear-gradient(135deg, #087cb5, #174b87) !important;
+  color: #fff !important;
+}
+
+/* Material tables may be rendered in a portal outside the application root. */
+html[data-theme-preset] body [data-material-issue-matrix] [data-theme-metric] {
+  color: #000 !important;
+  -webkit-text-fill-color: #000 !important;
+  background-image: none !important;
+}
+html[data-theme-preset] body [data-material-issue-matrix] [data-theme-metric="order"] { background-color: #A3D0F7 !important; }
+html[data-theme-preset] body [data-material-issue-matrix] [data-theme-metric="physical"] { background-color: #8CDE9B !important; }
+html[data-theme-preset] body [data-material-issue-matrix] [data-theme-metric="toProduce"] { background-color: #EDEC95 !important; }
+html[data-theme-preset] body [data-material-issue-matrix] [data-theme-metric="produced"] { background-color: #EDAA95 !important; }
+html[data-theme-preset] body [data-material-issue-matrix] [data-theme-metric="billed"] { background-color: #F7EEB0 !important; }
+
+/* Match the shared dialog close control used by Full Order Details. */
+html body :is([data-material-issue-dialog], [data-quantity-action-dialog="issue"]) [data-material-dialog-close] {
+  display: inline-flex !important;
+  flex: 0 0 36px !important;
+  width: 36px !important;
+  min-width: 36px !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 9px !important;
+  background: #b42318 !important;
+  border: 1px solid #e45a50 !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+}
+html body [data-material-dialog-close] svg {
+  width: 20px !important;
+  height: 20px !important;
+  color: #fff !important;
+}
+html[data-theme-preset] body #root#root#root button[data-material-card-action],
+html body button[data-material-card-action] {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: .5rem !important;
+  padding: .4rem .75rem !important;
+  min-width: 0;
+  min-height: 2.25rem;
+  border: 1.5px solid #172033 !important;
+  border-radius: .7rem !important;
+  background: linear-gradient(135deg, #49a8ca, #368caf) !important;
+  color: #08141b !important;
+  -webkit-text-fill-color: #08141b !important;
+  font-weight: 700;
+  white-space: nowrap;
+}
+html body button[data-material-card-action] :is(span, svg) {
+  color: #08141b !important;
+  -webkit-text-fill-color: #08141b !important;
+  flex-shrink: 0;
+}
+html body button[data-material-card-action] [data-material-action-icons] {
+  display: inline-flex !important;
+  align-items: center;
+  gap: .2rem;
+}
+html body :is([data-material-issue-dialog], [data-quantity-action-dialog="issue"]) [data-material-forward-modes] {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: .65rem !important;
+}
+html body :is([data-material-issue-dialog], [data-quantity-action-dialog="issue"]) [data-material-forward-mode] {
+  display: inline-flex !important;
+  min-width: 0 !important;
+  min-height: 3rem !important;
+  height: auto !important;
+  padding: .55rem .5rem !important;
+  border-radius: .75rem !important;
+  gap: .45rem !important;
+  font-size: clamp(.78rem, 3.8vw, 1rem) !important;
+  line-height: 1.2 !important;
+}
+html body [data-material-forward-mode] svg { flex-shrink: 0; width: 20px; height: 20px; }
+
+/* A read-only stage and View Order share a row on every screen size. */
+html body #root#root#root [data-operational-row] [data-order-heading-controls]:has([data-operational-readonly-status]):has([data-operational-view-action]) {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: .5rem !important;
+  align-items: stretch !important;
+}
+html body #root#root#root [data-operational-row] [data-order-heading-controls]:has([data-operational-readonly-status]) div:has([data-operational-readonly-status]) {
+  display: contents !important;
+}
+html body #root#root#root [data-operational-row] [data-order-heading-controls]:has([data-operational-readonly-status]) :is([data-operational-readonly-status], [data-operational-view-action]) {
+  display: inline-flex !important;
+  flex: 1 1 calc(50% - .5rem) !important;
+  width: auto !important;
+  min-width: 0 !important;
+  min-height: 2.5rem !important;
+  height: auto !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: .35rem .5rem !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: .55rem !important;
+  border: 1.5px solid #172033 !important;
+  border-radius: .7rem !important;
+  text-align: center;
+}
+html body #root#root#root [data-operational-row] [data-order-heading-controls]:has([data-operational-readonly-status]) [data-operational-readonly-status] {
+  order: -2;
+}
+html body #root#root#root [data-operational-row] [data-order-heading-controls]:has([data-operational-readonly-status]) [data-operational-view-action] {
+  order: -1;
+}
+html body [data-dispatched-symbol] {
+  flex-shrink: 0;
+  width: 23px;
+  height: 22px;
+  align-items: center;
+}
+html body [data-dispatched-symbol] svg:first-child { width: 20px; height: 20px; }
+html body [data-dispatched-symbol] svg:last-child {
+  width: 9px;
+  height: 9px;
+  right: 0;
+  bottom: 0;
+  background: #294438;
+}
+
+html[data-theme-preset] body #root#root#root [data-operational-row] [data-order-heading-controls] button[data-material-card-action],
+html body button[data-material-card-action] {
+  width: auto !important;
+  height: auto !important;
+  min-height: 2.5rem !important;
+  flex: 1 1 auto !important;
+  font-size: clamp(.8rem, 3.5vw, 1rem) !important;
+  line-height: 1.2 !important;
+}
+html[data-theme-preset] body #root#root#root [data-operational-row] [data-order-heading-controls] button[data-material-card-action] :is(span, svg) {
+  color: #08141b !important;
+  -webkit-text-fill-color: #08141b !important;
+}
+html[data-theme-preset] body #root#root#root [data-operational-row] [data-order-heading-controls] button[data-material-card-action] [data-material-action-icons] svg,
+html body button[data-material-card-action] [data-material-action-icons] svg {
+  display: inline-block !important;
+  width: 19px !important;
+  height: 19px !important;
+}
+html body button[data-material-card-action="update"] [data-material-action-icons] svg:last-child,
+html[data-theme-preset] body #root#root#root [data-operational-row] button[data-material-card-action="update"] [data-material-action-icons] svg:last-child {
+  width: 14px !important;
+  height: 14px !important;
+}
+html body #root#root#root [data-operational-row] [data-order-heading-controls] [data-operational-action] {
+  gap: .5rem !important;
+}
+
+/* Factory Head and Storekeeper material actions share the card width on phones. */
+[data-material-department-caption] { display: none !important; }
+@media (max-width: 767px) {
+  html body #root#root#root [data-material-card-layout] [data-order-heading-controls]:has([data-material-card-action]) {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    align-items: stretch !important;
+    gap: .45rem !important;
+    width: 100% !important;
+  }
+  html body #root#root#root [data-material-card-layout] [data-order-heading-controls]:has([data-material-card-action]) :is(div:has(button), section:has(button), .quantity-revision-inline, .quantity-revision-inline-actions) {
+    display: contents !important;
+  }
+  html body #root#root#root [data-material-card-layout] [data-order-heading-controls]:has([data-material-card-action]) :is(button, a):not([data-operational-reject]) {
+    box-sizing: border-box !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: .35rem !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 2.5rem !important;
+    min-height: 2.5rem !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: .25rem .35rem !important;
+    font-size: clamp(.72rem, 3.1vw, .95rem) !important;
+    line-height: 1.15 !important;
+    text-align: center !important;
+    white-space: nowrap !important;
+  }
+  html body #root#root#root [data-material-card-layout] [data-order-heading-controls]:has([data-material-card-action]) :is(button, a) > span:not([data-order-action-symbol]):not([data-material-action-icons]) {
+    min-width: 0 !important;
+    font-size: inherit !important;
+    white-space: nowrap !important;
+  }
+  html body #root#root#root [data-material-card-layout] [data-order-heading-controls]:has([data-material-card-action]) :is([data-order-action-symbol], [data-material-action-icons]) {
+    display: inline-flex !important;
+    align-items: center !important;
+    flex: 0 0 auto !important;
+  }
+  html body #root#root#root [data-material-card-layout] [data-order-heading-controls]:has([data-material-card-action]) :is([data-order-action-symbol], [data-material-action-icons]) svg {
+    display: inline-block !important;
+    width: 1rem !important;
+    height: 1rem !important;
+  }
+  html body #root#root#root [data-material-card-layout] [data-order-heading-controls]:has([data-material-card-action]) [data-material-card-action="update"] [data-material-action-icons] svg:last-child {
+    width: .75rem !important;
+    height: .75rem !important;
+  }
+  html body #root#root#root [data-material-card-layout] [data-order-heading-controls]:has([data-material-card-action]) [data-operational-department-action] [data-action-full] {
+    display: none !important;
+  }
+  html body #root#root#root [data-material-card-layout] [data-order-heading-controls]:has([data-material-card-action]) [data-operational-department-action] [data-action-short] {
+    display: none !important;
+  }
+  html body #root#root#root [data-material-card-layout] [data-order-heading-controls]:has([data-material-card-action]) [data-operational-department-action] [data-material-department-caption] {
+    display: inline !important;
+  }
+  html body #root#root#root [data-material-card-layout] [data-order-heading-controls]:has([data-material-card-action]) [data-operational-details-action],
+  html body #root#root#root [data-material-card-layout] [data-order-heading-controls]:has([data-material-card-action="issue"]):has([data-material-card-action="update"]) [data-operational-view-action] {
+    grid-column: 1 / -1 !important;
+  }
+}
+
+/* Storekeeper cards keep one consistent action height on both screen sizes. */
+html body #root#root#root [data-store-action-layout][data-operational-row][data-inline-order-row] [data-order-heading-controls] :is(button, a, [data-operational-readonly-status]):not([data-operational-reject]) {
+  box-sizing: border-box !important;
+  height: 2.25rem !important;
+  min-height: 2.25rem !important;
+  max-height: 2.25rem !important;
+  padding-block: .2rem !important;
+  line-height: 1.15 !important;
+}
+
+@media (max-width: 767px) {
+  html body #root#root#root [data-store-action-layout][data-operational-row][data-inline-order-row] [data-order-heading-controls] {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-auto-flow: row !important;
+    gap: .45rem !important;
+    align-items: stretch !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  /* Empty control wrappers must not occupy a grid cell. */
+  html body #root#root#root [data-store-action-layout][data-operational-row][data-inline-order-row] [data-order-heading-controls] :is(div, section) {
+    display: contents !important;
+  }
+  html body #root#root#root [data-store-action-layout][data-operational-row][data-inline-order-row] [data-order-heading-controls] :is(button, a):not([data-operational-reject]) {
+    display: inline-flex !important;
+    grid-column: auto !important;
+    grid-row: auto !important;
+    order: 0 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: .3rem !important;
+    padding-inline: .3rem !important;
+    container-type: inline-size;
+  }
+  html body #root#root#root [data-store-action-layout][data-operational-row][data-inline-order-row] [data-order-heading-controls] [data-material-card-action="update"] {
+    order: 1 !important;
+  }
+  html body #root#root#root [data-store-action-layout][data-operational-row][data-inline-order-row] [data-order-heading-controls] [data-operational-view-action] {
+    order: 2 !important;
+  }
+  html body #root#root#root [data-store-action-layout][data-operational-row][data-inline-order-row] [data-order-heading-controls]:has([data-operational-view-action]):not(:has(button:not([data-operational-view-action]):not([data-operational-reject]))):not(:has([data-operational-readonly-status])) [data-operational-view-action],
+  html body #root#root#root [data-store-action-layout][data-operational-row][data-inline-order-row] [data-order-heading-controls]:has([data-material-card-action="issue"]):has([data-material-card-action="update"]) [data-operational-view-action],
+  html body #root#root#root [data-store-action-layout][data-operational-row][data-inline-order-row] [data-order-heading-controls]:has([data-material-card-action="update"]):has([data-workflow-action]:not([data-operational-reject])) [data-operational-view-action] {
+    grid-column: 1 / -1 !important;
+  }
+  html body #root#root#root [data-store-action-layout][data-operational-row][data-inline-order-row] [data-order-heading-controls]:has([data-material-card-action="update"]):has([data-operational-readonly-status]) [data-operational-view-action],
+  html body #root#root#root [data-store-action-layout][data-operational-row][data-inline-order-row] [data-order-heading-controls] [data-store-card-note] {
+    grid-column: 1 / -1 !important;
+  }
+  html body #root#root#root [data-store-action-layout][data-operational-row][data-inline-order-row] [data-order-heading-controls] :is(button, a) > span:not([data-order-action-symbol]):not([data-material-action-icons]),
+  html body #root#root#root [data-store-action-layout][data-operational-row][data-inline-order-row] [data-order-heading-controls] [data-operational-action-caption] {
+    font-size: clamp(.72rem, 9cqw, 1rem) !important;
+    line-height: 1.15 !important;
+    white-space: nowrap !important;
+  }
+}
+
+@media (min-width: 1024px) {
+/* Material requests use the same dialog and backdrop across workflow versions. */
+html body [data-material-request-overlay] {
+  background: rgb(15 23 42 / .48) !important;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+html[data-theme-preset] body [data-material-request-dialog] {
+  background: var(--theme-surface-2, #fff) !important;
+  color: var(--theme-surface-text-2, #172033) !important;
+  border-color: var(--theme-surface-border-2, #94a3b8) !important;
+  max-height: 90dvh;
+}
+html[data-theme-preset] body [data-material-request-dialog] select {
+  background: var(--theme-input, #fff) !important;
+  color: var(--theme-input-text, #172033) !important;
+  border-color: var(--theme-input-border, #94a3b8) !important;
+}
+
+}
+
+/* Both collapsed and expanded cancellation cards retain the same status surface. */
+html[data-theme-preset] body #root#root#root [data-desktop-approval-card][data-order-cancelled="true"],
+html[data-theme-preset] body #root#root#root [data-mobile-approval-card][data-order-cancelled="true"] {
+  --theme-surface-text-3: #fff;
+  --theme-surface-link-3: #fff;
+  --theme-surface-body-3: #fff;
+  --theme-surface-heading-3: #fff;
+  background: #A85E75 !important;
+  border-color: #D991A2 !important;
+  color: #fff !important;
+}
+html[data-theme-preset] body #root#root#root :is([data-desktop-approval-card], [data-mobile-approval-card])[data-order-cancelled="true"] [data-theme-order-card] {
+  background: #A85E75 !important;
+  border-color: #D991A2 !important;
+  color: #fff !important;
+}
+[data-desktop-approval-card] { border: 1px solid var(--theme-surface-border-3, #94a3b8); border-radius: 1rem; overflow: hidden; }
+[data-desktop-approval-card] > summary { cursor: pointer; padding: .7rem 1rem; list-style: none; }
+[data-desktop-approval-card] > summary::-webkit-details-marker { display: none; }
+[data-desktop-approval-card] [data-approval-summary-line] { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
+[data-desktop-approval-card] > [data-approval-card-body] { padding: .5rem; }
+
+@media (min-width: 1024px) {
+  html body #root#root#root [data-history-shop-identity] { overflow: visible !important; }
+  html body #root#root#root [data-history-shop-name] {
+    line-height: 1.25 !important;
+    padding-bottom: .08em;
+    overflow: visible !important;
+    text-overflow: clip !important;
+  }
+  html body #root#root#root [data-history-city] { max-width: none !important; padding: .18rem .5rem !important; flex: 0 0 auto; }
+  html body #root#root#root [data-history-city] > span { overflow: visible !important; text-overflow: clip !important; }
+  html body #root#root#root [data-order-contact-phone],
+  html body #root#root#root [data-order-contact-phone]:visited {
+    color: var(--theme-surface-text-3, var(--theme-page-text, #172033)) !important;
+    -webkit-text-fill-color: var(--theme-surface-text-3, var(--theme-page-text, #172033)) !important;
+    text-decoration: underline;
+  }
+  [data-inquiry-routing-list] > article { width: 100%; min-width: 0; }
+
+  /* A single compact header row, regardless of the available actions. */
+  html body #root#root#root [data-operational-row] [data-compact-order-heading] {
+    box-sizing: border-box !important;
+    height: 44px !important;
+    min-height: 44px !important;
+    max-height: 44px !important;
+    align-items: center !important;
+    padding: 4px 8px !important;
+    gap: 6px !important;
+    grid-template-columns: minmax(5rem, 1fr) minmax(0, max-content) max-content max-content !important;
+  }
+  html body #root#root#root [data-operational-row] [data-order-heading-actions],
+  html body #root#root#root [data-operational-row] [data-order-heading-controls] {
+    display: flex !important;
+    flex-flow: row nowrap !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    width: auto !important;
+    gap: 5px !important;
+    min-width: 0 !important;
+  }
+  html body #root#root#root [data-operational-row] [data-order-heading-controls] :is(.quantity-revision-inline, .quantity-revision-inline-actions, .operational-card-actions) {
+    display: contents !important;
+  }
+  html body #root#root#root [data-operational-row] [data-order-heading-controls] :is(button, a, [data-operational-readonly-status]) {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex: 0 0 auto !important;
+    box-sizing: border-box !important;
+    width: auto !important;
+    height: 30px !important;
+    min-height: 30px !important;
+    max-height: 30px !important;
+    padding: 0 8px !important;
+    margin: 0 !important;
+    gap: 5px !important;
+    font-size: 12px !important;
+    line-height: 1.1 !important;
+    white-space: nowrap !important;
+  }
+  html body #root#root#root [data-operational-row] [data-order-heading-controls] :is([data-operational-action-caption], [data-material-action-icons], [data-order-action-symbol], button > span, a > span) {
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    margin: 0 !important;
+    clip: auto !important;
+    overflow: visible !important;
+    white-space: nowrap !important;
+    font-size: 12px !important;
+    line-height: 1.1 !important;
+  }
+  html body #root#root#root [data-operational-row] [data-order-heading-controls] :is(svg, [data-order-action-symbol] svg, [data-material-action-icons] svg) {
+    width: 15px !important;
+    height: 15px !important;
+    flex: 0 0 15px !important;
+    margin: 0 !important;
+  }
+  html body #root#root#root [data-operational-row] [data-clean-pipeline-toggle] {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+  }
+  html body #root#root#root [data-operational-row] [data-clean-pipeline-toggle]:focus-visible {
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    clip: auto !important;
+    margin: 0 !important;
+    padding: 2px 6px !important;
+  }
+
+  /* The original document remains measurable for printing and export. */
+  [data-pi-preview-desktop] { position: relative; min-width: 0; }
+  [data-pi-preview-desktop] [data-pi-preview-source] {
+    position: fixed !important;
+    left: -100000px !important;
+    top: 0 !important;
+    width: 760px !important;
+    max-width: none !important;
+    overflow: visible !important;
+    pointer-events: none;
+  }
+  [data-pi-preview-desktop] [data-pi-mobile-preview] { display: block; }
+  [data-pi-preview-desktop] [aria-label="Proforma invoice preview"] { cursor: zoom-in; }
+  html body #root#root#root [data-pi-editor] table[data-pi-editable-lines] {
+    width: 100% !important;
+    table-layout: auto !important;
+    border-collapse: collapse !important;
+  }
+  html body #root#root#root [data-pi-editor] :is(th, td) {
+    border: 1px solid var(--theme-surface-border-3, #94a3b8) !important;
+    padding: .35rem .45rem !important;
+    vertical-align: middle;
+  }
+  html body #root#root#root [data-pi-editor] [data-pi-description-sizer] {
+    display: block !important;
+    width: max-content;
+    min-width: 8rem;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    white-space: pre !important;
+    font-size: 11px;
+    padding-inline: .375rem;
+  }
+  html body #root#root#root [data-pi-editor] [data-pi-field="description"] input {
+    width: 100% !important;
+    min-width: 100% !important;
+    box-sizing: border-box;
+  }
+  html body #root#root#root [data-pi-editor] [data-pi-field]:not([data-pi-field="description"]) { white-space: nowrap; }
+}
+
+/* Keep the action icon separate from its caption in both views. */
+html body #root#root#root [data-operational-details-action] { display: inline-flex !important; align-items: center; gap: .35rem !important; }
+html body #root#root#root [data-accounting-card-action="inspect"] [data-accounting-inspect-caption] { display: inline !important; }
+
+/* Production desktop headers share one centered line, including waiting actions. */
+@media (min-width: 1024px) {
+  html body #root#root#root [data-production-desktop-card] [data-compact-order-heading] {
+    display: flex !important;
+    flex-flow: row nowrap !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    box-sizing: border-box !important;
+    height: auto !important;
+    min-height: 44px !important;
+    max-height: none !important;
+    padding: 4px 8px !important;
+    gap: 6px !important;
+    overflow: visible !important;
+  }
+  html body #root#root#root [data-production-desktop-card] [data-compact-order-heading] > *,
+  html body #root#root#root [data-production-desktop-card] :is(
+    [data-order-heading-identity], [data-order-heading-indicators],
+    [data-order-heading-indicator-badges], [data-order-heading-status],
+    [data-order-heading-badges], [data-order-heading-actions], [data-order-heading-controls]
+  ) {
+    align-self: center !important;
+    align-items: center !important;
+    margin-block: 0 !important;
+    min-height: 0 !important;
+  }
+  html body #root#root#root [data-production-desktop-card] [data-order-heading-party] {
+    display: flex !important;
+    flex: 1 1 8rem !important;
+    min-width: 4rem !important;
+  }
+  html body #root#root#root [data-production-desktop-card] :is(
+    [data-order-heading-meta], [data-order-heading-indicators],
+    [data-order-heading-indicator-badges], [data-order-heading-status],
+    [data-order-heading-badges], [data-order-heading-actions], [data-order-heading-controls]
+  ) {
+    display: flex !important;
+    flex-flow: row nowrap !important;
+    flex: 0 0 auto !important;
+    width: auto !important;
+  }
+  html body #root#root#root [data-production-desktop-card] [data-order-heading-controls] :is(
+    [data-operational-readonly-status], [data-operational-view-action]
+  ) {
+    display: inline-flex !important;
+    flex: 0 0 126px !important;
+    width: 126px !important;
+    height: 30px !important;
+    min-height: 30px !important;
+    max-height: 30px !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex-flow: row nowrap !important;
+    gap: 5px !important;
+    padding: 0 6px !important;
+    white-space: nowrap !important;
+  }
+  html body #root#root#root [data-production-desktop-card] [data-order-heading-controls] :is(
+    [data-operational-action-caption], [data-order-action-symbol]
+  ) {
+    position: static !important;
+    margin: 0 !important;
+    white-space: nowrap !important;
+    line-height: 1.1 !important;
+  }
+
+  html body #root#root#root [data-desktop-enquiry-card] {
+    display: block !important;
+    padding: 8px 12px !important;
+    min-width: 0 !important;
+  }
+  html body #root#root#root [data-desktop-enquiry-row] {
+    display: flex;
+    flex-flow: row nowrap;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+  html body #root#root#root [data-desktop-enquiry-heading] {
+    display: flex;
+    flex: 1 1 auto;
+    flex-flow: row nowrap;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    text-align: left;
+    color: inherit;
+    cursor: pointer;
+    font-size: .75rem;
+  }
+  [data-desktop-enquiry-heading] > :is(strong, span) {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  [data-desktop-enquiry-heading] > svg,
+  [data-desktop-enquiry-actions] { flex: 0 0 auto; }
+  [data-desktop-enquiry-heading] > svg { margin-left: auto; }
+  [data-desktop-enquiry-actions] {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  [data-desktop-enquiry-actions] :is(a, button) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 5px 8px;
+    border-radius: 8px;
+  }
+  [data-desktop-enquiry-detail]:not([hidden]) {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--theme-surface-border-3, #94a3b8);
+  }
+}
+
+[data-enquiry-list] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+[data-enquiry-list] > [data-enquiry-wrapper] { display: block; min-width: 0; }
+@media (max-width: 1023px) {
+  [data-enquiry-list] { gap: 10px; }
+}
+
+/* Keep Material Requested on one desktop line. The shared waiting-action rules
+   wrap the controls, so these selectors also override their :has() specificity. */
+@media (min-width: 1024px) {
+  html body #root#root#root [data-production-material-requested="true"] {
+    height: auto !important;
+    max-height: none !important;
+    min-width: 0 !important;
+  }
+  html body #root#root#root [data-production-material-requested="true"] [data-compact-order-heading] {
+    display: flex !important;
+    flex-flow: row nowrap !important;
+    align-items: center !important;
+    box-sizing: border-box !important;
+    height: auto !important;
+    min-height: 44px !important;
+    max-height: none !important;
+    padding: 4px 8px !important;
+    gap: 6px !important;
+  }
+  html body #root#root#root [data-production-material-requested="true"] [data-order-heading-party] {
+    display: flex !important;
+    align-items: center !important;
+    flex: 1 1 9rem !important;
+    min-width: 0 !important;
+  }
+  html body #root#root#root [data-production-material-requested="true"] [data-order-heading-meta] {
+    display: flex !important;
+    flex-flow: row nowrap !important;
+    align-items: center !important;
+    flex: 0 1 auto !important;
+    min-width: 0 !important;
+    white-space: nowrap !important;
+  }
+  html body #root#root#root [data-production-material-requested="true"] :is(
+    [data-order-heading-indicators], [data-order-heading-indicator-badges],
+    [data-order-heading-status], [data-order-heading-badges]
+  ) {
+    display: flex !important;
+    flex-flow: row nowrap !important;
+    align-items: center !important;
+    flex: 0 0 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    margin-block: 0 !important;
+  }
+  html body #root#root#root [data-production-material-requested="true"] [data-inline-order-row][data-operational-row] [data-order-heading-actions] {
+    display: flex !important;
+    flex: 0 0 auto !important;
+    flex-flow: row nowrap !important;
+    align-items: center !important;
+    width: max-content !important;
+    margin: 0 0 0 auto !important;
+  }
+  html body #root#root#root [data-production-material-requested="true"] [data-inline-order-row][data-operational-row] [data-order-heading-controls],
+  html body #root#root#root [data-production-material-requested="true"] [data-inline-order-row][data-operational-row] [data-order-heading-controls]:has([data-operational-readonly-status]):has([data-operational-view-action]) {
+    display: flex !important;
+    flex-flow: row nowrap !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    flex: 0 0 auto !important;
+    width: max-content !important;
+    min-width: 0 !important;
+    gap: 5px !important;
+    margin: 0 !important;
+  }
+  html body #root#root#root [data-production-material-requested="true"] [data-inline-order-row][data-operational-row] [data-order-heading-controls] :is(div, section):has(button, [data-operational-readonly-status]):not([data-operational-readonly-status]) {
+    display: contents !important;
+  }
+  html body #root#root#root [data-production-material-requested="true"] [data-inline-order-row][data-operational-row] [data-order-heading-controls] :is(
+    [data-operational-readonly-status], [data-operational-view-action], [data-material-request-action]
+  ) {
+    display: inline-flex !important;
+    flex: 0 0 var(--production-request-action-width, 126px) !important;
+    flex-flow: row nowrap !important;
+    align-items: center !important;
+    justify-content: center !important;
+    box-sizing: border-box !important;
+    width: var(--production-request-action-width, 126px) !important;
+    height: 30px !important;
+    min-height: 30px !important;
+    max-height: 30px !important;
+    margin: 0 !important;
+    padding: 0 5px !important;
+    gap: 5px !important;
+    white-space: nowrap !important;
+  }
+  html body #root#root#root [data-production-material-requested="true"] [data-order-heading-controls] :is(
+    [data-operational-action-caption], [data-order-action-symbol], [data-material-request-action] > span
+  ) {
+    position: static !important;
+    margin: 0 !important;
+    white-space: nowrap !important;
+    line-height: 1.1 !important;
+  }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  [data-production-material-requested="true"] {
+    --production-request-action-width: 112px;
+  }
+  html body #root#root#root [data-production-material-requested="true"] [data-inline-order-row][data-operational-row] [data-order-heading-controls] :is(
+    [data-operational-readonly-status], [data-operational-view-action], [data-material-request-action]
+  ) {
+    font-size: 11px !important;
+    gap: 3px !important;
+  }
+  html body #root#root#root [data-production-material-requested="true"] [data-order-heading-controls] :is(
+    [data-operational-action-caption], [data-material-request-action] > span
+  ) {
+    font-size: 11px !important;
+  }
+}
+
+/* Storekeeper desktop labels and actions. Keep the original labels on phones. */
+[data-store-desktop-label] { display: none !important; }
+@media (min-width: 1024px) {
+  html body #root#root#root [data-store-desktop-card] [data-store-desktop-label] {
+    display: inline !important;
+  }
+  html body #root#root#root [data-store-desktop-card] :is(
+    [data-operational-status-full], [data-operational-status-short]
+  ) {
+    display: none !important;
+  }
+  html body #root#root#root [data-store-desktop-card] [data-inline-order-row][data-operational-row] [data-order-heading-controls],
+  html body #root#root#root [data-store-desktop-card] [data-inline-order-row][data-operational-row] [data-order-heading-controls]:has([data-operational-readonly-status]):has([data-operational-view-action]) {
+    display: flex !important;
+    flex-flow: row nowrap !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    flex: 0 0 auto !important;
+    width: max-content !important;
+    gap: 5px !important;
+    margin: 0 !important;
+  }
+  html body #root#root#root [data-store-desktop-card] [data-inline-order-row][data-operational-row] [data-order-heading-controls] :is(div, section):has(button, [data-operational-readonly-status]) {
+    display: contents !important;
+  }
+  html body #root#root#root [data-store-desktop-card] [data-inline-order-row][data-operational-row] [data-order-heading-controls] [data-operational-readonly-status] {
+    display: inline-flex !important;
+    flex: 0 0 auto !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 4px !important;
+    width: max-content !important;
+    height: 26px !important;
+    min-height: 26px !important;
+    max-height: 26px !important;
+    margin: 0 !important;
+    padding: 0 7px !important;
+    font-size: 12px !important;
+    line-height: 1.1 !important;
+    white-space: nowrap !important;
+  }
+  html body #root#root#root [data-store-desktop-card] [data-order-stage-badge][data-store-stage-label] {
+    font-size: 0 !important;
+  }
+  html body #root#root#root [data-store-desktop-card] [data-order-stage-badge][data-store-stage-label] :is([data-stage-full], [data-stage-short]) {
+    display: none !important;
+  }
+  html body #root#root#root [data-store-desktop-card] [data-order-stage-badge][data-store-stage-label]::after {
+    content: attr(data-store-stage-label);
+    font-size: 12px;
+    line-height: 1.3;
+  }
+  html body #root#root#root [data-store-desktop-card] [data-inline-order-row][data-operational-row] [data-order-heading-controls] [data-operational-view-action] {
+    display: inline-flex !important;
+    flex: 0 0 112px !important;
+    width: 112px !important;
+    height: 30px !important;
+    min-height: 30px !important;
+    max-height: 30px !important;
+    padding: 0 6px !important;
+    margin: 0 !important;
+    align-items: center !important;
+    justify-content: center !important;
+    white-space: nowrap !important;
+  }
+  html body #root#root#root [data-store-desktop-card] [data-inline-order-row][data-operational-row] [data-order-heading-controls] [data-workflow-action="store-dispatch"] {
+    display: inline-flex !important;
+    flex: 0 0 164px !important;
+    width: 164px !important;
+    height: 30px !important;
+    min-height: 30px !important;
+    max-height: 30px !important;
+    padding: 0 6px !important;
+    margin: 0 !important;
+    align-items: center !important;
+    justify-content: center !important;
+    white-space: nowrap !important;
+  }
+  html body #root#root#root [data-store-desktop-card] [data-order-heading-controls] :is(
+    [data-operational-view-action], [data-workflow-action="store-dispatch"]
+  ) > span {
+    white-space: nowrap !important;
+    font-size: 12px !important;
+  }
+}

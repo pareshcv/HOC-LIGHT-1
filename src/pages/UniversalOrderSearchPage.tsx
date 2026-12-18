@@ -1,3 +1,10 @@
+import { InlineOrderRow, PipelineSplitPane } from '../components/dashboard/CleanPipelineCard';
+import { shouldShowPendingActionCount } from '../utils/salesPendingActions';
+import { CompactOrderHeading, formatCardQuantity } from '../components/dashboard/CompactOrderHeading';
+import { OrderCardItemMatrix } from '../components/dashboard/OrderCardItemMatrix';
+import { OrderHistoryItemMatrix, getOrderHistoryMatrixRows } from '../components/dashboard/OrderHistoryItemMatrix';
+import { MatrixScrollContainer } from '../components/common/MatrixScrollContainer';
+import { matchesPartySearch } from '../utils/partySearch';
 import { MixedPartStatuses, OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
 import { onAppDataRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect, useMemo, useLayoutEffect } from 'react';
@@ -268,6 +275,9 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
 
       // Query filter
       if (!q) return true;
+      if (matchesPartySearch(q, ord.id, ord.masterOrderId, ord.shopName, ord.customerShopName,
+        ord.customerName, ord.customerMobile, ord.customerCity, (ord as any).city, ord.salesRepName,
+        ord.salesRepId, (ord as any).customerEmail, (ord as any).customerPhone)) return true;
 
       // 1. Order ID & Master Order ID
       const orderId = String(ord.id || '').toLowerCase();
@@ -515,24 +525,16 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
           </div>
         ) : (
           <div data-theme-universal-order-list="true" className="space-y-3.5">
-            {filteredOrders.map((ord, orderIndex) => {
+            <PipelineSplitPane>{filteredOrders.map((ord, orderIndex) => {
               const badge = getStatusBadge(ord);
               const shopDisplayName = ord.shopName || ord.customerShopName || ord.customerName || 'Customer Shop';
-              const totalPieces = Array.isArray(ord.items) 
-                ? ord.items.reduce((sum: number, it: any) => sum + (parseInt(String(it.quantity), 10) || 0), 0)
-                : ((ord as any).quantity || 0);
-              const createdAtDate = ord.createdAt ? new Date(ord.createdAt) : null;
-              const hasValidCreatedAt = Boolean(createdAtDate && !Number.isNaN(createdAtDate.getTime()));
-              const dateLabel = hasValidCreatedAt
-                ? createdAtDate!.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
-                : ord.date || 'Recent';
-              const timeLabel = hasValidCreatedAt
-                ? createdAtDate!.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }).toUpperCase()
-                : ord.time ? String(ord.time).toUpperCase() : '';
-              const dateStr = ord.createdAt
-                ? new Date(ord.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-                : ord.date || 'Recent';
-
+              const totalPieces = Array.isArray(ord.items)
+                ? ord.items.reduce((sum: number, item: any) => sum + (Number(item.quantity) || 0), 0)
+                : Number((ord as any).quantity || 0);
+              const created = ord.createdAt ? new Date(ord.createdAt) : null;
+              const timestamp = created && !Number.isNaN(created.getTime())
+                ? created.toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+                : [ord.date, ord.time].filter(Boolean).join(' · ');
               return (
                 <div
                   key={ord.id}
@@ -540,232 +542,34 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
                   data-theme-order-card="true"
                   data-order-id={ord.masterOrderId || ord.id}
                   {...getOrderCardStateAttributes(ord)}
-                  className={`rounded-2xl border hover:border-amber-400 shadow-sm hover:shadow-md transition-all p-2.5 sm:p-5 space-y-0.5 sm:space-y-3.5 ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}
+                  className={`rounded-xl border overflow-hidden ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}
                 >
-                  {/* Compact mobile header: order ID, current status, and small timestamp. */}
-                  <div className="flex flex-wrap sm:hidden min-w-0 items-center gap-1 border-b border-slate-100 pb-1">
-                    <button
-                      onClick={() => handleCopy(ord.masterOrderId || ord.id, 'Order ID')}
-                      className={`shrink-0 whitespace-nowrap rounded-lg bg-slate-950 px-2 py-1 font-mono text-[10px] font-black text-amber-400 ${isOrderCancelled(ord) ? 'cancelled-order-id' : ''}`}
-                      title="Click to copy Master Order ID"
-                    >
-                      {ord.masterOrderId || `#${ord.id}`}
-                    </button>
-                    <span className={`shrink-0 whitespace-nowrap rounded-md border px-1 py-1 text-[8px] font-black uppercase leading-tight ${badge.bg}`}>
-                      {badge.label}
-                    </span>
-                    {ord.holdStatus === 'ON_HOLD' && (
-                      <span className="shrink-0 whitespace-nowrap rounded-md bg-rose-500 px-1 py-1 text-[8px] font-black text-white">HOLD</span>
-                    )}
-                    <div className="ml-auto flex w-[68px] shrink-0 flex-col items-end font-mono text-[8px] leading-tight text-slate-500" title={`${dateLabel} ${timeLabel}`}>
-                      <span className="whitespace-nowrap">{dateLabel}</span>
-                      {timeLabel && <span className="whitespace-nowrap">{timeLabel}</span>}
+                  <InlineOrderRow hidePending={String(effectiveRole).trim().toUpperCase() === 'ACCOUNTING' || !shouldShowPendingActionCount(effectiveRole)} summary={<CompactOrderHeading deliveryOrder={ord} name={shopDisplayName} city={ord.customerCity || (ord as any).city}
+                    reference={ord.masterOrderId || ord.id} timestamp={timestamp} quantity={formatCardQuantity(ord.items, totalPieces)} stage={<span data-order-stage-badge className={badge.bg}>{badge.label}</span>}
+                    badges={<><OrderRouteBadge order={ord} />{ord.holdStatus === 'ON_HOLD' && <span className="text-xs font-bold">On hold</span>}
+                      </>} />}
+                    controls={<button type="button" data-theme-button="primary" data-universal-timeline
+                      onClick={() => handleOpenOrderDetail(ord.id)}
+                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold"><Eye size={15} />
+                      <span data-universal-timeline-desktop>Timeline</span>
+                      <span data-universal-timeline-mobile>Timeline and Order History</span>
+                    </button>}>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                      {ord.customerName && <span>{ord.customerName}</span>}
+                      {ord.customerMobile && <a data-order-contact-phone href={`tel:+91${ord.customerMobile}`}>{ord.customerMobile}</a>}
+                      {ord.salesRepName && <span>Rep: {ord.salesRepName}</span>}
                     </div>
-                  </div>
-
-                  {/* Top Line: Master ID, Status Badge & Actions */}
-                  <div className="hidden sm:flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-slate-100">
-                    
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        onClick={() => handleCopy(ord.masterOrderId || ord.id, 'Order ID')}
-                        className={`px-2.5 py-1 bg-slate-950 text-amber-400 font-mono font-black text-xs rounded-lg flex items-center gap-1.5 hover:bg-slate-900 cursor-pointer shadow-2xs ${isOrderCancelled(ord) ? 'cancelled-order-id' : ''}`}
-                        title="Click to copy Master Order ID"
-                      >
-                        <span>{ord.masterOrderId || `#${ord.id}`}</span>
-                        <Copy className="w-3 h-3 text-slate-400" />
-                      </button>
-
-                      <span className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider border ${badge.bg}`}>
-                        {badge.label}
-                      </span>
-
-                      {ord.holdStatus === 'ON_HOLD' && (
-                        <span className="px-2 py-0.5 bg-rose-500 text-white text-[10px] font-black rounded-md flex items-center gap-1">
-                          <AlertTriangle className="w-3 h-3" /> ON HOLD
-                        </span>
-                      )}
-                      <span className="hidden sm:contents"><OrderRouteBadge order={ord} /></span>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <span className="text-[11px] text-slate-400 flex items-center gap-1">
-                        <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                        {dateStr}
-                      </span>
-
-                      <button
-                        onClick={() => handleOpenOrderDetail(ord.id)}
-                        className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-slate-950 text-xs font-black rounded-xl flex items-center gap-1 transition-all cursor-pointer shadow-xs shrink-0"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                        <span>Timeline & Details</span>
-                      </button>
-                    </div>
-
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-1">
-
                     <MixedPartStatuses order={ord} />
-                  </div>
-                  {/* Middle Line: Customer & Sales Rep Information */}
-                  <div className="hidden lg:block overflow-x-auto text-xs"><div className="flex min-w-max items-center gap-3">
-                    <div className="flex min-w-0 flex-1 items-center gap-2">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-300 bg-amber-500 text-slate-950"><Store className="h-4 w-4" /></span>
-                      <span className="whitespace-nowrap text-lg font-black text-slate-900">{shopDisplayName}</span>
-                      {(ord.customerCity || (ord as any).city) && <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-700"><MapPin className="h-[11px] w-[11px]" />{ord.customerCity || (ord as any).city}</span>}
-                    </div>
-                    <div className="flex shrink-0 flex-col items-end">
-                      <span className="text-[10px] font-bold uppercase text-slate-400">Contact Person</span>
-                      <span className="font-bold text-slate-800">{ord.customerName || 'Direct Retailer'}</span>
-                      {(ord.customerMobile || (ord as any).mobile) && <a className="font-mono text-[10px] text-blue-600 hover:underline" href={`tel:+91${ord.customerMobile || (ord as any).mobile}`}>+91 {ord.customerMobile || (ord as any).mobile}</a>}
-                    </div>
-                    <div className="flex shrink-0 flex-col items-end">
-                      <span className="text-[10px] font-bold uppercase text-slate-400">Sales Representative</span>
-                      <span className="font-bold text-slate-800">{ord.salesRepName || 'Head Office / Direct'}</span>
-                    </div>
-                    <div className="flex shrink-0 flex-col items-end">
-                      <span className="text-[10px] font-bold uppercase text-slate-400">Total Deliverable</span>
-                      <span className="whitespace-nowrap font-mono text-sm font-black text-emerald-700">{totalPieces} Pcs Total</span>
-                    </div>
-                  </div></div>
-                  <div className="hidden sm:grid lg:hidden grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
-                    
-                    {/* Customer Shop */}
-                    <div className="space-y-0.5">
-                      <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider flex items-center gap-1">
-                        <Store className="w-3 h-3 text-amber-600" /> Customer Shop
-                      </span>
-                      <ShopCardTitle
-                        shopName={shopDisplayName}
-                        city={ord.customerCity || (ord as any).city}
-                        largerShopName
-                        compactCity
-                        universalSearchStyle
-                        className="font-black text-slate-900 text-xs"
-                      />
-                    </div>
-
-                    {/* Contact Person */}
-                    <div className="space-y-0.5">
-                      <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider flex items-center gap-1">
-                        <User className="w-3 h-3 text-slate-400" /> Contact Person
-                      </span>
-                      <p className="font-bold text-slate-800">
-                        {ord.customerName || 'Direct Retailer'}
-                      </p>
-                      {(ord.customerMobile || (ord as any).mobile) && (
-                        <a 
-                          href={`tel:+91${ord.customerMobile || (ord as any).mobile}`}
-                          className="text-[11px] text-blue-600 font-mono font-semibold hover:underline block"
-                        >
-                          +91 {ord.customerMobile || (ord as any).mobile}
-                        </a>
-                      )}
-                    </div>
-
-                    {/* Assigned Sales Rep */}
-                    <div className="space-y-0.5">
-                      <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider flex items-center gap-1">
-                        <Briefcase className="w-3 h-3 text-indigo-600" /> Sales Representative
-                      </span>
-                      <p className="font-bold text-slate-800">
-                        {ord.salesRepName || 'Head Office / Direct'}
-                      </p>
-                      {(ord as any).salesRepEmployeeId && (
-                        <span className="text-[10px] font-mono text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded">
-                          {(ord as any).salesRepEmployeeId}
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Quantity & Deliverable */}
-                    <div className="space-y-0.5">
-                      <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider flex items-center gap-1">
-                        <Package className="w-3 h-3 text-emerald-600" /> Total Deliverable
-                      </span>
-                      <p className="font-black text-emerald-700 text-sm font-mono">
-                        {totalPieces} Pcs Total
-                      </p>
-                      <span className="text-[10px] text-slate-500">
-                        {Array.isArray(ord.items) ? `${ord.items.length} Product Models` : 'Standard Order'}
-                      </span>
-                    </div>
-
-                  </div>
-
-                  {/* Compact mobile customer, representative, quantity, and history action rows. */}
-                  <div className="sm:hidden space-y-0.5 text-[11px]">
-                    <ShopCardTitle
-                      shopName={shopDisplayName}
-                      city={ord.customerCity || (ord as any).city}
-                      largerShopName
-                      compactCity
-                        universalSearchStyle
-                      className="!min-w-0"
-                    />
-                    <div className="flex min-w-0 items-center gap-2 border-t border-slate-100 pt-1">
-                      <div className="flex min-w-0 items-center gap-1">
-                        <span className="min-w-0 truncate font-semibold text-slate-800">{ord.customerName || 'Direct Retailer'}</span>
-                        {(ord.customerMobile || (ord as any).mobile) && (
-                          <a
-                            href={`tel:+91${ord.customerMobile || (ord as any).mobile}`}
-                            className="shrink-0 whitespace-nowrap font-mono text-[9px] text-blue-700"
-                          >
-                            +91 {ord.customerMobile || (ord as any).mobile}
-                          </a>
-                        )}
-                      </div>
-                      <div className="ml-auto min-w-0 max-w-[48%] truncate text-right text-[9px] text-slate-600">
-                        <span className="font-bold text-slate-400">Rep: </span>
-                        <span className="font-semibold text-slate-800">{ord.salesRepName || 'Head Office / Direct'}</span>
-                        {(ord as any).salesRepEmployeeId && <span className="text-slate-500"> · {(ord as any).salesRepEmployeeId}</span>}
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-1.5">
-                      <span className="whitespace-nowrap font-mono text-xs font-black text-emerald-700">{totalPieces} Pcs Total</span>
-                      <OrderRouteBadge order={ord} />
-                      <button
-                        onClick={() => handleOpenOrderDetail(ord.id)}
-                        className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-amber-500 px-2.5 py-1.5 text-[10px] font-black text-slate-950 shadow-xs"
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                        <span>Timeline & Details</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Items Preview Matrix (Hidden on Mobile view as requested, accessible via Timeline & Details) */}
-                  {Array.isArray(ord.items) && ord.items.length > 0 && (
-                    <div data-theme-surface-level="3" className="hidden sm:block bg-slate-50 p-3 rounded-xl border border-slate-100">
-                      <div className="flex flex-wrap gap-2 items-center">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                          Items Breakdown:
-                        </span>
-                        {ord.items.map((it: any, idx: number) => (
-                          <div 
-                            key={idx}
-                            data-theme-surface-level="4"
-                            className="bg-white px-2.5 py-1 rounded-lg border border-slate-200 text-[11px] font-bold text-slate-800 flex items-center gap-1.5 shadow-2xs"
-                          >
-                            <span className="text-amber-700">{it.modelNumber || 'ITEM'}</span>
-                            <span className="text-slate-400 font-normal">|</span>
-                            <span className="font-mono text-slate-900">{it.quantity} {it.unit || 'Pcs'}</span>
-                            {it.isCustom && (
-                              <span className="text-[9px] bg-amber-100 text-amber-800 px-1 rounded font-bold">
-                                {it.itemType || 'Custom'}
-                              </span>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
+                    <MatrixScrollContainer itemMatrix label="Order item matrix">
+                      <OrderHistoryItemMatrix order={ord} visibleMatrixRows={getOrderHistoryMatrixRows(ord)}
+                        isSkd={ord.factoryDivision === 'RAW_MATERIAL' || ord.orderSource === 'DIRECT_SKD' || ord.orderType === 'SKD'}
+                        canViewQuotedPrice={['MAIN_ADMIN', 'ADMIN', 'SALES_HEAD', 'SALES_REPRESENTATIVE', 'ACCOUNTING'].includes(String(effectiveRole).toUpperCase())} />
+                    </MatrixScrollContainer>
+                    <OrderCardItemMatrix order={ord} compact instructionsOnly />
+                  </InlineOrderRow>
                 </div>
               );
-            })}
+            })}</PipelineSplitPane>
             {hasOlderOrders && (
               <button
                 type="button"

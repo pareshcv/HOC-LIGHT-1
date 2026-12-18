@@ -231,7 +231,7 @@ function describeThemeSurface(target: HTMLElement): ThemeSurfaceReference {
 }
 
 export const ThemeController: React.FC = () => {
-  const {updateSettings}=useCatalogue();
+  const {updateSettings,settings,isAdminAuthenticated}=useCatalogue();
   const {activeTheme,previewTheme,clearPreview,clearDashboardPresets}=useThemeController();
   const [scope,setScope]=useState<'global'|ThemeScopeId>('global');
   const [categoryId,setCategoryId]=useState<CategoryId>(()=>categoryFor(activeTheme));
@@ -245,6 +245,20 @@ export const ThemeController: React.FC = () => {
   const [dirty,setDirty]=useState(false);
   const [inspectorEnabled,setInspectorEnabled]=useState(false);
   const [surfaceReference,setSurfaceReference]=useState<ThemeSurfaceReference|null>(null);
+  const [viewSaving,setViewSaving]=useState(false);
+  const websiteView=(settings as any)?.websiteView==='old'?'old':'new';
+  const changeWebsiteView=async(nextView:'old'|'new')=>{
+    if(!isAdminAuthenticated||nextView===websiteView)return;
+    setViewSaving(true);setError('');
+    try{
+      await updateSettings({websiteView:nextView} as any);
+      setMessage(nextView==='old'?'Old View selected. Reloading all users onto the original website view…':'New View selected. Reloading all users onto the redesigned website view…');
+      window.location.reload();
+    }catch(reason){
+      setError(reason instanceof Error?reason.message:'Website view could not be saved.');
+      setViewSaving(false);
+    }
+  };
 
   useEffect(()=>{if(!dirty&&!customizing){setDraft(cloneTheme(activeTheme));}},[activeTheme,dirty,customizing]);
   useEffect(()=>{previewTheme(draft);return()=>clearPreview();},[draft,previewTheme,clearPreview]);
@@ -379,6 +393,15 @@ export const ThemeController: React.FC = () => {
 
   return <section id="theme-controller" data-theme-surface-level="2" className="theme-controller rounded-xl border border-slate-300 bg-white p-3 text-slate-900 shadow-sm sm:p-4" aria-labelledby="theme-controller-title">
     <h2 id="theme-controller-title" className="flex flex-wrap items-center justify-between gap-2 text-sm font-black">Theme Manager <span className="text-xs font-semibold text-slate-500">{activeTheme.name} · 15 fixed themes</span></h2>
+    {isAdminAuthenticated&&<div className="mt-3 grid gap-2 rounded-xl border border-sky-200 bg-sky-50 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(12rem,16rem)] sm:items-center">
+      <div><h3 className="text-sm font-black text-slate-900">Website View</h3><p className="mt-1 text-xs text-slate-600">Choose the website design for every user and device. The change is saved globally and active sessions refresh automatically.</p></div>
+      <label className="text-xs font-bold text-slate-700">Active website view
+        <select aria-label="Website View" value={websiteView} disabled={viewSaving} onChange={event=>void changeWebsiteView(event.target.value as 'old'|'new')} className="mt-1 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900 disabled:opacity-60">
+          <option value="new">New View — Redesigned</option><option value="old">Old View — Original</option>
+        </select>
+      </label>
+      {viewSaving&&<p className="text-xs font-semibold text-sky-800 sm:col-span-2">Saving website view…</p>}
+    </div>}
     <div className="mt-3 space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-xs font-bold text-slate-700">Theme category

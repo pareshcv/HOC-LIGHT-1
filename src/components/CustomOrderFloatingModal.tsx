@@ -1,9 +1,12 @@
+import { HorizontalFloatingAction } from './common/HorizontalFloatingAction';
+import { matchesCustomerSearch } from '../utils/partySearch';
 import React, { useState, useEffect, useRef } from 'react';
 import { IndiaLocationFields } from './common/IndiaLocationFields';
 import type { ItemTaxPercentage } from '../utils/orderItemTax';
 import { useOrderSupplyTypes } from '../utils/useOrderSupplyTypes';
 import OrderItemSuggestionInput from './common/OrderItemSuggestionInput';
 import { getDefaultOrderUnit } from '../utils/orderItemUnits';
+import { makeCustomOrderLine } from '../utils/inquiryOrderLines';
 import { shareWhatsAppUrl } from '../utils/universalShare';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useCatalogue } from '../context/CatalogueContext';
@@ -360,7 +363,8 @@ export const CustomOrderFloatingModal: React.FC = () => {
       if (row.id !== id) return row;
       if (field === 'supplyType') {
         const parsedType = tryNormalizeSupplyType(value);
-        const supplyType: SupplyType | '' = parsedType && orderSupplyTypes.includes(parsedType) ? parsedType : '';
+        const exactType = orderSupplyTypes.find(type => type === value);
+        const supplyType: SupplyType | '' = exactType || (parsedType && orderSupplyTypes.includes(parsedType) ? parsedType : '');
         // Descriptions and autocomplete entries are specific to the chosen supply type.
         return { ...row, supplyType, unit: getDefaultOrderUnit(supplyType, row.supplyType === supplyType ? row.description : ''), description: row.supplyType === supplyType ? row.description : '' };
       }
@@ -502,12 +506,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
   const selectedCustomer = customerList.find(c => c.id === selectedCustomerId);
 
-  const filteredCustomers = customerList.filter(c => 
-    c.shopName.toLowerCase().includes(customerSearchQuery.toLowerCase()) ||
-    c.fullName.toLowerCase().includes(customerSearchQuery.toLowerCase()) ||
-    c.city.toLowerCase().includes(customerSearchQuery.toLowerCase()) ||
-    c.mobile.includes(customerSearchQuery)
-  );
+  const filteredCustomers = customerList.filter(c => matchesCustomerSearch(customerSearchQuery, c));
 
   // Compile formatted multi-row order string according to Format B (Custom Items):
   // [#]. [Supply Type] [Item Name / Technical Specification] [Quantity][Unit]
@@ -588,19 +587,12 @@ export const CustomOrderFloatingModal: React.FC = () => {
         const unit = normalizeShortUnit(r.unit);
         const supplyType = r.supplyType || 'Finish';
         return {
-          id: `item-${Date.now()}-${idx + 1}`,
-          isCustom: true,
-          itemType: supplyType,
-          supplyType: supplyType,
-          modelNumber: 'Custom',
-          productName: desc,
-          variant: `${supplyType} · ${desc}`,
-          description: desc,
-          quantity: parsedQty,
-          unit: unit,
-          taxPercentage: r.taxPercentage,
-          quotedPrice: showQuotedPrices && r.quotedPrice?.trim() ? r.quotedPrice.trim() : undefined,
-          status: 'active'
+          ...makeCustomOrderLine({
+            description: desc, supplyType, quantity: parsedQty, unit,
+            taxPercentage: r.taxPercentage,
+            quotedPrice: showQuotedPrices ? r.quotedPrice : undefined
+          }),
+          id: `item-${Date.now()}-${idx + 1}`
         };
       });
       const totalOrderQty = structuredItems.reduce((acc, it) => acc + it.quantity, 0);
@@ -773,21 +765,11 @@ export const CustomOrderFloatingModal: React.FC = () => {
         const parsedQty = !isNaN(rawQty) && rawQty > 0 ? rawQty : 1;
         const supplyType = r.supplyType || 'Finish';
         const desc = r.description.trim();
-        return {
-          productName: desc,
-          modelNumber: 'Custom',
-          customName: desc,
-          variant: `${supplyType} · ${desc}`,
-          description: desc,
-          supplyType: supplyType,
-          itemType: supplyType,
-          isCustom: true,
-          quantity: parsedQty,
-          unit: normalizeShortUnit(r.unit),
-          quotedPrice: showQuotedPrices && r.quotedPrice?.trim() ? r.quotedPrice.trim() : undefined,
-          isRejected: false,
-          status: 'active'
-        };
+        return makeCustomOrderLine({
+          description: desc, supplyType, quantity: parsedQty, unit: r.unit,
+          taxPercentage: r.taxPercentage,
+          quotedPrice: showQuotedPrices ? r.quotedPrice : undefined
+        });
       });
 
       const payload = {
@@ -967,36 +949,24 @@ export const CustomOrderFloatingModal: React.FC = () => {
       )}
       {/* 1. SINGLE UNIFIED FLOATING ACTION BUTTON (BOTTOM RIGHT) */}
       {isAnyUserLoggedIn && (canPlaceCustomOrder || canShowDirectFactoryOrder) && (
-        <div className={`fixed ${hasMobileBottomNav ? 'bottom-[calc(5rem+env(safe-area-inset-bottom))]' : 'bottom-3'} sm:bottom-6 right-2 sm:right-6 z-30 flex items-center group`}>
+        <HorizontalFloatingAction bottomNavigation={hasMobileBottomNav}>
           <button
             onClick={() => {
               setIsCartMode(false);
               setSelectedCustomerId('');
               setIsOpen(true);
             }}
-            data-theme-button="primary" data-theme-floating-order="true" className="flex w-[8rem] min-h-[3rem] flex-col justify-center gap-0.5 px-2 py-1 text-[11px] font-black text-center rounded-2xl shadow-lg hover:scale-[1.02] active:scale-98 transition-all duration-150 cursor-pointer border sm:w-auto sm:min-h-0 sm:flex-row sm:gap-2.5 sm:px-4 sm:py-2.5 sm:text-sm"
-            aria-label="Custom Factory Order"
+            data-theme-button="primary" data-theme-floating-order="true"
+            className="inline-flex min-h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-1.5 text-[11px] font-bold shadow-lg sm:px-3 sm:text-xs"
+            aria-label={canPlaceCustomOrder && canShowDirectFactoryOrder ? 'Place Inquiry / Order' : canPlaceCustomOrder ? 'Place Inquiry' : 'Place Order'}
+            title="Tap to open. Drag left or right to move."
             id="btn-place-custom-order"
           >
-            <div className="flex items-center justify-center gap-2 sm:hidden">
-              {canPlaceCustomOrder && <PackagePlus className="w-4 h-4 shrink-0" />}
-              {canShowDirectFactoryOrder && <Factory className="w-4 h-4 shrink-0" />}
-              <span className="w-2 h-2 rounded-full bg-emerald-700 animate-pulse shrink-0" />
-              <span className="text-[11px] leading-none font-extrabold">Place</span>
-            </div>
-            <span className="sm:hidden whitespace-nowrap text-[11px] leading-tight font-extrabold">
-              {canPlaceCustomOrder && canShowDirectFactoryOrder ? 'Inquiry / Order' : canPlaceCustomOrder ? 'Inquiry' : 'Order'}
-            </span>
-            <div className="hidden sm:flex items-center gap-1 shrink-0">
-              {canPlaceCustomOrder && <PackagePlus className="w-4 h-4" />}
-              {canShowDirectFactoryOrder && <Factory className="w-3.5 h-3.5" />}
-              <span className="w-2 h-2 rounded-full bg-emerald-700 animate-pulse shrink-0 ml-0.5" />
-            </div>
-            <span className="hidden sm:inline whitespace-nowrap tracking-tight font-extrabold text-xs">
-              {canPlaceCustomOrder && canShowDirectFactoryOrder ? 'Place Order / Factory Order' : canPlaceCustomOrder ? 'Place Custom Order' : 'Place Direct Order'}
-            </span>
+            {canPlaceCustomOrder && <PackagePlus className="h-4 w-4 shrink-0" />}
+            {canShowDirectFactoryOrder && <Factory className="h-4 w-4 shrink-0" />}
+            <span>{canPlaceCustomOrder && canShowDirectFactoryOrder ? 'Place Inquiry / Order' : canPlaceCustomOrder ? 'Place Inquiry' : 'Place Order'}</span>
           </button>
-        </div>
+        </HorizontalFloatingAction>
       )}
 
       {/* 2. IDENTICAL FORM MODAL (ACCESSED BOTH FROM FLOATING BUTTON & CART DRAWER) */}

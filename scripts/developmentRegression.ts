@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import { PDFDocument } from 'pdf-lib';
 import { activeSessions, appendOrderAudit, applyOrderEditsAndAudit, createCrmRouter } from '../server/crmServer';
-import { canAccessSalesRecord, sessionDisplayName } from '../server/crmScope';
+import { canAccessSalesRecord, canRevealCustomerCredential, sessionDisplayName } from '../server/crmScope';
 import { isValidFollowupDate, matchesFollowupView, indianDateKey } from '../src/utils/followupUtils';
 import { getApprovedPi, getApprovedPiLinePrice, getApprovedPiPaymentBreakdown } from '../src/utils/accountingProvenance';
 import { formatPiSplitShareMessage } from '../src/utils/piShareMessage';
@@ -594,8 +594,8 @@ export const developmentTests = [
         { id: 'dev-prod-assigned', memberId: 'prod-assigned', name: 'Assigned Production Manager', role: 'PRODUCTION_TEAM', status: 'active' },
         { id: 'dev-prod-other', memberId: 'prod-other', name: 'Other Production Manager', role: 'PRODUCTION_TEAM', status: 'active' },
         { id: 'dev-store', memberId: 'store', name: 'Store Keeper', role: 'STORE_KEEPER_WAREHOUSE', status: 'active' }
-      ], salesReps: [{ id: 'dev-a', name: 'Rep A', employeeId: 'employee-dev-a', status: 'active', monthlyTarget: 0 }],
-      customers: [{ id: 'dev-customer', shopName: 'Dealer A', fullName: 'Person A', assignedSalesRepId: 'dev-a', createdAt: '2020-01-01', passwordHash: 'secret', plainPassword: 'secret' }],
+      ], salesReps: [{ id: 'dev-a', name: 'Rep A', employeeId: 'employee-dev-a', status: 'active', salesHeadId: 'dev-head', monthlyTarget: 0 }],
+      customers: [{ id: 'dev-customer', shopName: 'Dealer A', fullName: 'Person A', mobile: '9990000000', assignedSalesRepId: 'dev-a', assignedSalesHeadId: 'dev-head', createdAt: '2020-01-01', passwordHash: 'secret', plainPassword: 'secret' }],
       orders: [
         { id: 'dev-order-a', salesRepId: 'dev-a', customerId: 'dev-customer', createdAt: '2026-10-01', orderStatus: 'pending', factoryDivision: 'PRODUCTION_LINE', responsibleMemberId: 'dev-prod-assigned', items: [{ id: 'dev-item', modelNumber: 'LED', quantity: 2, quotedPrice: 99, issuedQuantity: 2 }], currentApprovedPi: pi, piRevisions: [pi, { id: 'draft', revisionNumber: 2 }], stockJournalStatus: 'PENDING' },
         { id: 'dev-order-b', salesRepId: 'dev-b', createdAt: '2026-10-01', factoryDivision: 'PRODUCTION_LINE', factoryStage: 'new_order', responsibleMemberId: 'dev-prod-assigned', items: [], invoiceAmount: 123, orderAuditTrail: [{ metadata: { invoiceAmount: 123 } }] },
@@ -633,6 +633,30 @@ export const developmentTests = [
     const request = (role: string, url: string, method = 'GET', body?: any) => fetch(`http://127.0.0.1:${address.port}/api${url}`, { method, headers: { 'Content-Type': 'application/json', ...(role ? { Authorization: `Bearer development-${role}-test-session-token` } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
     try {
       for (const role of ['', 'customer']) assert([401, 403].includes((await request(role, '/orders/universal-search')).status));
+      assert.equal(canRevealCustomerCredential(db, { userId: 'member-dev-a', role: 'SALES_REPRESENTATIVE' }, db.customers[0]), true);
+      assert.equal(canRevealCustomerCredential(db, { userId: 'dev-b', role: 'SALES_REPRESENTATIVE' }, db.customers[0]), false);
+      assert.equal(canRevealCustomerCredential(db, { userId: 'dev-head', role: 'SALES_HEAD' }, db.customers[0]), true);
+      assert.equal(canRevealCustomerCredential(db, { userId: 'dev-factory', role: 'FACTORY_MANAGER' }, db.customers[0]), false);
+      assert.equal((await request('', '/customers/dev-customer/reveal-password')).status, 401);
+      assert.equal((await request('customer', '/customers/dev-customer/reveal-password')).status, 403);
+      assert.equal((await request('factory', '/customers/dev-customer/reveal-password')).status, 403);
+      assert.equal((await request('b', '/customers/dev-customer/reveal-password')).status, 404, 'a Sales Rep outside the assigned customer scope must not reveal the credential');
+      const ownCustomerCredential = await request('a', '/customers/dev-customer/reveal-password');
+      assert.equal(ownCustomerCredential.status, 200);
+      assert.match(ownCustomerCredential.headers.get('cache-control') || '', /no-store/);
+      const unavailableCredential: any = await ownCustomerCredential.json();
+      assert.equal(unavailableCredential.isAvailable, false, 'plaintext-only legacy credentials are not revealed');
+      assert.equal('password' in unavailableCredential, false);
+      const headCustomerCredential = await request('head', '/customers/dev-customer/reveal-password');
+      assert.equal(headCustomerCredential.status, 200, 'a Sales Head may reveal credentials for an assigned team customer');
+      const adminCustomerDirectory: any = await (await request('admin', '/customers')).json();
+      assert.equal(adminCustomerDirectory.some((customer: any) => 'passwordHash' in customer || 'plainPassword' in customer || 'encryptedPassword' in customer), false);
+      const passwordReset = await request('admin', '/customers/dev-customer', 'PUT', { password: 'NewCustomerPassword123' });
+      assert.equal(passwordReset.status, 200);
+      assert.equal('plainPassword' in db.customers[0], false, 'customer password changes must not persist plaintext credentials');
+      assert.equal('password' in db.customers[0], false, 'legacy password fields are removed when a customer credential changes');
+      assert.equal(db.customers[0].passwordVersion, 1);
+      assert(!JSON.stringify(await passwordReset.json()).includes('NewCustomerPassword123'), 'customer update responses must not disclose the submitted password');
       const found: any = await (await request('a', '/orders/universal-search')).json();
       assert.deepEqual(found.orders.map((o: any) => o.id), ['dev-order-a', 'dev-order-b', 'dev-ready-production', 'dev-ready-legacy']);
       assert(!JSON.stringify(found).includes('quotedPrice')); assert(!JSON.stringify(found).includes('invoiceAmount'));

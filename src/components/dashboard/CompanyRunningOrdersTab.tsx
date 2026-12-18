@@ -1,3 +1,6 @@
+import { InlineOrderRow, PipelineSplitPane } from './CleanPipelineCard';
+import { CompactOrderHeading } from './CompactOrderHeading';
+import { matchesPartySearch } from '../../utils/partySearch';
 import React, { useState, useEffect, useMemo } from 'react';
 import { Boxes, Search, RefreshCw, Layers, AlertCircle } from 'lucide-react';
 import { getSupplyTypeBadgeKey } from '../../utils/universalOrderItemUtils';
@@ -9,9 +12,10 @@ import { getMobileCircleDaysBadge, getOrderTimelineLabel } from '../../utils/urg
 export interface CompanyRunningOrdersTabProps {
   embedded?: boolean;
   isSalesHead?: boolean;
+  hidePendingActions?: boolean;
 }
 
-export const CompanyRunningOrdersTab: React.FC<CompanyRunningOrdersTabProps> = ({ embedded = false }) => {
+export const CompanyRunningOrdersTab: React.FC<CompanyRunningOrdersTabProps> = ({ embedded = false, hidePendingActions = false }) => {
   const [data, setData] = useState<{
     totalRunningOrders: number;
     totalRunningUnits: number;
@@ -64,7 +68,7 @@ export const CompanyRunningOrdersTab: React.FC<CompanyRunningOrdersTabProps> = (
   const query = search.trim().toLowerCase();
   const filteredModels = families.filter(family =>
     !query || [family.productName, family.supplyType].some(value => value.toLowerCase().includes(query)) ||
-    family.lines.some(({ order, item, kind }) => [order.masterOrderId, order.id, order.customerShopName, order.salesRepName, kind, item.productName, item.variant, item.cct, item.driverType].some(value => value?.toLowerCase().includes(query)))
+    family.lines.some(({ order, item, kind }) => [order.masterOrderId, order.id, order.customerShopName, order.salesRepName, kind, item.productName, item.variant, item.cct, item.driverType].some(value => matchesPartySearch(query, value)))
   );
 
   const modelCountLabel = `${filteredModels.length} ${filteredModels.length === 1 ? 'model' : 'models'}`;
@@ -301,7 +305,7 @@ export const CompanyRunningOrdersTab: React.FC<CompanyRunningOrdersTabProps> = (
         <div data-theme-surface-level="2" className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
           <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
             <div>
-              <h3 className="font-bold text-slate-900 text-xs sm:text-sm">Party-wise orders</h3>
+              <h3 className="font-bold text-slate-900 text-xs sm:text-sm">Running orders</h3>
             </div>
             <span className="text-xs font-mono font-bold text-slate-600 bg-white border border-slate-200 px-2 py-0.5 rounded-md">
               {filteredOrders.length} Orders
@@ -318,25 +322,23 @@ export const CompanyRunningOrdersTab: React.FC<CompanyRunningOrdersTabProps> = (
               No matching running orders found for the selected filter.
             </div>
           ) : (
-            <div className="space-y-3 p-2">
-              {partyGroups.map(([key, orders]) => (
-                <section key={key} className="space-y-2">
-                  <h4 className="break-words text-sm font-bold">{orders[0].customerShopName || 'Unlisted party'} {orders[0].customerCity && <small>· {orders[0].customerCity}</small>}</h4>
-                  {orders.map(ord => (
-                    <article key={ord.id} data-theme-surface-level="3" className="min-w-0 rounded-xl border p-3">
-                      <div className="flex flex-wrap items-center gap-2 text-xs">
-                        <strong>#{ord.masterOrderId || ord.id}</strong>
-                        <span className={`rounded border px-2 py-0.5 ${getStageColor(ord.factoryStage)}`}>{formatStageLabel(ord.factoryStage)}</span>
-                        {ord.emergencyProduction && <strong className="text-rose-700">🚨 Emergency</strong>}
-                        <span>Rep: {ord.salesRepName}</span>
-                        {ord.dueDate && <span data-theme-foreground="fixed" title={getOrderTimelineLabel(ord)} className={`rounded-full border px-2 py-0.5 font-bold ${getMobileCircleDaysBadge(ord).badgeColorClass}`}>{getMobileCircleDaysBadge(ord).label} · Due: {ord.dueDate}</span>}
-                      </div>
-                      <OrderCardItemMatrix order={ord} compact showTotalQuantity />
-                    </article>
-                  ))}
-                </section>
+            <PipelineSplitPane>
+              {filteredOrders.map(ord => (
+                <article key={ord.id} data-theme-order-card="true" className="min-w-0 rounded-xl border">
+                  <InlineOrderRow pendingOrder={ord} hidePending={hidePendingActions} summary={<CompactOrderHeading deliveryOrder={ord}
+                    name={ord.customerShopName || ord.shopName || ord.customerName}
+                    city={ord.customerCity} reference={ord.masterOrderId || ord.id}
+                    timestamp={[ord.date, ord.time].filter(Boolean).join(' · ')}
+                    badges={<><span className={`rounded border px-2 py-0.5 text-xs ${getStageColor(ord.factoryStage)}`}>{formatStageLabel(ord.factoryStage)}</span>
+                      {ord.emergencyProduction && <strong className="text-xs">Emergency</strong>}
+                      <span className="text-xs">{ord.salesRepName}</span><span className="text-xs">{(ord.items || []).reduce((sum, item) => sum + (Number(item.quantity) || 0), 0)} units</span>
+                      {ord.dueDate && <span data-theme-foreground="fixed" className={`rounded-full border px-2 py-0.5 text-xs font-bold ${getMobileCircleDaysBadge(ord).badgeColorClass}`}>{getMobileCircleDaysBadge(ord).label}</span>}</>} />}>
+                    <OrderCardItemMatrix order={ord} compact showItemsImmediately />
+                  </InlineOrderRow>
+                </article>
               ))}
-            </div>
+            </PipelineSplitPane>
+          
           )}
         </div>
       )}

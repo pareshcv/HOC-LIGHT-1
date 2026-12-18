@@ -8226,3 +8226,11 @@ html[data-theme-preset] #root button[data-month-picker-trigger] {
     height:32px!important;
   }
 }
+
+/* Readable links in Accounting history across light and dark themes. */
+.accounting-history-link {
+  color: var(--theme-link, #4338ca);
+}
+html[data-theme-preset] .accounting-history-link {
+  color: var(--theme-link, var(--theme-accent, #6366f1));
+}

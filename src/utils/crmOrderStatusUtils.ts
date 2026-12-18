@@ -2,6 +2,7 @@ import { revisionBillingBlocked } from './orderQuantityRevision';
 import type { OrderRecord } from '../types';
 import { isOrderCancelled, isOrderRejected } from './universalOrderItemUtils';
 import { isDispatchSubmittedOrder } from './mixedOrderWorkflow';
+import { getBillingDisplayState } from './accountingBillingQueue';
 
 export interface OrderStatusPresentation {
   /** Canonical value used by order-status filters and badges. */
@@ -64,7 +65,7 @@ export function getOrderStatusPresentation(order: OrderRecord): OrderStatusPrese
     const accountingPending: string[] = [];
     if (order.piRequired && !['PI_APPROVED', 'PI_NOT_REQUIRED'].includes(String(order.piStatus || '').toUpperCase())) accountingPending.push('PI');
     if (String(order.stockJournalStatus || '').toUpperCase() === 'PENDING') accountingPending.push('STOCK JV');
-    if (String((order as any).accountingQueue?.billingStatus || order.billingStatus || '').toUpperCase() !== 'BILLING_COMPLETED' && !String((order as any).invoiceNumber || '').trim()) accountingPending.push('BILLING');
+    if (getBillingDisplayState(order) !== 'BILLING_COMPLETED') accountingPending.push('BILLING');
     return {
       key: 'dispatched',
       label: accountingPending.length ? `DISPATCHED · ${accountingPending.join(' / ')} PENDING` : 'DISPATCHED · ACCOUNTING CLEAR',
@@ -77,7 +78,7 @@ export function getOrderStatusPresentation(order: OrderRecord): OrderStatusPrese
   }
 
   if (factoryStage === 'billing') {
-    const billingComplete = order.billingStatus === 'BILLING_COMPLETED';
+    const billingComplete = getBillingDisplayState(order) === 'BILLING_COMPLETED';
     const key = billingComplete ? 'BILLING_COMPLETED' : 'BILLING_PENDING';
     return {
       key,
@@ -147,6 +148,7 @@ export function getOrderStatusDistribution(orders: OrderRecord[]): OrderStatusDi
     qc: { label: 'QC Inspection', count: 0, color: '#ec4899' },
     packing: { label: 'Packing', count: 0, color: '#10b981' },
     billing_pending: { label: 'Billing Pending', count: 0, color: '#d97706' },
+    billing_completed: { label: 'Billing Completed', count: 0, color: '#059669' },
     dispatch: { label: 'Dispatch', count: 0, color: '#14b8a6' },
     HOLD: { label: 'On Hold', count: 0, color: '#f43f5e' }
   };
@@ -167,8 +169,9 @@ export function getOrderStatusDistribution(orders: OrderRecord[]): OrderStatusDi
       stageMap.packing.count += 1;
     } else if (stage === 'dispatch' || stage === 'dispatched') {
       stageMap.dispatch.count += 1;
-    } else if (stage === 'billing' || order.billingStatus === 'BILLING_PENDING') {
-      stageMap.billing_pending.count += 1;
+    } else if (stage === 'billing' || getBillingDisplayState(order) === 'BILLING_PENDING' || getBillingDisplayState(order) === 'BILLING_IN_PROGRESS') {
+      if (getBillingDisplayState(order) === 'BILLING_COMPLETED') stageMap.billing_completed.count += 1;
+      else stageMap.billing_pending.count += 1;
     } else if (stageMap[stage]) {
       stageMap[stage].count += 1;
     } else {

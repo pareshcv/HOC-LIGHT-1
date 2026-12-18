@@ -1,0 +1,86 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { CompactOrderHeading } from '../src/components/dashboard/CompactOrderHeading';
+import { InlineOrderRow } from '../src/components/dashboard/CleanPipelineCard';
+import { isStoreOrderCompleted } from '../src/utils/storeOrderQueues';
+import { MaterialActionButton } from '../src/components/dashboard/MaterialActionButton';
+import { MobileRevisionIssueMatrix } from '../src/components/dashboard/RevisionIssueMatrix';
+
+const markup = renderToStaticMarkup(
+  <InlineOrderRow operationalActions="workflow" summary={<CompactOrderHeading name="Test" reference="OD-1" />}
+    controls={<div>
+      <button type="button"><span>Complete Production → Send to QC</span></button>
+      <button type="button"><span>View Order</span></button>
+      <button type="button"><span>Edit Department / Transfer</span></button>
+    </div>}>
+    <div />
+  </InlineOrderRow>
+);
+assert.match(markup, /data-operational-row="workflow"/);
+assert.match(markup, /data-order-action-symbol/);
+assert.match(markup, /data-operational-action-caption="true">Send to QC/);
+assert.match(markup, /data-operational-action-caption="true">View Order/);
+assert.match(markup, /data-action-short="true">Edit Dept/);
+assert.match(markup, /data-material-department-caption="true">Edit Department/);
+assert.match(markup, /data-operational-department-action="true"/);
+assert.match(markup, /aria-label="Send to QC"/);
+assert.match(markup, /data-order-action-kind="qc"/);
+
+for (const page of ['FactoryManagerDashboardPage', 'ProductionManagerDashboardPage', 'StoreKeeperDashboardPage']) {
+  const source = readFileSync(new URL('../src/pages/' + page + '.tsx', import.meta.url), 'utf8');
+  assert.match(source, /<OperationalMobileOrderDetails order=\{order\}/);
+  assert.match(source, /className="hidden md:contents"/);
+}
+const details = readFileSync(new URL('../src/components/dashboard/OperationalMobileOrderDetails.tsx', import.meta.url), 'utf8');
+assert.match(details, /canViewQuotedPrice=\{false\}/);
+assert.ok(details.indexOf('<OrderHistoryItemMatrix') < details.indexOf('<details'));
+assert.ok(details.indexOf('<details') < details.indexOf('<OrderStagePhotosGrid'));
+const matrix = renderToStaticMarkup(<MobileRevisionIssueMatrix lines={[]} balances={{}} amounts={{}} mode="PARTIAL"
+  onModeChange={() => {}} onAmountChange={() => {}} />);
+assert.match(matrix, /data-revision-mobile-matrix-frame/);
+assert.match(matrix, /data-theme-order-matrix/);
+assert.match(matrix, /data-theme-metric="billed"/);
+assert.match(matrix, /data-material-forward-mode="full"/);
+assert.match(matrix, /data-material-forward-mode="partial" aria-pressed="true"/);
+console.log('Operational mobile card presentation checks passed.');
+
+assert.equal(isStoreOrderCompleted({ factoryDivision: 'PRODUCTION_LINE', factoryStage: 'in_production' }), true);
+assert.equal(isStoreOrderCompleted({ orderSource: 'DIRECT_SKD', factoryStage: 'material_issued' }), false);
+assert.equal(isStoreOrderCompleted({ orderSource: 'DIRECT_SKD', factoryStage: 'completed' }), true);
+assert.equal(isStoreOrderCompleted({ orderStatus: 'cancelled' }), true);
+
+for (const kind of ['issue', 'update'] as const) {
+  const action = renderToStaticMarkup(<MaterialActionButton kind={kind} onClick={() => {}} />);
+  assert.match(action, new RegExp('data-material-card-action="' + kind + '"'));
+  assert.ok(action.includes(kind === 'issue' ? 'Issue Material' : 'Update Mat Req'));
+  assert.equal((action.match(/<svg/g) || []).length, kind === 'issue' ? 1 : 2);
+}
+assert.match(markup, /data-operational-view-action="true"/);
+
+const materialCard = renderToStaticMarkup(<InlineOrderRow operationalActions="workflow" materialCardLayout storeActionLayout
+  summary={<CompactOrderHeading name="Test" reference="OD-2" />}
+  controls={<div><MaterialActionButton kind="issue" onClick={() => {}} /></div>}
+  extraControls={<><MaterialActionButton kind="update" onClick={() => {}} /><button>View Order</button><button>Order Details</button></>}>
+  <div />
+</InlineOrderRow>);
+assert.match(materialCard, /data-material-card-layout="true"/);
+assert.match(materialCard, /data-store-action-layout="true"/);
+assert.match(materialCard, /data-operational-details-action="true"/);
+assert.match(materialCard, /data-material-card-action="issue"/);
+assert.match(materialCard, /data-material-card-action="update"/);
+const mobileStyles = readFileSync(new URL('../src/operational-review.css', import.meta.url), 'utf8');
+assert.match(mobileStyles, /@media \(max-width: 767px\) \{\s*html body #root#root#root \[data-material-card-layout\]/);
+assert.match(mobileStyles, /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+const storeStyles = mobileStyles.split('/* Storekeeper cards keep one consistent action height on both screen sizes. */')[1];
+assert.ok(storeStyles);
+assert.match(storeStyles, /height: 2\.25rem !important/);
+assert.match(storeStyles, /:is\(div, section\)\s*\{\s*display: contents !important/);
+assert.match(storeStyles, /:has\(\[data-material-card-action="issue"\]\):has\(\[data-material-card-action="update"\]\)/);
+assert.match(storeStyles, /grid-column: 1 \/ -1 !important/);
+assert.match(storeStyles, /font-size: clamp\(\.72rem, 9cqw, 1rem\) !important/);
+for (const page of ['FactoryManagerDashboardPage', 'StoreKeeperDashboardPage']) {
+  const source = readFileSync(new URL('../src/pages/' + page + '.tsx', import.meta.url), 'utf8');
+  assert.match(source, /<InlineOrderRow operationalActions="(?:routing|workflow)" materialCardLayout/);
+}

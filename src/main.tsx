@@ -1,49 +1,78 @@
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
-import App from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { installSecureFetchInterceptor } from './security/secureFetchInterceptor';
 import { installUniversalWhatsAppShareInterceptor } from './utils/universalShare';
 import { installDashboardApiCache } from './utils/dashboardApiCache';
-import './index.css';
-import './theme-ui-fixes.css';
 
-// Initialize Secure Fetch Interceptor (attaches auth tokens to API requests)
 installSecureFetchInterceptor();
 installDashboardApiCache();
 installUniversalWhatsAppShareInterceptor();
 
-// Patch Node.prototype.removeChild and insertBefore to prevent crashes caused by Google Translate or browser translation extensions.
-// When browser auto-translation wraps or replaces text nodes with <font> tags, React reconciliation
-// throws NotFoundError: Failed to execute 'removeChild' on 'Node': The node to be removed is not a child of this node.
+// Keep the original application tree intact beside the redesigned tree. The
+// server-backed setting selects one complete app before React paints anything.
+async function startApplication() {
+  let websiteView: 'old' | 'new' = 'new';
+  try {
+    const response = await fetch('/api/settings', { cache: 'no-store' });
+    if (response.ok) {
+      const settings = await response.json();
+      websiteView = settings?.websiteView === 'old' ? 'old' : 'new';
+    }
+  } catch (error) {
+    console.warn('[Website View] Could not read global view setting; using New View.', error);
+  }
+
+  let App: React.ComponentType;
+  if (websiteView === 'old') {
+    await import('../src-legacy/index.css');
+    await import('../src-legacy/theme-ui-fixes.css');
+    const legacy = await import('../src-legacy/App.tsx');
+    App = legacy.default;
+  } else {
+    await import('./index.css');
+    await import('./theme-ui-fixes.css');
+    await import('./operational-review.css');
+    const redesigned = await import('./App.tsx');
+    App = redesigned.default;
+  }
+
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode><ErrorBoundary><App /></ErrorBoundary></StrictMode>,
+  );
+
+  // Existing open sessions follow the global choice after the next poll.
+  window.setInterval(async () => {
+    try {
+      const response = await fetch('/api/settings', { cache: 'no-store' });
+      if (!response.ok) return;
+      const settings = await response.json();
+      const latest = settings?.websiteView === 'old' ? 'old' : 'new';
+      if (latest !== websiteView) window.location.reload();
+    } catch {
+      // A temporary network failure must not interrupt the active application.
+    }
+  }, 30000);
+}
+
+// Guard React from browser translation extensions mutating nodes during render.
 if (typeof window !== 'undefined' && typeof Node !== 'undefined' && Node.prototype) {
   const originalRemoveChild = Node.prototype.removeChild;
   Node.prototype.removeChild = function <T extends Node>(child: T): T {
     if (child.parentNode !== this) {
-      if (typeof console !== 'undefined' && console.warn) {
-        console.warn('DOM mutation safely handled: child is not a direct child of parent.', child);
-      }
+      if (typeof console !== 'undefined' && console.warn) console.warn('DOM mutation safely handled: child is not a direct child of parent.', child);
       return child;
     }
     return originalRemoveChild.apply(this, [child]) as T;
   };
-
   const originalInsertBefore = Node.prototype.insertBefore;
   Node.prototype.insertBefore = function <T extends Node>(newNode: T, referenceNode: Node | null): T {
     if (referenceNode && referenceNode.parentNode !== this) {
-      if (typeof console !== 'undefined' && console.warn) {
-        console.warn('DOM mutation safely handled: referenceNode is not a direct child of parent.', referenceNode);
-      }
+      if (typeof console !== 'undefined' && console.warn) console.warn('DOM mutation safely handled: referenceNode is not a direct child of parent.', referenceNode);
       return newNode;
     }
     return originalInsertBefore.apply(this, [newNode, referenceNode]) as T;
   };
 }
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <ErrorBoundary>
-      <App />
-    </ErrorBoundary>
-  </StrictMode>,
-);
+void startApplication();

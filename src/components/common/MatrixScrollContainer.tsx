@@ -6,6 +6,8 @@ export interface MatrixScrollContainerProps {
   maxHeightClass?: string;
   minWidth?: string; // e.g. "min-w-[600px]"
   id?: string;
+  itemMatrix?: boolean;
+  label?: string;
 }
 
 /** Native two-axis scrolling, with a boundary handoff for nested modal tables.
@@ -17,7 +19,9 @@ export const MatrixScrollContainer: React.FC<MatrixScrollContainerProps> = ({
   className = '',
   maxHeightClass = '',
   minWidth = '',
-  id
+  id,
+  itemMatrix = false,
+  label = 'Scrollable item matrix'
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const scrollLeftRef = useRef<number>(0);
@@ -40,7 +44,7 @@ export const MatrixScrollContainer: React.FC<MatrixScrollContainerProps> = ({
 
   const handleWheel = (event: React.WheelEvent<HTMLDivElement>) => {
     const el = containerRef.current;
-    if (!el) return;
+    if (!el || itemMatrix) return;
     if (event.shiftKey && Math.abs(event.deltaY) > Math.abs(event.deltaX) && el.scrollWidth > el.clientWidth + 2) {
       el.scrollLeft += event.deltaY;
     }
@@ -51,6 +55,11 @@ export const MatrixScrollContainer: React.FC<MatrixScrollContainerProps> = ({
       ref={containerRef}
       id={id}
       data-scroll-container
+      data-universal-item-matrix-scroll={itemMatrix ? "true" : undefined}
+      data-matrix-height-limited={itemMatrix && hasMaxHeight ? "true" : undefined}
+      role={itemMatrix ? "region" : undefined}
+      aria-label={itemMatrix ? label : undefined}
+      tabIndex={itemMatrix ? 0 : undefined}
       onScroll={handleScroll}
       onWheel={handleWheel}
       className={`

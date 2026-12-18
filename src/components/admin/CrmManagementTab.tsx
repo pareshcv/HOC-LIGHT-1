@@ -1,3 +1,10 @@
+import { inquiryPendingActions } from '../../utils/salesPendingActions';
+import { OrderRouteBadge } from '../dashboard/OrderRouteBadge';
+import { InlineOrderRow, PipelineSplitPane } from '../dashboard/CleanPipelineCard';
+import { CompactOrderHeading, formatCardQuantity, OrderCardUrgency } from '../dashboard/CompactOrderHeading';
+import { CustomerPartyPicker } from '../common/CustomerPartyPicker';
+import { UniversalActionButton } from '../common/UniversalActionButton';
+import { matchesCustomerSearch } from '../../utils/partySearch';
 import { InlineLoadMoreButton } from '../common/InlineLoadMoreButton';
 import { useOrderMonthOptions } from '../dashboard/MonthlyOrderReport';
 import { MonthSelect } from '../dashboard/MonthSelect';
@@ -8,7 +15,8 @@ import { OrderCardItemMatrix } from '../dashboard/OrderCardItemMatrix';
 import React, { useState, useEffect } from 'react';
 import { Customer, SalesRepresentative, EnquiryRecord, OrderRecord, AuditLogRecord, CrmStats } from '../../types';
 import { getAlternatingOrderCardClass, isOrderCancelled, normalizeShortUnit, getOrderCardStateAttributes } from '../../utils/universalOrderItemUtils';
-import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip, Legend, BarChart, Bar, CartesianGrid, XAxis, YAxis } from 'recharts';
+import { ResponsiveContainer, Tooltip, Legend, BarChart, Bar, CartesianGrid, XAxis, YAxis } from 'recharts';
+import { RunningOrderStatusChart } from '../dashboard/RunningOrderStatusChart';
 import { 
   Users, 
   Briefcase, 
@@ -187,6 +195,8 @@ export const CrmManagementTab: React.FC = () => {
   const [salesReps, setSalesReps] = useState<SalesRepresentative[]>(initialCrmData.salesReps || []);
   const [customers, setCustomers] = useState<Customer[]>(initialCrmData.customers || []);
   const [inquiries, setInquiries] = useState<EnquiryRecord[]>(initialCrmData.inquiries || []);
+  const [inquiryLoadError, setInquiryLoadError] = useState('');
+  const [inquiryLoading, setInquiryLoading] = useState(false);
   const [orders, setOrders] = useState<OrderRecord[]>(initialCrmData.orders || []);
   const [ordersFeedError, setOrdersFeedError] = useState('');
   const [ordersLastSuccessfulRefresh, setOrdersLastSuccessfulRefresh] = useState<string | null>(null);
@@ -594,6 +604,7 @@ export const CrmManagementTab: React.FC = () => {
           ...(token ? { Authorization: `Bearer ${token}`, 'x-auth-token': token } : {})
         },
         body: JSON.stringify({
+          customerId: editingInquiry._selectedParty?.id,
           customerName: editingInquiry.customerName || '',
           customerShopName: editingInquiry.customerShopName || editingInquiry.shopName || '',
           customerMobile: editingInquiry.customerMobile || editingInquiry.customerPhone || '',
@@ -1056,6 +1067,30 @@ export const CrmManagementTab: React.FC = () => {
     }
   }, [subTab]);
 
+  const loadInquiryPage = async (search: string, signal: AbortSignal, requestId: number) => {
+    const isCurrent = () => !signal.aborted && requestId === inquirySearchRequestRef.current &&
+      crmLatestViewRef.current.subTab === 'inquiries' && search === crmLatestViewRef.current.inquirySearch;
+    if (isCurrent()) setInquiryLoading(true);
+    try {
+      const params = new URLSearchParams({ paged: 'true', limit: '50' });
+      if (search.trim()) params.set('q', search.trim());
+      const response = await fetch(`/api/crm/enquiries?${params.toString()}`, { signal });
+      if (!response.ok) throw new Error('Inquiry request failed');
+      const payload = await response.json();
+      if (!isCurrent()) return;
+      const page: EnquiryRecord[] = Array.isArray(payload) ? payload : payload.records || [];
+      setInquiries(page);
+      setInquiryCursor(payload.nextCursor || null);
+      setHasMoreInquiries(Boolean(payload.hasMore));
+      setInquiryTotal(Number(payload.totalMatches) || page.length);
+      setInquiryLoadError('');
+    } catch (error) {
+      if (isCurrent()) setInquiryLoadError('Inquiries could not be loaded. Please retry.');
+    } finally {
+      if (isCurrent()) setInquiryLoading(false);
+    }
+  };
+
   const loadAllCrmData = async (showSyncIndicator = false, refreshOrders = true) => {
     if (showSyncIndicator) setLoading(true);
     const currentView = crmLatestViewRef.current;
@@ -1071,7 +1106,9 @@ export const CrmManagementTab: React.FC = () => {
       ? loadCrmOrders(currentView.factoryOrderTab, false)
       : Promise.resolve(null);
     const customerRequest = ++customerSearchRequestRef.current;
-    const inquiryRequest = ++inquirySearchRequestRef.current;
+    if (currentView.subTab === 'inquiries') {
+      void loadInquiryPage(currentView.inquirySearch, signal, ++inquirySearchRequestRef.current);
+    }
     try {
       const safeJson = async (res: Response) => {
         if (!res.ok) return null;
@@ -1091,11 +1128,10 @@ export const CrmManagementTab: React.FC = () => {
       const monthlyAnalyticsRequest = currentView.subTab === 'reps'
         ? optionalFetch(true, `/api/crm/analytics?month=${encodeURIComponent(currentReportMonth())}&repId=all`)
         : Promise.resolve(null);
-      const [statsRes, repsRes, custRes, inqRes, auditRes, membersRes, monthlyAnalyticsRes] = await Promise.all([
+      const [statsRes, repsRes, custRes, auditRes, membersRes, monthlyAnalyticsRes] = await Promise.all([
         optionalFetch(true, '/api/crm/stats'),
         optionalFetch(['reps', 'customers', 'orders', 'inquiries'].includes(currentView.subTab), '/api/sales-reps?all=true&forAdmin=true'),
         optionalFetch(['customers', 'inquiries', 'orders'].includes(currentView.subTab), `/api/customers?limit=50${currentView.customerSearch.trim() ? `&q=${encodeURIComponent(currentView.customerSearch.trim())}` : ''}`),
-        optionalFetch(currentView.subTab === 'inquiries', `/api/crm/enquiries?limit=50${currentView.inquirySearch.trim() ? `&q=${encodeURIComponent(currentView.inquirySearch.trim())}` : ''}`),
         optionalFetch(currentView.subTab === 'audit', '/api/crm/audit-logs?limit=50'),
         optionalFetch(currentView.subTab === 'reps', '/api/members'),
         monthlyAnalyticsRequest
@@ -1128,16 +1164,6 @@ export const CrmManagementTab: React.FC = () => {
           setCustomerCursor(data.nextCursor || null);
           setHasMoreCustomerRecords(Boolean(data.hasMore));
           setCustomerTotalRecords(Number(data.totalMatches) || page.length);
-        }
-      }
-      if (inqRes) {
-        const data = await safeJson(inqRes);
-        if (data && inquiryRequest === inquirySearchRequestRef.current && currentView.inquirySearch === crmLatestViewRef.current.inquirySearch) {
-          const page = Array.isArray(data) ? data : data.records || [];
-          setInquiries(page);
-          setInquiryCursor(data.nextCursor || null);
-          setHasMoreInquiries(Boolean(data.hasMore));
-          setInquiryTotal(Number(data.totalMatches) || page.length);
         }
       }
       if (membersRes) { const data = await safeJson(membersRes); if (Array.isArray(data)) setSalesHeads(data.filter(m => m.role === 'SALES_HEAD' && m.status !== 'inactive')); }
@@ -1232,7 +1258,7 @@ export const CrmManagementTab: React.FC = () => {
     if (!hasMoreInquiries || !inquiryCursor || loadingMoreInquiries) return loadingMoreInquiries ? null : false;
     setLoadingMoreInquiries(true);
     try {
-      const params = new URLSearchParams({ limit: '50', cursor: inquiryCursor });
+      const params = new URLSearchParams({ paged: 'true', limit: '50', cursor: inquiryCursor });
       if (inquirySearch.trim()) params.set('q', inquirySearch.trim());
       const response = await fetch(`/api/crm/enquiries?${params.toString()}`);
       if (!response.ok) return response.status >= 500 ? null : false;
@@ -1251,26 +1277,14 @@ export const CrmManagementTab: React.FC = () => {
   useEffect(() => {
     if (inquirySearch === previousInquirySearch.current) return;
     previousInquirySearch.current = inquirySearch;
+    if (subTab !== 'inquiries') return;
     const controller = new AbortController();
     const requestId = ++inquirySearchRequestRef.current;
-    const timer = window.setTimeout(async () => {
-      const query = encodeURIComponent(inquirySearch.trim());
-      try {
-        const response = await fetch(`/api/crm/enquiries?limit=50&q=${query}`, { signal: controller.signal });
-        if (!response.ok) return;
-        const payload = await response.json();
-        if (controller.signal.aborted || requestId !== inquirySearchRequestRef.current || inquirySearch !== crmLatestViewRef.current.inquirySearch) return;
-        const page = Array.isArray(payload) ? payload : payload.records || [];
-        setInquiries(page);
-        setInquiryCursor(payload.nextCursor || null);
-        setHasMoreInquiries(Boolean(payload.hasMore));
-        setInquiryTotal(Number(payload.totalMatches) || page.length);
-      } catch (error) {
-        if (!controller.signal.aborted) console.warn('CRM search failed:', error);
-      }
+    const timer = window.setTimeout(() => {
+      void loadInquiryPage(inquirySearch, controller.signal, requestId);
     }, inquirySearch.trim() ? 300 : 0);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [inquirySearch]);
+  }, [inquirySearch, subTab]);
 
   const loadCrmOrders = async (tab = factoryOrderTab, append = false): Promise<boolean | null> => {
     if (append && loadingOlderOrders) return null;
@@ -1583,11 +1597,7 @@ export const CrmManagementTab: React.FC = () => {
 
   // Filtered Customers
   const filteredCustomers = sortCustomersAZ(customers.filter(c => {
-    const matchesSearch = 
-      c.fullName.toLowerCase().includes(customerSearch.toLowerCase()) ||
-      c.shopName.toLowerCase().includes(customerSearch.toLowerCase()) ||
-      c.mobile.includes(customerSearch) ||
-      c.city.toLowerCase().includes(customerSearch.toLowerCase());
+    const matchesSearch = matchesCustomerSearch(customerSearch, c);
     const matchesRep = selectedRepFilter === 'all' || c.assignedSalesRepId === selectedRepFilter;
     return matchesSearch && matchesRep;
   }));
@@ -2083,6 +2093,13 @@ export const CrmManagementTab: React.FC = () => {
 
           {/* Follow-up Reminder Banner (Office Hours Alert 10:00 - 19:00) */}
           <div className="flex items-center justify-between gap-3"><input value={inquirySearch} onChange={event => setInquirySearch(event.target.value)} placeholder="Search all inquiries by customer, phone, model, or item" className="w-full max-w-xl rounded-lg border border-slate-300 px-3 py-2 text-sm" /><span className="shrink-0 text-xs text-slate-500">{inquiries.length} / {inquiryTotal}</span></div>
+          {inquiryLoadError && <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-red-300 p-3 text-sm">
+            <span>{inquiryLoadError}</span><button type="button" className="order-expand-button" onClick={() => {
+              const controller = new AbortController();
+              void loadInquiryPage(inquirySearch, controller.signal, ++inquirySearchRequestRef.current);
+            }}>Retry</button>
+          </div>}
+          {inquiryLoading && inquiries.length === 0 && <p role="status" className="text-sm">Loading inquiries…</p>}
           <FollowupReminderBanner
             inquiries={inquiries}
             onOpenReminderModal={(inq) => {
@@ -2093,14 +2110,13 @@ export const CrmManagementTab: React.FC = () => {
             onCompleteReminder={handleCompleteReminder}
           />
 
-          <div className="lg:hidden">
-          <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+          <div data-inquiry-routing-list className="grid grid-cols-1 gap-3">
             {inquiries.length === 0 ? (
-              <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-sm font-semibold text-slate-400 shadow-sm xl:col-span-2">
+              !inquiryLoading && !inquiryLoadError && <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-sm font-semibold text-slate-400 shadow-sm ">
                 No inquiries recorded yet.
               </div>
             ) : (
-              inquiries.slice().sort(sortByNewestFirst).map((inq, inquiryIndex) => {
+              <PipelineSplitPane>{inquiries.slice().sort(sortByNewestFirst).map((inq, inquiryIndex) => {
                 const customerMatch = customers.find(c =>
                   (c.mobile && (c.mobile === inq.phone || c.mobile === inq.customerMobile)) ||
                   (inq.customerId && c.id === inq.customerId)
@@ -2126,34 +2142,15 @@ export const CrmManagementTab: React.FC = () => {
                   : 'bg-amber-100 text-amber-800';
 
                 return (
-                  <article key={inq.id} data-theme-order-card="true" className={"rounded-xl border border-slate-200 p-3 shadow-sm " + getAlternatingOrderCardClass(inquiryIndex)}>
-                    <div className="flex min-w-0 items-start justify-between gap-2">
-                      <div className="min-w-0 break-all font-mono text-sm font-extrabold text-blue-700">
-                        #{formatShortInquiryId(inq)}
-                      </div>
-                      <div className="shrink-0 text-right">
-                        <span className={"inline-block rounded px-2 py-1 text-[9px] font-bold uppercase " + statusClass}>
-                          {inq.status || 'pending'}
-                        </span>
-                        <div className="mt-1 whitespace-nowrap font-mono text-[9px] text-slate-500">
-                          {inq.date || inq.createdAt?.slice(0, 10)} {inq.time}
-                        </div>
-                      </div>
-                    </div>
+                  <article key={inq.id} data-theme-order-card="true" className={"rounded-xl border border-slate-200 space-y-1.5 p-2.5 shadow-sm " + getAlternatingOrderCardClass(inquiryIndex)}>
+                    <InlineOrderRow hidePending pendingActions={inquiryPendingActions(inq, todayStr)} summary={<CompactOrderHeading name={shopDisplayName || contactName} city={inquiryCity}
+  reference={formatShortInquiryId(inq)} timestamp={[inq.date || inq.createdAt?.slice(0, 10), inq.time].filter(Boolean).join(' · ')}
+  badges={<span className={"rounded-full px-2 py-0.5 text-[10px] font-bold uppercase " + statusClass}>{inq.status || 'pending'}</span>} />}>
 
-                    <div className="mt-1.5 min-w-0">
-                      <div className="break-words text-sm font-extrabold leading-snug text-slate-900 [overflow-wrap:anywhere]">
-                        {shopDisplayName || contactName || 'B2B Client'}
-                        {inquiryCity && <span className="font-semibold text-slate-600"> - {inquiryCity}</span>}
-                      </div>
-                      {(contactName || contactMobile) && (
-                        <div className="mt-0.5 break-words text-[11px] text-slate-600 [overflow-wrap:anywhere]">
-                          {contactName || 'Contact'}{contactMobile ? ` - +91 ${contactMobile}` : ''}
-                        </div>
-                      )}
-                    </div>
+{(contactName || contactMobile) && <div className="text-xs opacity-80">{contactName || 'Contact'}{contactMobile ? ` · +91 ${contactMobile}` : ''}</div>}
 
-                    <OrderCardItemMatrix order={inq} items={inquiryItems} compact showQuotedPrice />
+  <OrderCardItemMatrix order={inq} items={inquiryItems} compact showItemsImmediately showQuotedPrice />
+
                     {!inq.inquiryItems?.some(item => item.quotedPrice !== undefined && item.quotedPrice !== null && item.quotedPrice !== '') &&
                       Number((inq as any).quotedAmount) > 0 && (
                         <div className="mt-1 flex items-center justify-end gap-1 text-xs font-bold" style={{ color: 'var(--theme-surface-heading-4, var(--theme-surface-text-4, #172033))' }}>
@@ -2199,146 +2196,13 @@ export const CrmManagementTab: React.FC = () => {
                         <Trash2 className="h-3.5 w-3.5" /> Remove duplicate
                       </button>
                     </div>
+                  </InlineOrderRow>
                   </article>
                 );
-              })
+              })}</PipelineSplitPane>
             )}
           </div>
-          </div>
-          <div className="hidden lg:block overflow-hidden bg-white rounded-xl border border-slate-200 shadow-sm">
-            <table className="w-full table-fixed text-left text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
-                <tr>
-                  <th className="px-2 py-2 w-[12%]">Inquiry No.</th>
-                  <th className="px-2 py-2 w-[15%]">Customer Shop</th>
-                  <th className="px-2 py-2 w-[23%]">Items Summary</th>
-                  <th className="px-2 py-2 w-[8%] text-right">Total Qty</th>
-                  <th className="px-2 py-2 w-[10%]">Assigned Sales Rep</th>
-                  <th className="px-2 py-2 w-[7%]">Status</th>
-                  <th className="px-2 py-2 w-[9%]">Date / Time</th>
-                  <th className="px-2 py-2 w-[16%] text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {inquiries.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="p-8 text-center text-slate-400 font-semibold">
-                      No inquiries recorded yet.
-                    </td>
-                  </tr>
-                ) : (
-                  inquiries.slice().sort(sortByNewestFirst).map((inq) => {
-                    const customerMatch = customers.find(c => (c.mobile && (c.mobile === inq.phone || c.mobile === inq.customerMobile)) || (inq.customerId && c.id === inq.customerId));
-                    const shopDisplayName = inq.customerShopName || inq.shopName || customerMatch?.shopName || inq.companyName || inq.customerName || inq.visitorName || customerMatch?.fullName || 'B2B Client';
-                    const inquiryItems = Array.isArray(inq.inquiryItems) && inq.inquiryItems.length
-                      ? inq.inquiryItems
-                      : [{
-                          modelNumber: inq.modelNumber || inq.productModel,
-                          productName: inq.productName,
-                          variant: inq.selectedVariant,
-                          quantity: inq.quantity ?? 1,
-                          unit: (inq as any).unit || 'Pcs',
-                          quotedPrice: (inq as any).quotedPrice ?? (inq as any).quotePrice
-                        }];
-                    const itemsSummary = inquiryItems.map((item: any) => {
-                      const modelNumber = String(item.modelNumber || '').trim();
-                      const isCustom = Boolean(item.isCustom || item.itemType || ['FINISH', 'SKD'].includes(modelNumber.toUpperCase()));
-                      if (isCustom) {
-                        const itemType = item.itemType || (modelNumber.toUpperCase() === 'SKD' ? 'SKD' : 'Finish');
-                        const description = (item.productName || item.description || modelNumber || 'Custom Item').replace(/^(?:Finish|SKD)\s*/i, '');
-                        return `[${itemType}] ${description} (${item.quantity ?? 0} ${item.unit || 'Pcs'})${item.quotedPrice !== undefined && item.quotedPrice !== null && item.quotedPrice !== '' ? ` — ₹${item.quotedPrice}` : ''}`;
-                      }
-                      const description = modelNumber || item.productName || item.description || 'Inquiry item';
-                      return `Model ${description} (${item.quantity ?? 0} ${item.unit || 'Pcs'})${item.quotedPrice !== undefined && item.quotedPrice !== null && item.quotedPrice !== '' ? ` — ₹${item.quotedPrice}` : ''}`;
-                    }).join(', ');
-                    const statusClass = inq.status === 'converted'
-                      ? 'bg-emerald-100 text-emerald-800'
-                      : inq.status === 'contacted'
-                      ? 'bg-blue-100 text-blue-800'
-                      : 'bg-amber-100 text-amber-800';
-
-                    return (
-                      <tr key={inq.id} className="h-12 hover:bg-slate-50/60 transition-colors">
-                        <td className="px-2 py-2 font-mono font-bold text-blue-700 whitespace-nowrap">
-                          <span className="block truncate" title={String(inq.id)}>#{formatShortInquiryId(inq)}</span>
-                        </td>
-                        <td className="px-2 py-2">
-                          <span className="block truncate font-bold text-slate-900" title={shopDisplayName}>
-                            {shopDisplayName}
-                          </span>
-                        </td>
-                        <td className="px-2 py-2">
-                          <span className="block truncate text-slate-700" title={itemsSummary}>
-                            {itemsSummary || 'No item details'}
-                          </span>
-                        </td>
-                        <td className="px-2 py-2 text-right font-mono font-bold text-slate-800 whitespace-nowrap">
-                          {inq.quantity || '1 Project'}
-                        </td>
-                        <td className="px-2 py-2">
-                          <span className="block truncate font-semibold text-indigo-700" title={inq.salesRepName || 'Unassigned'}>
-                            {inq.salesRepName || 'Unassigned'}
-                          </span>
-                        </td>
-                        <td className="px-2 py-2">
-                          <span className={"inline-flex max-w-full truncate rounded px-1.5 py-1 text-[10px] font-bold uppercase " + statusClass} title={inq.status || 'pending'}>
-                            {inq.status || 'pending'}
-                          </span>
-                        </td>
-                        <td className="px-2 py-2 font-mono text-[10px] text-slate-500">
-                          <span className="block truncate">{inq.date || inq.createdAt?.slice(0, 10)}</span>
-                          <span className="block truncate">{inq.time}</span>
-                        </td>
-                        <td className="px-2 py-2">
-                          <div className="flex flex-nowrap items-center justify-end gap-1">
-                            <button
-                              type="button"
-                              onClick={() => setSelectedInquiryForMatrix(inq)}
-                              className="inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50 px-2.5 text-[10px] font-bold text-indigo-700 hover:bg-indigo-100"
-                              title="Show full item matrix"
-                              aria-label={"Show item matrix for inquiry " + inq.id}
-                            >
-                              <Eye className="h-3.5 w-3.5" />
-                              <span>Show Matrix</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setEditingInquiry({ ...inq })}
-                              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
-                              title="Edit inquiry"
-                              aria-label={"Edit inquiry " + inq.id}
-                            >
-                              <Edit className="h-3.5 w-3.5" />
-                            </button>
-                            {['pricing_shared', 'followup_1', 'followup_2', 'followup_3'].includes(inq.status || '') && (
-                              <button
-                                type="button"
-                                onClick={() => { setReminderInquiry(inq); setIsReminderModalOpen(true); }}
-                                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-amber-700 hover:bg-amber-50"
-                                title={inq.reminderDescription ? 'Note: ' + inq.reminderDescription : 'Set follow-up alarm'}
-                                aria-label={"Set follow-up alarm for inquiry " + inq.id}
-                              >
-                                <Bell className="h-3.5 w-3.5" />
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteInquiry(inq.id)}
-                              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
-                              title="Remove verified duplicate inquiry"
-                              aria-label={"Delete inquiry " + inq.id}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
+          
         </div>
       )}
 
@@ -2414,121 +2278,8 @@ export const CrmManagementTab: React.FC = () => {
             </button>
           </div>
 
-          {/* Recharts Pie Chart - Order Status Distribution (Shown for Running Orders) */}
-          {factoryOrderTab === 'running' && orderStatusDistributionData.length > 0 && (
-            <div className="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200 shadow-sm">
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="font-black text-sm sm:text-base text-slate-900 flex items-center gap-2">
-                  <span>Order Status Distribution (Pie Chart)</span>
-                  <span className="text-[10px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">Interactive</span>
-                </h3>
-                {orderStatusFilter !== 'ALL' && (
-                  <button
-                    type="button"
-                    onClick={() => setOrderStatusFilter('ALL')}
-                    className="px-3 py-1 bg-slate-900 text-white text-xs font-bold rounded-xl hover:bg-slate-800 transition-colors cursor-pointer"
-                  >
-                    Clear Filter ({orderStatusFilter})
-                  </button>
-                )}
-              </div>
-              <p className="text-xs text-slate-500 mb-2">Click on any chart segment or legend item to instantly view running orders for that stage.</p>
-              <div className="w-full h-64 sm:h-72">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={orderStatusDistributionData}
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={0}
-                      outerRadius={105}
-                      paddingAngle={1.5}
-                      dataKey="value"
-                      onClick={(entry: any) => {
-                        const key = entry?.statusKey || entry?.payload?.statusKey;
-                        if (key) {
-                          setOrderStatusFilter(key);
-                        }
-                      }}
-                      className="cursor-pointer"
-                      labelLine={false}
-                      label={({ cx, cy, midAngle, innerRadius, outerRadius, percent, name, value }: any) => {
-                        if (!value || percent <= 0) return null;
-                        const RADIAN = Math.PI / 180;
-                        const radius = (innerRadius || 0) + ((outerRadius || 105) - (innerRadius || 0)) * 0.58;
-                        const x = cx + radius * Math.cos(-midAngle * RADIAN);
-                        const y = cy + radius * Math.sin(-midAngle * RADIAN);
-                        const pctString = `${(percent * 100).toFixed(0)}%`;
-
-                        if (percent < 0.06) {
-                          return (
-                            <text
-                              x={x}
-                              y={y}
-                              fill="#ffffff"
-                              textAnchor="middle"
-                              dominantBaseline="central"
-                              style={{
-                                fontSize: '10px',
-                                fontWeight: 'bold',
-                                filter: 'drop-shadow(0px 1px 2px rgba(0,0,0,0.85))',
-                                pointerEvents: 'none',
-                                userSelect: 'none'
-                              }}
-                            >
-                              {`${value} (${pctString})`}
-                            </text>
-                          );
-                        }
-
-                        return (
-                          <text
-                            x={x}
-                            y={y}
-                            fill="#ffffff"
-                            textAnchor="middle"
-                            dominantBaseline="central"
-                            style={{
-                              fontSize: '11px',
-                              fontWeight: '800',
-                              filter: 'drop-shadow(0px 1.5px 2.5px rgba(0,0,0,0.9))',
-                              pointerEvents: 'none',
-                              userSelect: 'none'
-                            }}
-                          >
-                            <tspan x={x} dy="-0.5em">{name}</tspan>
-                            <tspan x={x} dy="1.2em">{`${value} (${pctString})`}</tspan>
-                          </text>
-                        );
-                      }}
-                    >
-                      {orderStatusDistributionData.map((entry, index) => (
-                        <Cell 
-                          key={`cell-${index}`} 
-                          fill={entry.color} 
-                          stroke="#ffffff"
-                          strokeWidth={1.5}
-                          className="cursor-pointer hover:opacity-85 transition-opacity" 
-                        />
-                      ))}
-                    </Pie>
-                    <Tooltip formatter={(value: any, name: any) => [`${value} Orders`, name]} />
-                    <Legend 
-                      verticalAlign="bottom" 
-                      height={36} 
-                      onClick={(e: any) => {
-                        const key = e?.payload?.statusKey || e?.statusKey;
-                        if (key) {
-                          setOrderStatusFilter(key);
-                        }
-                      }}
-                      wrapperStyle={{ fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}
-                    />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-          )}
+          <RunningOrderStatusChart tab={factoryOrderTab} data={orderStatusDistributionData}
+            selectedStatus={orderStatusFilter} onStatusChange={setOrderStatusFilter} />
 
           {/* Single-Row Search, Filter & Sort Control Bar */}
           <div className="bg-white p-2.5 sm:p-3 rounded-2xl border border-slate-200 shadow-2xs space-y-2">
@@ -2693,7 +2444,7 @@ export const CrmManagementTab: React.FC = () => {
             </div>
           </div>
 
-          <div data-theme-crm-order-list="mobile" className="space-y-3 lg:hidden">
+          <div data-theme-crm-order-list="shared" className="space-y-2">
             {filteredOrders.length === 0 && !ordersFeedError ? (
               <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-sm font-semibold text-slate-400 shadow-sm">
                 {!isOrdersViewLoaded ? 'Loading orders…' : hasActiveOrderFilters
@@ -2701,7 +2452,7 @@ export const CrmManagementTab: React.FC = () => {
                   : 'No commercial orders submitted yet.'}
               </div>
             ) : (
-              filteredOrders.map((ord, orderIndex) => {
+              <PipelineSplitPane>{filteredOrders.map((ord, orderIndex) => {
                 const customerMatch = customers.find(c => (c.mobile && c.mobile === ord.customerMobile) || ((ord as any).customerId && c.id === (ord as any).customerId));
                 const orderShopName = ord.shopName || ord.customerShopName || customerMatch?.shopName;
                 const statusPresentation = getOrderStatusPresentation(ord);
@@ -2710,65 +2461,19 @@ export const CrmManagementTab: React.FC = () => {
                 return (
                   <article
                     key={`mobile-${ord.id}`}
-                    id={`order-card-mobile-${ord.id}`}
+                    id={`order-card-${ord.id}`}
                     data-theme-order-card="true"
                     data-order-id={ord.masterOrderId || ord.id}
                     {...getOrderCardStateAttributes(ord)}
-                    className={`rounded-xl border border-slate-200 p-2.5 shadow-sm ${getAlternatingOrderCardClass(orderIndex)}`}
+                    className={`rounded-xl border border-slate-200 space-y-1.5 p-2.5 shadow-sm ${getAlternatingOrderCardClass(orderIndex)}`}
                   >
-                    <div className="flex min-w-0 items-start justify-between gap-2">
-                      <a
-                        href={`#order-detail/${ord.id}`}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          window.location.hash = `
-order-detail/${ord.id}`;
-                        }}
-                        className="min-w-0 break-all font-mono text-xs font-bold text-blue-700 hover:underline"
-                        title="Open full timeline, audit history and details"
-                      >
-                        #{ord.masterOrderId || ord.id}
-                      </a>
-                      <div className="shrink-0 text-right">
-                        <span
-                          className={`block max-w-[48vw] break-words rounded px-2 py-1 text-right text-[9px] font-bold uppercase leading-tight ${statusPresentation.className}`}
-                          title={ord.factoryStage ? `Factory stage: ${ord.factoryStage.replace(/_/g, ' ')}` : `Order status: ${ord.orderStatus}`}
-                        >
-                          {statusPresentation.label}
-                        </span>
-                        <div className="mt-1 whitespace-nowrap font-mono text-[9px] text-slate-500">
-                          {ord.date} {ord.time}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="mt-2 min-w-0">
-                      <div className="text-[9px] font-bold uppercase tracking-wide text-slate-500">Customer / Shop</div>
-                      <div className="break-words text-sm font-bold leading-snug text-slate-900 [overflow-wrap:anywhere]">
-                        {orderShopName || ord.customerName || ord.customerMobile || 'Customer Shop'}
-                      </div>
-                    </div>
-
-                    <OrderCardItemMatrix order={ord} compact showQuotedPrice />
-
-                    <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-slate-200 pt-2 text-xs">
-                      <div className="min-w-0">
-                        <div className="text-[9px] font-bold uppercase tracking-wide text-slate-500">Total Qty</div>
-                        <div className="break-words font-bold text-slate-900">{ord.totalQuantity} Units</div>
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-[9px] font-bold uppercase tracking-wide text-slate-500">Assigned Sales Rep</div>
-                        <div className="break-words text-slate-800 [overflow-wrap:anywhere]">{ord.salesRepName || '—'}</div>
-                      </div>
-                    </div>
-
-                    <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3">
-                      {isOrderCancelled(ord) ? (
-                        <>
-                          <span className="rounded bg-rose-100 px-2 py-1 text-[9px] font-bold text-rose-800">CANCELLED — ACTIONS DISABLED</span>
-                          
-                        </>
-                      ) : isOrderLocked(ord) ? (
+                    <InlineOrderRow hidePending pendingOrder={ord}
+                      summary={<CompactOrderHeading deliveryOrder={ord} name={orderShopName || ord.customerName || ord.customerMobile}
+  city={ord.customerCity || ord.city} reference={ord.masterOrderId || ord.id}
+  quantity={formatCardQuantity(ord.items, ord.totalOrderedQty)} urgent={<OrderCardUrgency order={ord} />} stage={<span data-order-stage-badge className={statusPresentation.className}>{statusPresentation.label}</span>}
+  timestamp={[ord.date, ord.time].filter(Boolean).join(' · ')}
+  badges={<OrderRouteBadge order={ord} />} />} controls={<div className="flex flex-wrap items-center gap-1">
+                      {isOrderCancelled(ord) ? null : isOrderLocked(ord) ? (
                         <>
                           <button type="button" onClick={() => handleStartEditOrderItems(ord)} data-order-card-action="modify" className="inline-flex min-h-9 items-center justify-center gap-1 rounded-xl border border-amber-500 bg-amber-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 shadow-2xs" title="Admin: edit completed order lines"><Wrench className="h-3.5 w-3.5" /> Modify Items</button>
                           <a
@@ -2783,7 +2488,7 @@ order-detail/${ord.id}`;
                           >
                             <Edit className="h-3.5 w-3.5" /> Timeline
                           </a>
-                          <button type="button" onClick={() => handleCancelOrder(ord)} data-order-card-action="cancel" data-theme-button="cancel" className="ml-auto inline-flex min-h-9 items-center justify-center gap-1 rounded-xl border border-rose-600 bg-rose-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs" title="Cancel order and retain its history" aria-label={`Cancel order ${ord.masterOrderId || ord.id}`}><XCircle className="h-4 w-4" /> Cancel Order</button>
+                          <button type="button" onClick={() => handleCancelOrder(ord)} data-order-card-action="cancel" data-theme-button="cancel" className="inline-flex min-h-9 items-center justify-center gap-1 rounded-xl border border-rose-600 bg-rose-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs" title="Cancel order and retain its history" aria-label={`Cancel order ${ord.masterOrderId || ord.id}`}><XCircle className="h-4 w-4" /> Cancel Order</button>
                         </>
                       ) : (
                         <>
@@ -2808,160 +2513,23 @@ order-detail/${ord.id}`;
                           >
                             <Edit className="h-3.5 w-3.5" /> Timeline
                           </a>
-                          <button type="button" onClick={() => handleCancelOrder(ord)} data-order-card-action="cancel" data-theme-button="cancel" className="ml-auto inline-flex min-h-9 items-center justify-center gap-1 rounded-xl border border-rose-600 bg-rose-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs" title="Cancel order and retain its history" aria-label={`Cancel order ${ord.masterOrderId || ord.id}`}><XCircle className="h-4 w-4" /> Cancel Order</button>
+                          <button type="button" onClick={() => handleCancelOrder(ord)} data-order-card-action="cancel" data-theme-button="cancel" className="inline-flex min-h-9 items-center justify-center gap-1 rounded-xl border border-rose-600 bg-rose-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs" title="Cancel order and retain its history" aria-label={`Cancel order ${ord.masterOrderId || ord.id}`}><XCircle className="h-4 w-4" /> Cancel Order</button>
                         </>
                       )}
-                    </div>
+                    </div>}>
+
+
+  <OrderCardItemMatrix order={ord} compact showItemsImmediately showQuotedPrice />
+
+<div className="mt-1 text-xs opacity-80">{ord.salesRepName || 'Unassigned'}</div>
+                    </InlineOrderRow>
                   </article>
                 );
-              })
+              })}</PipelineSplitPane>
             )}
           </div>
 
-          <div className="hidden lg:block overflow-x-auto lg:overflow-x-hidden scrollbar-thin bg-white rounded-xl border border-slate-200 shadow-xs">
-            <table className="w-full table-fixed text-left text-[10px] min-w-[1420px] lg:min-w-0">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
-                <tr>
-                  <th className="p-3.5 lg:px-1.5 lg:py-2 min-w-[130px] lg:min-w-0 lg:w-[12%] whitespace-nowrap">Order ID</th>
-                  <th className="p-3.5 lg:px-1.5 lg:py-2 min-w-[320px] lg:min-w-0 lg:w-[11%] whitespace-nowrap">Customer Shop</th>
-                  <th className="p-3.5 lg:px-1.5 lg:py-2 min-w-[360px] lg:min-w-0 lg:w-[22%] whitespace-nowrap">Items Summary</th>
-                  <th className="p-3.5 lg:px-1.5 lg:py-2 min-w-[110px] lg:min-w-0 lg:w-[7%] whitespace-nowrap">Total Qty</th>
-                  <th className="p-3.5 lg:px-1.5 lg:py-2 min-w-[180px] lg:min-w-0 lg:w-[12%] whitespace-nowrap">Assigned Sales Rep</th>
-                  <th className="p-3.5 lg:px-1.5 lg:py-2 min-w-[120px] lg:min-w-0 lg:w-[9%] whitespace-nowrap">Status</th>
-                  <th className="p-3.5 lg:px-1.5 lg:py-2 min-w-[160px] lg:min-w-0 lg:w-[11%] whitespace-nowrap">Date & Time</th>
-                  <th className="p-3.5 lg:px-1.5 lg:py-2 min-w-[220px] lg:min-w-0 lg:w-[15%] whitespace-nowrap text-right">Actions / Rights</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredOrders.length === 0 && !ordersFeedError ? (
-                  <tr>
-                    <td colSpan={8} className="p-8 text-center text-slate-400 font-semibold">
-                      {!isOrdersViewLoaded ? 'Loading orders…' : hasActiveOrderFilters
-                        ? 'No commercial orders match your search and filter criteria.'
-                        : 'No commercial orders submitted yet.'}
-                    </td>
-                  </tr>
-                ) : (
-                  filteredOrders.map((ord, orderIndex) => {
-                    const customerMatch = customers.find(c => (c.mobile && c.mobile === ord.customerMobile) || ((ord as any).customerId && c.id === (ord as any).customerId));
-                    const orderShopName = ord.shopName || ord.customerShopName || customerMatch?.shopName;
-                    const statusPresentation = getOrderStatusPresentation(ord);
-
-                    return (
-                      <tr key={ord.id} id={`order-card-${ord.id}`} data-order-id={ord.id} data-master-order-id={ord.masterOrderId || undefined} data-theme-order-card="true" {...getOrderCardStateAttributes(ord)} className={`${getAlternatingOrderCardClass(orderIndex)} hover:bg-slate-100 transition-colors`}>
-                        <td className="lg:min-w-0 lg:overflow-hidden lg:text-ellipsis lg:whitespace-nowrap p-3.5 lg:px-2 lg:py-2 font-mono font-bold text-slate-900 whitespace-nowrap lg:text-[13px]">
-                          <a
-                            href={`#order-detail/${ord.id}`}
-                            onClick={(e) => {
-                              e.preventDefault();
-                              window.location.hash = `order-detail/${ord.id}`;
-                            }}
-                            className="text-blue-600 hover:text-blue-800 hover:underline flex items-center gap-1 cursor-pointer"
-                            title="Open full timeline, audit history and details"
-                          >
-                            <span className={isOrderCancelled(ord) ? 'cancelled-order-id' : ''}>#{ord.masterOrderId || ord.id}</span>
-                            <ExternalLink className="w-3 h-3 text-blue-500 shrink-0" />
-                          </a>
-                        </td>
-                        <td className="lg:min-w-0 lg:overflow-hidden lg:text-ellipsis lg:whitespace-nowrap p-3.5 lg:px-1.5 lg:py-2 min-w-[320px]">
-                          <div className="min-w-0 lg:truncate">
-                            {orderShopName ? (
-                              <div className="font-bold text-slate-900 text-sm whitespace-nowrap">{orderShopName}</div>
-                            ) : (
-                              <div className="text-xs font-semibold text-slate-700 whitespace-nowrap">{ord.customerName || ord.customerMobile || 'Customer Shop'}</div>
-                            )}
-                          </div>
-                        </td>
-                        <td className="lg:min-w-0 lg:overflow-hidden lg:text-ellipsis lg:whitespace-nowrap p-3.5 lg:px-1.5 lg:py-2 min-w-[360px]">
-                          <div className="text-slate-700 lg:block lg:max-w-full lg:truncate lg:whitespace-nowrap">
-                            {ord.items.map(i => {
-                              const isCust = Boolean(i.isCustom || i.itemType || i.modelNumber === 'Finish' || i.modelNumber === 'SKD');
-                              if (isCust) {
-                                const t = i.itemType || (i.modelNumber === 'SKD' ? 'SKD' : 'Finish');
-                                const d = (i.productName || i.description || 'Custom Item').replace(/^(?:Finish|SKD)\s*/i, '');
-                                return `[${t}] ${d} (${i.quantity} ${i.unit || 'Pcs'})${i.quotedPrice ? ` — ₹${i.quotedPrice}` : ''}`;
-                              }
-                              return `Model ${i.modelNumber} (${i.quantity} ${i.unit || 'Pcs'})`;
-                            }).join(', ')}
-                          </div>
-                        </td>
-                        <td className="lg:min-w-0 lg:overflow-hidden lg:text-ellipsis lg:whitespace-nowrap p-3.5 lg:px-1.5 lg:py-2 font-bold text-slate-900 whitespace-nowrap">
-                          {ord.totalQuantity} Units
-                        </td>
-                        <td className="lg:min-w-0 lg:overflow-hidden lg:text-ellipsis lg:whitespace-nowrap p-3.5 lg:px-1.5 lg:py-2 font-semibold text-slate-800 whitespace-nowrap">
-                          {ord.salesRepName}
-                        </td>
-                        <td className="lg:min-w-0 lg:overflow-hidden lg:text-ellipsis lg:whitespace-nowrap p-3.5 lg:px-1.5 lg:py-2 whitespace-nowrap">
-                          <span
-                            className={`px-2 py-0.5 lg:px-1 lg:text-[8px] rounded text-[10px] font-bold uppercase ${statusPresentation.className}`}
-                            title={ord.factoryStage ? `Factory stage: ${ord.factoryStage.replace(/_/g, ' ')}` : `Order status: ${ord.orderStatus}`}
-                          >
-                            {statusPresentation.label}
-                          </span>
-                        </td>
-                        <td className="lg:min-w-0 lg:overflow-hidden lg:text-ellipsis lg:whitespace-nowrap p-3.5 lg:px-1.5 lg:py-2 text-[11px] text-slate-500 whitespace-nowrap font-mono">
-                          {ord.date} {ord.time}
-                        </td>
-                        <td className="lg:min-w-0 lg:overflow-hidden lg:text-ellipsis lg:whitespace-nowrap p-3.5 lg:px-1.5 lg:py-2 text-right whitespace-nowrap">
-                          {isOrderCancelled(ord) ? (
-                            <div className="flex items-center justify-end gap-2 lg:gap-1 lg:overflow-hidden">
-                              <span className="cancelled-status-badge lg:max-w-[6rem] lg:truncate" title="Cancelled orders cannot be modified or forwarded">CANCELLED — ACTIONS DISABLED</span>
-                              
-                            </div>
-                          ) : isOrderLocked(ord) ? (
-                            <div className="flex flex-nowrap items-center justify-end gap-1 overflow-x-auto lg:overflow-visible text-[11px] whitespace-nowrap lg:gap-1">
-                              <button type="button" onClick={() => handleStartEditOrderItems(ord)} data-order-card-action="modify" className="px-2.5 py-1 lg:px-1.5 lg:py-0.5 bg-amber-500 text-slate-950 border border-amber-600 rounded-xl text-[11px] lg:text-[9px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0" title="Admin: edit completed order lines"><Wrench className="w-3 h-3" /><span>Modify</span></button>
-                              <a
-                                href={`#order-detail/${ord.id}`}
-                                data-order-card-action="timeline"
-                                onClick={(e) => {
-                                  e.preventDefault();
-                                  window.location.hash = `order-detail/${ord.id}`;
-                                }}
-                                className="px-2.5 py-1 lg:px-1.5 lg:py-0.5 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 rounded-xl text-[11px] lg:text-[9px] font-bold inline-flex items-center gap-1 lg:gap-0.5 cursor-pointer shrink-0"
-                                title="View Details & Timeline"
-                              >
-                                <Edit className="w-3 h-3" />
-                                <span>Timeline</span>
-                              </a>
-                              <button type="button" onClick={() => handleCancelOrder(ord)} data-order-card-action="cancel" data-theme-button="cancel" className="px-2.5 py-1 lg:px-1.5 lg:py-0.5 bg-rose-600 hover:bg-rose-700 text-white border border-rose-700 rounded-xl text-[11px] inline-flex items-center gap-1 cursor-pointer transition-colors shrink-0" title="Cancel order and retain its history"><XCircle className="w-3.5 h-3.5" /><span>Cancel</span></button>
-                            </div>
-                          ) : (
-                            <div className="flex flex-nowrap items-center justify-end gap-1 lg:gap-1 overflow-x-auto lg:overflow-visible text-[11px] whitespace-nowrap">
-                              <button
-                                type="button"
-                                onClick={() => handleStartEditOrderItems(ord)}
-                                data-order-card-action="modify"
-                                className="px-2.5 py-1 lg:px-1.5 lg:py-0.5 bg-amber-500 hover:bg-amber-600 text-slate-950 border border-amber-600 rounded-xl text-[11px] lg:text-[9px] font-bold inline-flex items-center gap-1 lg:gap-0.5 cursor-pointer transition-colors shadow-2xs shrink-0"
-                                title="Admin: Modify individual item models and quantities"
-                              >
-                                <Wrench className="w-3 h-3" />
-                                <span>Modify Items</span>
-                              </button>
-                              <a
-                                href={`#order-detail/${ord.id}`}
-                                data-order-card-action="timeline"
-                                onClick={(e) => {
-                                  e.preventDefault();
-                                  window.location.hash = `order-detail/${ord.id}`;
-                                }}
-                                className="px-2.5 py-1 lg:px-1.5 lg:py-0.5 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 rounded-xl text-[11px] font-bold inline-flex items-center gap-1 lg:gap-0.5 cursor-pointer shrink-0"
-                                title="Edit / View Details & Timeline"
-                              >
-                                <Edit className="w-3 h-3" />
-                                <span>Timeline</span>
-                              </a>
-                              <button type="button" onClick={() => handleCancelOrder(ord)} data-order-card-action="cancel" data-theme-button="cancel" className="px-2.5 py-1 lg:px-1.5 lg:py-0.5 bg-rose-600 hover:bg-rose-700 text-white border border-rose-700 rounded-xl text-[11px] inline-flex items-center gap-1 cursor-pointer transition-colors shrink-0" title="Cancel order and retain its history"><XCircle className="w-3.5 h-3.5" /><span>Cancel</span></button>
-                            </div>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
+          
         </div>
       )}
 
@@ -4039,7 +3607,7 @@ span className={`record-status-badge ${rep.status === 'active' ? 'record-status-
                   <div id="modifying-customer-options" role="listbox" className="absolute left-3 right-3 top-full z-30 mt-1 max-h-52 overflow-y-auto rounded-xl border shadow-xl">
                     {customers
                       .filter(customer => customer.status !== 'inactive' || customer.id === modifyingOrder.customerId)
-                      .filter(customer => String(customer.shopName || customer.fullName || '').toLowerCase().includes(modifyingCustomerSearch.trim().toLowerCase()))
+                      .filter(customer => matchesCustomerSearch(modifyingCustomerSearch, customer))
                       .sort((a, b) => String(a.shopName || a.fullName || '').localeCompare(String(b.shopName || b.fullName || ''), 'en-IN', { sensitivity: 'base' }))
                       .map(customer => (
                         <button
@@ -4066,7 +3634,7 @@ span className={`record-status-badge ${rep.status === 'active' ? 'record-status-
                         </button>
                       ))}
                     {customers.filter(customer => customer.status !== 'inactive' || customer.id === modifyingOrder.customerId)
-                      .filter(customer => String(customer.shopName || customer.fullName || '').toLowerCase().includes(modifyingCustomerSearch.trim().toLowerCase())).length === 0 && (
+                      .filter(customer => matchesCustomerSearch(modifyingCustomerSearch, customer)).length === 0 && (
                       <p className="px-3 py-2 text-sm">No matching party names.</p>
                     )}
                   </div>
@@ -4156,11 +3724,12 @@ span className={`record-status-badge ${rep.status === 'active' ? 'record-status-
                 <h2 className="text-base sm:text-lg font-black">Edit Inquiry</h2>
                 <p className="text-xs opacity-80">#{editingInquiry.referenceId || editingInquiry.id}</p>
               </div>
-              <button type="button" onClick={() => setEditingInquiry(null)} disabled={isSavingInquiryEdit} data-theme-button="close" aria-label="Close edit inquiry modal" className="p-1.5 rounded-xl cursor-pointer disabled:opacity-50">
-                <X className="w-5 h-5" />
-              </button>
+              <UniversalActionButton action="close" label="Close edit inquiry" disabled={isSavingInquiryEdit} onClick={() => setEditingInquiry(null)} />
             </div>
             <div className="p-5 overflow-y-auto overscroll-contain space-y-4">
+              <CustomerPartyPicker value={editingInquiry._selectedParty || { id: editingInquiry.customerId,
+                shopName: editingInquiry.customerShopName || editingInquiry.shopName, fullName: editingInquiry.customerName }}
+                onChange={customer => setEditingInquiry((current: any) => ({ ...current, _selectedParty: customer }))} />
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="text-xs font-bold text-slate-600">
                   Customer / Contact Name

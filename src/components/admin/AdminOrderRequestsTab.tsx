@@ -1,8 +1,13 @@
+import { InlineOrderRow, PipelineSplitPane } from '../dashboard/CleanPipelineCard';
+import { CompactOrderHeading } from '../dashboard/CompactOrderHeading';
+import { useMobileViewport } from '../../hooks/useMobileViewport';
+import { fetchReadWithRetry } from '../../utils/mobileReadRetry';
+import { OrderActionSymbol } from '../common/OrderActionPresentation';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../../utils/appDataRefresh';
 import React, { useState, useEffect } from 'react';
 import { useDashboardSnapshotState } from '../../utils/dashboardSnapshotState';
 import { OrderRecord, OrderRequestRecord, OrderApprovalRequest } from '../../types';
-import { isOrderCancelled } from '../../utils/universalOrderItemUtils';
+import { isOrderCancelled, isOrderRejected } from '../../utils/universalOrderItemUtils';
 import { highlightNotificationTarget, useNotificationTargetListener } from '../../utils/notificationNavigation';
 import { 
   ShieldCheck, 
@@ -26,6 +31,7 @@ import {
 } from 'lucide-react';
 
 export const AdminOrderRequestsTab: React.FC = () => {
+  const mobile = useMobileViewport();
   const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('admin-order-requests:orders', []);
   const [requests, setRequests] = useDashboardSnapshotState<OrderRequestRecord[]>('admin-order-requests:requests', []);
   const [approvalRequests, setApprovalRequests] = useDashboardSnapshotState<OrderApprovalRequest[]>('admin-order-requests:approvals', []);
@@ -48,57 +54,34 @@ export const AdminOrderRequestsTab: React.FC = () => {
   const [decisionFeedback, setDecisionFeedback] = useState<string | null>(null);
   const [decisionError, setDecisionError] = useState<string | null>(null);
 
+  const [loadError, setLoadError] = useState('');
+  const loadController = React.useRef<AbortController | null>(null);
   const loadData = async () => {
+    if (loadController.current && !loadController.current.signal.aborted) return;
+    loadController.current?.abort();
+    const controller = new AbortController();
+    loadController.current = controller;
     setLoading(true);
     try {
-      const res = await fetch('/api/orders?window=all');
-      if (res.ok) {
-        const orderList: OrderRecord[] = await res.json();
-        setOrders(orderList);
-
-        // Aggregate modification requests
-        const allReqs: OrderRequestRecord[] = [];
-        const allApprovals: OrderApprovalRequest[] = [];
-
-        orderList.forEach(o => {
-          if (o.modificationRequests && o.modificationRequests.length > 0) {
-            o.modificationRequests.forEach(r => {
-              allReqs.push(r);
-            });
-          }
-
-          if (o.pendingApproval) {
-            allApprovals.push(o.pendingApproval);
-          }
-          if (o.approvalHistory && o.approvalHistory.length > 0) {
-            o.approvalHistory.forEach(a => {
-              if (!allApprovals.some(x => x.id === a.id)) {
-                allApprovals.push(a);
-              }
-            });
-          }
-        });
-
-        // Sort: pending first, then by date oldest first (FIFO)
-        allReqs.sort((a, b) => {
-          if (a.status === 'PENDING' && b.status !== 'PENDING') return -1;
-          if (a.status !== 'PENDING' && b.status === 'PENDING') return 1;
-          return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
-        });
-
-        allApprovals.sort((a, b) => {
-          if (a.status === 'PENDING' && b.status !== 'PENDING') return -1;
-          if (a.status !== 'PENDING' && b.status === 'PENDING') return 1;
-          return new Date(a.requestedAt).getTime() - new Date(b.requestedAt).getTime();
-        });
-
-        setRequests(allReqs);
-        setApprovalRequests(allApprovals);
-      }
-    } catch (err) {
-      console.error('Failed to load order requests & approval gates:', err);
+      const response = await fetchReadWithRetry('/api/admin/order-approval-center', { signal: controller.signal });
+      if (!response.ok) throw new Error('Order approval history could not be loaded.');
+      const data = await response.json();
+      if (controller.signal.aborted) return;
+      if (!Array.isArray(data.orders) || !Array.isArray(data.requests) || !Array.isArray(data.approvals))
+        throw new Error('Invalid order approval history response.');
+      const pendingFirst = (a: { status: string }, b: { status: string }) =>
+        Number(b.status === 'PENDING') - Number(a.status === 'PENDING');
+      setOrders(data.orders);
+      setRequests(data.requests.sort((a: OrderRequestRecord, b: OrderRequestRecord) =>
+        pendingFirst(a, b) || (Date.parse(a.createdAt) || 0) - (Date.parse(b.createdAt) || 0)));
+      setApprovalRequests(data.approvals.sort((a: OrderApprovalRequest, b: OrderApprovalRequest) =>
+        pendingFirst(a, b) || (Date.parse(a.requestedAt) || 0) - (Date.parse(b.requestedAt) || 0)));
+      setLoadError('');
+    } catch (error) {
+      if (!controller.signal.aborted) setLoadError('Order approval history could not be loaded. Please retry.');
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
+      if (loadController.current === controller) loadController.current = null;
     }
   };
 
@@ -106,7 +89,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
     void loadData();
     const stopEvents = onAppDataRefresh(() => { void loadData(); }, ['orders', 'notifications']);
     const stopPolling = registerBackgroundRefresh(loadData, 15000, { suppressWhenRevisionHealthy: true });
-    return () => { stopEvents(); stopPolling(); };
+    return () => { loadController.current?.abort(); stopEvents(); stopPolling(); };
   }, []);
 
   // Handle standard modification request decision
@@ -191,10 +174,10 @@ export const AdminOrderRequestsTab: React.FC = () => {
     if (statusFilter !== 'ALL' && r.status !== statusFilter) return false;
     const q = searchQuery.toLowerCase();
     return (
-      r.id.toLowerCase().includes(q) ||
-      r.masterOrderId.toLowerCase().includes(q) ||
-      r.requesterName.toLowerCase().includes(q) ||
-      r.reason.toLowerCase().includes(q)
+      String(r.id || '').toLowerCase().includes(q) ||
+      String(r.masterOrderId || '').toLowerCase().includes(q) ||
+      String(r.requesterName || '').toLowerCase().includes(q) ||
+      String(r.reason || '').toLowerCase().includes(q)
     );
   });
 
@@ -203,11 +186,11 @@ export const AdminOrderRequestsTab: React.FC = () => {
     if (statusFilter !== 'ALL' && s !== statusFilter) return false;
     const q = searchQuery.toLowerCase();
     return (
-      a.id.toLowerCase().includes(q) ||
-      a.orderId.toLowerCase().includes(q) ||
+      String(a.id || '').toLowerCase().includes(q) ||
+      String(a.orderId || '').toLowerCase().includes(q) ||
       (a.masterOrderId && a.masterOrderId.toLowerCase().includes(q)) ||
-      a.requestedBy.toLowerCase().includes(q) ||
-      a.reason.toLowerCase().includes(q)
+      String(a.requestedBy || '').toLowerCase().includes(q) ||
+      String(a.reason || '').toLowerCase().includes(q)
     );
   });
 
@@ -323,8 +306,11 @@ export const AdminOrderRequestsTab: React.FC = () => {
         </div>
       </div>
 
+      {loadError && <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-red-300 p-3 text-sm">
+        <span>{loadError}</span><button type="button" onClick={() => { void loadData(); }} className="order-expand-button">Retry</button>
+      </div>}
       {/* Main Content Area */}
-      {loading && orders.length === 0 && requests.length === 0 && approvalRequests.length === 0 ? (
+      {loadError && orders.length === 0 && requests.length === 0 && approvalRequests.length === 0 ? null : loading && orders.length === 0 && requests.length === 0 && approvalRequests.length === 0 ? (
         <div className="text-center py-16">
           <RefreshCw className="w-8 h-8 text-amber-500 animate-spin mx-auto mb-2" />
           <p className="text-xs text-slate-400">Loading Order Requests & Approval Gates...</p>
@@ -349,17 +335,20 @@ export const AdminOrderRequestsTab: React.FC = () => {
 
               <div className="space-y-3.5">
                 {filteredApprovals.map(app => {
-                  const matchedOrder = orders.find(o => o.id === app.orderId || o.masterOrderId === app.masterOrderId);
+                  const matchedOrder = orders.find(o => o.id === app.orderId ||
+                    Boolean(app.masterOrderId && (o.id === app.masterOrderId || o.masterOrderId === app.masterOrderId)));
                   const isPending = app.status === 'PENDING';
 
-                  return (
+                  const fullCard = (
                     <div
                       key={app.id}
                       data-order-id={app.masterOrderId || app.orderId}
                       data-theme-order-card="true"
+                      data-order-cancelled={((app.type === 'CANCEL' && app.status === 'APPROVED') || isOrderCancelled(matchedOrder)) ? 'true' : undefined}
+                      data-order-rejected={((app.type === 'REJECT' && app.status === 'APPROVED') || isOrderRejected(matchedOrder)) ? 'true' : undefined}
                       className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4 hover:border-slate-300 transition-all"
                     >
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                      <div data-approval-card-header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
                         <div>
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className={`px-2.5 py-0.5 rounded text-[11px] font-black uppercase tracking-wider ${
@@ -406,6 +395,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
                             href={`#order-detail/${app.orderId}`}
                             className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl border border-slate-300 flex items-center gap-1"
                             title="Inspect Master Order Timeline & Specs"
+                            data-order-action-button data-order-action-kind="history"
                           >
                             <Clock className="w-3 h-3 text-amber-600" />
                             <span>Timeline</span>
@@ -442,6 +432,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
 
                           <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
                             <button
+                              data-order-action-button data-order-action-kind="danger"
                               onClick={() => handleApprovalGateDecision(app.orderId, 'DECLINE')}
                               disabled={processingReqId === app.orderId}
                               className="flex-1 sm:flex-none px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
@@ -451,6 +442,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
                             </button>
 
                             <button
+                              data-order-action-button data-order-action-kind="accept"
                               onClick={() => handleApprovalGateDecision(app.orderId, 'APPROVE')}
                               disabled={processingReqId === app.orderId}
                               className="flex-1 sm:flex-none px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-md flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
@@ -471,6 +463,21 @@ export const AdminOrderRequestsTab: React.FC = () => {
                       )}
                     </div>
                   );
+                  const terminalDecision = (app.type === 'CANCEL' || app.type === 'REJECT') && app.status === 'APPROVED';
+                  const terminalOrder = isOrderCancelled(matchedOrder) || isOrderRejected(matchedOrder);
+                  return <details key={app.id} data-desktop-approval-card={!mobile || undefined} data-order-cancelled={((app.type === 'CANCEL' && app.status === 'APPROVED') || isOrderCancelled(matchedOrder)) ? 'true' : undefined} data-order-rejected={terminalOrder && !isOrderCancelled(matchedOrder) ? 'true' : undefined} data-mobile-approval-card={mobile || undefined}
+                    data-mobile-approval-terminal={terminalDecision || terminalOrder ? 'true' : undefined}
+                    data-mobile-approval-cancel={((app.type === 'CANCEL' && app.status === 'APPROVED') || isOrderCancelled(matchedOrder)) ? 'true' : undefined}
+                    data-order-id={app.masterOrderId || app.orderId} data-theme-order-card="true">
+                    <summary>
+                      <span data-approval-summary-line><strong>{matchedOrder?.shopName || matchedOrder?.customerShopName || 'Order request'}</strong><b>{app.status}</b></span>
+                      <span data-approval-summary-line><strong>#{app.masterOrderId || app.orderId}</strong><small>Gate: {app.type.replace('_', ' ')}</small></span>
+                    </summary>
+                    <div data-approval-card-body>
+                      <a href={`#order-detail/${app.orderId}`} data-order-action-button data-order-action-kind="history"><OrderActionSymbol kind="history" /> Timeline</a>
+                      {fullCard}
+                    </div>
+                  </details>;
                 })}
               </div>
             </div>
@@ -486,77 +493,19 @@ export const AdminOrderRequestsTab: React.FC = () => {
                 </h3>
               </div>
 
-              <div className="space-y-4">
+              <PipelineSplitPane>
                 {filteredRequests.map(req => {
                   const matchedOrder = orders.find(o => o.id === req.masterOrderId || o.masterOrderId === req.masterOrderId);
 
                   return (
-                    <div 
-                      key={req.id}
-                      data-order-id={req.masterOrderId}
-                      data-theme-order-card="true"
-                      className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4 hover:border-slate-300 transition-all"
-                    >
-                      {/* Header row */}
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
-                        <div>
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className={`px-2.5 py-0.5 rounded text-[11px] font-black uppercase tracking-wider ${
-                              req.requestType === 'CANCELLATION'
-                                ? 'bg-rose-100 text-rose-800 border border-rose-300'
-                                : 'bg-amber-100 text-amber-800 border border-amber-300'
-                            }`}>
-                              {req.requestType} REQUEST
-                            </span>
-
-                            <span className="font-mono font-bold text-sm text-slate-900">
-                              Order <span className={matchedOrder && isOrderCancelled(matchedOrder) ? 'cancelled-order-id' : ''}>#{req.masterOrderId}</span>
-                            </span>
-
-                            {matchedOrder && (
-                              <span className="text-xs font-bold text-slate-700">
-                                • {matchedOrder.shopName || matchedOrder.customerShopName}
-                              </span>
-                            )}
-
-                            {req.priority === 'URGENT' && (
-                              <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-red-600 text-white animate-bounce">
-                                URGENT
-                              </span>
-                            )}
-                          </div>
-
-                          <p className="text-[11px] text-slate-500 mt-1 flex items-center gap-1.5 flex-wrap">
-                            <User className="w-3 h-3 text-slate-500" />
-                            <span>Submitted by: <strong>{req.requesterName}</strong> ({req.requesterRole})</span>
-                            <span>•</span>
-                            <span>{new Date(req.createdAt).toLocaleString()}</span>
-                          </p>
-                        </div>
-
-                        {/* Status Badge & Timeline Link */}
-                        <div className="flex items-center gap-2">
-                          <span className={`px-3 py-1 rounded-xl text-xs font-black uppercase ${
-                            req.status === 'PENDING'
-                              ? 'bg-amber-100 text-amber-900 border border-amber-300'
-                              : req.status === 'APPROVED'
-                              ? 'bg-emerald-100 text-emerald-900 border border-emerald-300'
-                              : 'bg-rose-100 text-rose-900 border border-rose-300'
-                          }`}>
-                            Status: {req.status}
-                          </span>
-
-                          <a
-                            href={`#order-detail/${matchedOrder?.id || req.masterOrderId}`}
-                            className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl border border-slate-300 flex items-center gap-1"
-                            title="Inspect Master Order Timeline & Specs"
-                          >
-                            <Clock className="w-3 h-3 text-amber-600" />
-                            <span>Timeline</span>
-                          </a>
-                        </div>
-                      </div>
-
+                    <div key={req.id} data-order-id={req.masterOrderId} data-theme-order-card="true">
+                      <InlineOrderRow hidePending summary={<CompactOrderHeading
+                        name={matchedOrder?.shopName || matchedOrder?.customerShopName || 'Order request'}
+                        reference={req.masterOrderId} timestamp={new Date(req.createdAt).toLocaleString()}
+                        stage={<span data-order-stage-badge>{req.status}</span>}
+                        badges={<span className="rounded-full border px-2 py-0.5 text-xs">{req.requestType} request</span>}
+                      />} controls={<a href={`#order-detail/${matchedOrder?.id || req.masterOrderId}`} className="order-expand-button" title="Inspect Master Order Timeline & Specs"><Clock size={14} /> Timeline</a>}>
+                      <p className="text-xs">Submitted by <strong>{req.requesterName}</strong> ({req.requesterRole}) {req.priority === 'URGENT' && <strong> · Urgent</strong>}</p>
                       {/* SIDE-BY-SIDE / STACKED COMPARISON */}
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                         {/* Left Column: Current Order Data */}
@@ -612,6 +561,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
 
                           <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
                             <button
+                              data-order-action-button data-order-action-kind="danger"
                               onClick={() => handleDecision(req.id, 'REJECT')}
                               disabled={processingReqId === req.id}
                               className="flex-1 sm:flex-none px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all disabled:opacity-50"
@@ -621,6 +571,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
                             </button>
 
                             <button
+                              data-order-action-button data-order-action-kind="accept"
                               onClick={() => handleDecision(req.id, 'APPROVE')}
                               disabled={processingReqId === req.id}
                               className="flex-1 sm:flex-none px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-md flex items-center justify-center gap-1.5 cursor-pointer transition-all disabled:opacity-50"
@@ -648,10 +599,11 @@ export const AdminOrderRequestsTab: React.FC = () => {
                           {req.adminNotes && <span>Admin Note: "{req.adminNotes}"</span>}
                         </div>
                       )}
+                      </InlineOrderRow>
                     </div>
                   );
                 })}
-              </div>
+              </PipelineSplitPane>
             </div>
           )}
         </div>

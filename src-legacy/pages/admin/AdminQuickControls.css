@@ -1,0 +1,13 @@
+/* Mobile only: compact single or two-row layout with minimal vertical padding */
+@media (max-width: 767px) {
+  .admin-mobile-notification { top: auto; bottom: 16px; }
+  .admin-mobile-notification > section { bottom: calc(100% + 8px); margin-top: 0; }
+  .admin-quick-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; min-height: 0; padding: 4px 0; gap: 4px; }
+  .admin-quick-bar > h1 { font-size: 13px; font-weight: 800; margin: 0; line-height: 1.2; white-space: nowrap; }
+  .admin-quick-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px; }
+  .admin-quick-duration { padding: 2px 6px; gap: 2px; }
+  .admin-quick-duration input { height: 22px; width: 38px; font-size: 11px; }
+  .admin-quick-pi { padding: 2px 6px; gap: 4px; }
+  .admin-quick-staff button { min-height: 28px; height: 28px; padding: 2px 8px; font-size: 10px; }
+  .admin-quick-utilities > * { min-height: 28px; height: 28px; padding: 2px 6px; font-size: 10px; }
+}

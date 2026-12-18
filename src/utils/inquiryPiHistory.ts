@@ -49,3 +49,19 @@ export function withApprovedInquiryPi<T extends Record<string, any>>(order: T): 
   return { ...order, piRequired: true, piStatus: 'PI_APPROVED', piRevisions: [revision],
     currentApprovedPi: revision, ...(revision.paymentBreakdown ? { piPaymentBreakdown: revision.paymentBreakdown } : {}) };
 }
+
+/** The timeline exposes only the last approved estimate, even if a newer
+ * generated or rejected revision exists. Array order breaks missing-date ties.
+ */
+export function getLatestApprovedInquiryPi(history: InquiryPiHistoryRecord[] | undefined): InquiryPiHistoryRecord | undefined {
+  if (!Array.isArray(history)) return undefined;
+  const time = (value?: string) => {
+    const parsed = Date.parse(value || '');
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
+  return history.map((revision, index) => ({ revision, index }))
+    .filter(({ revision }) => ['VERIFIED', 'ACCEPTED'].includes(String(revision.status).toUpperCase()))
+    .sort((a, b) =>
+      time(b.revision.verifiedAt || b.revision.issuedAt) - time(a.revision.verifiedAt || a.revision.issuedAt) || b.index - a.index
+    )[0]?.revision;
+}

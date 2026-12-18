@@ -255,6 +255,7 @@ export interface StartupPreviewConfig {
 }
 
 export interface WebsiteSettings {
+  websiteView?: 'old' | 'new';
   companyName: string;
   tagline: string;
   subTagline?: string;
@@ -771,6 +772,9 @@ export interface Customer {
   createdAt: string;
   lastLogin?: string;
   isTestAccount?: boolean;
+  encryptedPassword?: string;
+  passwordVersion?: number;
+  passwordUpdatedAt?: string;
   plainPassword?: string;
 }
 
@@ -985,6 +989,7 @@ export interface OrderRecord {
   factoryStage?: 'new_order' | 'order_confirmed' | 'material_skd' | 'material_requested' | 'material_issued' | 'in_production' | 'qc' | 'qc_inspection' | 'packing' | 'packed' | 'parcel_packed' | 'billing' | 'dispatch' | 'completed' | 'cancelled' | 'mixed_line' | 'merged';
   factoryPhotos?: FactoryPhoto[];
   billingStatus?: 'NOT_TRIGGERED' | 'BILLING_PENDING' | 'BILLING_IN_PROGRESS' | 'BILLING_COMPLETED';
+  billingDisplayState?: OrderRecord['billingStatus'];
   billingPaymentAmounts?: { cashAmount: number; bankAmount: number };
   readyStockIssue?: boolean;
   billingReconciliationProgress?: { pending: boolean; billedQuantity: number; totalQuantity: number; cumulativeInvoiceAmount: number; partCount: number; updatedAt: string };
@@ -1265,6 +1270,7 @@ export interface MemberUser {
   canPlaceCustomOrder?: boolean;
   canViewOrderHistoryTimeline?: boolean;
   canViewAccountingData?: boolean;
+  canUploadExternalPi?: boolean;
   canEditOrders?: boolean;
   createdAt: string;
   lastLogin?: string;

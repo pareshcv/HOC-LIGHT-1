@@ -1,8 +1,15 @@
+import { OrderIdentity } from '../components/dashboard/OrderIdentity';
+import { OrderInstructionsDisclosure } from '../components/dashboard/OrderInstructionsDisclosure';
+import { OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
+import { PiPaymentSummary } from '../components/dashboard/PiPaymentSummary';
+import { OrderListSelectionProvider } from '../components/dashboard/CleanPipelineCard';
+import { AccountingOrderRow } from '../components/dashboard/AccountingOrderRow';
+import { CompactOrderHeading, formatCardQuantity } from '../components/dashboard/CompactOrderHeading';
+import { matchesPartySearch } from '../utils/partySearch';
 import { OrderQuantityRevisionPanel } from '../components/dashboard/OrderQuantityRevisionPanel';
 import { isQuantityRevisionBillable } from '../utils/orderQuantityRevision';
 import { hasInquiryPiInMonth, hasOrderPiInMonth } from '../utils/accountingHistoryMonth';
 import { formatPiSplitShareMessage } from '../utils/piShareMessage';
-import { useEnsureQueueRows } from '../hooks/useEnsureQueueRows';
 import { InternalProformaInvoiceGenerator } from '../components/dashboard/InternalProformaInvoiceGenerator';
 import { AccountingBankDetailsSettings } from '../components/dashboard/AccountingBankDetailsSettings';
 import { StaffProfileSettingsSection } from '../components/dashboard/StaffProfileSettingsSection';
@@ -12,10 +19,11 @@ import { useOrderMonthOptions } from '../components/dashboard/MonthlyOrderReport
 import { MonthSelect } from '../components/dashboard/MonthSelect';
 import { currentReportMonth } from '../utils/reportMonth';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
+import { fetchReadWithRetry } from '../utils/mobileReadRetry';
 import { getApprovedPi, getApprovedPiPaymentBreakdown } from '../utils/accountingProvenance';
 import { compareFinalInvoiceToPi, getPiBillingPaymentExpectation } from '../utils/billingReconciliation';
 import { getInquiryPiHistory } from '../utils/inquiryPiHistory';
-import { formatInstructionByline, getInstructionAuthor, getOrderInstructionHistory } from '../utils/instructionHistoryUtils';
+import { getInstructionAuthor } from '../utils/instructionHistoryUtils';
 import { stockJvItems } from '../utils/stockJvUtils';
 import { fetchOrderWrite } from '../utils/orderWriteIdempotency';
 import React, { useState, useEffect, useRef } from 'react';
@@ -30,35 +38,35 @@ import { getAppNavigationSnapshotValue, isAppNavigationState, replaceAppNavigati
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { playIncomingChime } from '../utils/incomingChime';
 import { OrderRecord, PIRevision, DeliveryPart, StockJvRecord, EnquiryRecord } from '../types';
-import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
+import { formatOrderDeliverableQuantities, calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
 import { getYearMonth, sortByOldestFirst, sortByNewestFirst } from '../utils/pipelineDateUtils';
-import { formatOrderItemLine, getCleanOrderInstructionEntries, getCleanOrderInstructions, getAlternatingOrderCardClass, isOrderCancelled, getOrderCardStateAttributes } from '../utils/universalOrderItemUtils';
-import { 
-  FileText, 
-  Receipt, 
-  CheckCircle2, 
-  Clock, 
-  AlertCircle, 
-  Search, 
-  Upload, 
-  ExternalLink, 
-  Plus, 
-  RefreshCw, 
-  Layers, 
-  DollarSign, 
-  Send, 
-  Eye, 
-  ShieldCheck, 
-  ChevronRight, 
-  Filter, 
-  Paperclip, 
-  Check, 
-  Boxes, 
-  Printer, 
-  Calendar, 
-  Building2, 
-  Download, 
-  ArrowUpRight, 
+import { formatOrderItemLine, getCleanOrderInstructionEntries, getAlternatingOrderCardClass, isOrderCancelled, getOrderCardStateAttributes } from '../utils/universalOrderItemUtils';
+import {
+  FileText,
+  Receipt,
+  CheckCircle2,
+  Clock,
+  AlertCircle,
+  Search,
+  Upload,
+  ExternalLink,
+  Plus,
+  RefreshCw,
+  Layers,
+  DollarSign,
+  Send,
+  Eye,
+  ShieldCheck,
+  ChevronRight,
+  Filter,
+  Paperclip,
+  Check,
+  Boxes,
+  Printer,
+  Calendar,
+  Building2,
+  Download,
+  ArrowUpRight,
   FileDown,
   Truck,
   X,
@@ -78,7 +86,6 @@ import { PipelineDistributionCards, DistributionCardItem } from '../components/d
 import { OrderItemMatrixTable } from '../components/dashboard/OrderItemMatrixTable';
 import { MatrixScrollContainer } from '../components/common/MatrixScrollContainer';
 import { compressImageFile, compressImageForUpload } from '../utils/imageCompression';
-import { ProformaInvoiceMatrixView } from '../components/dashboard/ProformaInvoiceMatrixView';
 import { useDocumentViewer } from '../context/DocumentViewerContext';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
@@ -151,7 +158,7 @@ const getPiShareMessageContext = (record: any) => ({
   salesRepName: record?.salesRepName,
 });
 
-const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = ({ 
+const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = ({
   setCurrentView,
   embeddedInAdmin = false,
   initialNavTab = 'inquiry_pi'
@@ -224,9 +231,11 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [ordersLastSuccessfulRefresh, setOrdersLastSuccessfulRefresh] = useState<string | null>(null);
   const ordersRequestSequenceRef = useRef(0);
   const accountingRequestRef = useRef<AbortController | null>(null);
+  const mobileLoadRef = useRef<{ key: string; promise: Promise<void> } | null>(null);
   const [loadedFeeds, setLoadedFeeds] = useState({
     orders: false, inquiryPending: false, inquiries: false, material: false, finished: false, pcb: false
   });
+  const [pipelineCounts, setPipelineCounts] = useState<{ key: string; inquiryPending: number; inquiryHistory: number; material: number; finished: number; pcbPending: number; pcbHistory: number } | null>(null);
   const [hasOlderOrders, setHasOlderOrders] = useState(false);
   const [olderOrdersCursor, setOlderOrdersCursor] = useState<string | null>(null);
   const [loadingOlderOrders, setLoadingOlderOrders] = useState(false);
@@ -235,6 +244,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [factoryOrderCounts, setFactoryOrderCounts] = useState({ total: 0, running: 0, completed: 0, cancelled: 0, rejected: 0 });
   const [inquiryPis, setInquiryPis] = useDashboardSnapshotState<EnquiryRecord[]>('accounting:inquiry-pis', []);
   const inquiryPiLoadedQueryRef = useRef<string | null>(null);
+  const [inquiryHistoryError, setInquiryHistoryError] = useState('');
   const pcbJournalLoadedQueryRef = useRef<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -253,8 +263,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const handleScanSuccess = (scannedText: string) => {
     setIsScannerOpen(false);
     const q = scannedText.toLowerCase().trim();
-    const matched = orders.find(o => 
-      String(o.id).toLowerCase() === q || 
+    const matched = orders.find(o =>
+      String(o.id).toLowerCase() === q ||
       String(o.masterOrderId).toLowerCase() === q ||
       String((o as any).orderNumber || '').toLowerCase() === q ||
       q.includes(String(o.id).toLowerCase()) ||
@@ -381,7 +391,6 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   };
   const [billingMismatchPrompt, setBillingMismatchPrompt] = useState<{ expectedPiAmount: number; finalInvoiceAmount: number; difference: number; splitDelivery?: boolean; paymentComparison?: { cash: { expected: number; actual: number }; bank: { expected: number; actual: number } } } | null>(null);
   const [forceBillingSave, setForceBillingSave] = useState(false);
-  const [showAllBillingInstructions, setShowAllBillingInstructions] = useState(false);
 
   // Tab 5: PI Revision Chain Drawer
   const [viewingRevisionOrder, setViewingRevisionOrder] = useState<OrderRecord | null>(null);
@@ -407,10 +416,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [pcbMountingJournals, setPcbMountingJournals] = useState<any[]>([]);
   const [pendingPcbMountingJournals, setPendingPcbMountingJournals] = useState<any[]>([]);
   const [pendingInquiryPiRecords, setPendingInquiryPiRecords] = useState<EnquiryRecord[]>([]);
-  const [pendingInquiryPiCursor, setPendingInquiryPiCursor] = useState<string | null>(null);
-  const [pendingInquiryPiHasMore, setPendingInquiryPiHasMore] = useState(false);
-  const [loadingMorePendingInquiryPis, setLoadingMorePendingInquiryPis] = useState(false);
-  const [pendingInquiryPiLoadError, setPendingInquiryPiLoadError] = useState('');
+  const [inquiryQueueError, setInquiryQueueError] = useState('');
+  const [pcbQueueError, setPcbQueueError] = useState('');
   const [pcbMountingItems, setPcbMountingItems] = useState<any[]>([]);
   const [pcbMountingSmdItems, setPcbMountingSmdItems] = useState<any[]>([]);
   const [pendingPcbReturnCount, setPendingPcbReturnCount] = useState(0);
@@ -492,24 +499,10 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     return { response, payload };
   };
 
-  const fetchOrdersWithRetry = async (url: string, signal?: AbortSignal): Promise<Response> => {
-    let lastError: unknown = null;
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      try {
-        signal?.throwIfAborted();
-        const response = await fetch(url, { cache: 'no-store', signal });
-        if (response.status < 500 || attempt === 2) return response;
-        lastError = new Error(`Orders request failed (HTTP ${response.status}).`);
-      } catch (error) {
-        lastError = error;
-        if (signal?.aborted || attempt === 2) throw error;
-      }
-      await new Promise(resolve => window.setTimeout(resolve, 300 * (attempt + 1)));
-    }
-    throw lastError instanceof Error ? lastError : new Error('Orders request failed.');
-  };
+  const fetchOrdersWithRetry = (url: string, signal?: AbortSignal): Promise<Response> =>
+    fetchReadWithRetry(url, { signal });
 
-  const loadData = async (isSilent = false) => {
+  const loadDataInternal = async (isSilent = false) => {
     const requestSequence = ++ordersRequestSequenceRef.current;
     accountingRequestRef.current?.abort();
     const controller = new AbortController();
@@ -532,8 +525,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     const pendingInquiryPisResultPromise = preservePendingInquiryPisForQuery
       ? Promise.resolve(null)
       : (async () => {
-          const params = new URLSearchParams({ status: 'pending', limit: '50', q: search });
-          const response = await fetch(`/api/crm/inquiry-pis?${params.toString()}`, { signal });
+          const params = new URLSearchParams({ status: 'pending', limit: '20', q: search });
+          const response = await fetchReadWithRetry(`/api/crm/inquiry-pis?${params.toString()}`, { signal });
           if (!response.ok) throw new Error(`Inquiry PI pending request failed (HTTP ${response.status}).`);
           const payload = await response.json();
           return {
@@ -544,20 +537,26 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           };
         })().then(payload => {
           if (!isCurrent()) return;
+          setInquiryQueueError('');
           setLoadedFeeds(current => ({ ...current, inquiryPending: true }));
           setPendingInquiryPiRecords(payload.records.filter((entry: any) =>
-            entry.inquiryPiRequired && entry.status !== 'converted' && !entry.wonOrderId &&
-            ['PENDING', 'NONE', 'REJECTED', ''].includes(String(entry.inquiryPiStatus || '').toUpperCase())
+            entry.inquiryPiRequired && String(entry.status || '').toLowerCase() !== 'converted' && !entry.wonOrderId &&
+            ['PENDING', 'NONE', 'REJECTED', ''].includes(String(entry.inquiryPiStatus || '').trim().toUpperCase())
           ));
           setInquiryPiPendingTotal(payload.pendingTotal);
-          setPendingInquiryPiCursor(payload.nextCursor);
-          setPendingInquiryPiHasMore(payload.hasMore);
-          setPendingInquiryPiLoadError('');
           inquiryPiLoadedQueryRef.current = search;
         }).catch(error => {
-          if (isCurrent()) console.warn('Inquiry PI pending fetch warning in accounting:', error);
+          if (isCurrent()) {
+            console.warn('Inquiry PI pending fetch warning in accounting:', error);
+            setInquiryQueueError('Pending inquiry PIs could not be loaded. Retry the request.');
+          }
         });
-    const ordersResultPromise = settle(fetchOrdersWithRetry(`/api/orders?window=initial&queueScope=accounting&limit=20&pendingFirst=1&piHistoryMonth=${month}&month=${month}&orderMonth=${month}&q=${query}`, signal)).then(async ordersResult => {
+    const pipelineCountsPromise = fetch(`/api/accounting/pipeline-counts?month=${month}&q=${query}`, { signal, cache: 'no-store' })
+      .then(response => { if (!response.ok) throw new Error('Pipeline counts unavailable'); return response.json(); })
+      .then(data => { if (isCurrent()) setPipelineCounts({ ...data, key: month + '|' + search }); })
+      .catch(() => { /* Retain the last successful counts for the same filter. */ });
+    const historyTab = ['pi_revisions', 'billing_history', 'delivery_with_bill'].includes(tab) ? `&accountingHistoryTab=${tab}` : '';
+    const ordersResultPromise = settle(fetchOrdersWithRetry(`/api/orders?window=initial&queueScope=accounting&limit=20&pendingFirst=1&piHistoryMonth=${month}&month=${month}&orderMonth=${month}&q=${query}${historyTab}`, signal)).then(async ordersResult => {
       if (!isCurrent()) return;
       if (ordersResult.status === 'fulfilled' && ordersResult.value.ok) {
         try {
@@ -594,31 +593,40 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       if (requestSequence === ordersRequestSequenceRef.current) setLoading(false);
     });
 
-    const inquiriesResultPromise = (tab === 'inquiry_pi_revisions') ? settle(fetch(`/api/crm/inquiry-pis?status=done&limit=20&historyMonth=${month}&q=${query}`, { signal })).then(async inquiriesResult => {
-      if (!isCurrent()) return;
-      if (inquiriesResult.status === 'fulfilled' && inquiriesResult.value.ok) {
-        try {
-          const payload = await inquiriesResult.value.json();
-          if (!isCurrent()) return;
-          const data = Array.isArray(payload) ? payload : payload.records || [];
-          if (Array.isArray(data)) {
-            setLoadedFeeds(current => current.inquiries ? current : { ...current, inquiries: true });
-            const isPendingInquiryPi = (entry: any) => entry.status !== 'converted' && !entry.wonOrderId &&
-              ['PENDING', 'NONE', 'REJECTED', ''].includes(String(entry.inquiryPiStatus || '').toUpperCase());
-            setInquiryPis(data.filter((entry: any) => !isPendingInquiryPi(entry)));
-
-            setInquiryPiCursor(payload.nextCursor || null);
-            setInquiryPiHasMore(Boolean(payload.hasMore));
-            fetchedInquiryTotal = Number(payload.totalMatches ?? data.length);
-            setInquiryPiTotal(fetchedInquiryTotal);
-
-            setInquiryPiDoneTotal(Number(payload.doneTotal ?? 0));
-          }
-        } catch (err) { if (!signal.aborted) console.warn('Inquiry PIs response warning in accounting:', err); }
-      } else if (inquiriesResult.status === 'rejected') {
-        if (!signal.aborted) console.warn('Inquiry PIs fetch warning in accounting:', inquiriesResult.reason);
+    const inquiriesResultPromise = tab === 'inquiry_pi_revisions' ? (async () => {
+      const historyController = new AbortController();
+      const abortHistory = () => historyController.abort();
+      signal.addEventListener('abort', abortHistory, { once: true });
+      if (signal.aborted) abortHistory();
+      const timeout = window.setTimeout(abortHistory, 25000);
+      try {
+        const response = await fetch(`/api/crm/inquiry-pis?status=done&limit=20&historyMonth=${month}&q=${query}`, { signal: historyController.signal, cache: 'no-store' });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const payload = await response.json();
+        const data = Array.isArray(payload) ? payload : payload.records;
+        if (!Array.isArray(data)) throw new Error('Invalid inquiry PI history response.');
+        if (!isCurrent()) return;
+        setInquiryHistoryError('');
+        setLoadedFeeds(current => current.inquiries ? current : { ...current, inquiries: true });
+        const isPendingInquiryPi = (entry: any) => String(entry.status || '').toLowerCase() !== 'converted' && !entry.wonOrderId &&
+          ['PENDING', 'NONE', 'REJECTED', ''].includes(String(entry.inquiryPiStatus || '').trim().toUpperCase());
+        setInquiryPis(data.filter((entry: any) => !isPendingInquiryPi(entry)));
+        setInquiryPiCursor(payload.nextCursor || null);
+        setInquiryPiHasMore(Boolean(payload.hasMore));
+        fetchedInquiryTotal = Number(payload.totalMatches ?? data.length);
+        setInquiryPiTotal(fetchedInquiryTotal);
+        setInquiryPiDoneTotal(Number(payload.doneTotal ?? 0));
+      } catch (error) {
+        if (isCurrent()) {
+          console.warn('Inquiry PI history request failed:', error);
+          setLoadedFeeds(current => ({ ...current, inquiries: false }));
+          setInquiryHistoryError('Inquiry PI history could not be loaded. Please retry.');
+        }
+      } finally {
+        window.clearTimeout(timeout);
+        signal.removeEventListener('abort', abortHistory);
       }
-    }) : Promise.resolve();
+    })() : Promise.resolve();
 
     const stockJvResultPromise = (tab === 'jv_history') ? settle(fetch(`/api/accounting/stock-jv-history?recordType=MATERIAL_ISSUE&limit=20&historyMonth=${month}&q=${query}`, { signal })).then(async stockJvResult => {
       if (!isCurrent()) return;
@@ -683,6 +691,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
             });
             pcbJournalLoadedQueryRef.current = search;
           }
+          setPcbQueueError('');
           if (Array.isArray(data.items)) setPcbMountingItems(data.items);
           if (Array.isArray(data.smdItems)) setPcbMountingSmdItems(data.smdItems);
           if (typeof data.pendingReturnSubmissionCount === 'number') setPendingPcbReturnCount(data.pendingReturnSubmissionCount);
@@ -692,9 +701,14 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           setMountPcbHistoryCursor(stockPage?.nextCursor || null);
           setMountPcbHistoryHasMore(Boolean(stockPage?.hasMore));
           setMountPcbHistoryTotal(Number(data.mountingPcbStockJournalHistoryTotal ?? stockPage?.totalMatches ?? 0));
-        } catch (err) { if (!signal.aborted) console.warn('PCB mounting response warning in accounting:', err); }
-      } else if (mountingResult.status === 'rejected') {
-        if (!signal.aborted) console.warn('PCB mounting fetch warning in accounting:', mountingResult.reason);
+        } catch (err) {
+          if (!signal.aborted) {
+            console.warn('PCB mounting response warning in accounting:', err);
+            setPcbQueueError('PCB journals could not be read. Retry the request.');
+          }
+        }
+      } else {
+        if (!signal.aborted) setPcbQueueError('PCB journals could not be loaded. Retry the request.');
       }
     }) : Promise.resolve();
 
@@ -709,37 +723,21 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       prevIncomingCountRef.current = totalIncomingCount;
       hasInitializedRef.current = true;
     }
-    await Promise.all([stockJvResultPromise, finishedStockHistoryResultPromise, mountingResultPromise]);
+    await Promise.all([stockJvResultPromise, finishedStockHistoryResultPromise, mountingResultPromise, pipelineCountsPromise]);
   };
 
-  const loadMorePendingInquiryPis = async () => {
-    if (!pendingInquiryPiHasMore || !pendingInquiryPiCursor || loadingMorePendingInquiryPis) return;
-    const requestSearch = searchQueryRef.current.trim();
-    const requestCursor = pendingInquiryPiCursor;
-    setLoadingMorePendingInquiryPis(true);
-    setPendingInquiryPiLoadError('');
-    try {
-      const params = new URLSearchParams({ status: 'pending', limit: '50', q: requestSearch, cursor: requestCursor });
-      const response = await fetch(`/api/crm/inquiry-pis?${params.toString()}`);
-      if (!response.ok) throw new Error(`Inquiry PI page could not be loaded (HTTP ${response.status}).`);
-      const payload = await response.json();
-      if (requestSearch !== searchQueryRef.current.trim()) return;
-      const page: EnquiryRecord[] = Array.isArray(payload) ? payload : payload.records || [];
-      setPendingInquiryPiRecords(current => {
-        const ids = new Set(current.map(record => record.id));
-        return [...current, ...page.filter(record => !ids.has(record.id)).filter((entry: any) =>
-          entry.inquiryPiRequired && entry.status !== 'converted' && !entry.wonOrderId &&
-          ['PENDING', 'NONE', 'REJECTED', ''].includes(String(entry.inquiryPiStatus || '').toUpperCase())
-        )];
-      });
-      setInquiryPiPendingTotal(Number(payload.pendingTotal ?? inquiryPiPendingTotal));
-      setPendingInquiryPiCursor(payload.nextCursor ? String(payload.nextCursor) : null);
-      setPendingInquiryPiHasMore(Boolean(payload.hasMore));
-    } catch (error: any) {
-      setPendingInquiryPiLoadError(error?.message || 'Inquiry PI page could not be loaded.');
-    } finally {
-      setLoadingMorePendingInquiryPis(false);
+  const loadData = (isSilent = false): Promise<void> => {
+    const key = [activeNavTabRef.current, orderMonthRef.current, searchQueryRef.current.trim()].join('|');
+    if (isSilent && mobileLoadRef.current?.key === key && !accountingRequestRef.current?.signal.aborted) {
+      return mobileLoadRef.current.promise;
     }
+    const promise = loadDataInternal(isSilent);
+    mobileLoadRef.current = { key, promise };
+    const clear = () => {
+      if (mobileLoadRef.current?.promise === promise) mobileLoadRef.current = null;
+    };
+    void promise.then(clear, clear);
+    return promise;
   };
 
   const loadNextAccountingHistoryPage = async (): Promise<boolean> => {
@@ -847,6 +845,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     setLoadingOlderOrders(true);
     try {
       const params = new URLSearchParams({ window: 'older', queueScope: 'accounting', limit: '20', pendingFirst: '1', piHistoryMonth: orderMonth, month: orderMonth, orderMonth, q: searchQuery.trim() });
+      if (['pi_revisions', 'billing_history', 'delivery_with_bill'].includes(activeNavTab)) params.set('accountingHistoryTab', activeNavTab);
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
       const res = await fetchOrdersWithRetry(`/api/orders?${params.toString()}`);
       if (!res.ok) {
@@ -953,16 +952,16 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const allInquiryPisForQueues = inquiryPis.slice().sort(sortByNewestFirst);
 
   // Dataset calculations (Converted/Won inquiries move to Order PI and are excluded from Inquiry PI Pending)
-  const pendingInquiryPis = pendingInquiryPiRecords.filter(i => 
-    i.inquiryPiRequired && 
-    i.status !== 'converted' &&
+  const pendingInquiryPis = pendingInquiryPiRecords.filter(i =>
+    i.inquiryPiRequired &&
+    String(i.status || '').toLowerCase() !== 'converted' &&
     !i.wonOrderId &&
-    (i.inquiryPiStatus === 'PENDING' || !i.inquiryPiStatus || i.inquiryPiStatus === 'NONE' || i.inquiryPiStatus === 'REJECTED')
+    ['PENDING', 'NONE', 'REJECTED', ''].includes(String(i.inquiryPiStatus || '').trim().toUpperCase())
   );
   const doneInquiryPis = allInquiryPisForQueues.filter(i =>
     i.inquiryPiRequired && hasInquiryPiInMonth(i, orderMonth)
   );
-  
+
   const getPiRevisionCount = (order: OrderRecord) =>
     Math.max(Number((order as any).piRevisionCount) || 0, Array.isArray(order.piRevisions) ? order.piRevisions.length : 0);
 
@@ -1000,53 +999,6 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     : deliveryWithBillLoadedCount;
 
 
-  const activeOrderQueueCount =
-    activeNavTab === 'order_pi' ? accountingOrderCounts.orderPiPending :
-    activeNavTab === 'stock_jv' ? accountingOrderCounts.stockJvPending :
-    activeNavTab === 'finished_stock_change' ? accountingOrderCounts.finishedStockChangePending :
-    activeNavTab === 'billing' ? accountingOrderCounts.billingPending :
-    activeNavTab === 'billing_history' ? accountingOrderCounts.billingHistory :
-    activeNavTab === 'pi_revisions' ? accountingOrderCounts.piRevisions :
-    activeNavTab === 'delivery_without_bill' ? (accountingOrderCounts.dispatchWithoutBill ?? deliveryWithoutBillTotal) :
-    activeNavTab === 'delivery_with_bill' ? (accountingOrderCounts.dispatchWithBill ?? deliveryWithBillTotal) :
-    activeNavTab === 'delivery_dispatch' ? accountingOrderCounts.dispatch : 0;
-  const activeOrderQueueVisibleCount =
-    activeNavTab === 'order_pi' ? orderPiPendingOrders.length :
-    activeNavTab === 'stock_jv' ? stockJvPendingOrders.length :
-    activeNavTab === 'finished_stock_change' ? finishedStockChangePendingOrders.length :
-    activeNavTab === 'billing' ? billingPendingOrders.length :
-    activeNavTab === 'billing_history' ? completedBillingOrders.length :
-    activeNavTab === 'pi_revisions' ? ordersWithRevisions.length :
-    activeNavTab === 'delivery_without_bill' ? deliveryWithoutBillLoadedCount :
-    activeNavTab === 'delivery_with_bill' ? deliveryWithBillLoadedCount :
-    activeNavTab === 'delivery_dispatch' ? dispatchOrders.length : 0;
-  useEnsureQueueRows({
-    queueKey: `accounting:${activeNavTab}`,
-    expectedCount: ['billing_history', 'delivery_with_bill', 'pi_revisions'].includes(activeNavTab) ? 0 : activeOrderQueueCount,
-    visibleCount: activeOrderQueueVisibleCount,
-    hasMore: hasOlderOrders,
-    loadingMore: loadingOlderOrders,
-    searchActive: Boolean(searchQuery.trim()),
-    loadMore: loadOlderOrders
-  });
-  useEnsureQueueRows({
-    queueKey: `accounting:stock-history:${activeNavTab}`,
-    expectedCount: 0,
-    visibleCount: activeNavTab === 'jv_history' ? jvHistoryList.length : activeNavTab === 'finished_stock_history' ? finishedStockHistoryList.length : 0,
-    hasMore: activeNavTab === 'finished_stock_history' ? finishedStockJvHasMore : stockJvHasMore,
-    loadingMore: loadingAccountingHistory,
-    searchActive: Boolean(searchQuery.trim()),
-    loadMore: loadNextAccountingHistoryPage
-  });
-  useEnsureQueueRows({
-    queueKey: `accounting:pcb-history:${activeNavTab}`,
-    expectedCount: 0,
-    visibleCount: postedPcbMountCount,
-    hasMore: mountPcbHistoryHasMore,
-    loadingMore: loadingAccountingHistory,
-    searchActive: Boolean(searchQuery.trim()),
-    loadMore: loadNextAccountingHistoryPage
-  });
 
 
   useEffect(() => {
@@ -1067,9 +1019,10 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     return () => window.removeEventListener('hoc-navigate-order', handleOrderNavigation);
   }, [orders, orderPiPendingOrders, stockJvPendingOrders, billingPendingOrders, completedBillingOrders, dispatchOrders]);
 
+  const currentPipelineCounts = pipelineCounts?.key === orderMonth + '|' + searchQuery.trim() ? pipelineCounts : null;
   // Four top-level accounting stages, with detailed work areas in their subtabs.
-  const proformaPendingCount = inquiryPiPendingTotal + accountingOrderCounts.orderPiPending;
-  const stockJournalPendingCount = accountingOrderCounts.stockJvPending + accountingOrderCounts.finishedStockChangePending + pendingPcbMountingJournals.length;
+  const proformaPendingCount = (currentPipelineCounts?.inquiryPending ?? inquiryPiPendingTotal) + accountingOrderCounts.orderPiPending;
+  const stockJournalPendingCount = accountingOrderCounts.stockJvPending + accountingOrderCounts.finishedStockChangePending + (currentPipelineCounts?.pcbPending ?? pendingPcbMountingJournals.length);
   const distributionCards: DistributionCardItem[] = [
     { id: 'proforma_invoice', label: 'Proforma Invoice', compactLabel: 'PI', count: proformaPendingCount, colorClass: 'text-amber-600' },
     { id: 'stock_journal', label: 'Stock Journal', compactLabel: 'Stock', count: stockJournalPendingCount, colorClass: 'text-cyan-600' },
@@ -1120,15 +1073,15 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     }
     return (
       <div data-theme-pcb-journal-usage data-scroll-container data-theme-surface-level="3" className="theme-token-surface mt-2.5 w-full space-y-2.5 overflow-x-auto overflow-y-visible overscroll-x-contain overscroll-y-auto rounded-xl border p-3 sm:p-3.5 text-sm">
-        {grouped.size > 0 && <table data-theme-pcb-journal-table className="w-full min-w-[620px] text-left text-xs sm:text-sm">
-          <thead><tr className="border-b text-[11px] font-bold uppercase"><th className="py-2 pr-3">Finish PCB returned</th><th className="py-2 pr-3">Bare PCB used</th><th className="py-2">SMD used</th></tr></thead>
+        {grouped.size > 0 && <table data-theme-pcb-journal-table className="pcb-usage-matrix w-full min-w-[620px] text-left text-xs sm:text-sm">
+          <thead><tr className="border-b text-[11px] font-bold uppercase"><th scope="col">Finish PCB returned</th><th scope="col">Bare PCB used</th><th scope="col">SMD used</th></tr></thead>
           <tbody>{Array.from(grouped.values()).map((row, index) => <tr key={row.finishedItemId + row.bareItemId + index} className="border-b last:border-0 align-top">
             <td className="py-2 pr-3"><span className="block font-semibold">{finishedNames.get(row.finishedItemId) || row.finishedItemId || 'Finish PCB'}</span><span className="text-[var(--theme-muted)]">{row.finishedQuantity.toLocaleString('en-IN')} pcs returned</span></td>
             <td className="py-2 pr-3"><span className="block font-semibold">{bareNames.get(row.bareItemId) || row.bareItemId || 'Bare PCB'}</span><span className="text-slate-600">{row.bareQuantity.toLocaleString('en-IN')} pcs used</span></td>
             <td className="py-2">{Array.from(row.smd.entries()).length ? Array.from(row.smd.entries()).map(([id, quantity]) => <span key={id} className="block"><strong>{smdNames.get(id) || id || 'SMD'}</strong><span className="text-slate-600"> · {quantity.toLocaleString('en-IN')} pcs</span></span>) : <span className="text-[var(--theme-muted)]">—</span>}</td>
           </tr>)}</tbody>
         </table>}
-        {otherReturns.length > 0 && <table data-theme-pcb-journal-table className="w-full min-w-[420px] text-left text-xs sm:text-sm">
+        {otherReturns.length > 0 && <table data-theme-pcb-journal-table className="pcb-usage-matrix w-full min-w-[420px] text-left text-xs sm:text-sm">
           <thead><tr className="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-700"><th className="py-2 pr-3">Other physical return</th><th className="py-2">Quantity</th></tr></thead>
           <tbody>{otherReturns.map((row, index) => <tr key={row.type + row.itemId + index} className="border-b last:border-0"><td className="py-2 pr-3">{row.type === 'SMD_RETURN' ? 'SMD returned · ' + (smdNames.get(row.itemId) || row.itemId) : 'Bare PCB returned · ' + (bareNames.get(row.itemId) || row.itemId)}</td><td className="py-2 font-semibold">{row.quantity.toLocaleString('en-IN')} pcs</td></tr>)}</tbody>
         </table>}
@@ -1459,7 +1412,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
         })
       });
 
-  
+
     if (!res.ok || !data.success) {
         if (res.status === 409 && data.requiresForceSave && data.billingReconciliation) {
           setForceBillingSave(false);
@@ -1476,6 +1429,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
         setOrders(prev => prev.map(o => o.id === selectedOrderForBilling.id ? {
           ...o,
           billingStatus: data.billingStatus || 'BILLING_COMPLETED',
+          billingDisplayState: data.billingStatus || 'BILLING_COMPLETED',
           invoiceNumber: data.invoiceNumber || invoiceNumber.trim(),
           invoiceAmount: Number(data.invoiceAmount ?? numAmt),
           invoicePdfUrl: invoicePdfUrl.trim() || undefined,
@@ -1605,6 +1559,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
         invoiceDate: editInvoiceDate || undefined,
         billingNotes: editBillingNotes.trim() || undefined,
         billingStatus: data.billingStatus || 'BILLING_COMPLETED',
+        billingDisplayState: data.billingStatus || 'BILLING_COMPLETED',
         billingReviewRequired: false,
         billingReconciliation: data.billingReconciliation || o.billingReconciliation
       } : o));
@@ -1624,7 +1579,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   // Filter datasets by search query
   const matchesSearch = (str?: string) => {
     if (!searchQuery.trim()) return true;
-    return (str || '').toLowerCase().includes(searchQuery.toLowerCase());
+    return matchesPartySearch(searchQuery, str);
   };
 
   const filteredBillingHistoryOrders = completedBillingOrders.filter(order =>
@@ -1637,7 +1592,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const hasBillingHistorySearch = Boolean(searchQuery.trim());
 
   return (
-    <OperationalDashboardLayout
+    <OrderListSelectionProvider><OperationalDashboardLayout
       enableRenderErrorFallback
       departmentTitle="Accounting & Billing Hub"
       departmentCode="HOC-ACC-101"
@@ -1679,7 +1634,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           staffName={memberUser?.name || 'Accounting'}
         />
       ) : activeNavTab === 'company_running_orders' ? (
-        <CompanyRunningOrdersTab />
+        <CompanyRunningOrdersTab hidePendingActions />
       ) : activeNavTab === 'manage_customers' ? (
         <AccountingCustomerManagementPage />
       ) : activeNavTab === 'mounting_pcb' ? (
@@ -1755,18 +1710,18 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
             {(() => {
               const tabsByStage: Record<string, Array<{ id: string; label: string; compactLabel?: string; count?: number }>> = {
                 proforma_invoice: [
-                  { id: 'inquiry_pi', label: 'Inquiry PI Pending', compactLabel: 'INQ PI', count: loadedFeeds.inquiryPending ? inquiryPiPendingTotal : undefined },
+                  { id: 'inquiry_pi', label: 'Inquiry PI Pending', compactLabel: 'INQ PI', count: currentPipelineCounts?.inquiryPending },
                   { id: 'order_pi', label: 'Order PI Pending', compactLabel: 'ORD PI', count: loadedFeeds.orders ? accountingOrderCounts.orderPiPending : undefined },
-                  { id: 'inquiry_pi_revisions', label: 'Inquiry PI Revision', compactLabel: 'INQ REV', count: loadedFeeds.inquiries ? inquiryPiDoneTotal : undefined },
+                  { id: 'inquiry_pi_revisions', label: 'Inquiry PI Revision', compactLabel: 'INQ REV', count: currentPipelineCounts?.inquiryHistory },
                   { id: 'pi_revisions', label: 'Order PI Revision', compactLabel: 'ORD REV', count: isOrderMonthLoaded ? accountingOrderCounts.piRevisions : undefined }
                 ],
                 stock_journal: [
                   { id: 'stock_jv', label: 'Material Issue JV', compactLabel: 'ISSUE', count: loadedFeeds.orders ? accountingOrderCounts.stockJvPending : undefined },
                   { id: 'finished_stock_change', label: 'Stock Change JV', compactLabel: 'STK', count: loadedFeeds.orders ? accountingOrderCounts.finishedStockChangePending : undefined },
-                  { id: 'pcb_mount_pending', label: 'PCB Mount JV', compactLabel: 'PCB JV', count: loadedFeeds.pcb ? pendingPcbMountingJournals.length : undefined },
-                  { id: 'jv_history', label: 'Material Issue History', compactLabel: 'ISS H', count: loadedFeeds.material ? stockJvTotal : undefined },
-                  { id: 'finished_stock_history', label: 'Stock Change History', compactLabel: 'STK H', count: loadedFeeds.finished ? finishedStockJvTotal : undefined },
-                  { id: 'pcb_mount_history', label: 'PCB Mount History', compactLabel: 'PCB H', count: loadedFeeds.pcb ? mountPcbHistoryTotal : undefined }
+                  { id: 'pcb_mount_pending', label: 'PCB Mount JV', compactLabel: 'PCB JV', count: currentPipelineCounts?.pcbPending },
+                  { id: 'jv_history', label: 'Material Issue History', compactLabel: 'ISS H', count: currentPipelineCounts?.material },
+                  { id: 'finished_stock_history', label: 'Stock Change History', compactLabel: 'STK H', count: currentPipelineCounts?.finished },
+                  { id: 'pcb_mount_history', label: 'PCB Mount History', compactLabel: 'PCB H', count: currentPipelineCounts?.pcbHistory }
                 ],
                 billing_stage: [
                   { id: 'billing', label: 'Billing Pending', compactLabel: 'Pending', count: loadedFeeds.orders ? accountingOrderCounts.billingPending : undefined },
@@ -1780,12 +1735,12 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               const currentStage = accountingStageForTab(activeNavTab);
               const subtabs = tabsByStage[currentStage];
               return subtabs ? (
-                <div data-theme-accounting-subtabs ref={accountingSubtabsScrollRef} onScroll={rememberAccountingSubtabsScroll} className="overflow-hidden border-b border-slate-100 px-1 py-2 sm:px-5 sm:overflow-x-auto" role="tablist" aria-label={currentStage + ' subtabs'}>
-                  <div className="grid w-full gap-1 sm:flex sm:w-full sm:min-w-0 sm:gap-2 lg:gap-3" style={{ gridTemplateColumns: `repeat(${subtabs.length}, minmax(0, 1fr))` }}>
+                <div data-theme-accounting-subtabs ref={accountingSubtabsScrollRef} onScroll={rememberAccountingSubtabsScroll} className="overflow-x-auto border-b border-slate-100 px-1 py-2 sm:px-5" role="tablist" aria-label={currentStage + ' subtabs'}>
+                  <div className="flex w-full gap-1 sm:gap-2 lg:gap-3">
                     {subtabs.map(tab => (
                       <button key={tab.id} type="button" role="tab" aria-selected={activeNavTab === tab.id} data-theme-accounting-tab data-theme-stage-tab="true" onClick={() => preserveAccountingSubtabScroll(() => setActiveNavTab(tab.id))}
-                        className="inline-flex min-w-0 min-h-12 flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-[11px] font-bold transition-colors sm:flex-1 sm:flex-row sm:gap-2 sm:px-3 sm:py-3 sm:text-sm lg:text-base cursor-pointer">
-                        <span className="min-w-0 truncate" title={tab.label}>{tab.compactLabel ? <><span className="hidden sm:inline">{tab.label}</span><span className="sm:hidden">{tab.compactLabel}</span></> : tab.label}</span><span data-theme-accounting-count className="pipeline-stage-tab-count shrink-0 rounded-full px-2 py-0.5 text-xs font-black tabular-nums sm:px-3 sm:py-1 sm:text-sm lg:text-base">{tab.count ?? '—'}</span>
+                        className="inline-flex min-w-[54px] flex-1 shrink-0 whitespace-nowrap min-h-12 flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-[11px] font-bold transition-colors sm:min-w-0 sm:flex-1 sm:flex-row sm:gap-2 sm:px-3 sm:py-3 sm:text-sm lg:text-base cursor-pointer">
+                        <span className="whitespace-nowrap" title={tab.label}>{tab.compactLabel ? <><span className="hidden sm:inline">{tab.label}</span><span className="sm:hidden">{tab.id === 'pcb_mount_pending' ? 'PCB JV' : tab.id === 'pcb_mount_history' ? 'PCB H' : tab.compactLabel}</span></> : tab.label}</span><span data-theme-accounting-count className="pipeline-stage-tab-count shrink-0 rounded-full px-2 py-0.5 text-xs font-black tabular-nums sm:px-3 sm:py-1 sm:text-sm lg:text-base">{tab.count ?? '…'}</span>
                       </button>
                     ))}
                   </div>
@@ -1834,7 +1789,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
             </div>
 
           {/* Tab 1: Inquiry PI Pending */}
-          {activeNavTab === 'inquiry_pi' && (
+      {activeNavTab === 'inquiry_pi' && (
             <div className="px-0 py-0.5 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
               <div className="flex items-center justify-between gap-3 pb-2 border-b border-slate-100">
                 <div>
@@ -1846,7 +1801,9 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 </span>
               </div>
 
-              {pendingInquiryPis.length === 0 ? (
+              {inquiryQueueError ? (
+                <p role="alert" className="p-3 text-sm">{inquiryQueueError} <button type="button" onClick={() => void loadData()} className="underline">Retry</button></p>
+              ) : !loadedFeeds.inquiryPending ? <p role="status" className="p-4 text-sm">Loading pending inquiries…</p> : pendingInquiryPis.length === 0 ? (
                 <div className="p-12 text-center text-slate-400 text-sm">
                   <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
                   All customer inquiries currently have approved estimate PIs.
@@ -1858,31 +1815,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                     .map((inq) => {
                       const isRejected = inq.inquiryPiStatus === 'REJECTED';
                       return (
-                        <div key={inq.id} id={`enquiry-card-${inq.id}`} data-enquiry-id={inq.id} data-theme-order-card="true" data-vista-accounting-inquiry-card="true" className="accounting-card-neutral rounded-xl border border-slate-200 px-3 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                          <div className="space-y-1">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-xs font-bold text-slate-900">{inq.customerShopName || inq.customerName || inq.companyName}</span>
-                              <span className="text-[11px] text-slate-500 font-mono">📍 {inq.city || 'Surat'}</span>
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
-                                {inq.source === 'whatsapp' ? 'WhatsApp Lead' : 'Trade Enquiry'}
-                              </span>
-                              {isRejected && (
-                                <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-300 flex items-center gap-1">
-                                  <AlertTriangle className="w-3 h-3 text-rose-600" />
-                                  <span>Revision Requested by Sales Rep</span>
-                                </span>
-                              )}
-                            </div>
-                            {isRejected && inq.inquiryPiRejectionReason && (
-                              <p className="text-xs text-rose-700 font-medium bg-rose-50 px-2 py-1 rounded border border-rose-200">
-                                <strong>Rejection Reason:</strong> "{inq.inquiryPiRejectionReason}"
-                              </p>
-                            )}
-                            <p className="text-xs text-slate-600 line-clamp-1">{inq.message || inq.inquiryPiNotes || 'Product enquiry pending quote'}</p>
-                            <span className="text-[10px] text-slate-400">Assigned Rep: {inq.salesRepName || 'Head of Sales'}</span>
-                          </div>
-
-                          <button
+                        <div key={inq.id} id={`enquiry-card-${inq.id}`} data-enquiry-id={inq.id} data-theme-order-card="true" data-vista-accounting-inquiry-card="true" className="accounting-card-neutral rounded-xl border border-slate-200 px-3 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><AccountingOrderRow inquiry={inq} pi summary={<CompactOrderHeading name={inq.customerShopName || inq.customerName || inq.companyName} city={inq.city} reference={inq.id} badges={<span className="text-xs font-bold">{isRejected ? "Revision requested" : "Inquiry PI"}</span>} />} controls={<button
                             onClick={() => {
                               setSelectedInquiryForPi(inq);
                               setInquiryPiFile('');
@@ -1896,19 +1829,23 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                             }`}
                           >
                             <FileText className="w-3.5 h-3.5" />
-                            <span>{isRejected ? 'Upload Revised Estimate PI' : 'Upload & Issue Estimate PI'}</span>
-                          </button>
-                        </div>
+                            <span>{isRejected ? 'Revise Estimate PI' : 'Issue Estimate PI'}</span>
+                          </button>}>
+                          <div className="space-y-1">
+
+                            {isRejected && inq.inquiryPiRejectionReason && (
+                              <p className="text-xs text-rose-700 font-medium bg-rose-50 px-2 py-1 rounded border border-rose-200">
+                                <strong>Rejection Reason:</strong> "{inq.inquiryPiRejectionReason}"
+                              </p>
+                            )}
+                            <p className="text-xs text-slate-600 line-clamp-1">{inq.message || inq.inquiryPiNotes || 'Product enquiry pending quote'}</p>
+                            <span className="text-[10px] text-slate-400">Assigned Rep: {inq.salesRepName || 'Head of Sales'}</span>
+                          </div>
+
+
+                        </AccountingOrderRow></div>
                       );
                     })}
-                  {pendingInquiryPiLoadError && <p role="alert" className="text-center text-xs font-semibold text-rose-700">{pendingInquiryPiLoadError}</p>}
-                  <InlineLoadMoreButton
-                    hasMore={pendingInquiryPiHasMore}
-                    loading={loadingMorePendingInquiryPis}
-                    onClick={() => { void loadMorePendingInquiryPis(); }}
-                    label="Load more pending inquiries"
-                    loadingLabel="Loading inquiries…"
-                  />
                 </div>
               )}
             </div>
@@ -1937,55 +1874,11 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                   {orderPiPendingOrders
                     .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.customerName))
                     .map((order, orderIndex) => {
-                      const activeItems = (order.items || []).filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected);
-                      const rejectedItems = (order.items || []).filter(i => Boolean(i.isRejected || i.status === 'rejected' || i.rejected));
-                      const totalQty = activeItems.length > 0 
-                        ? activeItems.reduce((a, b) => a + (Number(b.quantity) || 0), 0) 
-                        : (order.totalOrderedQty || 0);
-
                       return (
-                        <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className={`${getAlternatingOrderCardClass(orderIndex)} accounting-card-neutral py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
-                          <div className="space-y-2 flex-1">
-                            {/* Primary Card Title: Shop Logo + Big Shop Name */}
-                            <div className="pb-1.5 border-b border-slate-100">
-                              <ShopCardTitle
-                                shopName={order.customerShopName || order.shopName}
-                                shopLogoUrl={order.shopLogoUrl || (order as any).customerPhotoUrl}
-                                city={order.customerCity || order.city}
-                              />
-                            </div>
-
-                            {/* Second Line: Order ID & Status Badges */}
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className={`text-xs font-bold font-mono text-amber-800 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>
-                                #{order.masterOrderId || order.id}
-                              </span>
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
-                                {getPiRevisionCount(order) > 0 ? `Rev #${getPiRevisionCount(order)}` : 'New PI Required'}
-                              </span>
-                            </div>
-                            {((order.piStatus as string) === 'PI_REVISION_REQUIRED' || (order.piStatus as string) === 'PI_REJECTED') && (order as any).piRejectionReason && (
-                              <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">
-                                <strong>Sales representative requested:</strong> {(order as any).piRejectionReason}
-                              </div>
-                            )}
-                            {(order as any).accountingReviewNotice && (
-                              <div role="status" className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-950">
-                                <strong>Order revision requires review:</strong> {(order as any).accountingReviewNotice}
-                              </div>
-                            )}
-
-                            <div className="flex items-center gap-4 text-xs font-medium text-slate-500 flex-wrap">
-                              <span>Deliverable Qty: <strong className="text-slate-900 font-mono font-bold">{totalQty} pcs</strong></span>
-                              {rejectedItems.length > 0 && (
-                                <span className="text-rose-600 font-medium">({rejectedItems.length} rejected excluded)</span>
-                              )}
-                              <span>Order Type: <strong className="text-slate-900 font-mono">{order.orderType || 'SKD'}</strong></span>
-                              <span>Sales Rep: <strong className="text-slate-900">{order.salesRepName || 'Paresh V'}</strong></span>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-2 shrink-0">
+                        <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className={`${getAlternatingOrderCardClass(orderIndex)} accounting-card-neutral p-2.5 sm:p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2 rounded-xl`}><AccountingOrderRow order={order} pi compact expandDetails={Boolean((((order.piStatus as string) === 'PI_REVISION_REQUIRED' || (order.piStatus as string) === 'PI_REJECTED') && (order as any).piRejectionReason) || (order as any).accountingReviewNotice)}
+  summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.shopName || order.customerName} city={order.customerCity || order.city}
+  reference={order.masterOrderId || order.id} quantity={`Deliverable: ${formatCardQuantity(order.items, order.totalOrderedQty)}`} timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
+  badges={<span className="rounded-full border px-2 py-0.5 text-[10px] font-bold">{getPiRevisionCount(order) > 0 ? `Rev #${getPiRevisionCount(order)}` : 'New PI'}</span>} />} controls={<div className="flex items-center gap-2 shrink-0">
                             {getPiRevisionCount(order) > 0 && (
                               <button
                                 onClick={() => void openOrderRevisionHistory(order)}
@@ -2000,6 +1893,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
                             <button
                               onClick={() => {
+                                setPiInitialSnapshot(null);
                                 setSelectedOrderForPi(order);
                                 setPiPaymentBreakdown(null);
                                 setPiFileUrl('');
@@ -2012,10 +1906,28 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                               className="px-4 py-2 text-xs font-bold bg-orange-600 hover:bg-orange-500 text-white rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5"
                             >
                               <Plus className="w-3.5 h-3.5" />
-                              <span>{getPiRevisionCount(order) > 0 ? 'Create PI Revision' : 'Generate Master Order PI'}</span>
+                              <span>{getPiRevisionCount(order) > 0 ? 'Create Revision' : 'Generate PI'}</span>
                             </button>
+                          </div>}>
+                          <div className="space-y-2 flex-1">
+                            {/* Primary Card Title: Shop Logo + Big Shop Name */}
+
+                            {((order.piStatus as string) === 'PI_REVISION_REQUIRED' || (order.piStatus as string) === 'PI_REJECTED') && (order as any).piRejectionReason && (
+                              <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">
+                                <strong>Sales representative requested:</strong> {(order as any).piRejectionReason}
+                              </div>
+                            )}
+                            {(order as any).accountingReviewNotice && (
+                              <div role="status" className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-950">
+                                <strong>Order revision requires review:</strong> {(order as any).accountingReviewNotice}
+                              </div>
+                            )}
+
+
                           </div>
-                        </div>
+
+
+                        </AccountingOrderRow></div>
                       );
                     })}
                 </div>
@@ -2044,7 +1956,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
               {activeNavTab === 'stock_jv' && stockJvPendingOrders.length < accountingOrderCounts.stockJvPending && (
                 <p className="rounded-lg border border-cyan-200 bg-cyan-50 px-3 py-2 text-xs font-semibold text-cyan-900" role="status">
-                  Loading older pending orders so the full stock journal queue is visible ({stockJvPendingOrders.length} of {accountingOrderCounts.stockJvPending})…
+                  Pending queue count differs from the loaded records ({stockJvPendingOrders.length} of {accountingOrderCounts.stockJvPending}). <button type="button" className="underline" onClick={() => void loadData()}>Refresh</button>
                 </p>
               )}
               {activeNavTab === 'pcb_mount_pending' && pendingPcbMountingJournals.length > 0 && (
@@ -2053,7 +1965,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                   {pcbMountingJournalMessage && <p role="status" data-theme-surface-level="3"
  className="rounded-lg bg-white px-3 py-2 text-xs font-semibold text-slate-900">{pcbMountingJournalMessage}</p>}
                   {pendingPcbMountingJournals.map(journal => (
-                    <article id={`order-card-pcb-${journal.id}`} data-order-id={journal.sourceVoucherNo || journal.id} data-theme-order-card="true" key={journal.id} className={journal.status === 'REVERSAL_PENDING' ? 'rounded-2xl border-2 border-rose-400 bg-rose-50 p-4 sm:p-5 space-y-2.5 accounting-card-neutral' : 'rounded-2xl border pcb-journal-theme-outline bg-white p-4 sm:p-5 space-y-2.5 accounting-card-neutral'}>
+                    <article id={`order-card-pcb-${journal.id}`} data-order-id={journal.sourceVoucherNo || journal.id} data-theme-order-card="true" key={journal.id} className={journal.status === 'REVERSAL_PENDING' ? 'rounded-2xl border-2 border-rose-400 bg-rose-50 p-4 sm:p-5 space-y-2.5 accounting-card-neutral' : 'rounded-2xl border pcb-journal-theme-outline bg-white p-4 sm:p-5 space-y-2.5 text-slate-900 accounting-card-neutral'}>
                       <div className="flex flex-wrap items-center justify-between gap-2"><div><strong className="font-mono text-base sm:text-lg pcb-journal-theme-text">{journal.sourceVoucherNo}</strong><p className="text-xs sm:text-sm text-slate-600">{journal.partyName} · {journal.date}</p></div>{journal.status === 'REVERSAL_PENDING' ? <button type="button" disabled={postingPcbMountingJournalId === journal.id} onClick={() => void acknowledgePcbMountingReversal(journal)} className="rounded-xl bg-rose-700 px-3.5 py-2 text-xs sm:text-sm font-bold text-white disabled:opacity-50">{postingPcbMountingJournalId === journal.id ? 'Saving…' : 'Confirm stock correction'}</button> : <button type="button" disabled={postingPcbMountingJournalId === journal.id} onClick={() => void postPcbMountingJournal(journal)} className="rounded-xl px-3.5 py-2 text-xs sm:text-sm font-bold disabled:opacity-50" data-theme-button="primary">{postingPcbMountingJournalId === journal.id ? 'Posting…' : 'Post Journal'}</button>}</div>
                       {journal.status === 'REVERSAL_PENDING' && <p role="alert" className="mt-2 rounded-lg border border-rose-300 bg-white px-3 py-2 text-xs font-bold text-rose-900">{journal.reversalNotice || 'Source voucher deleted. Verify the posted stock entry and confirm its removal or reversal.'}</p>}
                       {renderPcbMountingJournalUsage(journal)}
@@ -2075,33 +1987,32 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                       const issuedQty = stockJvItems(order).reduce((sum, item) => sum + (item.isRejected ? 0 : item.actualIssuedQty), 0);
 
                       return (
-                        <article key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} aria-label={`Stock journal pending order ${order.masterOrderId || order.id}`} className="w-full min-w-0 rounded-2xl border-2 border-cyan-300 accounting-card-neutral p-3 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                          <div className="space-y-1.5 min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className={`text-xs font-bold font-mono text-cyan-800 bg-cyan-50 border border-cyan-200/80 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>
-                                #{order.masterOrderId || order.id}
-                              </span>
-                              <span className="text-xs font-bold text-slate-900">{order.customerShopName || order.customerName}</span>
-                              <span className="text-[11px] text-slate-500">📍 {order.customerCity || order.city || 'Surat'}</span>
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-100 text-cyan-800">
-                                Issued Material to Account: {issuedQty} units
-                              </span>
-                              {rejectedItems.length > 0 && (
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
-                                  {rejectedItems.length} Rejected Excluded
-                                </span>
-                              )}
-                            </div>
+                        <article key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} aria-label={`Stock journal pending order ${order.masterOrderId || order.id}`} className="w-full min-w-0 rounded-xl border accounting-card-neutral p-2.5 sm:p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2">
+                          <AccountingOrderRow order={order} expandDetails={Boolean(rejectedItems.length || ((order as any).mixedPartOrderIds && (order as any).mixedBillingReady !== true) || (order as any).stockJournalReviewRequired || order.productionRequisitionNotes)}
+  summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.customerName} city={order.customerCity || order.city}
+  reference={order.masterOrderId || order.id} quantity={formatCardQuantity(order.items, order.totalOrderedQty)} timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
+  badges={<span className="rounded-full px-2 py-0.5 text-[10px] font-bold">Issued · {issuedQty} units</span>} />}
+                            preview={<div data-theme-surface-level="3" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/60 bg-slate-50 p-2 text-xs font-medium">
+                              <span>Store Keeper: <strong>{getRecordedStorekeeperName(order as any)}</strong></span>
+                              <span>Target Quantity for Stock Ledger: <strong className="font-mono">{issuedQty} units</strong></span>
+                            </div>} controls={<button
+                            onClick={() => handleOpenJvModal(order)}
+                            disabled={jvSubmitting && jvPostingId === order.id}
+                            className="px-4 py-2.5 text-xs font-bold bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl shadow-xs cursor-pointer disabled:opacity-50 flex items-center gap-1.5 shrink-0"
+                          >
+                            <Boxes className="w-3.5 h-3.5" />
+                            <span>Post JV</span>
+                          </button>}>
+<div className="space-y-1.5 min-w-0 flex-1">
+
+{rejectedItems.length > 0 && <span className="text-xs">{rejectedItems.length} rejected excluded</span>}
                             {(order as any).mixedPartOrderIds && (order as any).mixedBillingReady !== true && (
                               <div role="status" className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-950">
                                 Mixed Line billing is waiting for Part {(order as any).mixedPartBilling?.A ? 'B' : (order as any).mixedPartBilling?.B ? 'A' : 'A and B'}. The full order matrix and final invoice will unlock when both parts arrive.
                               </div>
                             )}
 
-                            <div className="text-xs text-cyan-800 bg-cyan-50/60 p-2 rounded-xl border border-cyan-200/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                              <span>Store Keeper: <strong>{getRecordedStorekeeperName(order as any)}</strong></span>
-                              <span>Target Quantity for Stock Ledger: <strong className="font-mono font-black">{issuedQty} units</strong></span>
-                            </div>
+
                             {(order as any).stockJournalReviewRequired && (
                               <div role="alert" className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-950">
                                 <strong>Order changed — review this voucher before posting again.</strong>
@@ -2117,14 +2028,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                             )}
                           </div>
 
-                          <button
-                            onClick={() => handleOpenJvModal(order)}
-                            disabled={jvSubmitting && jvPostingId === order.id}
-                            className="px-4 py-2.5 text-xs font-bold bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl shadow-xs cursor-pointer disabled:opacity-50 flex items-center gap-1.5 shrink-0"
-                          >
-                            <Boxes className="w-3.5 h-3.5" />
-                            <span>Post Stock Journal (JV)</span>
-                          </button>
+
+                        </AccountingOrderRow>
                         </article>
                       );
                     })}
@@ -2144,13 +2049,11 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                     const request = order.finishedStockChangeRequest!;
                     const changedQty = Number(request.changeQuantity ?? request.items?.reduce((sum, item) => sum + (Number(item.changeQuantity ?? item.quantity) || 0), 0) ?? request.readyStockQty) || 0;
                     return (
-                      <article key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className="w-full min-w-0 rounded-2xl border-2 border-amber-300 accounting-card-neutral p-3 sm:p-4 text-slate-900 flex flex-col lg:flex-row lg:items-center justify-between gap-3 lg:gap-4">
+                      <article key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className="w-full min-w-0 rounded-2xl border-2 border-amber-300 accounting-card-neutral p-3 sm:p-4 text-slate-900 flex flex-col lg:flex-row lg:items-center justify-between gap-3 lg:gap-4"><AccountingOrderRow order={order} summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.customerName} city={order.customerCity || order.city} reference={order.masterOrderId || order.id} quantity={formatCardQuantity(order.items, order.totalOrderedQty)} timestamp={[order.date, order.time].filter(Boolean).join(" · ")} badges={<span className="text-xs font-bold">Finished Stock Change</span>} />} controls={<button type="button" onClick={() => { setSelectedFinishedStockOrder(order); setFinishedJvNumberInput(''); setFinishedJvError(''); }} className="inline-flex shrink-0 items-center justify-center self-end rounded-xl bg-amber-700 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-amber-800 lg:self-center">
+                          Verify &amp; Post Finished Stock JV
+                        </button>}>
                         <div className="space-y-2 min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className={`text-xs font-bold font-mono text-amber-900 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>#{order.masterOrderId || order.id}</span>
-                            <span className="text-xs font-bold text-slate-900">{order.customerShopName || order.customerName}</span>
-                            <span className="rounded-full border border-amber-200 bg-amber-100 px-2 py-0.5 text-[10px] font-black uppercase text-amber-950">Finished Stock Change</span>
-                          </div>
+
                           <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-slate-900">
                             <div className="flex flex-wrap gap-x-4 gap-y-1">
                               <span className="font-semibold">Ready stock: <strong className="font-mono font-black">{request.readyStockQty} pcs</strong></span>
@@ -2164,16 +2067,15 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                             <span className="whitespace-pre-wrap break-words text-slate-800">{request.notes || 'No finish-stock change note provided.'}</span>
                           </div>
                         </div>
-                        <button type="button" onClick={() => { setSelectedFinishedStockOrder(order); setFinishedJvNumberInput(''); setFinishedJvError(''); }} className="inline-flex shrink-0 items-center justify-center self-end rounded-xl bg-amber-700 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-amber-800 lg:self-center">
-                          Verify &amp; Post Finished Stock JV
-                        </button>
-                      </article>
+
+                      </AccountingOrderRow></article>
                     );
                   })}
                 </section>
               )}
               {!ordersFeedError && activeNavTab === 'finished_stock_change' && accountingOrderCounts.finishedStockChangePending === 0 && <div className="rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500">No Stock Change JV entries are pending.</div>}
-              {activeNavTab === 'pcb_mount_pending' && pendingPcbMountingJournals.length === 0 && <div className="rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500">No PCB Mount JV actions are pending.</div>}
+              {activeNavTab === 'pcb_mount_pending' && (pcbQueueError ? <p role="alert" className="p-3 text-sm">{pcbQueueError} <button type="button" className="underline" onClick={() => void loadData()}>Retry</button></p> :
+                !loadedFeeds.pcb ? <p role="status" className="p-4 text-sm">Loading pending PCB journals…</p> : pendingPcbMountingJournals.length === 0 && <div className="rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500">No PCB Mount JV actions are pending.</div>)}
             </div>
           )}
 
@@ -2209,74 +2111,26 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                       const producedDisplayQty = itemProducedQty || Number(order.producedQty ?? order.materialIssuedQty ?? order.stockJournalQuantity) || 0;
                       const reportedProducedQty = order.productionReportedQty == null ? undefined : Number(order.productionReportedQty);
                       const approvedPayment = getApprovedPiPaymentBreakdown(order);
-                      const paymentMode = String(approvedPayment?.paymentMode || '').toLowerCase();
-                      const paymentLabel = paymentMode === 'split'
-                        ? `Split · Bank ${Number(approvedPayment?.bankPercent ?? 50)}% / Cash ${100 - Number(approvedPayment?.bankPercent ?? 50)}%`
-                        : paymentMode ? paymentMode.charAt(0).toUpperCase() + paymentMode.slice(1) : 'Payment terms not recorded';
-                      const money = (value: unknown) => `₹${(Number(value) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
                       const revisionBlocked = !isQuantityRevisionBillable(order);
                       const mixedBillingBlocked = revisionBlocked || Boolean((order as any).mixedPartOrderIds && (order as any).mixedBillingReady !== true);
 
                       return (
-                        <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} accounting-card-neutral py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
-                          <div className="space-y-1.5 flex-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className={`text-xs font-bold font-mono text-blue-800 bg-blue-50 border border-blue-200/80 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>
-                                #{order.masterOrderId || order.id}
-                              </span>
-                              <span className="text-xs font-bold text-slate-900">{order.customerShopName || order.customerName}</span>
-                              <span className="text-[11px] text-slate-500">📍 {order.customerCity || order.city || 'Surat'}</span>
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-slate-950">
-                                Billing Required for Clearance
-                              </span>
-                              {rejectedItems.length > 0 && (
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
-                                  {rejectedItems.length} Rejected Excluded
-                                </span>
-                              )}
-                            </div>
-                            {(order as any).accountingReviewNotice && (
-                              <div role="status" className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-950">
-                                <strong>Order revision requires review:</strong> {(order as any).accountingReviewNotice}
-                              </div>
-                            )}
-
-                            <div data-theme-surface-level="3" className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs bg-slate-50 p-2.5 rounded-xl border border-slate-200/60 font-medium">
-                              <div>Source: <strong className="text-slate-900">{order.factoryDivision === 'RAW_MATERIAL' || order.orderType === 'SKD' ? 'SKD Line (Packing)' : 'Production Line (QC)'}</strong></div>
-                              <div>Ready Stock: <strong className="text-blue-700">{readyStockDisplayQty}</strong></div>
-                              <div>Produced: <strong className="text-purple-700">{producedDisplayQty}</strong></div>
-                              {Number.isFinite(reportedProducedQty) && <div>Actual Reported: <strong className="text-indigo-700">{reportedProducedQty}</strong></div>}
-                              <div>Deliverable: <strong className="text-amber-900 font-bold">{deliverableQty} units</strong></div>
-                            </div>
-                            {approvedPayment && (
-                              <div className="grid grid-cols-2 gap-x-3 gap-y-1 rounded-xl border border-blue-300 bg-blue-50/80 px-3 py-2 text-xs font-bold text-slate-950 sm:grid-cols-5">
-                                <div className="col-span-2 sm:col-span-1"><span className="mr-1 text-[10px] font-black uppercase text-blue-900">PI Payment:</span><strong className="font-black">{paymentLabel}</strong></div>
-                                <div>Cash: <strong className="font-mono font-black">{money(approvedPayment.cashAmount)}</strong></div>
-                                <div>Bank: <strong className="font-mono font-black">{money(approvedPayment.bankAmount)}</strong></div>
-                                <div>Total: <strong className="font-mono font-black">{money(approvedPayment.totalAmount)}</strong></div>
-                                <div className="col-span-2 sm:col-span-1">Billing Check: <strong className="font-mono font-black text-blue-950">{money(approvedPayment.billingComparableTotal)}</strong></div>
-                              </div>
-                            )}
-                            {order.productionRequisitionNotes && (
-                            <div className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
-                              <strong className="inline text-[10px] uppercase tracking-wide">{order.productionRequisitionNoteBy || getInstructionAuthor(order, order.productionRequisitionNotes, 'PRODUCTION_STOCK_CHECK') || 'Legacy record'} (Stock): </strong>
-                              <span className="whitespace-pre-wrap break-words">{order.productionRequisitionNotes}</span>
-                            </div>
-                          )}
-                          {order.assemblyNotes && (
-                              <div className="rounded-xl border border-indigo-300 bg-indigo-50 px-3 py-2 text-xs text-indigo-950">
-                                <strong className="inline text-[10px] uppercase tracking-wide">{getInstructionAuthor(order, order.assemblyNotes, 'PRODUCTION_TO_QC') || 'Legacy record'} (Production): </strong>
-                                <span className="whitespace-pre-wrap break-words">{order.assemblyNotes}</span>
-                              </div>
-                            )}
-                          </div>
-
-                          <button
+                        <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} accounting-card-neutral p-2.5 sm:p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2 rounded-xl`}>
+                          <AccountingOrderRow order={order} summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.customerName} city={order.customerCity || order.city}
+  reference={order.masterOrderId || order.id} quantity={`Deliverable: ${deliverableQty} units`} timestamp={[order.date, order.time].filter(Boolean).join(' · ')} badges={<OrderRouteBadge order={order} />} />}
+                            kind="billing" compact expandDetails={Boolean(rejectedItems.length || (order as any).accountingReviewNotice || order.productionRequisitionNotes || order.assemblyNotes)}
+                            preview={<div className="space-y-1.5">
+                              {(readyStockDisplayQty > 0 && readyStockDisplayQty !== deliverableQty || producedDisplayQty > 0 && producedDisplayQty !== deliverableQty || Number.isFinite(reportedProducedQty) && reportedProducedQty !== producedDisplayQty && reportedProducedQty !== deliverableQty) &&
+                                <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                                  {readyStockDisplayQty > 0 && readyStockDisplayQty !== deliverableQty && <span>Ready stock: <strong>{readyStockDisplayQty}</strong></span>}
+                                  {producedDisplayQty > 0 && producedDisplayQty !== deliverableQty && <span>Produced: <strong>{producedDisplayQty}</strong></span>}
+                                  {Number.isFinite(reportedProducedQty) && reportedProducedQty !== producedDisplayQty && reportedProducedQty !== deliverableQty && <span>Reported: <strong>{reportedProducedQty}</strong></span>}
+                                </div>}
+                              <PiPaymentSummary payment={approvedPayment} />
+                            </div>} controls={<button
                             disabled={mixedBillingBlocked}
                             onClick={() => {
-                              if (order.quantityRevision && order.invoiceNumber) {
-                                handleOpenEditBillingModal(order); return;
-                              }
+                              if (order.quantityRevision && order.invoiceNumber) { handleOpenEditBillingModal(order); return; }
                               setSelectedOrderForBilling(order);
                               setInvoiceNumber('');
                               setInvoiceAmount('');
@@ -2298,7 +2152,34 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                           >
                             <DollarSign className="w-3.5 h-3.5" />
                             <span>{revisionBlocked ? 'Quantity Revision Pending' : mixedBillingBlocked ? 'Waiting for Both Parts' : order.quantityRevision && order.invoiceNumber ? 'Edit Billing Details' : 'View Matrix & Add Invoice'}</span>
-                          </button>
+                          </button>}>
+<div className="space-y-1.5 flex-1">
+
+{rejectedItems.length > 0 && <span className="text-xs">{rejectedItems.length} rejected excluded</span>}
+                            {(order as any).accountingReviewNotice && (
+                              <div role="status" className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-950">
+                                <strong>Order revision requires review:</strong> {(order as any).accountingReviewNotice}
+                              </div>
+                            )}
+
+                            <>
+                            {order.productionRequisitionNotes && (
+                            <div className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+                              <strong className="inline text-[10px] uppercase tracking-wide">{order.productionRequisitionNoteBy || getInstructionAuthor(order, order.productionRequisitionNotes, 'PRODUCTION_STOCK_CHECK') || 'Legacy record'} (Stock): </strong>
+                              <span className="whitespace-pre-wrap break-words">{order.productionRequisitionNotes}</span>
+                            </div>
+                          )}
+                          {order.assemblyNotes && (
+                              <div className="rounded-xl border border-indigo-300 bg-indigo-50 px-3 py-2 text-xs text-indigo-950">
+                                <strong className="inline text-[10px] uppercase tracking-wide">{getInstructionAuthor(order, order.assemblyNotes, 'PRODUCTION_TO_QC') || 'Legacy record'} (Production): </strong>
+                                <span className="whitespace-pre-wrap break-words">{order.assemblyNotes}</span>
+                              </div>
+                            )}
+                            </>
+                          </div>
+
+
+                        </AccountingOrderRow>
                         </div>
                       );
                     })}
@@ -2308,8 +2189,11 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           )}
 
           {/* Tab 5: PI Revision History */}
+          {activeNavTab === 'inquiry_pi_revisions' && inquiryHistoryError && <p role="alert" className="p-4 text-sm">
+            {inquiryHistoryError} <button type="button" className="underline" onClick={() => { setInquiryHistoryError(''); void loadData(); }}>Retry</button>
+          </p>}
           {((activeNavTab === 'pi_revisions' && !isOrderMonthLoaded && !ordersFeedError)
-            || (activeNavTab === 'inquiry_pi_revisions' && !loadedFeeds.inquiries)) && <p role="status" className="p-4 text-sm">Loading monthly PI history…</p>}
+            || (activeNavTab === 'inquiry_pi_revisions' && !loadedFeeds.inquiries && !inquiryHistoryError)) && <p role="status" className="p-4 text-sm">Loading monthly PI history…</p>}
           {((activeNavTab === 'pi_revisions' && isOrderMonthLoaded) || (activeNavTab === 'inquiry_pi_revisions' && loadedFeeds.inquiries)) && (
             <div className="p-1 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
@@ -2342,35 +2226,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                         const isVerified = inq.inquiryPiStatus === 'VERIFIED' || inq.inquiryPiStatus === 'ACCEPTED';
                         const isRejected = inq.inquiryPiStatus === 'REJECTED';
                         return (
-                          <div key={inq.id} id={`inquiry-pi-card-${inq.id}`} data-theme-order-card="true" data-vista-accounting-inquiry-card="true" className="rounded-xl border border-amber-300 accounting-card-neutral px-2.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-x-2 gap-y-1 flex-wrap sm:flex-nowrap min-w-0">
-                                <span className="text-xs font-mono font-bold text-amber-900 bg-amber-100 px-2 py-0.5 rounded-md border border-amber-200">
-                                  #{inq.id}
-                                </span>
-                                <span className="text-xs font-bold text-slate-900 truncate">{inq.customerShopName || inq.customerName || 'B2B Client'}</span>
-                                {inq.wonOrderId && <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded px-1.5 py-0.5">Converted to #{inq.wonOrderId}</span>}
-                                <span className="text-[11px] text-slate-500">📍 {inq.city || 'Surat'}</span>
-                                {isVerified ? (
-                                  <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1">
-                                    <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                                    <span>✓ Accepted by Sales Rep</span>
-                                  </span>
-                                ) : isRejected ? (
-                                  <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-rose-100 text-rose-800 border border-rose-300 flex items-center gap-1">
-                                    <AlertCircle className="w-3 h-3 text-rose-600" />
-                                    <span>Returned for revision</span>
-                                  </span>
-                                ) : (
-                                  <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-blue-100 text-blue-800 border border-blue-300 flex items-center gap-1">
-                                    <Clock className="w-3 h-3 text-blue-600" />
-                                    <span>⏳ Shared with Sales Rep (Review Pending)</span>
-                                  </span>
-                                )}
-                              </div>
-                             </div>
-
-                            <div className="flex w-full sm:w-auto items-center gap-1.5 sm:gap-2 shrink-0">
+                          <div key={inq.id} id={`inquiry-pi-card-${inq.id}`} data-theme-order-card="true" data-vista-accounting-inquiry-card="true" className="rounded-xl border border-amber-300 accounting-card-neutral px-2.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2"><AccountingOrderRow inquiry={inq} pi piSnapshot={getInquiryPiHistory(inq).at(-1)?.snapshot} summary={<CompactOrderHeading name={inq.customerShopName || inq.customerName} city={inq.city} reference={inq.id} badges={<span className="text-xs font-bold">{isVerified ? "Accepted" : isRejected ? "Returned for revision" : "Review pending"}</span>} />} controls={<div className="flex w-full sm:w-auto items-center gap-1.5 sm:gap-2 shrink-0">
                               <button
                                 type="button"
                                 onClick={() => {
@@ -2385,7 +2241,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                                 title="Upload a new Inquiry PI revision"
                               >
                                 <Plus className="w-3.5 h-3.5" />
-                                <span>Upload New Revision</span>
+                                <span>Upload Revision</span>
                               </button>
                               <button
                                 type="button"
@@ -2393,10 +2249,15 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                                 className="flex flex-1 sm:flex-none justify-center items-center whitespace-nowrap px-2 sm:px-3.5 py-1.5 sm:py-2 text-[10px] sm:text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg sm:rounded-xl shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                               >
                                 <Layers className="w-3.5 h-3.5" />
-                                <span>View Full Revision Chain</span>
+                                <span>Revision Chain</span>
                               </button>
-                            </div>
-                          </div>
+                            </div>}>
+                            <div className="min-w-0 flex-1">
+
+                             </div>
+
+
+                          </AccountingOrderRow></div>
                         );
                       })}
                   </div>
@@ -2425,29 +2286,10 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                         .map((order, orderIndex) => {
                           const isApproved = order.piStatus === 'PI_APPROVED';
                           return (
-                            <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} accounting-card-neutral px-2.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl`}>
-                              <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-x-2 gap-y-1 flex-wrap sm:flex-nowrap min-w-0">
-                                  <span className={`text-xs font-bold font-mono text-indigo-800 bg-indigo-50 border border-indigo-200/80 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>
-                                    #{order.masterOrderId || order.id}
-                                  </span>
-                                  <span className="text-xs font-bold text-slate-900">{order.customerShopName || order.customerName}</span>
-                                  <span className="text-[11px] text-slate-500">📍 {order.customerCity || order.city || 'Surat'}</span>
-                                  {isApproved ? (
-                                    <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1">
-                                      <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                                      <span>✓ Accepted by Sales Rep</span>
-                                    </span>
-                                  ) : (
-                                    <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-blue-100 text-blue-800 border border-blue-300 flex items-center gap-1">
-                                      <Clock className="w-3 h-3 text-blue-600" />
-                                      <span>⏳ Shared with Sales Rep (Review Pending)</span>
-                                    </span>
-                                  )}
-                                </div>
-                               </div>
-
-                              <div className="flex w-full sm:w-auto items-center gap-1.5 sm:gap-2 shrink-0">
+                            <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className="accounting-card-neutral rounded-xl">
+                              <AccountingOrderRow order={order} pi summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.customerName} city={order.customerCity || order.city}
+                                reference={order.masterOrderId || order.id} timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
+                                stage={<span data-order-stage-badge>{isApproved ? 'Accepted by sales rep' : 'Review pending'}</span>} />} controls={<div className="flex w-full sm:w-auto items-center gap-1.5 sm:gap-2 shrink-0">
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -2463,19 +2305,20 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                                   title="Upload new updated PI revision for this order"
                                 >
                                   <Plus className="w-3.5 h-3.5 text-slate-950" />
-                                  <span>Upload New Revision</span>
+                                  <span>Upload Revision</span>
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => void openOrderRevisionHistory(order)}
                                   disabled={revisionHistoryLoadingOrderId === order.id}
-                                  className="flex flex-1 sm:flex-none justify-center items-center whitespace-nowrap px-2 sm:px-3.5 py-1.5 sm:py-2 text-[10px] sm:text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg sm:rounded-xl 
+                                  className="flex flex-1 sm:flex-none justify-center items-center whitespace-nowrap px-2 sm:px-3.5 py-1.5 sm:py-2 text-[10px] sm:text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg sm:rounded-xl
 shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                                 >
                                   <Layers className="w-3.5 h-3.5" />
-                                  <span>{revisionHistoryLoadingOrderId === order.id ? 'Loading revisions…' : 'View Full Revision Chain'}</span>
+                                  <span>{revisionHistoryLoadingOrderId === order.id ? 'Loading revisions…' : 'Revision Chain'}</span>
                                 </button>
-                              </div>
+                              </div>}>
+                              </AccountingOrderRow>
                             </div>
                           );
                         })}
@@ -2503,7 +2346,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
             <div className="px-0 py-0.5 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
-                  <h2 className="font-bold text-sm text-slate-900">Permanent Stock Journal (JV) Consumption Ledger</h2>
+                  <h2 className="font-bold text-sm text-slate-900">{activeNavTab === 'pcb_mount_history' ? 'PCB Mounting Usage Journal History' : activeNavTab === 'finished_stock_history' ? 'Stock Change History' : 'Material Issue History'}</h2>
                   <p className="text-[11px] text-slate-500 font-medium opacity-75">
                     {activeNavTab === 'pcb_mount_history'
                       ? `${postedPcbMountCount} history entries of ${mountPcbHistoryTotal || postedPcbMountCount} total`
@@ -2516,8 +2359,8 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
 
               {activeNavTab === 'pcb_mount_history' && pcbMountingJournals.some(row => ['POSTED', 'REVERSED', 'CANCELLED'].includes(row.status)) && (
                 <div className="space-y-3.5">
-                  <div className="px-0.5"><h3 className="font-bold text-sm sm:text-base text-slate-900">PCB Mounting Usage Journal History</h3><p className="text-xs text-slate-600">Posted, cancelled, and reversed PCB mounting stock journal entries.</p></div>
-                  {pcbMountingJournals.filter(row => ['POSTED', 'REVERSED', 'CANCELLED'].includes(row.status)).map(journal => <article id={`order-card-pcb-history-${journal.id}`} data-order-id={journal.sourceVoucherNo || journal.id} data-theme-order-card="true" key={journal.id} className="rounded-2xl border pcb-journal-theme-outline bg-white p-4 sm:p-5 space-y-2.5 accounting-card-neutral"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="font-mono text-base sm:text-lg text-slate-900">{journal.sourceVoucherNo}</strong><span className="text-xs sm:text-sm text-slate-600">{journal.partyName} · {journal.date} · {journal.status} · {journal.postedAt ? new Date(journal.postedAt).toLocaleString('en-IN') : ''}</span></div>{renderPcbMountingJournalUsage(journal)}</article>)}
+
+                  {pcbMountingJournals.filter(row => ['POSTED', 'REVERSED', 'CANCELLED'].includes(row.status)).map(journal => <article id={`order-card-pcb-history-${journal.id}`} data-order-id={journal.sourceVoucherNo || journal.id} data-theme-order-card="true" key={journal.id} className="rounded-2xl border pcb-journal-theme-outline bg-white p-4 sm:p-5 space-y-2.5 text-slate-900 accounting-card-neutral"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="font-mono text-base sm:text-lg pcb-journal-theme-text">{journal.sourceVoucherNo}</strong><span className="text-xs sm:text-sm text-slate-600">{journal.partyName} · {journal.date} · {journal.status} · {journal.postedAt ? new Date(journal.postedAt).toLocaleString('en-IN') : ''}</span></div>{renderPcbMountingJournalUsage(journal)}</article>)}
                 </div>
               )}
               {(activeNavTab === 'jv_history' ? jvHistoryList : activeNavTab === 'finished_stock_history' ? finishedStockHistoryList : []).length === 0 && !(activeNavTab === 'pcb_mount_history' && pcbMountingJournals.some(row => ['POSTED', 'REVERSED', 'CANCELLED'].includes(row.status))) ? (
@@ -2533,19 +2376,19 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                       return true;
                     })
                     .map((jv) => (
-                      <div key={jv.id} data-theme-order-card="true" data-vista-accounting-ledger-card="true" className={`rounded-xl border-2 p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${jv.recordType === 'FINISHED_STOCK_CHANGE' ? 'border-amber-300' : jv.recordType === 'PCB_MOUNTING_USAGE' ? 'border-violet-300' : 'border-cyan-300'} accounting-card-neutral`}>
+                      <div key={jv.id} data-theme-order-card="true" data-vista-accounting-ledger-card="true" className="accounting-card-neutral rounded-xl">
+                        <AccountingOrderRow summary={<CompactOrderHeading name={jv.customerShopName || jv.masterOrderId || 'Stock journal'} city={jv.customerCity}
+                          reference={jv.masterOrderId || jv.orderId || jv.jvNumber || jv.id} timestamp={jv.formattedDate || jv.date} quantity={`${jv.totalQuantity} pcs`}
+                          stage={<span data-order-stage-badge>{jv.recordType === 'FINISHED_STOCK_RECEIPT' ? 'Finished stock receipt' : jv.recordType === 'FINISHED_STOCK_CHANGE' ? 'Finished stock change' : jv.recordType === 'PCB_MOUNTING_USAGE' ? 'PCB mounting usage' : jv.recordType === 'MATERIAL_RETURN_CORRECTION' ? 'Material return correction' : 'Material issue'}</span>} />} controls={<button
+                          onClick={() => setSelectedJvForVoucher(jv)}
+                          data-accounting-card-action="secondary"
+                          className="px-3.5 py-2 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
+                        >
+                          <Eye className="w-3.5 h-3.5 shrink-0" />
+                          <span>View JV Voucher</span>
+                        </button>}>
                         <div className="space-y-1">
-                          <div className="flex items-center gap-2">
-                            <span className={`text-xs font-bold font-mono border px-2 py-0.5 rounded-md ${jv.recordType === 'PCB_MOUNTING_USAGE' ? 'pcb-journal-theme-badge' : 'text-purple-800 bg-purple-50 border-purple-200/80'}`}>
-                              {jv.jvNumber}
-                            </span>
-                            <span className="text-xs font-bold text-slate-900">Order #{jv.masterOrderId}</span>
-                            <span className="text-[11px] text-slate-500">{jv.customerShopName} ({jv.customerCity || 'Surat'})</span>
-                          </div>
-                          <span className={jv.recordType === 'FINISHED_STOCK_CHANGE' ? 'inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-black uppercase text-amber-900' : jv.recordType === 'PCB_MOUNTING_USAGE' ? 'inline-flex rounded-full border px-2 py-0.5 text-[10px] font-black uppercase pcb-journal-theme-badge' : 'inline-flex rounded-full bg-cyan-100 px-2 py-0.5 text-[10px] font-black uppercase text-cyan-900'}>
-                            {jv.recordType === 'FINISHED_STOCK_RECEIPT' ? 'Finished stock receipt' : jv.recordType === 'FINISHED_STOCK_CHANGE' ? 'Finished stock change' : jv.recordType === 'PCB_MOUNTING_USAGE' ? 'PCB mounting usage' : jv.recordType === 'MATERIAL_RETURN_CORRECTION' ? 'Material return correction' : 'Material issue'}
-                          </span>
-                          <p className="text-xs text-slate-600">{jv.notes || 'Raw materials issued to production assembly'}</p>
+                          {jv.notes && !/^(raw material stock consumption verified\s*&\s*posted to ledger|raw materials issued to production assembly)$/i.test(jv.notes) && <p className="text-xs break-words">{jv.notes}</p>}
                           {jv.finishedStockChangeNotes && (
                             <div className="max-w-3xl rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs text-amber-950">
                               <strong className="inline text-[10px] uppercase tracking-wide">{resolveStockJvInstructionAuthor(jv, 'FINISHED_STOCK_CHANGE')} (Finish): </strong>
@@ -2558,21 +2401,14 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                               <span className="whitespace-pre-wrap break-words">{jv.productionRequisitionNotes}</span>
                             </div>
                           )}
-                          <div className="flex items-center gap-3 text-[11px] text-slate-400 font-mono">
-                            <span>Posted: {jv.formattedDate || jv.date}</span>
-                            <span>By: {jv.postedBy}</span>
-                            <span>Total Units: <strong className="text-slate-800">{jv.totalQuantity} pcs</strong></span>
+                          <div className="flex flex-wrap gap-x-3 text-[11px]">
+                            <span>JV {jv.jvNumber || jv.id}</span>
+                            {jv.postedBy && <span>By {jv.postedBy}</span>}
                           </div>
                         </div>
 
-                        <button
-                          onClick={() => setSelectedJvForVoucher(jv)}
-                          data-accounting-card-action="secondary"
-                          className="px-3.5 py-2 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
-                        >
-                          <Eye className="w-3.5 h-3.5 shrink-0" />
-                          <span>View JV Voucher</span>
-                        </button>
+
+                        </AccountingOrderRow>
                       </div>
                     ))}
                 </div>
@@ -2617,116 +2453,32 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   No billing records completed yet. Orders submitted from <strong>4. Billing Pending</strong> will appear here.
                 </div>
               ) : (
-                <div data-theme-surface-level="2" className="border border-slate-200 rounded-2xl overflow-hidden bg-white shadow-2xs">
-                  <MatrixScrollContainer minWidth="min-w-[1000px]">
-                    <table className="w-full text-left text-xs border-collapse">
-                      <thead data-theme-surface-level="3" className="bg-slate-100/90 text-slate-700 font-black text-[10px] uppercase border-b border-slate-200 sticky top-0 z-10 shadow-3xs">
-                        <tr>
-                          <th className="p-3">Order #</th>
-                          <th className="p-3">Customer & City</th>
-                          <th className="p-3">Tax Invoice #</th>
-                          <th className="p-3">Invoice Date</th>
-                          <th className="p-3 text-right">Billed Qty</th>
-                          <th className="p-3 text-right">Total Amount (₹)</th>
-                          <th className="p-3 text-center">Invoice Doc</th>
-                          <th className="p-3">Billing Notes</th>
-                          <th className="p-3 text-right">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {filteredBillingHistoryOrders
-                          .map((order, orderIndex) => {
-                            const invAmt = Number(order.invoiceAmount || order.finalInvoiceAmount || order.billedAmount || order.totalAmount) || 0;
-                            const deliverableQty = calculateOrderDeliverableQty(order);
-                            const hasPdf = Boolean(order.invoicePdfUrl);
+                <div className="space-y-2">
+                  {filteredBillingHistoryOrders.map(order => {
+                    const invAmt = Number(order.invoiceAmount || order.finalInvoiceAmount || order.billedAmount || order.totalAmount) || 0;
+                    return <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id}
+                      data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className="accounting-card-neutral rounded-xl">
+                      <AccountingOrderRow order={order} kind="billing" summary={<CompactOrderHeading deliveryOrder={order}
+                        name={order.customerShopName || order.customerName} city={order.customerCity || order.city}
+                        reference={order.masterOrderId || order.id} timestamp={order.invoiceDate || order.date}
+                        stage={<span data-order-stage-badge>Billing completed</span>} />} controls={<div className="flex flex-wrap gap-2">
+                          {order.invoicePdfUrl && <button type="button" data-theme-button="info" onClick={() => openDocumentViewer({
+                            url: order.invoicePdfUrl!, title: `Tax Invoice #${order.invoiceNumber || 'Final'} - Order #${order.masterOrderId || order.id}`,
+                            customerName: order.customerShopName || order.customerName, documentType: 'INVOICE'
+                          })}>View PDF</button>}
+                          <button type="button" data-theme-button="edit" data-accounting-card-action="edit" onClick={() => handleOpenEditBillingModal(order)}>Edit billing</button>
+                          <button type="button" data-theme-button="secondary" data-accounting-card-action="inspect" onClick={() => setInspectingOrder(order)}>Inspect order</button>
+                        </div>}>
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                          <span>Invoice: <strong>{order.invoiceNumber || 'Pending'}</strong></span>
+                          <span>Qty: <strong>{formatOrderDeliverableQuantities(order)}</strong></span>
+                          <span>Amount: <strong>₹{invAmt.toLocaleString('en-IN')}</strong></span>
+                          {order.billingNotes && <span>Notes: {order.billingNotes}</span>}
+                        </div>
 
-                            return (
-                              <tr key={order.id} id={`order-card-${order.id}`} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} accounting-card-neutral hover:bg-slate-100 transition-colors`}>
-                                <td className="p-3 font-mono font-bold">
-                                  <button
-                                    type="button"
-                                    onClick={() => setInspectingOrder(order)}
-                                    className={`text-amber-800 hover:text-amber-900 bg-amber-50 hover:bg-amber-100 border border-amber-300/80 px-2 py-0.5 rounded-md cursor-pointer transition-colors ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}
-                                    title="Click to inspect order"
-                                  >
-                                    #{order.masterOrderId || order.id}
-                                  </button>
-                                </td>
-                                <td className="p-3">
-                                  <span className="font-bold text-slate-900 block truncate max-w-[180px]">
-                                    {order.customerShopName || order.customerName}
-                                  </span>
-                                  <span className="text-[10px] text-slate-500 block truncate">
-                                    📍 {order.customerCity || order.city || 'Surat'}
-                                  </span>
-                                </td>
-                                <td className="p-3 font-mono">
-                                  <span className="font-bold text-blue-900 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md text-xs inline-block">
-                                    {order.invoiceNumber || 'INV-PENDING'}
-                                  </span>
-                                </td>
-                                <td className="p-3 font-mono text-slate-600 whitespace-nowrap">
-                                  {order.invoiceDate || order.date || '-'}
-                                </td>
-                                <td className="p-3 text-right font-mono font-bold text-slate-800">
-                                  {deliverableQty} pcs
-                                </td>
-                                <td className="p-3 text-right font-mono font-black text-slate-950 text-sm whitespace-nowrap">
-                                  ₹{invAmt.toLocaleString('en-IN')}
-                                </td>
-                                <td className="p-3 text-center">
-                                  {hasPdf ? (
-                                    <button
-                                      type="button"
-                                      onClick={() => openDocumentViewer({
-                                        url: order.invoicePdfUrl!,
-                                        title: `Tax Invoice #${order.invoiceNumber || 'Final'} - Order #${order.masterOrderId || order.id}`,
-                                        customerName: order.customerShopName || order.customerName,
-                                        documentType: 'INVOICE'
-                                      })}
-                                      className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-lg text-[11px] font-bold cursor-pointer transition-colors shadow-3xs"
-                                      title="View attached tax invoice document"
-                                    >
-                                      <FileText className="w-3.5 h-3.5 text-emerald-600" />
-                                      <span>View PDF</span>
-                                    </button>
-                                  ) : (
-                                    <span className="text-[10px] text-slate-400 italic">No PDF</span>
-                                  )}
-                                </td>
-                                <td className="p-3 text-slate-600 max-w-[200px]">
-                                  <span className="block truncate text-[11px]" title={order.billingNotes || '-'}>
-                                    {order.billingNotes || '-'}
-                                  </span>
-                                </td>
-                                <td className="p-3 text-right">
-                                  <div className="flex items-center justify-end gap-1.5">
-                                    <button
-                                      type="button"
-                                      onClick={() => handleOpenEditBillingModal(order)}
-                                      className="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 rounded-xl text-xs font-bold shadow-3xs flex items-center gap-1 cursor-pointer transition-all"
-                                      title="Edit submitted billing details"
-                                    >
-                                      <Edit3 className="w-3.5 h-3.5" />
-                                      <span>Edit</span>
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => setInspectingOrder(order)}
-                                      data-accounting-card-action="secondary"
-                                      className="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl cursor-pointer transition-colors"
-                                      title="Inspect Order Details"
-                                    >
-                                      <Eye className="w-3.5 h-3.5" />
-                                    </button>
-                                  </div>
-                                </td>
-                              </tr>
-                            );
-                          })}
-                      </tbody>
-                    </table>
-                  </MatrixScrollContainer>
+                      </AccountingOrderRow>
+                    </div>;
+                  })}
                 </div>
               )}
             </div>
@@ -2759,33 +2511,10 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   {visibleDeliveryOrders
                     .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.invoiceNumber))
                     .map((order, orderIndex) => (
-                      <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} accounting-card-neutral py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
-                        <div className="space-y-1.5 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className={`text-xs font-bold font-mono text-rose-800 bg-rose-50 border border-rose-200/80 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>
-                              #{order.masterOrderId || order.id}
-                            </span>
-                            <span className="text-xs font-bold text-slate-900">{order.customerShopName || order.customerName}</span>
-                            <span className="text-[11px] text-slate-500">📍 {order.customerCity || order.city || 'Surat'}</span>
-                            {order.invoiceNumber ? (
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                                Invoice #{order.invoiceNumber} (₹{order.invoiceAmount?.toLocaleString('en-IN')})
-                              </span>
-                            ) : (
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
-                                Pending Formal Invoice
-                              </span>
-                            )}
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 font-medium">
-                            <span>Transporter: <strong className="text-slate-900">{order.transporterName || '—'}</strong></span>
-                            <span>LR Number: <strong className="text-slate-900 font-mono">{order.lrNumber || '—'}</strong></span>
-                            <span>Status: <strong className="text-slate-900">{order.factoryStage === 'completed' ? 'Delivered ✓' : 'In Transit'}</strong></span>
-                          </div>
-                        </div>
-
-                        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:shrink-0">
+                      <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className="accounting-card-neutral rounded-xl">
+                        <AccountingOrderRow order={order} summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.customerName} city={order.customerCity || order.city}
+                          reference={order.masterOrderId || order.id} timestamp={order.date}
+                          stage={<span data-order-stage-badge>{order.invoiceNumber ? 'Invoiced' : 'Invoice pending'}</span>} />} controls={<div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:shrink-0">
                           {order.biltyPhoto && (
                             <button
                               type="button"
@@ -2814,6 +2543,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                                 documentType: 'PARCEL'
                               })}
                               data-accounting-card-action="secondary"
+                              data-accounting-delivery-action="gold"
                               className="px-3 py-1.5 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl flex items-center justify-center gap-1 cursor-pointer transition-colors"
                             >
                               <ExternalLink className="w-3.5 h-3.5 shrink-0" />
@@ -2841,12 +2571,23 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                             onClick={() => setInspectingOrder(order)}
                             data-theme-button="secondary"
                             data-accounting-card-action="secondary"
+                              data-accounting-delivery-action="gold"
                             className="px-3 py-1.5 text-xs font-bold rounded-xl border flex items-center justify-center gap-1 cursor-pointer transition-colors"
                           >
                             <Eye className="w-3.5 h-3.5 shrink-0" />
                             <span>Details</span>
                           </button>
+                        </div>}>
+                        <div className="space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 font-medium">
+                            <span>Transporter: <strong className="text-slate-900">{order.transporterName || '—'}</strong></span>
+                            <span>LR Number: <strong className="text-slate-900 font-mono">{order.lrNumber || '—'}</strong></span>
+                            <span>Status: <strong className="text-slate-900">{order.factoryStage === 'completed' ? 'Delivered ✓' : 'In Transit'}</strong></span>
+                          </div>
                         </div>
+
+
+                        </AccountingOrderRow>
                       </div>
                     ))}
                 </div>
@@ -2864,16 +2605,13 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
       {selectedInquiryForPi && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-1 sm:p-4 pt-12 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
           <div data-theme-surface-level="2" className="bg-white w-full max-w-[calc(100vw-8px)] sm:max-w-3xl rounded-xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[calc(100dvh-3.5rem)] sm:max-h-[92vh] flex flex-col">
-            <div data-theme-navigation className="p-4 flex items-center justify-between border-b shrink-0">
+            <div data-theme-navigation data-compact-modal-header className="px-3 py-1.5 flex items-center justify-between border-b shrink-0">
               <div className="flex items-center gap-2 min-w-0">
                 <FileText className="w-5 h-5 text-amber-400 shrink-0" />
                 <div className="min-w-0">
                   <h3 data-theme-foreground="navigation" className="font-extrabold text-sm sm:text-base text-white truncate">
-                    Estimate Proforma Invoice (PI) - Inquiry #{selectedInquiryForPi.id}
+                    Inquiry Proforma Invoice
                   </h3>
-                  <p data-theme-foreground="navigation" className="text-[11px] text-amber-300 font-mono truncate opacity-95">
-                    Client: {selectedInquiryForPi.customerShopName || selectedInquiryForPi.companyName || selectedInquiryForPi.customerName}
-                  </p>
                 </div>
               </div>
               <button onClick={() => setSelectedInquiryForPi(null)} data-theme-button="close" className="p-1.5 rounded-xl text-slate-400 hover:text-white cursor-pointer shrink-0">
@@ -2882,25 +2620,9 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
             </div>
 
             <div className="p-1.5 sm:p-5 space-y-2 sm:space-y-4 overflow-y-auto flex-1">
-              {/* Production Line Aligned Master Order Item Matrix View */}
-              <ProformaInvoiceMatrixView
-                title="Estimate Proforma Invoice (PI)"
-                referenceId={selectedInquiryForPi.id}
-                customerName={selectedInquiryForPi.customerName}
-                customerShopName={selectedInquiryForPi.customerShopName || selectedInquiryForPi.companyName}
-                customerCity={selectedInquiryForPi.city}
-                customerMobile={selectedInquiryForPi.customerMobile || selectedInquiryForPi.customerPhone}
-                salesRepName={selectedInquiryForPi.salesRepName}
-                date={selectedInquiryForPi.date}
-                time={selectedInquiryForPi.time}
-                statusBadge={selectedInquiryForPi.inquiryPiStatus || 'ESTIMATE PI PENDING'}
-                shareMessage={formatPiSplitShareMessage((selectedInquiryForPi as any).inquiryPiPaymentBreakdown, getPiShareMessageContext(selectedInquiryForPi))}
-                items={inquiryPiItems}
-                showQuotedPrice
-                terms={[selectedInquiryForPi.orderInstructions, selectedInquiryForPi.shareInstructions, selectedInquiryForPi.message, selectedInquiryForPi.inquiryPiInstructions].filter(Boolean).filter((value, index, rows) => rows.indexOf(value) === index).join('\n')}
-              />
+              <OrderIdentity order={selectedInquiryForPi} inquiry showMeta />
 
-              <form onSubmit={handleSubmitInquiryPi} className="space-y-4 pt-2 border-t border-slate-100">
+              <form autoComplete="off" onSubmit={handleSubmitInquiryPi} className="space-y-4 pt-2 border-t border-slate-100">
                 {inquiryPiSuccess && (
                   <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl font-bold">
                     {inquiryPiSuccess}
@@ -2908,6 +2630,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                 )}
 
                 <InternalProformaInvoiceGenerator
+                  layout="accounting"
                   key={`${selectedInquiryForPi.id}-${piInitialSnapshot?.revisionSourceId || 'new'}`}
                   referenceId={String(selectedInquiryForPi.id)}
                   initialSnapshot={piInitialSnapshot}
@@ -2916,10 +2639,14 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   customerState={String((selectedInquiryForPi as any).customerState || (selectedInquiryForPi as any).state || (selectedInquiryForPi as any).address || '')}
                   customerCity={String((selectedInquiryForPi as any).city || '')}
                   items={inquiryPiItems}
+                  onDraftChange={() => { if (inquiryPiPaymentBreakdown?.generatorSnapshot) { setInquiryPiFile(''); setInquiryPiFileName(''); setInquiryPiPaymentBreakdown(null); } }}
                   onGenerated={(image, filename, breakdown) => { setInquiryPiFile(image); setInquiryPiFileName(filename); setInquiryPiPaymentBreakdown(breakdown || null); }}
                 />
+                {memberUser?.canUploadExternalPi === true && <section className="rounded-xl border border-current/20 p-2">
+                  <h4 className="text-sm font-bold">Upload existing PI</h4>
                 <RichWhatsAppPasteBox
-                  label="Upload Estimate PI Document (PDF / Scan / Excel Paste)"
+                  label=""
+                  compact
                   required={true}
                   accentColor="amber"
                   fileUrl={inquiryPiFile}
@@ -2929,10 +2656,12 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                     setInquiryPiFileName(name);
                     setInquiryPiPaymentBreakdown(null);
                   }}
-                  placeholderText="Paste copied Excel table (Ctrl+V), paste screenshot image, drop file, or choose file..."
+                  placeholderText=""
                 />
                 {inquiryPiFile && !inquiryPiPaymentBreakdown?.generatorSnapshot &&
                   <ManualPiPaymentFields value={inquiryPiPaymentBreakdown} onChange={setInquiryPiPaymentBreakdown} />}
+
+                </section>}
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Commercial Notes / Terms</label>
@@ -2940,9 +2669,9 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                     rows={2}
                     value={inquiryPiNotes}
                     onChange={(e) => setInquiryPiNotes(e.target.value)}
-                    placeholder="e.g. Valid for 15 days, GST extra at 18%"
+                    placeholder=""
                     className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl text-slate-900"
-                  
+
 />
                 </div>
 
@@ -2974,7 +2703,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
       {selectedOrderForPi && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-12 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
           <div data-theme-surface-level="2" className="bg-white w-full max-w-3xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[calc(100dvh-3.5rem)] sm:max-h-[92vh] flex flex-col">
-            <div data-theme-navigation className="p-4 flex items-center justify-between border-b shrink-0">
+            <div data-theme-navigation data-compact-modal-header className="px-3 py-1.5 flex items-center justify-between border-b shrink-0">
               <div className="flex items-center gap-2 min-w-0">
                 <Plus className="w-5 h-5 text-amber-400 shrink-0" />
                 <div className="min-w-0">
@@ -2988,26 +2717,10 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
               </button>
             </div>
 
-            <div className="p-2 sm:p-3 space-y-2 sm:space-y-3 overflow-y-auto flex-1" style={{ scrollbarWidth: 'thin' }}>
-              {/* Production Line Aligned Master Order Item Matrix View */}
-              <ProformaInvoiceMatrixView
-                title="Proforma Invoice (PI)"
-                referenceId={selectedOrderForPi.masterOrderId || selectedOrderForPi.id}
-                customerName={selectedOrderForPi.customerName}
-                customerShopName={selectedOrderForPi.customerShopName || selectedOrderForPi.shopName}
-                customerCity={selectedOrderForPi.customerCity || selectedOrderForPi.city}
-                customerMobile={selectedOrderForPi.customerMobile}
-                salesRepName={selectedOrderForPi.salesRepName}
-                date={selectedOrderForPi.date}
-                time={selectedOrderForPi.time}
-                statusBadge={selectedOrderForPi.piStatus || 'PI IN PROGRESS'}
-                shareMessage={formatPiSplitShareMessage(getApprovedPiPaymentBreakdown(selectedOrderForPi), getPiShareMessageContext(selectedOrderForPi))}
-                items={selectedOrderForPi.items || []}
-                showQuotedPrice
-                terms={[selectedOrderForPi.piInstructions, ...getOrderInstructionHistory(selectedOrderForPi).map(entry => entry.instruction), accountingMessage].filter(Boolean).filter((value, index, rows) => rows.indexOf(value) === index).join('\n')}
-              />
+            <div data-mobile-order-dialog-body className="p-2 sm:p-3 space-y-2 sm:space-y-3 overflow-y-auto flex-1" style={{ scrollbarWidth: 'thin' }}>
+              <OrderIdentity order={selectedOrderForPi} showMeta />
 
-              <form onSubmit={handleCreatePiRevision} className="space-y-4 pt-2 border-t border-slate-100">
+              <form autoComplete="off" onSubmit={handleCreatePiRevision} className="space-y-3">
                 {piSuccessMessage && (
                   <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl font-bold">
                     {piSuccessMessage}
@@ -3020,6 +2733,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                 )}
 
                 <InternalProformaInvoiceGenerator
+                  layout="accounting"
                   key={`${selectedOrderForPi.id}-${piInitialSnapshot?.revisionSourceId || 'new'}`}
                   referenceId={selectedOrderForPi.masterOrderId || selectedOrderForPi.id}
                   initialSnapshot={piInitialSnapshot}
@@ -3028,10 +2742,15 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   customerState={String((selectedOrderForPi as any).customerState || (selectedOrderForPi as any).state || (selectedOrderForPi as any).customerAddress || '')}
                   customerCity={String(selectedOrderForPi.customerCity || selectedOrderForPi.city || '')}
                   items={selectedOrderForPi.items || []}
+                  onDraftChange={() => { if (piPaymentBreakdown?.generatorSnapshot) { setPiFileUrl(''); setPiFileName(''); setPiPaymentBreakdown(null); } }}
                   onGenerated={(image, filename, breakdown) => { setPiFileUrl(image); setPiFileName(filename); setPiPaymentBreakdown(breakdown || null); }}
                 />
-                <RichWhatsAppPasteBox
-                  label="Upload Order Proforma Invoice (PDF / Scan / Excel Paste)"
+                {memberUser?.canUploadExternalPi === true && <section className="rounded-xl border border-current/20 p-2.5">
+                  <h4 className="text-sm font-bold">Upload an existing PI</h4>
+                  <div className="mt-2 space-y-2">
+                    <RichWhatsAppPasteBox
+                  label=""
+                  compact
                   required={true}
                   accentColor="orange"
                   fileUrl={piFileUrl}
@@ -3041,10 +2760,18 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                     setPiFileName(name);
                     setPiPaymentBreakdown(null);
                   }}
-                  placeholderText="Paste copied Excel table (Ctrl+V), paste screenshot image, drop file, or choose file..."
+                  placeholderText=""
                 />
                 {piFileUrl && !piPaymentBreakdown?.generatorSnapshot &&
                   <ManualPiPaymentFields value={piPaymentBreakdown} onChange={setPiPaymentBreakdown} />}
+
+                  </div>
+                </section>}
+                {piFileUrl && <p role="status" className="text-xs font-bold text-emerald-700">PI attached: {piFileName}</p>}
+
+                <section className="rounded-xl border border-current/20 p-2.5">
+                  <h4 className="text-sm font-bold">Terms and revision remarks</h4>
+                  <div className="mt-2 space-y-2">
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Commercial Payment Terms & Message (Optional)</label>
@@ -3063,12 +2790,14 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                     type="text"
                     value={piChangeReason}
                     onChange={(e) => setPiChangeReason(e.target.value)}
-                    placeholder="e.g. Revised tax rate / Updated freight charges"
+                    placeholder=""
                     className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl text-slate-900"
                   />
                 </div>
 
-                <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                  </div>
+                </section>
+                <div className="flex justify-end gap-2 pt-2 border-t border-current/20">
                   <button
                     type="button"
                     onClick={() => setSelectedOrderForPi(null)}
@@ -3100,13 +2829,9 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
         const isSkd = selectedOrderForBilling.orderSource === 'DIRECT_SKD' || selectedOrderForBilling.factoryDivision === 'RAW_MATERIAL';
         const deliverableQty = calculateOrderDeliverableQty(selectedOrderForBilling);
         const approvedPayment = getApprovedPiPaymentBreakdown(selectedOrderForBilling);
-        const paymentMode = String(approvedPayment?.paymentMode || '').toLowerCase();
-        const paymentModeLabel = paymentMode === 'split'
-          ? `Cash / Bank Split · Bank ${Number(approvedPayment?.bankPercent ?? 50)}% / Cash ${100 - Number(approvedPayment?.bankPercent ?? 50)}%`
-          : paymentMode ? paymentMode.charAt(0).toUpperCase() + paymentMode.slice(1) : 'Not recorded on approved PI';
         const billingMoney = (value: unknown) => `₹${(Number(value) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-        const billingItems = selectedOrderForBilling.items && selectedOrderForBilling.items.length > 0 
-          ? selectedOrderForBilling.items 
+        const billingItems = selectedOrderForBilling.items && selectedOrderForBilling.items.length > 0
+          ? selectedOrderForBilling.items
           : [{
               modelNumber: selectedOrderForBilling.modelNumber || 'Assembly',
               productName: selectedOrderForBilling.customerProductTitle || `${selectedOrderForBilling.orderType || 'SKD'} Assembly Units`,
@@ -3116,46 +2841,21 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
               unit: 'pcs'
             }];
 
-        // Helper function to calculate item-wise quantities consistently!
-        const getItemQuantities = (it: any) => {
-          const { ordQty, readyQty, issuedQty: prodQty, deliverableQty: totalBillQty, isRej } = calculateItemQuantities(it, isSkd);
-          return { readyQty, prodQty, totalBillQty, ordQty, isRej };
-        };
-
         return (
           <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
             <div data-theme-surface-level="2" className="bg-white w-full max-w-6xl max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
-              <div data-theme-navigation className="bg-slate-950 text-white p-3.5 sm:p-5 flex items-start justify-between gap-2 border-b border-slate-800 shrink-0">
-                <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                  <div className="w-9 h-9 rounded-xl bg-blue-500/20 border border-blue-500/40 flex items-center justify-center text-blue-400 shrink-0 mt-0.5">
+              <div data-theme-navigation data-compact-modal-header className="bg-slate-950 text-white px-3 py-1.5 flex items-center justify-between gap-2 border-b border-slate-800 shrink-0">
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <div className="w-7 h-7 rounded-xl bg-blue-500/20 border border-blue-500/40 flex items-center justify-center text-blue-400 shrink-0">
                     <DollarSign className="w-5 h-5" />
                   </div>
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <h3 data-theme-foreground="navigation" className="font-bold text-sm sm:text-base text-white truncate">Billing &amp; Invoice</h3>
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const oid = selectedOrderForBilling.masterOrderId || selectedOrderForBilling.id;
-                          navigator.clipboard.writeText(String(oid));
-                          setBillingSuccessMessage(`Order ID #${oid} copied to clipboard for Tally reference!`);
-                          setTimeout(() => setBillingSuccessMessage(''), 3000);
-                        }}
-                        data-theme-order-id-badge="true"
-                        className="text-[11px] font-mono font-bold cursor-pointer px-2 py-0.5 rounded transition-colors shrink-0"
-                        title="Tap to copy Order ID for Tally reference"
-                      >
-                        Order #{selectedOrderForBilling.masterOrderId || selectedOrderForBilling.id}
-                      </button>
-                      <span className="text-[11px] font-mono truncate">
-                        {selectedOrderForBilling.customerShopName || selectedOrderForBilling.customerName} ({selectedOrderForBilling.customerCity || selectedOrderForBilling.city || 'Surat'})
-                      </span>
-                    </div>
+                  <div className="min-w-0 flex-1">
+                    <h3 data-theme-foreground="navigation" className="font-bold text-sm sm:text-base">Billing &amp; Invoice</h3>
                   </div>
                 </div>
-                <button 
+                <button
                   type="button"
-                  onClick={() => setSelectedOrderForBilling(null)} 
+                  onClick={() => setSelectedOrderForBilling(null)}
                   data-theme-button="close"
                   aria-label="Close Billing & Invoice modal"
                   className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-xl cursor-pointer shrink-0"
@@ -3164,8 +2864,8 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                 </button>
               </div>
 
-              <form onSubmit={handleExecuteBilling} className="flex-1 flex flex-col min-h-0 overflow-hidden">
-                <div className="p-3.5 pb-14 sm:p-5 sm:pb-6 space-y-3.5 overflow-y-auto flex-1 touch-auto overscroll-y-auto">
+              <form autoComplete="off" onSubmit={handleExecuteBilling} className="flex-1 flex flex-col min-h-0 overflow-hidden">
+                <div data-mobile-order-dialog-body className="p-3.5 pb-14 sm:p-5 sm:pb-6 space-y-3.5 overflow-y-auto flex-1 touch-auto overscroll-y-auto">
                 {billingSuccessMessage && (
                   <div className="p-2.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl font-bold flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
@@ -3202,61 +2902,9 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   </div>
                 )}
 
-                {/* Order Production Status Summary */}
-                <div className="p-2.5 bg-blue-50/70 border border-blue-200/80 rounded-2xl flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div className="space-y-0.5">
-                    <div className="font-bold text-blue-950 flex items-center gap-1.5">
-                      <span>Source Division:</span>
-                      <span className="font-semibold text-slate-800">
-                        {selectedOrderForBilling.factoryDivision === 'RAW_MATERIAL' || selectedOrderForBilling.orderType === 'SKD' ? 'SKD Packing Floor' : 'Production Line (QC Passed)'}
-                      </span>
-                    </div>
-                    <div className="text-slate-600">
-                      Customer: <strong className="text-blue-900">{selectedOrderForBilling.customerShopName || selectedOrderForBilling.customerName}</strong>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Total Deliverable Finished Qty</span>
-                    <span className="text-sm font-mono font-black text-blue-900 bg-white px-2.5 py-0.5 rounded-lg border border-blue-200">
-                      {deliverableQty} units
-                    </span>
-                  </div>
-                </div>
-
-                {selectedOrderForBilling.assemblyNotes && (
-                  <div className="rounded-xl border border-indigo-300 bg-indigo-50 px-3 py-2 text-xs text-indigo-950">
-                    <strong className="inline text-[10px] uppercase tracking-wide">{getInstructionAuthor(selectedOrderForBilling, selectedOrderForBilling.assemblyNotes, 'PRODUCTION_TO_QC') || 'Legacy record'} (Production): </strong>
-                    <span className="whitespace-pre-wrap break-words">{selectedOrderForBilling.assemblyNotes}</span>
-                  </div>
-                )}
-
-                <div className="rounded-xl border border-slate-300 bg-slate-50 p-3">
-                  <button
-                    type="button"
-                    onClick={() => setShowAllBillingInstructions(value => !value)}
-                    className="flex w-full items-center justify-between gap-3 text-left text-sm font-bold text-slate-800"
-                    aria-expanded={showAllBillingInstructions}
-                  >
-                    <span>Show All Instructions</span>
-                    <span className="rounded-full bg-white px-2 py-0.5 text-xs">{getOrderInstructionHistory(selectedOrderForBilling).length}</span>
-                  </button>
-                  {showAllBillingInstructions && (
-                    <div className="mt-3 max-h-72 space-y-2 overflow-y-auto pr-1">
-                      {getOrderInstructionHistory(selectedOrderForBilling).length === 0 ? (
-                        <p className="text-xs text-slate-500">No instructions recorded for this order.</p>
-                      ) : getOrderInstructionHistory(selectedOrderForBilling).map(entry => (
-                        <article key={entry.id} className="rounded-lg border border-slate-200 bg-white p-2.5">
-                          <div className="flex flex-wrap justify-between gap-x-3 gap-y-1">
-                            <strong className="text-xs text-slate-800">{formatInstructionByline(entry)}</strong>
-                            <time className="text-[10px] text-slate-500">{entry.createdAt ? new Date(entry.createdAt).toLocaleString() : 'Time not recorded'}</time>
-                          </div>
-                          <p className="mt-1 whitespace-pre-wrap break-words text-xs text-slate-700">{entry.instruction}</p>
-                          
-                        </article>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                <OrderIdentity order={selectedOrderForBilling} />
+                <OrderInstructionsDisclosure order={selectedOrderForBilling} />
+                <div className="text-xs">Source: <strong>{selectedOrderForBilling.factoryDivision === 'MIXED' ? 'Mixed Line' : selectedOrderForBilling.factoryDivision === 'RAW_MATERIAL' || selectedOrderForBilling.orderType === 'SKD' ? 'SKD Packing Floor' : 'Production Line (QC Passed)'}</strong></div>
 
                 {/* Production Items Matrix View */}
                 <div className="space-y-3">
@@ -3267,9 +2915,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                         {billingItems.length} Items
                       </span>
                     </label>
-                    <span className="text-[11px] text-slate-500">
-                      Ready: <strong className="text-blue-700">{selectedOrderForBilling.readyStockQty || 0}</strong> • Produced: <strong className="text-purple-700">{selectedOrderForBilling.producedQty || selectedOrderForBilling.materialIssuedQty || 0}</strong>
-                    </span>
+
                   </div>
 
                   {/* Production Items Matrix View with Unified Scroll-Fix */}
@@ -3282,12 +2928,12 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   <div className="grid content-start gap-2.5">
                     <div>
                       <label className="mb-1 block text-xs font-bold text-slate-700">Add Invoice Number <span className="text-rose-500">* (Mandatory)</span></label>
-                      <input type="text" required value={invoiceNumber} onChange={(e) => setInvoiceNumber(e.target.value)} placeholder="e.g. GST/26-27/0842 (from Tally)" className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-mono font-bold text-slate-900 outline-none focus:border-blue-500 focus:bg-white" />
-                      <span className="mt-1 block text-[10px] text-slate-500">Official Tally GST Tax Invoice Reference</span>
+                      <input type="text" required value={invoiceNumber} onChange={(e) => setInvoiceNumber(e.target.value)} placeholder="" className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-mono font-bold text-slate-900 outline-none focus:border-blue-500 focus:bg-white" />
+
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-bold text-slate-700">Add Invoice Amount (₹) <span className="text-rose-500">* (Mandatory)</span></label>
-                      <input type="number" required min="1" value={invoiceAmount} onChange={(e) => { setInvoiceAmount(e.target.value); setBillingMismatchPrompt(null); setForceBillingSave(false); }} placeholder="Enter billed amount (₹)" className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-mono font-bold text-slate-900 outline-none focus:border-blue-500 focus:bg-white" />
+                      <input type="number" required min="1" value={invoiceAmount} onChange={(e) => { setInvoiceAmount(e.target.value); setBillingMismatchPrompt(null); setForceBillingSave(false); }} placeholder="" className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-mono font-bold text-slate-900 outline-none focus:border-blue-500 focus:bg-white" />
                     </div>
                     {getPiBillingPaymentExpectation(approvedPayment) && (
                       <div className="grid grid-cols-2 gap-2">
@@ -3323,7 +2969,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                       <label onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; }} onDrop={(e) => { e.preventDefault(); const file = e.dataTransfer.files?.[0]; if (file) uploadInvoicePdf(file); }} className="group flex flex-1 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-center transition-colors hover:border-blue-500 hover:bg-blue-50/40">
                         <Upload className="mb-1 h-5 w-5 text-blue-600 transition-colors group-hover:text-blue-700" />
                         <span className="text-xs font-bold text-slate-800 group-hover:text-blue-700">Choose PDF / Drop here</span>
-                        <span className="text-[10px] text-slate-500">Browse or drag and drop a tax invoice</span>
+
                         <input type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) uploadInvoicePdf(file); e.currentTarget.value = ''; }} />
                       </label>
                     )}
@@ -3356,15 +3002,12 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                     <div className="p-3.5 bg-amber-50/80 border border-amber-300 rounded-2xl space-y-2">
                       <div className="flex items-center gap-2 text-amber-900 font-extrabold text-xs">
                         <FileText className="w-4 h-4 text-amber-600" />
-                        <span>Sales Representative Approved Proforma Invoices (PI):</span>
+                        <span>Approved Proforma Invoices</span>
                       </div>
                       <div className="space-y-1.5">
                         {hasApprovedInquiryPi && (
-                          <div className="flex items-center justify-between p-2 bg-white border border-amber-200 rounded-xl text-xs shadow-2xs">
-                            <div className="flex items-center gap-2 truncate">
-                              <span className="px-2 py-0.5 bg-amber-100 text-amber-900 rounded font-bold text-[10px] border border-amber-300">Approved Inquiry PI</span>
-                              <span className="font-semibold text-slate-800 truncate">{approvedInquiryRevision?.fileName || ordAny.inquiryPiFileName || 'Enquiry_Estimate_PI_Approved.pdf'}</span>
-                            </div>
+                          <div data-approved-inquiry-pi className="flex flex-wrap items-center justify-between gap-2 p-2 bg-white border border-amber-200 rounded-xl text-xs shadow-2xs">
+                            <span className="px-2 py-0.5 bg-amber-100 text-amber-900 rounded font-bold text-[10px] border border-amber-300">Approved Inquiry PI</span>
                             <button
                               type="button"
                               onClick={() => openDocumentViewer({
@@ -3384,39 +3027,24 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                         )}
 
                         {approvedOrderPi && (
-                          <div className="space-y-1.5 rounded-xl border-2 border-blue-300 bg-blue-50 p-2.5 text-slate-950">
-                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-white p-2 text-xs shadow-2xs">
-                            <div className="flex items-center gap-2 truncate">
-                              <span className="px-2 py-0.5 bg-emerald-100 text-emerald-900 rounded font-bold text-[10px] border border-emerald-300">{approvedOrderPi.label}</span>
-                              <span className="font-semibold text-slate-800 truncate">{approvedOrderPi.fileName}</span>
-                            </div>
-                            <div className="flex flex-wrap items-center justify-end gap-2">
-                              {approvedPayment && <strong className="text-[17px] font-black text-blue-950">Payment Mode: {paymentModeLabel}</strong>}
-                              <button
-                              type="button"
-                              onClick={() => openDocumentViewer({
-                                url: approvedOrderPi!.url,
-                                title: `Approved Order Proforma Invoice - Order #${ordAny.orderNumber || ordAny.id}`,
-                                subtitle: approvedOrderPi!.fileName,
-                                customerName: ordAny.customerShopName || ordAny.customerName,
-                                shareMessage: formatPiSplitShareMessage(approvedPayment, getPiShareMessageContext(ordAny)),
-                                documentType: 'PI'
-                              })}
-                              className="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-white font-bold rounded-lg text-[11px] flex items-center gap-1 shrink-0 shadow-2xs transition-colors cursor-pointer"
-                            >
-                              <ExternalLink className="w-3.5 h-3.5" />
-                              <span>View Approved Order PI</span>
+                          <div className="space-y-2 rounded-xl border border-current/20 p-2.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-xs font-bold">{approvedOrderPi.label}</span>
+                              <button type="button"
+                                onClick={() => openDocumentViewer({
+                                  url: approvedOrderPi.url,
+                                  title: `Approved Order Proforma Invoice - Order #${ordAny.orderNumber || ordAny.id}`,
+                                  subtitle: approvedOrderPi.fileName,
+                                  customerName: ordAny.customerShopName || ordAny.customerName,
+                                  shareMessage: formatPiSplitShareMessage(approvedPayment, getPiShareMessageContext(ordAny)),
+                                  documentType: 'PI'
+                                })}
+                                className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white">
+                                <ExternalLink className="h-3.5 w-3.5" /> View Order PI
                               </button>
                             </div>
+                            <PiPaymentSummary payment={approvedPayment} />
                           </div>
-                          {approvedPayment && (
-                            <div className="grid grid-cols-3 gap-2 rounded-xl border border-blue-200 bg-blue-50 px-2 py-1.5 text-xs font-black text-slate-950">
-                              <div><span className="block text-[10px] font-bold uppercase text-slate-600">Cash Amount</span>{billingMoney(approvedPayment.cashAmount)}</div>
-                              <div><span className="block text-[10px] font-bold uppercase text-slate-600">Bank Amount</span>{billingMoney(approvedPayment.bankAmount)}</div>
-                              <div><span className="block text-[10px] font-bold uppercase text-slate-600">Total Amount</span>{billingMoney(approvedPayment.totalAmount)}</div>
-                            </div>
-                          )}
-                        </div>
                         )}
                       </div>
                     </div>
@@ -3480,45 +3108,12 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
       {selectedOrderForJvPosting && (
         <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
           <div data-theme-surface-level="2" className="bg-white w-full max-w-6xl max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
-            <div data-theme-navigation className="bg-slate-950 text-white p-3.5 sm:p-5 flex items-center justify-between border-b border-slate-800 shrink-0">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center text-cyan-400 shrink-0">
-                  <Boxes className="w-5 h-5" />
-                </div>
-                <div>
-                   <h3 data-theme-foreground="navigation" className="font-bold text-sm sm:text-base text-white">Stock Journal Verification</h3>
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-1.5 mt-0.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const orderIdStr = String(selectedOrderForJvPosting.masterOrderId || selectedOrderForJvPosting.id);
-                        navigator.clipboard.writeText(orderIdStr);
-                        setCopiedJvOrderId(true);
-                        setTimeout(() => setCopiedJvOrderId(false), 1500);
-                      }}
-                      className="text-base sm:text-lg font-black text-cyan-400 font-mono hover:text-cyan-300 hover:underline cursor-pointer bg-cyan-500/10 px-2.5 py-0.5 rounded-lg border border-cyan-500/30 flex items-center gap-1.5 transition-colors"
-                      title="Tap to copy Order ID"
-                    >
-                      <span>Order #{selectedOrderForJvPosting.masterOrderId || selectedOrderForJvPosting.id}</span>
-                      {copiedJvOrderId && <Check className="w-4 h-4 text-emerald-400 inline" />}
-                    </button>
-                    <span className="text-xs text-slate-300 font-semibold">
-                      <span className="hidden sm:inline">• </span>
-                      {selectedOrderForJvPosting.customerShopName || selectedOrderForJvPosting.customerName}
-                    </span>
-                  </div>
-                </div>
-              </div>
-              <button
-                onClick={() => setSelectedOrderForJvPosting(null)}
-                data-theme-button="close"
-                className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-xl cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
+            <div data-theme-navigation data-compact-modal-header className="px-3 py-1.5 flex items-center justify-between border-b shrink-0">
+              <h3 data-theme-foreground="navigation" className="font-bold text-sm">Stock Journal Verification</h3>
+              <button type="button" onClick={() => setSelectedOrderForJvPosting(null)} data-theme-button="close" aria-label="Close stock journal verification" className="p-1.5 rounded-xl cursor-pointer"><X className="w-5 h-5" /></button>
             </div>
 
-            <form onSubmit={handleExecuteStockJv} className="flex-1 flex flex-col min-h-0 overflow-hidden">
+            <form autoComplete="off" onSubmit={handleExecuteStockJv} className="flex-1 flex flex-col min-h-0 overflow-hidden">
               <div className="p-3.5 sm:p-5 space-y-3.5 overflow-y-auto flex-1 touch-auto overscroll-y-auto">
               {/* Order Overview Banner */}
               <div className="p-2.5 bg-cyan-50/70 border border-cyan-200/80 rounded-2xl flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -3531,12 +3126,10 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                     Store Keeper: <strong className="text-cyan-900">{getRecordedStorekeeperName(selectedOrderForJvPosting as any)}</strong> • Status: <strong className="text-cyan-900">{selectedOrderForJvPosting.materialStatus || 'FULL_ISSUED'}</strong>
                   </div>
                 </div>
-                <div className="text-right">
-                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Total Issued Quantity</span>
-                  <span className="text-sm font-mono font-black text-cyan-900 bg-white px-2.5 py-0.5 rounded-lg border border-cyan-200">
-                    {jvVerifiedItems.reduce((sum, item) => sum + (Number(item.actualIssuedQty) || 0), 0)} units
-                  </span>
-                </div>
+                <button type="button" className="font-mono font-bold underline" onClick={() => {
+                  void navigator.clipboard.writeText(String(selectedOrderForJvPosting.masterOrderId || selectedOrderForJvPosting.id));
+                  setCopiedJvOrderId(true); window.setTimeout(() => setCopiedJvOrderId(false), 1500);
+                }}>Order #{selectedOrderForJvPosting.masterOrderId || selectedOrderForJvPosting.id} {copiedJvOrderId && <Check className="inline h-3 w-3" />}</button>
               </div>
 
               {jvSuccessMessage && (
@@ -3556,32 +3149,15 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                    <span>Item-Wise Production Matrix & Material Checklist</span>
+                    <span>Material Checklist</span>
                     <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
                       {jvVerifiedItems.filter(i => i.checked).length} of {jvVerifiedItems.length} checked
                     </span>
                   </label>
-                  <div className="flex items-center gap-2 text-xs">
-                    <button
-                      type="button"
-                      onClick={() => handleToggleAllJvItems(true)}
-                      className="text-[11px] font-bold text-cyan-700 hover:text-cyan-900 cursor-pointer underline"
-                    >
-                      Check All
-                    </button>
-                    <span className="text-slate-300">|</span>
-                    <button
-                      type="button"
-                      onClick={() => handleToggleAllJvItems(false)}
-                      className="text-[11px] font-bold text-slate-500 hover:text-slate-700 cursor-pointer underline"
-                    >
-                      Uncheck All
-                    </button>
-                  </div>
                 </div>
 
                 <OrderItemMatrixTable
-                  
+
                   items={jvVerifiedItems.map(item => ({ ...(item.rawItem || item), readyStockQty: item.readyStockQty, isRejected: item.isRejected }))}
                   factoryDivision={selectedOrderForJvPosting.factoryDivision}
                   showQuotedPrice showTitleHeader={false}
@@ -3627,50 +3203,30 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
               {/* Form controls: JV Number & Notes */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Stock JV Voucher Number *</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">JV Voucher *</label>
                   <input
                     type="text"
                     required
                     value={jvNumberInput}
                     onChange={(e) => setJvNumberInput(e.target.value)}
-                    placeholder="e.g. JV-948210"
+                    placeholder=""
                     className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-mono font-bold focus:bg-white focus:border-cyan-500 outline-none"
                   />
-                  <span className="text-[10px] text-slate-500 block mt-1">Unique Stock Journal Voucher identifier</span>
+
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Journal Remarks / Notes</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Remarks / Notes</label>
                   <input
                     type="text"
                     value={jvNotesInput}
                     onChange={(e) => setJvNotesInput(e.target.value)}
-                    placeholder="Stock consumption remarks..."
+                    placeholder=""
                     className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl text-slate-900 focus:bg-white focus:border-cyan-500 outline-none"
                   />
-                  <span className="text-[10px] text-slate-500 block mt-1">Audit ledger notation</span>
+
                 </div>
               </div>
 
-              {/* Verification Summary Banner */}
-              <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200/80 flex items-center justify-between text-xs flex-wrap gap-2">
-                <div>
-                  <span className="text-slate-600">Checked Items: </span>
-                  <strong className="text-slate-900">
-                    {jvVerifiedItems.filter(i => i.checked && !i.isRejected).length} of {jvVerifiedItems.filter(i => !i.isRejected).length}
-                  </strong>
-                  {jvVerifiedItems.some(i => i.isRejected) && (
-                    <span className="text-rose-600 font-semibold ml-2">
-                      ({jvVerifiedItems.filter(i => i.isRejected).length} rejected excluded)
-                    </span>
-                  )}
-                </div>
-                <div>
-                  <span className="text-slate-600">Total Verified Issued Units: </span>
-                  <strong className="text-cyan-900 font-mono font-black text-sm">
-                    {jvVerifiedItems.filter(i => i.checked && !i.isRejected).reduce((acc, it) => acc + (Number(it.actualIssuedQty) || 0), 0)} units
-                  </strong>
-                </div>
-              </div>
             </div>
 
             {/* Modal Actions */}
@@ -3707,7 +3263,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                 <Layers className="w-5 h-5 text-indigo-400" />
                 <div>
                   <h3 className="font-bold text-sm text-white">Proforma Invoice Revision History</h3>
-                  <p className="text-[10px] text-indigo-400 font-mono">Order #{viewingRevisionOrder.masterOrderId || viewingRevisionOrder.id}</p>
+
                 </div>
               </div>
               <button onClick={() => setViewingRevisionOrder(null)} data-theme-button="close" className="p-1.5 rounded-xl text-slate-400 hover:text-white cursor-pointer">
@@ -3716,6 +3272,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
             </div>
 
             <div className="p-5 space-y-3 overflow-y-auto flex-1 touch-auto">
+              <p className="text-xs font-semibold">Order #{viewingRevisionOrder.masterOrderId || viewingRevisionOrder.id} · {viewingRevisionOrder.customerShopName || viewingRevisionOrder.customerName}</p>
               {(viewingRevisionOrder.piRevisions || []).map((rev, idx) => (
                 <div key={idx} data-theme-surface-level="3" className="p-4 accounting-card-neutral rounded-2xl border border-slate-200/80 space-y-2">
                   <div className="flex items-center justify-between">
@@ -3782,7 +3339,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   className="px-4 py-2 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl cursor-pointer flex items-center gap-1.5 shadow-xs"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>Upload New Revision</span>
+                  <span>Upload Revision</span>
                 </button>
                 <button
                   type="button"
@@ -3931,48 +3488,24 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
       {inspectingOrder && (
         <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/80 backdrop-blur-xs">
           <div data-theme-surface-level="2" className="bg-white w-full max-w-2xl max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            <div data-theme-navigation className="bg-slate-950 text-white p-3.5 sm:p-4 flex items-start justify-between gap-2 border-b border-slate-800 shrink-0">
-              <div className="flex items-start gap-2 min-w-0 flex-1">
-                <FileText className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
-                <div className="min-w-0 flex-1 space-y-0.5">
-                  <h3 data-theme-foreground="navigation" className="font-bold text-sm text-white truncate">Full Order Details</h3>
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span data-vista-order-id="true" className="text-[11px] text-amber-400 font-mono font-bold shrink-0">#{inspectingOrder.masterOrderId || inspectingOrder.id}</span>
-                    <span className="text-[11px] font-mono truncate">• {inspectingOrder.customerShopName || inspectingOrder.customerName} ({inspectingOrder.city || 'Surat'})</span>
-                  </div>
-                </div>
+            <div data-theme-navigation data-compact-modal-header className="bg-slate-950 text-white px-3 py-1.5 flex items-center justify-between gap-2 border-b border-slate-800 shrink-0">
+              <div className="flex items-center gap-2 min-w-0 flex-1">
+                <FileText className="w-5 h-5 text-amber-400 shrink-0" />
+                <h3 data-theme-foreground="navigation" className="font-bold text-sm text-white truncate">Full Order Details</h3>
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    window.location.hash = `order-detail/${inspectingOrder.id}`;
-                  }}
-                  className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] rounded-lg transition-all hidden sm:flex items-center gap-1 cursor-pointer"
-                  title="Open full timeline history page"
-                >
-                  <ExternalLink className="w-3 h-3" />
-                  <span>Timeline Page</span>
-                </button>
                 <button type="button" onClick={() => setInspectingOrder(null)} data-theme-button="close" aria-label="Close Order Details" className="p-1.5 rounded-xl text-slate-400 hover:text-white cursor-pointer">
                   <X className="w-5 h-5" />
                 </button>
               </div>
             </div>
 
-            <div className="p-3.5 pb-10 sm:p-5 sm:pb-6 space-y-4 overflow-y-auto overflow-x-auto min-h-0 flex-1 text-xs">
-  
-            <div className="grid grid-cols-2 gap-2 sm:gap-3 text-xs">
-                <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200">
-                  <span className="text-[10px] font-bold text-slate-400 block uppercase">Customer</span>
-                  <span className="font-bold text-slate-900 block truncate">{inspectingOrder.customerShopName || inspectingOrder.customerName}</span>
-                  <span className="text-slate-500 block text-[11px] mt-0.5">{inspectingOrder.city || 'Surat'}</span>
-                </div>
-                <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200">
-                  <span className="text-[10px] font-bold text-slate-400 block uppercase">Billing Status</span>
-                  <span className="font-bold text-slate-900 block">{inspectingOrder.billingStatus || 'Pending'}</span>
-                  <span className="text-slate-500 block text-[11px] mt-0.5">Inv: {inspectingOrder.invoiceNumber || 'None'}</span>
-                </div>
+            <div data-mobile-order-dialog-body className="p-3.5 pb-10 sm:p-5 sm:pb-6 space-y-4 overflow-y-auto overflow-x-auto min-h-0 flex-1 text-xs">
+
+              <OrderIdentity order={inspectingOrder} />
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-current/20 px-3 py-2">
+                <span>Billing: <strong>{inspectingOrder.billingStatus || 'Pending'}</strong></span>
+                <span>Invoice: <strong>{inspectingOrder.invoiceNumber || 'None'}</strong></span>
               </div>
 
               <div>
@@ -3989,20 +3522,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                 })()}
               </div>
 
-              {(() => {
-                const cleanInst = getCleanOrderInstructions(inspectingOrder);
-                if (!cleanInst) return null;
-                return (
-                  <div className="p-3 bg-amber-50/90 border border-amber-200/90 rounded-2xl">
-                    <span className="text-[10px] uppercase font-bold text-amber-900 block mb-1">
-                      Order Remarks & Instructions
-                    </span>
-                    <p className="text-xs text-amber-950 font-medium break-words whitespace-pre-wrap leading-relaxed">
-                      {cleanInst}
-                    </p>
-                  </div>
-                );
-              })()}
+              <OrderInstructionsDisclosure order={inspectingOrder} />
 
               {/* Attached Photos & Documents (Direct Multi-Photo Gallery Viewer & Grid) */}
               {(() => {
@@ -4073,8 +3593,8 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                     )}
 
                     {/* All Packaging, Parcel, Bilty & Stage Photos in Multi-Photo Grid with Stage Badges */}
-                    <OrderStagePhotosGrid 
-                      order={inspectingOrder} 
+                    <OrderStagePhotosGrid
+                      order={inspectingOrder}
                       showTitle={true}
                     />
                   </div>
@@ -4141,7 +3661,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   </div>
                   <div className="flex justify-between items-center text-blue-950">
                     <span className="font-bold">Total Deliverable Units:</span>
-                    <span className="font-mono font-bold text-sm text-blue-900">{calculateOrderDeliverableQty(editingBillingOrder)} pcs</span>
+                    <span className="font-mono font-bold text-sm text-blue-900">{formatOrderDeliverableQuantities(editingBillingOrder)}</span>
                   </div>
                 </div>
 
@@ -4406,7 +3926,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                 <Layers className="w-5 h-5 text-indigo-400" />
                 <div>
                   <h3 className="font-bold text-sm text-white">Inquiry PI Revision History</h3>
-                  <p className="text-[10px] text-indigo-300 font-mono">Inquiry #{viewingInquiryRevision.id} · {viewingInquiryRevision.customerShopName || viewingInquiryRevision.customerName || 'B2B Client'}</p>
+
                 </div>
               </div>
               <button type="button" onClick={() => setViewingInquiryRevision(null)} data-theme-button="close" className="p-1.5 rounded-xl text-slate-400 hover:text-white cursor-pointer" aria-label="Close revision history">
@@ -4414,6 +3934,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
               </button>
             </div>
             <div className="p-4 sm:p-5 space-y-3 overflow-y-auto flex-1 touch-auto">
+              <p className="text-xs font-semibold">Inquiry #{viewingInquiryRevision.id} · {viewingInquiryRevision.customerShopName || viewingInquiryRevision.customerName}</p>
               {getInquiryPiHistory(viewingInquiryRevision).map((revision, index, history) => (
                 <article key={revision.id} className="p-4 accounting-card-neutral rounded-2xl border border-slate-200/80 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -4434,7 +3955,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                       setInquiryPiFileName('');
                       setInquiryPiNotes(revision.notes || '');
                       setViewingInquiryRevision(null);
-                    }} className="text-xs font-bold text-indigo-700 hover:text-indigo-900 underline">
+                    }} className="accounting-history-link text-xs font-bold underline">
                       Edit as new revision
                     </button>
                   )}
@@ -4452,7 +3973,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                           shareMessage: formatPiSplitShareMessage(revision.paymentBreakdown, getPiShareMessageContext(viewingInquiryRevision)),
                           documentType: 'PI'
                         })}
-                        className="text-indigo-600 hover:text-indigo-800 font-bold flex items-center gap-1 cursor-pointer transition-colors text-xs"
+                        className="accounting-history-link font-bold flex items-center gap-1 cursor-pointer text-xs"
                       >
                         <Eye className="w-3.5 h-3.5" />
                         View PI
@@ -4467,7 +3988,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
       )}
       {['order_pi', 'pi_revisions', 'billing', 'billing_history', 'delivery_without_bill', 'delivery_with_bill', 'delivery_dispatch', 'stock_jv', 'finished_stock_change'].includes(activeNavTab) && <InlineLoadMoreButton hasMore={hasOlderOrders} loading={loadingOlderOrders} onClick={() => { void loadOlderOrders(); }} label="Load more orders" loadingLabel="Loading orders…" />}
       {['inquiry_pi_revisions', 'jv_history', 'finished_stock_history', 'pcb_mount_history'].includes(activeNavTab) && <InlineLoadMoreButton hasMore={activeNavTab === 'inquiry_pi' || activeNavTab === 'inquiry_pi_revisions' ? inquiryPiHasMore : activeNavTab === 'finished_stock_history' ? finishedStockJvHasMore : activeNavTab === 'pcb_mount_history' ? mountPcbHistoryHasMore : stockJvHasMore} loading={loadingAccountingHistory} onClick={() => { void loadNextAccountingHistoryPage(); }} label="Load more history records" loadingLabel="Loading history…" />}
-    </OperationalDashboardLayout>
+    </OperationalDashboardLayout></OrderListSelectionProvider>
   );
 };
 

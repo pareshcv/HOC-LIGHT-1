@@ -22,6 +22,7 @@ export interface RichWhatsAppPasteBoxProps {
   required?: boolean;
   accentColor?: 'amber' | 'orange' | 'emerald' | 'blue' | 'indigo';
   placeholderText?: string;
+  compact?: boolean;
 }
 
 export const RichWhatsAppPasteBox: React.FC<RichWhatsAppPasteBoxProps> = ({
@@ -31,6 +32,7 @@ export const RichWhatsAppPasteBox: React.FC<RichWhatsAppPasteBoxProps> = ({
   label = 'Upload PI Document (PDF / Scan / Excel Paste)',
   required = false,
   accentColor = 'amber',
+  compact = false,
   placeholderText = 'Tap here & long-press to Paste copied Excel cells, or click Paste button...'
 }) => {
   const [pasteInputText, setPasteInputText] = useState<string>('');
@@ -134,6 +136,20 @@ export const RichWhatsAppPasteBox: React.FC<RichWhatsAppPasteBoxProps> = ({
     setStatusNote(`Processing ${file.name}...`);
 
     try {
+      if (compact && /\.xlsx$/i.test(file.name)) {
+        if (file.size > 5 * 1024 * 1024) throw new Error('Choose an Excel file smaller than 5 MB.');
+        const { readSheet } = await import('read-excel-file/browser');
+        const cells = await readSheet(file);
+        if (!cells.length || cells.length > 300 || cells.some(row => row.length > 30)) throw new Error('Choose a sheet with up to 300 rows and 30 columns.');
+        const rows = cells.map(row => row.map(cell => cell instanceof Date ? cell.toLocaleDateString('en-IN') : String(cell ?? '')));
+        setPastedTableData(rows);
+        await new Promise(resolve => window.setTimeout(resolve, 100));
+        const rendered = await renderTableToImage(rows);
+        const uploaded = await uploadDataUrl(rendered.dataUrl, file.name.replace(/\.xlsx$/i, '.png'));
+        onFileSelect(uploaded.url, uploaded.fileName, 'image');
+        setStatusNote('Excel PI attached.');
+        return;
+      }
       if (!file.type.startsWith('image/') && file.type !== 'application/pdf') {
         throw new Error('Choose a PDF or image, or paste Excel content to create a previewable PI.');
       }
@@ -389,7 +405,8 @@ export const RichWhatsAppPasteBox: React.FC<RichWhatsAppPasteBoxProps> = ({
         accept="application/pdf,image/*,.csv,.xlsx"
         onChange={(e) => {
           if (e.target.files && e.target.files[0]) {
-            handleFile(e.target.files[0]);
+            void handleFile(e.target.files[0]);
+            e.currentTarget.value = '';
           }
         }}
         className="hidden"
@@ -511,6 +528,7 @@ export const RichWhatsAppPasteBox: React.FC<RichWhatsAppPasteBoxProps> = ({
           {/* Interactive Textbox with Visible Blinking Cursor for Mobile Long-Press / Native Paste */}
           <div className="relative">
             <textarea
+              aria-label="Paste PI content"
               ref={textareaRef}
               rows={2}
               value={pasteInputText}
@@ -528,10 +546,10 @@ export const RichWhatsAppPasteBox: React.FC<RichWhatsAppPasteBoxProps> = ({
             />
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[10px] text-slate-500 px-0.5 leading-snug">
+          {!compact && <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[10px] text-slate-500 px-0.5 leading-snug">
             <span>💡 <strong>Mobile tip:</strong> Tap the box above, long-press, & tap <strong>Paste</strong>.</span>
             <span className="shrink-0 font-medium">Supports Excel, PDF & Images</span>
-          </div>
+          </div>}
         </div>
       )}
 

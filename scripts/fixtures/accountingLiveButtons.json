@@ -1,0 +1,30 @@
+{
+  "Create Revision": {
+    "className": "px-4 py-2 text-xs font-bold bg-orange-600 hover:bg-orange-500 text-white rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5",
+    "icon": [
+      "Plus",
+      "w-3.5 h-3.5"
+    ]
+  },
+  "Post JV": {
+    "className": "px-4 py-2.5 text-xs font-bold bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl shadow-xs cursor-pointer disabled:opacity-50 flex items-center gap-1.5 shrink-0",
+    "icon": [
+      "Boxes",
+      "w-3.5 h-3.5"
+    ]
+  },
+  "View Matrix & Add Invoice": {
+    "className": "px-4 py-2.5 text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white rounded-xl shadow-xs cursor-pointer disabled:cursor-not-allowed disabled:bg-slate-400 flex items-center gap-1.5 shrink-0",
+    "icon": [
+      "DollarSign",
+      "w-3.5 h-3.5"
+    ]
+  },
+  "Revisions (": {
+    "className": "px-3 py-2 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl cursor-pointer flex items-center gap-1",
+    "icon": [
+      "Layers",
+      "w-3.5 h-3.5"
+    ]
+  }
+}

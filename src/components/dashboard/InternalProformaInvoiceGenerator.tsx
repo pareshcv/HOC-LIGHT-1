@@ -4,6 +4,9 @@ import { parseSignedMoneyDraft, sanitizeSignedMoneyDraft } from '../../utils/sig
 import { sanitizePiRateDraft } from '../../utils/piRateInput';
 import { getDefaultItemTaxPercentage, parseItemTaxPercentage, type ItemTaxPercentage } from '../../utils/orderItemTax';
 import { compressImageDataUrlForUpload } from '../../utils/imageCompression';
+import { PiPaymentSummary } from './PiPaymentSummary';
+import { PiPreviewViewport } from './PiPreviewViewport';
+import { formatOrderItemLine, getOrderItemSupplyLabel } from '../../utils/universalOrderItemUtils';
 
 type BankDetails = {
   accountHolder: string;
@@ -16,6 +19,7 @@ type BankDetails = {
 };
 
 type Props = {
+  layout?: 'default' | 'accounting';
   referenceId: string;
   party: string;
   mobile?: string;
@@ -23,25 +27,26 @@ type Props = {
   customerCity?: string;
   items: any[];
   initialSnapshot?: Record<string, any> | null;
+  onDraftChange?: () => void;
   onGenerated: (image: string, filename: string, paymentBreakdown?: Record<string, number | string>, photo?: File) => void;
 };
 
 const asMoney = (n: number) => '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const isRejectedPiItem = (item: any) => Boolean(item?.isRejected || item?.status === 'rejected' || item?.rejected);
 
-const initialLines = (items: any[]): PiLineInput[] => items
+const initialLines = (items: any[], accounting = false): PiLineInput[] => items
   .filter(i => !isRejectedPiItem(i))
   .map((item, index) => ({
     id: String(item.id || index),
-    description: String(item.productName || item.itemName || item.description || item.modelNumber || 'Item'),
+    description: accounting && (item.modelNumber || item.orderLine || item.supplyType || item.itemType) ? formatOrderItemLine(item, { includeSupplyType: false }) : String(item.productName || item.itemName || item.description || item.modelNumber || 'Item'),
     quantity: Number(item.quantity || 0),
     unitRate: Number(item.quotedPrice ?? item.rate ?? item.unitRate ?? item.price ?? 0) || 0,
     gstRate: parseItemTaxPercentage(item.taxPercentage ?? item.gstRate ?? item.taxPercent) ?? getDefaultItemTaxPercentage(item.productName || item.modelNumber || item.description),
     taxMode: item.taxMode === 'inclusive' ? 'inclusive' : 'exclusive',
   }));
 
-const initialPiLines = (items: any[], snapshot?: Record<string, any> | null): PiLineInput[] => {
-  if (!Array.isArray(snapshot?.lines)) return initialLines(items);
+const initialPiLines = (items: any[], snapshot?: Record<string, any> | null, accounting = false): PiLineInput[] => {
+  if (!Array.isArray(snapshot?.lines)) return initialLines(items, accounting);
 
   const rejected = items.filter(isRejectedPiItem);
   const rejectedIds = new Set(rejected.flatMap((item: any) => item?.id ? [String(item.id)] : []));
@@ -75,8 +80,8 @@ const GUJARAT_CITY_NAMES = ['Ahmedabad','Surat','Vadodara','Baroda','Rajkot','Bh
 const isGujaratParty = (state: string, city: string) =>
   /\bgujarat\b/i.test(state) || GUJARAT_CITY_NAMES.some(name => new RegExp(`\\b${name}\\b`, 'i').test(city));
 
-export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId, party, mobile, customerState = '', customerCity = '', items, initialSnapshot, onGenerated }) => {
-  const [lines, setLines] = useState<PiLineInput[]>(() => initialPiLines(items, initialSnapshot));
+export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ layout = 'default', referenceId, party, mobile, customerState = '', customerCity = '', items, initialSnapshot, onGenerated, onDraftChange }) => {
+  const [lines, setLines] = useState<PiLineInput[]>(() => initialPiLines(items, initialSnapshot, layout === 'accounting'));
   // Keep the editable text separately from numeric calculation values so a
   // trailing decimal (for example, "6.") survives React rerenders as typed.
   const [rateDrafts, setRateDrafts] = useState<string[]>(() => lines.map(line => line.unitRate ? String(line.unitRate) : ''));
@@ -93,8 +98,21 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
   const [bankDetails, setBankDetails] = useState<BankDetails | null>(null);
   const [error, setError] = useState('');
   const [working, setWorking] = useState(false);
+
   const previewRef = useRef<HTMLDivElement>(null);
   const previewScrollRef = useRef<HTMLDivElement>(null);
+
+  const draftChangeRef = useRef(onDraftChange);
+  draftChangeRef.current = onDraftChange;
+  const draftInitialized = useRef(false);
+  useEffect(() => {
+    if (!draftInitialized.current) { draftInitialized.current = true; return; }
+    draftChangeRef.current?.();
+  }, [lines, paymentMode, forceGenerate, bankPercent, transportation, roundOff, oldBankAmount, oldCashAmount, bankRoundOff, cashRoundOff]);
+
+  const draftSignature = JSON.stringify([lines, paymentMode, forceGenerate, bankPercent, transportation, roundOff, oldBankAmount, oldCashAmount, bankRoundOff, cashRoundOff]);
+  const latestDraftSignature = useRef(draftSignature);
+  latestDraftSignature.current = draftSignature;
 
   const hasBankPayment = paymentMode === 'bank' || (paymentMode === 'split' && bankPercent > 0);
 
@@ -110,7 +128,12 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
 
   const roundOffAmount = parseSignedMoneyDraft(roundOff);
   const bankRoundOffAmount = parseSignedMoneyDraft(bankRoundOff);
-  const calculationLines = useMemo(() => paymentMode === 'bank' ? lines : lines.map(line => ({ ...line, taxMode: 'exclusive' as const })), [lines, paymentMode]);
+  const calculationLines = useMemo(() => layout === 'accounting' || paymentMode === 'bank' ? lines : lines.map(line => ({ ...line, taxMode: 'exclusive' as const })), [lines, paymentMode, layout]);
+  const sourceLines = items.filter(item => !isRejectedPiItem(item));
+  const lineType = (line: PiLineInput, index: number) => {
+    const item = sourceLines.find((entry, position) => String(entry.id || position) === line.id) || sourceLines[index];
+    return item ? getOrderItemSupplyLabel(item) : '—';
+  };
   const cashRoundOffAmount = parseSignedMoneyDraft(cashRoundOff);
   const totals = useMemo(() => {
     try {
@@ -202,7 +225,7 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}`, 'x-auth-token': token } : {})
         },
-        body: JSON.stringify({ dataUrl: image, name: filename }),
+        body: JSON.stringify({ dataUrl: image, name: filename, referenceId }),
       });
       const uploadData = await uploadResponse.json().catch(() => null);
       if (!uploadResponse.ok || !uploadData?.url) {
@@ -231,8 +254,13 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
         if (!previewReady && attempt < 2) await new Promise(resolve => window.setTimeout(resolve, 250 * (attempt + 1)));
       }
       if (!previewReady) throw new Error('The generated PI was saved, but its preview is not available yet. Please retry before submitting.');
+      if (latestDraftSignature.current !== draftSignature) {
+        setError('The PI changed while it was being generated. Generate it again to attach the latest values.');
+        return;
+      }
       const photo = new File([preparedImage.blob], filename, { type: preparedImage.mimeType });
       onGenerated(uploadData.url, filename, {
+        generatedPiReceipt: uploadData.generatedPiReceipt || '',
         paymentMode, bankPercent: paymentMode === 'bank' ? 100 : paymentMode === 'cash' ? 0 : bankPercent,
         bankAmount: totals.bankPayableTotal, cashAmount: totals.cashPayableTotal,
         totalAmount: totals.grandTotal, piDisplayTotal: documentTotal ?? 0, billingComparableTotal: totals.billingComparableTotal,
@@ -253,41 +281,38 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
     }
   };
 
-  return <section className="min-w-0 space-y-1.5 rounded-xl border p-1.5 sm:space-y-2 sm:p-2" data-theme-surface-level="3">
-    <h4 className="text-sm font-bold">Generate PI – Editable Lines</h4>
-    <div className="overflow-x-auto touch-pan-x">
-      <table className="min-w-[480px] w-full table-fixed text-xs text-left">
+  return <section className={layout === 'accounting' ? "min-w-0 space-y-3 rounded-xl border border-current/20 p-3" : "min-w-0 space-y-1.5 rounded-xl border p-1.5 sm:space-y-2 sm:p-2"} data-theme-surface-level="3">
+    <h4 className="text-sm font-bold">{layout === 'accounting' ? 'PI items and payment' : 'Generate PI – Editable Lines'}</h4>
+    <div data-pi-editor data-accounting-pi-matrix={layout === 'accounting' ? 'true' : undefined} className={layout === 'accounting' ? "min-w-0 max-w-full overflow-x-auto overscroll-x-contain" : "min-w-0 max-w-full overflow-x-auto overscroll-x-contain touch-pan-x"}>
+      <table data-pi-editable-lines="true" className={layout === 'accounting' ? "w-full table-fixed text-xs text-left border-collapse" : "min-w-[480px] w-full table-fixed text-xs text-left"}>
+        {layout === 'accounting' && <colgroup><col/><col style={{ width: '5.5rem' }}/><col style={{ width: '4.5rem' }}/><col style={{ width: '5.5rem' }}/><col style={{ width: '4rem' }}/><col style={{ width: '7rem' }}/></colgroup>}
         <thead>
           <tr>
-            <th className="p-0.5 align-middle">Item</th>
-            <th className="w-[9%] p-0.5 align-middle">Qty</th>
-            <th className="w-[15%] p-0.5 align-middle">Rate</th>
-            <th className="w-14 p-0.5 align-middle">
-              <label className="inline-flex items-center gap-1 whitespace-nowrap"><input type="checkbox" aria-label="Edit line tax rates" checked={needTaxChange} onChange={event => setNeedTaxChange(event.target.checked)} />Tax</label>
-            </th>
-            <th className="w-24 p-0.5 align-middle">
-                <select aria-label="Apply tax mode to all lines" className="h-6 w-full rounded border px-1 py-0.5 text-[10px] text-slate-900 bg-white" disabled={paymentMode !== 'bank'} value=""
-                  onChange={event => setLines(current => current.map(line => ({ ...line, taxMode: event.target.value as PiLineInput['taxMode'] })))}>
-                  <option value="" disabled>Mode</option><option value="exclusive">Excluding</option><option value="inclusive">Including</option>
-                </select>
-            </th>
+            <th className="p-2 align-middle">Description</th>
+            {<th className={layout === 'accounting' ? 'p-2 whitespace-nowrap' : 'hidden p-2 whitespace-nowrap lg:table-cell'}>Line Type</th>}
+            <th className="p-2 whitespace-nowrap align-middle">Order Qty</th>
+            <th className="p-2 whitespace-nowrap align-middle">Rate (₹)</th>
+            <th className="p-2 whitespace-nowrap align-middle">{layout === 'accounting' ? 'Tax' : <label className="inline-flex items-center gap-1"><input type="checkbox" aria-label="Edit line tax rates" checked={needTaxChange} onChange={event => setNeedTaxChange(event.target.checked)} />Tax</label>}</th>
+            <th className="p-2 whitespace-nowrap align-middle">{layout === 'accounting' ? 'Tax Mode' : <select aria-label="Apply tax mode to all lines" disabled={paymentMode !== 'bank'} value="" onChange={event => setLines(current => current.map(line => ({ ...line, taxMode: event.target.value as PiLineInput['taxMode'] })))}><option value="" disabled>Mode</option><option value="exclusive">Excluding</option><option value="inclusive">Including</option></select>}</th>
           </tr>
         </thead>
         <tbody>{lines.map((line, index) => <tr key={line.id + '-' + index}>
-          <td className="p-0.5"><input aria-label="Item" className="h-6 w-full min-w-0 rounded border px-1.5 py-0.5 text-[11px] text-slate-900 bg-white" value={line.description} onChange={event => updateLine(index, { description: event.target.value })}/></td>
-          <td className="p-0.5"><input aria-label="Quantity" type="text" inputMode="numeric" maxLength={4} className="h-6 w-full rounded border px-1 py-0.5 text-[11px] text-slate-900 bg-white" value={line.quantity || ''} onChange={event => updateLine(index, { quantity: Number(event.target.value.replace(/\D/g, '').slice(0, 4)) || 0 })}/></td>
-          <td className="p-0.5"><input aria-label="Rate" type="text" inputMode="decimal" className="h-6 w-full rounded border px-1 py-0.5 text-[11px] text-slate-900 bg-white" value={rateDrafts[index] ?? (line.unitRate || '')} onChange={event => { const draft = sanitizePiRateDraft(event.target.value); setRateDrafts(current => current.map((value, i) => i === index ? draft : value)); updateLine(index, { unitRate: Number(draft) || 0 }); }}/></td>
-          <td className="p-0.5 text-center">{needTaxChange ? <select aria-label="Tax percentage" className="h-6 w-full rounded border px-0.5 py-0.5 text-[10px] text-slate-900 bg-white" value={line.gstRate} onChange={event => updateLine(index, { gstRate: Number(event.target.value) as ItemTaxPercentage })}>{[0, 5, 12, 18, 28].map(rate => <option key={rate} value={rate}>{rate}%</option>)}</select> : <span aria-label={`Tax percentage ${line.gstRate}%`}>{line.gstRate}%</span>}</td>
-          <td className="p-0.5"><select aria-label="Tax mode" disabled={paymentMode !== 'bank'} className="h-6 w-full rounded border px-0.5 py-0.5 text-[10px] text-slate-900 bg-white" value={paymentMode === 'bank' ? line.taxMode : 'exclusive'} onChange={event => updateLine(index, { taxMode: event.target.value as PiLineInput['taxMode'] })}><option value="exclusive">Excluding</option><option value="inclusive">Including</option></select></td>
+          <td data-pi-field="description" data-label="Description" className="p-1">{<span data-pi-description-sizer aria-hidden="true">{line.description || ' '}</span>}<input aria-label="Description" autoComplete="off" className="h-7 w-full min-w-[180px] rounded border px-1.5 py-0.5 text-[11px] text-slate-900 bg-white" value={line.description} onChange={event => updateLine(index, { description: event.target.value })}/></td>
+          {<td data-pi-field="type" data-label="Line type" className={layout === 'accounting' ? 'p-2 whitespace-nowrap' : 'hidden p-2 whitespace-nowrap lg:table-cell'}>{lineType(line, index)}</td>}
+          <td data-pi-field="quantity" data-label="Order qty" className="p-0.5">{layout === 'accounting' ? <span className="block px-2 tabular-nums">{line.quantity}</span> : <input aria-label="Quantity" type="text" inputMode="numeric" maxLength={4} className="h-6 w-full rounded border px-1 py-0.5 text-[11px] text-slate-900 bg-white" value={line.quantity || ''} onChange={event => updateLine(index, { quantity: Number(event.target.value.replace(/\D/g, '').slice(0, 4)) || 0 })}/>}</td>
+          <td data-pi-field="rate" data-label="Rate (₹)" className="p-0.5"><input maxLength={layout === 'accounting' ? 7 : undefined} aria-label="Rate" autoComplete="off" type="text" inputMode="decimal" className="h-6 w-full rounded border px-1 py-0.5 text-[11px] text-slate-900 bg-white" value={rateDrafts[index] ?? (line.unitRate || '')} onChange={event => { const draft = sanitizePiRateDraft(event.target.value); setRateDrafts(current => current.map((value, i) => i === index ? draft : value)); updateLine(index, { unitRate: Number(draft) || 0 }); }}/></td>
+          <td data-pi-field="tax" data-label="Tax" className="p-0.5 text-center">{(layout === 'accounting' || needTaxChange) ? <select aria-label="Tax percentage" className="h-6 w-full rounded border px-0.5 py-0.5 text-[10px] text-slate-900 bg-white" value={line.gstRate} onChange={event => updateLine(index, { gstRate: Number(event.target.value) as ItemTaxPercentage })}>{[0, 5, 12, 18, 28].map(rate => <option key={rate} value={rate}>{rate}%</option>)}</select> : <span aria-label={`Tax percentage ${line.gstRate}%`}>{line.gstRate}%</span>}</td>
+          <td data-pi-field="mode" data-label="Tax mode" className="p-0.5"><select aria-label="Tax mode" disabled={layout !== 'accounting' && paymentMode !== 'bank'} className="h-7 w-full min-w-[100px] rounded border px-1 py-0.5 text-xs text-slate-900 bg-white" value={layout === 'accounting' || paymentMode === 'bank' ? line.taxMode : 'exclusive'} onChange={event => updateLine(index, { taxMode: event.target.value as PiLineInput['taxMode'] })}><option value="exclusive">Excluding</option><option value="inclusive">Including</option></select></td>
         </tr>)}</tbody>
       </table>
     </div>
-    <div className="grid grid-cols-[minmax(0,1fr)_minmax(82px,0.65fr)_auto] items-end gap-2 text-[11px] sm:flex sm:flex-wrap sm:text-xs">
+    <div className={layout === 'accounting' ? "flex flex-wrap items-end gap-3 text-xs" : "grid grid-cols-[minmax(0,1fr)_minmax(82px,0.65fr)_auto] items-end gap-2 text-[11px] sm:flex sm:flex-wrap sm:text-xs"}>
       <label className="flex min-w-0 flex-col gap-0.5">Payment <select aria-label="Payment method" className="h-7 w-full min-w-0 rounded border bg-white px-1.5 text-[10px] text-slate-900 sm:w-auto sm:px-2 sm:text-[11px]" value={paymentMode} onChange={event => setPaymentMode(event.target.value as PiPaymentMode)}><option value="cash">Cash</option><option value="bank">Bank</option><option value="split">Bank / Cash Split</option></select></label>
       {paymentMode === 'split' && <label className="flex min-w-0 flex-col gap-0.5">Bank % <input aria-label="Bank percentage" className="h-7 w-full rounded border bg-white px-1.5 text-[11px] text-slate-900 sm:w-20 sm:px-2" type="number" min="0" max="100" value={bankPercent || ''} onChange={event => setBankPercent(event.target.value === '' ? 0 : Number(event.target.value))}/></label>}
       <label className="inline-flex items-center gap-1 rounded-md border border-slate-400 px-1 py-1 font-semibold whitespace-nowrap"><input aria-label="Force to Generate" type="checkbox" checked={forceGenerate} onChange={event => setForceGenerate(event.target.checked)} /><span>Force to Generate</span></label>
     </div>
-    <div className="grid grid-cols-3 gap-1 rounded-lg border p-1 sm:gap-1.5 sm:p-2 text-[10px] sm:text-[11px]">
+    {layout === 'accounting' && <h5 className="text-xs font-bold">Charges, old balances and rounding</h5>}
+    <div className={layout === 'accounting' ? "grid grid-cols-2 gap-2 rounded-lg border border-current/20 p-2 text-xs sm:grid-cols-3" : "grid grid-cols-3 gap-1 rounded-lg border p-1 sm:gap-1.5 sm:p-2 text-[10px] sm:text-[11px]"}>
       {([
         { label: 'Delivery Charge', value: transportation, update: (value: string) => setTransportation(value === '' ? 0 : Number(value)), signed: false },
         { label: 'Add Old Bank Amount', compactLabel: 'Add Bank Amt', value: oldBankAmount, update: (value: string) => setOldBankAmount(value === '' ? 0 : Number(value)), signed: false },
@@ -297,7 +322,7 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
         { label: 'C. Round Off', value: cashRoundOff, update: (value: string) => setCashRoundOff(sanitizeSignedMoneyDraft(value)), signed: true }
       ] as Array<{ label: string; compactLabel?: string; value: string | number; update: (value: string) => void; signed: boolean }>).map(({ label, compactLabel, value, update, signed }, fieldIndex) => (
         <label key={label} title={label} className="flex min-w-0 flex-col gap-0.5">
-          <span className="truncate sm:hidden">{compactLabel || label}</span><span className="hidden truncate sm:inline">{label}</span>
+          {layout === 'accounting' ? <span className="leading-tight">{label}</span> : <><span className="truncate sm:hidden">{compactLabel || label}</span><span className="hidden truncate sm:inline">{label}</span></>}
           <input
             type={signed ? 'text' : 'number'}
             inputMode="decimal"
@@ -311,7 +336,8 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
         </label>
       ))}
     </div>
-    {canGenerateDocument ? <div ref={previewScrollRef} className="min-w-0 max-w-full overflow-x-auto overscroll-x-contain touch-pan-x">
+    {layout === 'accounting' && invoiceTotals && <h5 className="text-xs font-bold">PI preview</h5>}
+    {canGenerateDocument || (layout === 'accounting' && invoiceTotals) ? <PiPreviewViewport enabled={layout === 'accounting'}><div ref={previewScrollRef} data-pi-preview-source className="min-w-0 max-w-full overflow-x-auto overscroll-x-contain touch-pan-x">
       <div ref={previewRef} data-pi-document-canvas="true" className="w-full min-w-[760px] max-w-none box-border px-2 pt-2 pb-[2px] text-xs font-sans border border-black sm:px-3 sm:text-sm" style={{ backgroundColor: '#ffffff', color: '#000000' }}>
         <h2 className="text-center font-bold text-base mb-2 sm:text-xl sm:mb-3">PROFORMA INVOICE</h2>
         <div className="flex min-w-0 justify-between gap-2 mb-2 text-[11px] sm:gap-4 sm:mb-3 sm:text-sm">
@@ -357,13 +383,14 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
           </div>
         </div>
       </div>
-    </div>
+    </div></PiPreviewViewport>
     : <p role="status" className="text-xs font-semibold">{documentBlockReason}</p>}
-    {totals && <div className="grid grid-cols-2 gap-2 rounded-lg border p-2 text-xs font-semibold" aria-label="Internal bank and cash calculation">
+    {totals && layout === 'accounting' && <PiPaymentSummary payment={{ paymentMode, cashAmount: totals.cashPayableTotal, bankAmount: totals.bankPayableTotal, billingComparableTotal: totals.billingComparableTotal }} />}
+    {totals && layout !== 'accounting' && <div className="grid grid-cols-2 gap-2 rounded-lg border p-2 text-xs font-semibold" aria-label="Internal bank and cash calculation">
       <span>Bank Amount: {asMoney(totals.bankPayableTotal)}</span><span>Cash Amount: {asMoney(totals.cashPayableTotal)}</span>
       <span>PI and order value for billing check: {asMoney(totals.billingComparableTotal)}</span>
     </div>}
     {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
-    <button type="button" disabled={working || !canGenerateDocument} onClick={() => void saveImage()} className="rounded-lg bg-amber-600 px-4 py-2 text-white font-bold disabled:opacity-50">{working ? 'Generating…' : 'Generate PI Image & Attach'}</button>
+    <button type="button" disabled={working || !canGenerateDocument} onClick={() => void saveImage()} className="rounded-lg bg-amber-600 px-4 py-2 text-white font-bold disabled:opacity-50">{working ? 'Generating…' : layout === 'accounting' ? 'Generate and attach PI' : 'Generate PI Image & Attach'}</button>
   </section>;
 };

@@ -1,0 +1,130 @@
+{
+  "FactoryManagerDashboardPage": {
+    "Where to Send": [
+      {
+        "className": "w-full py-2.5 px-3 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 hover:from-blue-500 hover:to-indigo-500 active:scale-[0.99] text-white font-black text-xs sm:text-sm rounded-xl shadow-xs cursor-pointer flex items-center justify-center gap-1.5 transition-all",
+        "icon": {
+          "name": "Send",
+          "className": "w-4 h-4 shrink-0"
+        }
+      },
+      {
+        "className": "w-full py-2 px-3 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 hover:from-blue-500 hover:to-indigo-500 active:scale-[0.99] text-white font-black text-xs rounded-xl shadow-xs cursor-pointer flex items-center justify-center gap-1.5 transition-all",
+        "icon": {
+          "name": "Send",
+          "className": "w-4 h-4 shrink-0"
+        }
+      }
+    ],
+    "Reject Order": [
+      {
+        "className": "w-full py-2.5 px-3 bg-rose-600 hover:bg-rose-700 active:scale-[0.99] text-white border border-rose-700 font-bold text-xs sm:text-sm rounded-xl shadow-2xs cursor-pointer flex items-center justify-center gap-1.5 transition-all",
+        "icon": {
+          "name": "XCircle",
+          "className": "w-4 h-4 text-white shrink-0"
+        }
+      },
+      {
+        "className": "w-full py-2 px-3 bg-rose-600 hover:bg-rose-700 active:scale-[0.99] text-white border border-rose-700 font-bold text-xs rounded-xl shadow-2xs cursor-pointer flex items-center justify-center gap-1.5 transition-all",
+        "icon": {
+          "name": "XCircle",
+          "className": "w-4 h-4 text-white shrink-0"
+        }
+      }
+    ]
+  },
+  "ProductionManagerDashboardPage": {
+    "Check Ready Stock & Request Material": [
+      {
+        "className": "px-3 sm:px-3.5 py-2 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all",
+        "icon": {
+          "name": "Boxes",
+          "className": "w-3.5 h-3.5 shrink-0"
+        }
+      }
+    ],
+    "Accept Material & Start Production": [
+      {
+        "className": "px-3 sm:px-3.5 py-2 text-xs font-bold bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all",
+        "icon": {
+          "name": "CheckCircle2",
+          "className": "w-3.5 h-3.5 shrink-0"
+        }
+      }
+    ],
+    "Complete Production → Send to QC": [
+      {
+        "className": "px-3 sm:px-3.5 py-2 text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all",
+        "icon": {
+          "name": "Wrench",
+          "className": "w-3.5 h-3.5 shrink-0"
+        }
+      }
+    ],
+    "Conduct 4-Point QC Check": [
+      {
+        "className": "px-3 sm:px-3.5 py-2 text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all",
+        "icon": {
+          "name": "ShieldCheck",
+          "className": "w-3.5 h-3.5 shrink-0"
+        }
+      }
+    ],
+    "Upload Packing Photo": [
+      {
+        "className": "px-3 sm:px-3.5 py-2 text-xs font-bold bg-pink-600 hover:bg-pink-500 text-white rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all",
+        "icon": {
+          "name": "Camera",
+          "className": "w-3.5 h-3.5 shrink-0"
+        }
+      }
+    ],
+    "Dispatch Parcel & Upload Bilty": [
+      {
+        "className": "px-3 sm:px-3.5 py-2 text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all",
+        "icon": {
+          "name": "Truck",
+          "className": "w-3.5 h-3.5 shrink-0"
+        }
+      }
+    ]
+  },
+  "StoreKeeperDashboardPage": {
+    "Issue Material (Full / Partial)": [
+      {
+        "className": "px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5 active:scale-95 transition-all",
+        "icon": {
+          "name": "Boxes",
+          "className": "w-3.5 h-3.5"
+        }
+      }
+    ],
+    "Cancel / Reject Order": [
+      {
+        "className": "px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white border border-rose-700 font-bold text-xs rounded-xl cursor-pointer flex items-center gap-1.5 active:scale-95 transition-all",
+        "icon": {
+          "name": "XCircle",
+          "className": "w-3.5 h-3.5 text-white shrink-0"
+        }
+      }
+    ],
+    "Upload Packing Photo": [
+      {
+        "className": "px-3.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white font-black text-xs rounded-xl shadow-xs cursor-pointer flex items-center gap-1 active:scale-95 transition-all",
+        "icon": {
+          "name": "Camera",
+          "className": "w-3.5 h-3.5"
+        }
+      }
+    ],
+    "Dispatch & Bilty Photos": [
+      {
+        "className": "px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs rounded-xl shadow-xs cursor-pointer flex items-center gap-1 active:scale-95 transition-all",
+        "icon": {
+          "name": "Truck",
+          "className": "w-3.5 h-3.5"
+        }
+      }
+    ]
+  }
+}

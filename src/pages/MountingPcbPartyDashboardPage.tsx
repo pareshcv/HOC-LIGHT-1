@@ -1,3 +1,5 @@
+import { InlineOrderRow, PipelineSplitPane } from '../components/dashboard/CleanPipelineCard';
+import { CompactOrderHeading } from '../components/dashboard/CompactOrderHeading';
 import { currentReportMonth, reportMonthOptions } from '../utils/reportMonth';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { KeyRound, LogOut, RefreshCw, X } from 'lucide-react';
@@ -65,15 +67,16 @@ function PartyVoucherMonthReport({ data }: { data: PartyDashboardData }) {
       summary={`${records.length.toLocaleString('en-IN')} vouchers · ${Math.min(limit, records.length).toLocaleString('en-IN')} loaded`}
       onMore={records.length > limit ? () => setLimit(current => current + 20) : undefined}
       moreLabel="Load more vouchers">
-      <div className="space-y-2">
+      <PipelineSplitPane>
         {records.slice(0, limit).map(voucher => (
-          <article key={voucher.voucherId} data-theme-surface-level="3" className="grid gap-1 rounded-xl border border-slate-200 p-3 text-xs sm:grid-cols-3 sm:items-center">
-            <strong>{voucher.voucherNo}</strong>
-            <span>{data.party.name}</span>
-            <span>{formatDate(voucher.date)}</span>
+          <article key={voucher.voucherId} data-theme-order-card="true">
+            <InlineOrderRow hidePending summary={<CompactOrderHeading name={data.party.name} reference={voucher.voucherNo}
+              timestamp={formatDate(voucher.date)} quantity={`${voucher.lines.length} lines`} />}>
+              <div className="space-y-1 text-sm">{voucher.lines.map(line => <p key={line.id}>{line.type.replace(/_/g, ' ')} · {line.quantity} pcs</p>)}</div>
+            </InlineOrderRow>
           </article>
         ))}
-      </div>
+      </PipelineSplitPane>
     </MonthlyReportView>
   );
 }

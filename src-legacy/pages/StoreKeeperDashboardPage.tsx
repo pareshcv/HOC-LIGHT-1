@@ -1,0 +1,1776 @@
+import { OrderQuantityRevisionPanel } from '../components/dashboard/OrderQuantityRevisionPanel';
+import { classifyFactoryOrderTab } from '../utils/crmOrderStatusUtils';
+import { currentReportMonth } from '../utils/reportMonth';
+import { getYearMonth } from '../utils/pipelineDateUtils';
+import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
+import { useEnsureQueueRows } from '../hooks/useEnsureQueueRows';
+import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
+import { OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
+import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
+import React, { useState, useEffect, useRef } from 'react';
+import { fetchOrderWrite } from '../utils/orderWriteIdempotency';
+import { mergeServerOrderAfterVersionConflict } from '../utils/orderVersionConflict';
+import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
+import { getAppNavigationSnapshotValue, replaceAppNavigationSnapshot } from '../utils/appNavigationHistory';
+import { playSirenAlarm } from '../utils/sirenAlarm';
+import { playIncomingChime } from '../utils/incomingChime';
+import { useCustomerAuth } from '../context/CustomerAuthContext';
+import { OrderRecord } from '../types';
+import { calculatePipelineItemQuantities, hasRecordedMaterialIssue } from '../utils/orderQuantityUtils';
+import { formatOrderItemLine, getAlternatingOrderCardClass, getCleanOrderInstructionEntries, isOrderCancelled, getSupplyTypeBadgeKey, tryNormalizeSupplyType, isProductionLineManufacturedItem, getOrderCardStateAttributes } from '../utils/universalOrderItemUtils';
+import { getInstructionAuthor } from '../utils/instructionHistoryUtils';
+import { sortByOldestFirst } from '../utils/pipelineDateUtils';
+import { 
+  Boxes, 
+  Package, 
+  Truck, 
+  Camera, 
+  CheckCircle2, 
+  Clock, 
+  Search, 
+  Eye, 
+  AlertCircle, 
+  Layers, 
+  Check, 
+  X, 
+  Upload, 
+  FileText, 
+  Send,
+  Split,
+  ChevronRight,
+  AlertTriangle,
+  XCircle,
+  Plus,
+  User,
+  Key,
+  ExternalLink,
+  Info,
+  RefreshCw,
+  ArrowUpDown
+} from 'lucide-react';
+import { UniversalOrderSortOption, sortOrdersUniversally, UNIVERSAL_SORT_OPTIONS } from '../utils/orderSortingUtils';
+import { StaffProfileSettingsSection } from '../components/dashboard/StaffProfileSettingsSection';
+import { OperationalDashboardLayout, NavItem } from '../components/dashboard/OperationalDashboardLayout';
+import { PipelineStageTabs, PipelineStageTabItem } from '../components/dashboard/PipelineStageTabs';
+import { PhotoUploadModal } from '../components/dashboard/PhotoUploadModal';
+import { OrderItemMatrixTable } from '../components/dashboard/OrderItemMatrixTable';
+import { MatrixScrollContainer } from '../components/common/MatrixScrollContainer';
+import { DispatchPhotoFields } from '../components/dashboard/DispatchPhotoFields';
+import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
+import { useDocumentViewer } from '../context/DocumentViewerContext';
+import { calculateItemQuantities } from '../utils/orderQuantityUtils';
+import { sortOrdersByUrgency, getOrderUrgencyInfo, getOrderTimelineLabel, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge, DUE_DAYS_OPTIONS, filterOrdersByDueDays } from '../utils/urgencyUtils';
+import { UrgentStamp } from '../components/dashboard/UrgentStamp';
+import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
+import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
+import { getThumbnailMediaUrl } from '../utils/privateMedia';
+import { QrCodeScannerModal } from '../components/common/QrCodeScannerModal';
+import { getNotificationCategory, getNotificationCategoryForTab, highlightNotificationTarget, useNotificationCategoryRead, useNotificationTargetListener } from '../utils/notificationNavigation';
+
+export interface ItemIssueRow {
+  id: string;
+  itemIndex: number;
+  modelNumber: string;
+  productName: string;
+  variant?: string;
+  orderedQty: number;
+  readyStockQty: number;
+  toManufactureQty: number;
+  issuedQty: number;
+  isRejected: boolean;
+}
+
+export interface StoreKeeperDashboardPageProps {
+  setCurrentView?: (view: string, slug?: string) => void;
+  embeddedInAdmin?: boolean;
+}
+
+export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> = ({ 
+  setCurrentView,
+  embeddedInAdmin = false
+}) => {
+  const { memberUser, logout } = useCustomerAuth();
+  const { openDocumentViewer } = useDocumentViewer();
+
+  const [activeNavTab, setActiveNavTab] = useState<string>(() => getAppNavigationSnapshotValue('hocDashboardTab', 'new', ['order_search', 'new', 'issued', 'packing', 'dispatch', 'completed', 'all'] as const));
+  useNotificationCategoryRead('STORE_KEEPER_WAREHOUSE', getNotificationCategoryForTab('STORE_KEEPER_WAREHOUSE', activeNavTab));
+  useNotificationTargetListener(['store-keeper'], target => {
+    const category = getNotificationCategory({ ...target, role: 'STORE_KEEPER_WAREHOUSE' });
+    const stage = String(target.targetStage || '').toLowerCase();
+    const tab = /complete|delivered/.test(stage) ? 'completed'
+      : /dispatch/.test(stage) ? 'dispatch'
+        : /pack/.test(stage) ? 'packing'
+          : category === 'store_issued' || /issued|material_issued/.test(stage) ? 'issued'
+            : /cancel|reject/.test(stage) ? 'all'
+              : 'new';
+    setActiveNavTab(tab);
+    setActiveStage(tab);
+    setSearchQuery('');
+
+    setDueDaysFilter('ALL');
+    highlightNotificationTarget(target);
+  });
+  const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('factory-operations:orders', []);
+  const [monthlyOrders, setMonthlyOrders] = useState<OrderRecord[] | null>(null);
+  const [visibleOrderCount, setVisibleOrderCount] = useState(20);
+  const orderListStart = useRef<HTMLDivElement>(null);
+  const handleMonthlyOrdersChange = React.useCallback((orders: OrderRecord[]) => {
+    setVisibleOrderCount(20);
+    setMonthlyOrders(orders);
+  }, []);
+  const [hasOlderOrders, setHasOlderOrders] = useState(false);
+  const [olderOrdersCursor, setOlderOrdersCursor] = useState<string | null>(null);
+  const [loadingOlderOrders, setLoadingOlderOrders] = useState(false);
+  const [totalOrderCount, setTotalOrderCount] = useState(0);
+  const [factoryOrderCounts, setFactoryOrderCounts] = useState({ total: 0, running: 0, completed: 0, cancelled: 0, rejected: 0 });
+  const [dashboardStageCounts, setDashboardStageCounts] = useState<Record<string, number>>({});
+  const [loading, setLoading] = useState(false);
+  const [copyToast, setCopyToast] = useState<string>('');
+  const [isScannerOpen, setIsScannerOpen] = useState<boolean>(false);
+  const [incomingBanner, setIncomingBanner] = useState<string | null>(null);
+  const prevIncomingCountRef = useRef<number | null>(null);
+  const hasInitializedRef = useRef(false);
+
+  const handleScanSuccess = (scannedText: string) => {
+    setIsScannerOpen(false);
+    const q = scannedText.toLowerCase().trim();
+    const matched = orders.find(o => 
+      String(o.id).toLowerCase() === q || 
+      String(o.masterOrderId).toLowerCase() === q ||
+      String((o as any).orderNumber || '').toLowerCase() === q ||
+      q.includes(String(o.id).toLowerCase()) ||
+      (o.masterOrderId && q.includes(String(o.masterOrderId).toLowerCase()))
+    );
+
+    if (matched) {
+      if (typeof isStoreNew === 'function' && isStoreNew(matched)) {
+        setActiveNavTab('new_requests');
+      } else if (typeof isStoreIssued === 'function' && isStoreIssued(matched)) {
+        setActiveNavTab('issued_requests');
+      } else if (typeof isStorePacking === 'function' && isStorePacking(matched)) {
+        setActiveNavTab('packing');
+      } else if (typeof isStoreDispatch === 'function' && isStoreDispatch(matched)) {
+        setActiveNavTab('dispatch');
+      } else if (typeof isStoreCompleted === 'function' && isStoreCompleted(matched)) {
+        setActiveNavTab('completed');
+      } else {
+        setActiveNavTab('all_orders');
+      }
+
+      setActiveStage('all');
+      setSearchQuery(matched.masterOrderId || matched.id);
+      setCopyToast(`Order #${matched.masterOrderId || matched.id} located on dashboard`);
+      setTimeout(() => setCopyToast(''), 4000);
+
+      setTimeout(() => {
+        const el = document.getElementById(`order-card-${matched.id}`) || document.getElementById(`order-card-${matched.masterOrderId}`);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          el.classList.add('ring-4', 'ring-amber-400');
+          setTimeout(() => el.classList.remove('ring-4', 'ring-amber-400'), 3000);
+        }
+      }, 300);
+    } else {
+      setCopyToast(`Order "${scannedText}" is not in your store keeper queue`);
+      setTimeout(() => setCopyToast(''), 4000);
+    }
+  };
+  const [dueDaysFilter, setDueDaysFilter] = useState<string>('ALL');
+  const [searchQuery, setSearchQuery] = useState<string>(() => getAppNavigationSnapshotValue('hocStoreSearch', ''));
+  useEffect(() => { replaceAppNavigationSnapshot({ hocStoreSearch: searchQuery }); }, [searchQuery]);
+  const [orderSortOption, setOrderSortOption] = useState<UniversalOrderSortOption>('NEWEST_FIRST');
+
+  const handleDueDaysChange = (val: string) => {
+    setDueDaysFilter(val);
+    if (val !== 'ALL') {
+
+    }
+  };
+  const [syncing, setSyncing] = useState(false);
+
+  // Active stage filter (default to 'new' requests)
+  const [activeStage, setActiveStage] = useState<string>(() => getAppNavigationSnapshotValue('hocStoreStage', 'new', ['new', 'issued', 'packing', 'dispatch', 'completed', 'all'] as const));
+  useEffect(() => { replaceAppNavigationSnapshot({ hocStoreStage: activeStage }); }, [activeStage]);
+
+  // Modal 1: Material Issue Modal ([FULL FORWARD] vs [PARTIAL FORWARD])
+  const [issuingOrder, setIssuingOrder] = useState<OrderRecord | null>(null);
+  const [issueType, setIssueType] = useState<'FULL' | 'PARTIAL'>('FULL');
+  const [issuedQuantity, setIssuedQuantity] = useState<string>('');
+  const [itemIssueSplits, setItemIssueSplits] = useState<ItemIssueRow[]>([]);
+  const [issuePhotos, setIssuePhotos] = useState<string[]>([]);
+  const [issueNotes, setIssueNotes] = useState<string>('');
+  const [submittingIssue, setSubmittingIssue] = useState<boolean>(false);
+  const [inspectingOrder, setInspectingOrder] = useState<OrderRecord | null>(null);
+
+  // Cancellation Request State (Requires Admin Approval)
+  const [cancellingOrder, setCancellingOrder] = useState<OrderRecord | null>(null);
+  const [cancellationReason, setCancellationReason] = useState<string>('');
+  const [submittingCancellation, setSubmittingCancellation] = useState<boolean>(false);
+
+  // Modal 2: Packing Photo Modal
+  const [packingOrder, setPackingOrder] = useState<OrderRecord | null>(null);
+  const [submittingPacking, setSubmittingPacking] = useState<boolean>(false);
+
+  // Modal 3: Dispatch Dual Photo Modal (Multiple Parcel Labels + Single Bilty)
+  const [dispatchOrder, setDispatchOrder] = useState<OrderRecord | null>(null);
+  const [parcelPhotos, setParcelPhotos] = useState<string[]>([]);
+  const [biltyPhoto, setBiltyPhoto] = useState<string>('');
+  const [dispatchPhotoBusy, setDispatchPhotoBusy] = useState(false);
+  const [isLocalDelivery, setIsLocalDelivery] = useState<boolean>(false);
+  const [submittingDispatch, setSubmittingDispatch] = useState<boolean>(false);
+
+  // Sub-modal photo selector
+  const [photoModalConfig, setPhotoModalConfig] = useState<{
+    isOpen: boolean;
+    title: string;
+    description: string;
+    allowMultiple?: boolean;
+    onConfirm?: (url: string) => void;
+    onConfirmPhotos?: (urls: string[]) => void;
+  }>({
+    isOpen: false,
+    title: '',
+    description: '',
+    allowMultiple: true,
+    onConfirm: () => {},
+    onConfirmPhotos: () => {}
+  });
+
+  const getAuthHeaders = () => {
+    if (typeof window === 'undefined') return {};
+    const token = localStorage.getItem('hoc_member_token') || localStorage.getItem('hoc_admin_token') || localStorage.getItem('hoc_rep_token') || sessionStorage.getItem('hoc_member_token') || '';
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  };
+
+  useEffect(() => {
+    const handleOrderNavigation = (event: Event) => {
+      const orderId = (event as CustomEvent<{ orderId?: string }>).detail?.orderId;
+      if (orderId) handleScanSuccess(orderId);
+    };
+    window.addEventListener('hoc-navigate-order', handleOrderNavigation);
+    return () => window.removeEventListener('hoc-navigate-order', handleOrderNavigation);
+  }, [orders]);
+
+  const fetchOrders = async (isBackground = false) => {
+    try {
+      if (!isBackground && orders.length === 0) {
+        setLoading(true);
+      }
+      const res = await fetchOrderWrite(`/api/orders?window=initial&pendingFirst=1&orderMonth=${currentReportMonth()}&queueScope=store`, {
+        headers: getAuthHeaders(),
+        credentials: 'same-origin'
+      });
+      if (res.ok) {
+        const payload = await res.json();
+        const list: OrderRecord[] = Array.isArray(payload) ? payload : payload.orders || [];
+        setHasOlderOrders(Boolean(payload.hasMore));
+        setOlderOrdersCursor(payload.nextCursor || null);
+        setTotalOrderCount(Number(payload.totalMatches ?? list.length));
+        if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
+        if (payload.dashboardStageCounts) setDashboardStageCounts(payload.dashboardStageCounts);
+        const incomingCount = list.filter(o => o.factoryDivision === 'RAW_MATERIAL' && (o.factoryStage === 'material_skd' || o.materialStatus === 'PENDING')).length;
+        if (hasInitializedRef.current && prevIncomingCountRef.current !== null && incomingCount > prevIncomingCountRef.current) {
+          playIncomingChime();
+          setIncomingBanner('📦 New Store Material Request / Return Incoming!');
+          setTimeout(() => setIncomingBanner(null), 6000);
+        }
+        prevIncomingCountRef.current = incomingCount;
+        hasInitializedRef.current = true;
+        setOrders(prev => {
+          if (JSON.stringify(prev) === JSON.stringify(list)) return prev;
+          return list;
+        });
+      }
+    } catch (e) {
+      console.warn('Error fetching store keeper orders:', e);
+    } finally {
+      if (!isBackground) setLoading(false);
+    }
+  };
+
+
+  const loadOlderOrders = async (): Promise<boolean | null> => {
+    if (!hasOlderOrders) return false;
+    if (loadingOlderOrders) return null;
+    setLoadingOlderOrders(true);
+    try {
+      const params = new URLSearchParams({ window: 'older', limit: '20', pendingFirst: '1', orderMonth: currentReportMonth(), queueScope: 'store' });
+      if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
+      const res = await fetchOrderWrite(`/api/orders?${params.toString()}`, {
+        headers: getAuthHeaders(),
+        credentials: 'same-origin'
+      });
+      if (!res.ok) return res.status >= 500 ? null : false;
+      const payload = await res.json();
+      const page: OrderRecord[] = Array.isArray(payload) ? payload : payload.orders || [];
+      setOrders(current => {
+        const ids = new Set(current.map(order => order.id));
+        return [...current, ...page.filter(order => !ids.has(order.id))];
+      });
+      const hasMore = Boolean(payload.hasMore);
+      setHasOlderOrders(hasMore);
+      setOlderOrdersCursor(payload.nextCursor || null);
+      setTotalOrderCount(Number(payload.totalMatches ?? totalOrderCount));
+      if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
+      return hasMore;
+    } catch (error) {
+      console.warn('Unable to load older factory order history:', error);
+      return null;
+    } finally {
+      setLoadingOlderOrders(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchOrders(false);
+    const stopRefreshListener = onAppDataRefresh(() => { void fetchOrders(true); });
+    const stopOrderRefresh = registerBackgroundRefresh(() => fetchOrders(true), 30000);
+    return () => {
+      stopRefreshListener();
+      stopOrderRefresh();
+    };
+  }, []);
+
+  const handleSyncData = async () => {
+    setSyncing(true);
+    await fetchOrders(true);
+    setSyncing(false);
+  };
+
+  // Segregation of Orders for Store Keeper:
+  // Helper to determine if an order is completed for Store Keeper
+  const isStoreCompleted = (o: OrderRecord) => {
+    if (classifyFactoryOrderTab(o) !== 'running') return true;
+    const isDirectSkd = o.orderSource === 'DIRECT_SKD' || o.factoryDivision === 'RAW_MATERIAL';
+    if (isDirectSkd) {
+      return o.factoryStage === 'completed' || o.orderStatus === 'completed' || o.orderStatus === 'dispatched';
+    } else {
+      // Production order: once factory accepts material, store keeper's work is finished & completed!
+      return Boolean(
+        (o as any).materialAcceptedByFactory ||
+        (o as any).storeCompleted ||
+        o.productionStatus === 'STARTED' ||
+        o.productionStatus === 'COMPLETED' ||
+        o.factoryStage === 'in_production' ||
+        o.factoryStage === 'qc_inspection' ||
+        o.factoryStage === 'qc' ||
+        o.factoryStage === 'packing' ||
+        o.factoryStage === 'dispatch' ||
+        o.factoryStage === 'completed' ||
+        o.orderStatus === 'completed'
+      );
+    }
+  };
+
+  // Helper to determine if an order is in New Orders for Store Keeper
+  const isStoreNew = (o: OrderRecord) => {
+    if (o.quantityRevision && (o.quantityRevision.needsRequest || o.quantityRevision.returnRequired || o.quantityRevision.batches.some(b => b.step === 'ISSUE' || (o.quantityRevision!.skd && b.step !== 'DONE') || (o.mixedPartCode && b.step === 'DISPATCH')))) return !isOrderCancelled(o);
+    if (o.factoryDivision === 'PRODUCTION_LINE' && o.toManufactureQty === 0 && (o.readyStockQty || 0) > 0) {
+      return false; // 100% ready stock bypassed directly to QC
+    }
+    if (isStoreCompleted(o)) return false;
+    if (o.factoryStage === 'packing' || o.factoryStage === 'dispatch') return false;
+    return (o.materialStatus === 'PENDING' || o.materialStatus === 'REQUESTED' || !o.materialStatus);
+  };
+
+  // Helper to determine if an order is in Material Issued (awaiting factory acceptance)
+  const isStoreIssued = (o: OrderRecord) => {
+    if (isStoreCompleted(o)) return false;
+    if (o.factoryStage === 'packing' || o.factoryStage === 'dispatch') return false;
+    return (o.materialStatus === 'FULL_ISSUED' || o.materialStatus === 'PARTIAL_ISSUED' || o.factoryStage === 'material_issued');
+  };
+
+  // Packing (Only Direct SKD)
+  const isStorePacking = (o: OrderRecord) => {
+    if (isOrderCancelled(o)) return false;
+    const isDirectSkd = o.orderSource === 'DIRECT_SKD' || o.factoryDivision === 'RAW_MATERIAL';
+    return isDirectSkd && o.factoryStage === 'packing';
+  };
+
+  // Delivery / Dispatch (Only Direct SKD)
+  const isStoreDispatch = (o: OrderRecord) => {
+    if (isOrderCancelled(o) || (o as any).dispatchSubmittedAt || (o as any).dispatchCompletedAt) return false;
+    const isDirectSkd = o.orderSource === 'DIRECT_SKD' || o.factoryDivision === 'RAW_MATERIAL';
+    if (o.mixedPartCode === 'A') {
+      return isDirectSkd && o.factoryStage === 'dispatch' && o.mixedBothPacked === true;
+    }
+    return isDirectSkd && o.factoryStage === 'dispatch';
+  };
+
+  // Work queues are ordered across all months; only pagination limits loaded records.
+  const allOrdersForQueues = sortOrdersUniversally(
+    filterOrdersByDueDays(
+      monthlyOrders
+        ? Array.from(new Map([
+            ...monthlyOrders,
+            ...orders.filter(order => !isStoreCompleted(order) && classifyFactoryOrderTab(order) === 'running')
+          ].map(order => [order.id, order])).values())
+        : orders.filter(order => !isStoreCompleted(order) || getYearMonth(order) === currentReportMonth()),
+      dueDaysFilter
+    ),
+    orderSortOption
+  );
+
+  // Direct SKD Orders
+  const directSkdOrders = allOrdersForQueues.filter(o => 
+    o.factoryDivision === 'RAW_MATERIAL' || o.orderSource === 'DIRECT_SKD'
+  );
+
+  // All store requests relevant to warehouse (excluding 0-make bypassed orders)
+  const allStoreOrders = allOrdersForQueues.filter(o => {
+    if (o.quantityRevision && (o.quantityRevision.needsRequest || o.quantityRevision.returnRequired || o.quantityRevision.batches.some(b => b.step !== 'DONE'))) return true;
+    if (o.factoryDivision === 'PRODUCTION_LINE' && o.toManufactureQty === 0 && (o.readyStockQty || 0) > 0) {
+      return false;
+    }
+    return (
+      o.factoryDivision === 'RAW_MATERIAL' || 
+      o.orderSource === 'DIRECT_SKD' || 
+      o.factoryStage === 'material_requested' ||
+      o.factoryStage === 'material_issued' ||
+      o.materialStatus === 'REQUESTED' ||
+      o.materialStatus === 'PARTIAL_ISSUED' ||
+      o.materialStatus === 'FULL_ISSUED' ||
+      (o as any).materialAcceptedByFactory ||
+      (o as any).storeCompleted
+    );
+  });
+
+  const stageCount = (key: string, fallback: number) => monthlyOrders ? fallback : (dashboardStageCounts[key] ?? fallback);
+
+  // Pipeline Stages Definition (6 Clean Steps)
+  const storeStages: PipelineStageTabItem[] = [
+    { id: 'new', label: '1. New Orders', count: stageCount('store_new', allStoreOrders.filter(isStoreNew).length) },
+    { id: 'issued', label: '2. Material Issued', count: stageCount('store_issued', allStoreOrders.filter(isStoreIssued).length) },
+    { id: 'packing', label: '3. Packing (SKD)', count: stageCount('store_packing', allStoreOrders.filter(isStorePacking).length) },
+    { id: 'dispatch', label: '4. Delivery / Dispatch', count: stageCount('store_dispatch', allStoreOrders.filter(isStoreDispatch).length) },
+    { id: 'completed', label: '5. Completed / Cancelled', count: stageCount('store_completed', allStoreOrders.filter(isStoreCompleted).length) },
+    { id: 'all', label: '6. All Orders', count: stageCount('store_total', allStoreOrders.length) }
+  ];
+
+  const navItems: NavItem[] = [
+    { id: 'order_search', label: 'Universal Order Search', icon: Search },
+    { id: 'new', label: '1. New Orders', icon: Clock, badge: (stageCount('store_new', allStoreOrders.filter(isStoreNew).length)) || undefined },
+    { id: 'issued', label: '2. Material Issued', icon: Layers, badge: (stageCount('store_issued', allStoreOrders.filter(isStoreIssued).length)) || undefined },
+    { id: 'packing', label: '3. Packing (SKD)', icon: Package, badge: (stageCount('store_packing', allStoreOrders.filter(isStorePacking).length)) || undefined },
+    { id: 'dispatch', label: '4. Delivery / Dispatch', icon: Truck, badge: (stageCount('store_dispatch', allStoreOrders.filter(isStoreDispatch).length)) || undefined },
+    { id: 'completed', label: '5. Completed / Cancelled', icon: CheckCircle2, badge: (stageCount('store_completed', allStoreOrders.filter(isStoreCompleted).length)) || undefined },
+    { id: 'all', label: '6. All Orders', icon: Boxes, badge: stageCount('store_total', allStoreOrders.length) }
+  ];
+
+  // Helper to open Material Issue modal with row-wise initial splits
+  const handleOpenMaterialIssue = (order: OrderRecord) => {
+    setIssuingOrder(order);
+    setIssueType('FULL');
+    const isDirectSkd = order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL';
+    const splits: ItemIssueRow[] = (order.items || []).map((it, idx) => {
+      const isRej = Boolean(it.isRejected || it.status === 'rejected' || it.rejected);
+      const ord = Number(it.quantity) || 0;
+      const ready = it.readyStockQty !== undefined ? Number(it.readyStockQty) : 0;
+      const requiresProduction = !isDirectSkd && (it.requiresProduction !== undefined ? Boolean(it.requiresProduction) : isProductionLineManufacturedItem(it));
+      const requestQty = isRej ? 0 : (isDirectSkd ? ord : Number(it.materialRequestQty ?? (requiresProduction ? (it.toManufactureQty !== undefined ? it.toManufactureQty : Math.max(0, ord - ready)) : ord)) || 0);
+      const toMfg = requestQty;
+      return {
+        id: it.id || `item-${order.masterOrderId || order.id}-${idx + 1}`,
+        itemIndex: idx,
+        modelNumber: it.modelNumber,
+        productName: it.productName,
+        variant: it.variant,
+        orderedQty: ord,
+        readyStockQty: ready,
+        toManufactureQty: toMfg,
+        issuedQty: toMfg,
+        isRejected: isRej
+      };
+    });
+    setItemIssueSplits(splits);
+    const totalToIssue = splits.reduce((acc, s) => acc + (s.isRejected ? 0 : s.issuedQty), 0);
+    setIssuedQuantity(String(totalToIssue));
+    setIssuePhotos([]);
+    setIssueNotes('');
+  };
+
+  // Helper to change row-wise issued quantity when in PARTIAL mode
+  const handleItemIssuedQtyChange = (idx: number, newQtyVal: number) => {
+    setItemIssueSplits(prev => {
+      const next = [...prev];
+      if (next[idx]) {
+        const cleanVal = Math.max(0, Math.min(next[idx].toManufactureQty, newQtyVal || 0));
+        next[idx] = { ...next[idx], issuedQty: cleanVal };
+      }
+      const newTotal = next.reduce((acc, s) => acc + (s.isRejected ? 0 : s.issuedQty), 0);
+      setIssuedQuantity(String(newTotal));
+      return next;
+    });
+  };
+
+  // Material Issue Handler: [FULL FORWARD] or [PARTIAL FORWARD] with item-wise splits
+  const handleConfirmMaterialIssue = async () => {
+    if (!issuingOrder) return;
+    setSubmittingIssue(true);
+
+    try {
+      const isDirectSkd = issuingOrder.orderSource === 'DIRECT_SKD' || issuingOrder.factoryDivision === 'RAW_MATERIAL';
+      const activeItems = (issuingOrder.items || []).filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected);
+      const targetQty = isDirectSkd
+        ? (activeItems.reduce((sum, it) => sum + (Number(it.quantity) || 0), 0) || issuingOrder.totalOrderedQty || 100)
+        : (issuingOrder.materialRequestedQty !== undefined ? issuingOrder.materialRequestedQty : issuingOrder.toManufactureQty || activeItems.reduce((sum, it) => sum + (it.toManufactureQty !== undefined ? it.toManufactureQty : (Number(it.quantity) || 0)), 0));
+      
+      const sumSplits = itemIssueSplits.reduce((acc, s) => acc + (s.isRejected ? 0 : s.issuedQty), 0);
+      const actualQty = issueType === 'PARTIAL' ? (sumSplits > 0 ? sumSplits : Math.max(1, Number(issuedQuantity) || 1)) : targetQty;
+
+      const res = await fetchOrderWrite(`/api/orders/${issuingOrder.id}/store-issue-material`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          version: Number((issuingOrder as any).version) || 1,
+          issueType,
+          issuedQuantity: actualQty,
+          itemIssuedSplits: itemIssueSplits.map(s => ({
+            id: s.id,
+            itemIndex: s.itemIndex,
+            modelNumber: s.modelNumber,
+            productName: s.productName,
+            issuedQty: s.isRejected ? 0 : (issueType === 'FULL' ? s.toManufactureQty : s.issuedQty)
+          })),
+          photoUrl: issuePhotos[0] || '',
+          photoUrls: issuePhotos,
+          notes: issueNotes,
+          updatedBy: memberUser?.name || 'Store Keeper'
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        if (res.status === 409 && data.order) {
+          setOrders(current => current.map(order => mergeServerOrderAfterVersionConflict(order, data.order) || order));
+          setIssuingOrder(current => mergeServerOrderAfterVersionConflict(current, data.order));
+        }
+        throw new Error(data.error || 'Failed to issue material');
+      }
+      if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === issuingOrder.id ? { ...o, version: Number(data.order.version) || 1 } : o));
+
+      alert(`Materials successfully issued (${actualQty} units) with ${issuePhotos.length} photo(s)! ${
+        issuingOrder.orderSource === 'DIRECT_SKD' || issuingOrder.factoryDivision === 'RAW_MATERIAL'
+          ? 'Moved to Packing stage (Billing Pending in Accounting).'
+          : 'Returned to Production Manager and Stock Journal pending in Accounting.'
+      }`);
+
+      if (issuingOrder.orderSource === 'DIRECT_SKD' || issuingOrder.factoryDivision === 'RAW_MATERIAL') {
+        setActiveStage('packing');
+      } else {
+        setActiveStage('issued');
+      }
+
+      setIssuingOrder(null);
+      setIssuePhotos([]);
+      setIssuedQuantity('');
+      setIssueNotes('');
+      await fetchOrders();
+    } catch (err: any) {
+      alert(err.message || 'Error processing material issue');
+    } finally {
+      setSubmittingIssue(false);
+    }
+  };
+
+  // Submit Order Cancellation / Rejection Request to Admin
+  const handleConfirmCancellationRequest = async () => {
+    if (!cancellingOrder) return;
+    if (!cancellationReason.trim()) {
+      alert('Please enter a valid explanation/reason for cancellation.');
+      return;
+    }
+
+    setSubmittingCancellation(true);
+    try {
+      const res = await fetchOrderWrite(`/api/orders/${cancellingOrder.id}/request-approval`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'CANCEL',
+          reason: cancellationReason.trim(),
+          requestedBy: memberUser?.name || 'Store Keeper',
+          requestedByRole: 'STORE_KEEPER_WAREHOUSE'
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to submit cancellation request');
+
+      alert(`Order cancellation request submitted for Admin Approval! It will now appear in Admin Panel > Order Approval and Request.`);
+      setCancellingOrder(null);
+      setCancellationReason('');
+      await fetchOrders();
+    } catch (err: any) {
+      alert(err.message || 'Error submitting cancellation');
+    } finally {
+      setSubmittingCancellation(false);
+    }
+  };
+
+  // Direct SKD Packing Done Handler (Multiple Photos Allowed)
+  const handleConfirmPacking = async (photoUrls: string[] | string) => {
+    if (!packingOrder) return;
+    const urls = Array.isArray(photoUrls) ? photoUrls : [photoUrls];
+    if (urls.length === 0) return;
+
+    setSubmittingPacking(true);
+
+    try {
+      const res = await fetchOrderWrite(`/api/orders/${packingOrder.id}/packing-done`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          version: Number((packingOrder as any).version) || 1,
+          photoUrl: urls[0],
+          photoUrls: urls,
+          notes: 'SKD Packaging verified and boxed',
+          updatedBy: memberUser?.name || 'Store Keeper'
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        if (res.status === 409 && data.order) {
+          setOrders(current => current.map(order => mergeServerOrderAfterVersionConflict(order, data.order) || order));
+          setPackingOrder(current => mergeServerOrderAfterVersionConflict(current, data.order));
+        }
+        throw new Error(data.error || 'Failed to complete packing');
+      }
+      if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === packingOrder.id ? { ...o, version: Number(data.order.version) || 1 } : o));
+
+      alert(`Packing complete with ${urls.length} photo(s)! Order moved to Delivery/Dispatch queue (Billing Pending in Accounting).`);
+      setActiveStage('dispatch');
+      setPackingOrder(null);
+      await fetchOrders();
+    } catch (err: any) {
+      alert(err.message || 'Error saving packing photo');
+    } finally {
+      setSubmittingPacking(false);
+    }
+  };
+
+  // Direct SKD Dispatch Done Handler (Multiple Parcel Photos + Optional/Compulsory Bilty Photo)
+  const handleConfirmDispatch = async () => {
+    if (!dispatchOrder) return;
+    if (parcelPhotos.length === 0) {
+      alert('Mandatory Photos Missing: At least one Parcel Box photo is strictly required.');
+      return;
+    }
+    if (!isLocalDelivery && !biltyPhoto) {
+      alert('Mandatory Photos Missing: Bilty / LR Transport Receipt Photo is strictly required unless "No Bilty Required — Local Delivery" is selected.');
+      return;
+    }
+    setSubmittingDispatch(true);
+
+    try {
+      const res = await fetchOrderWrite(`/api/orders/${dispatchOrder.id}/dispatch-done`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          version: Number((dispatchOrder as any).version) || 1,
+          parcelPhotoUrl: parcelPhotos[0],
+          parcelPhotoUrls: parcelPhotos,
+          biltyPhotoUrl: isLocalDelivery ? '' : biltyPhoto,
+          isLocalDelivery,
+          noBiltyRequired: isLocalDelivery,
+          notes: isLocalDelivery ? 'Local delivery dispatch' : 'Handed to logistics transporter',
+          updatedBy: memberUser?.name || 'Store Keeper'
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        if (res.status === 409 && data.order) {
+          setOrders(current => current.map(order => mergeServerOrderAfterVersionConflict(order, data.order) || order));
+          setDispatchOrder(current => mergeServerOrderAfterVersionConflict(current, data.order));
+        }
+        throw new Error(data.error || 'Failed to dispatch order');
+      }
+      if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === dispatchOrder.id ? { ...o, version: Number(data.order.version) || 1 } : o));
+
+      alert(`Order #${dispatchOrder.masterOrderId || dispatchOrder.id} dispatched with ${parcelPhotos.length} parcel photo(s)${biltyPhoto ? ' and bilty photo' : ''}!`);
+      setActiveStage('completed');
+      setDispatchOrder(null);
+      setParcelPhotos([]);
+      setBiltyPhoto('');
+      setIsLocalDelivery(false);
+      await fetchOrders();
+    } catch (err: any) {
+      alert(err.message || 'Error completing dispatch');
+    } finally {
+      setSubmittingDispatch(false);
+    }
+  };
+
+  // Determine active dataset according to activeStage / activeNavTab
+  const currentStage = activeStage !== 'all' ? activeStage : activeNavTab;
+  let displayedOrders: OrderRecord[] = allStoreOrders;
+
+  if (currentStage === 'new') {
+    displayedOrders = allStoreOrders.filter(isStoreNew);
+  } else if (currentStage === 'issued') {
+    displayedOrders = allStoreOrders.filter(isStoreIssued);
+  } else if (currentStage === 'packing') {
+    displayedOrders = allStoreOrders.filter(isStorePacking);
+  } else if (currentStage === 'dispatch') {
+    displayedOrders = allStoreOrders.filter(isStoreDispatch);
+  } else if (currentStage === 'completed') {
+    displayedOrders = allStoreOrders.filter(isStoreCompleted);
+  } else {
+    displayedOrders = allStoreOrders;
+  }
+
+  if (searchQuery.trim()) {
+    const q = searchQuery.toLowerCase();
+    const includesQuery = (value: unknown) => String(value ?? '').toLowerCase().includes(q);
+    displayedOrders = displayedOrders.filter(o =>
+      includesQuery(o.masterOrderId || o.id) ||
+      includesQuery(o.customerShopName) ||
+      includesQuery(o.customerName) ||
+      includesQuery(o.customerCity) ||
+      (o.items || []).some(i => includesQuery(i?.modelNumber) || includesQuery(i?.productName) || includesQuery(i?.description))
+    );
+  }
+
+  const isAllOrdersView = currentStage === 'all' || currentStage === 'all_orders';
+  const ordersPerPage = 20;
+  const visibleOrders = isAllOrdersView
+    ? displayedOrders.slice(0, visibleOrderCount)
+    : displayedOrders;
+  useEffect(() => { setVisibleOrderCount(20); }, [currentStage, searchQuery, orderSortOption, dueDaysFilter]);
+
+  const activeQueueCount = currentStage === 'all'
+    ? (stageCount('store_total', allStoreOrders.length))
+    : (storeStages.find(stage => stage.id === currentStage)?.count ?? 0);
+  useEnsureQueueRows({
+    queueKey: `store:${currentStage}`,
+    expectedCount: activeQueueCount,
+    visibleCount: displayedOrders.length,
+    hasMore: !monthlyOrders && hasOlderOrders,
+    loadingMore: loadingOlderOrders,
+    searchActive: Boolean(searchQuery.trim()) || dueDaysFilter !== 'ALL',
+    loadMore: loadOlderOrders
+  });
+
+  return (
+    <OperationalDashboardLayout
+      departmentTitle="Store Keeper"
+      departmentCode="HOC-SK-101"
+      userName={memberUser?.name || 'Store Keeper'}
+      userEmployeeId={memberUser?.memberId || ''}
+      userMobile={memberUser?.mobile || ''}
+      navItems={navItems}
+      activeNavTab={activeNavTab}
+      onSelectNavTab={(tab) => {
+        setActiveNavTab(tab);
+        setActiveStage(tab);
+      }}
+      onSyncData={handleSyncData}
+      onLogout={logout}
+      syncing={syncing}
+      embeddedInAdmin={embeddedInAdmin}
+      onScanClick={() => setIsScannerOpen(true)}
+    >
+      {incomingBanner && (
+        <div className="mb-4 bg-purple-600 text-white font-bold px-4 py-3 rounded-xl shadow-lg flex items-center justify-between animate-bounce">
+          <span>{incomingBanner}</span>
+          <button onClick={() => setIncomingBanner(null)} className="text-white bg-purple-700 px-2 py-1 rounded-lg text-sm">Dismiss</button>
+        </div>
+      )}
+      {activeNavTab === 'order_search' ? (
+        <UniversalOrderSearchPage
+          setCurrentView={setCurrentView}
+          onBack={() => setActiveNavTab('new')}
+          staffRole="STORE_KEEPER_WAREHOUSE"
+          staffName={memberUser?.name || 'Store Keeper'}
+        />
+      ) : activeNavTab === 'profile_settings' ? (
+        <div className="p-2 sm:p-4 md:p-6">
+          <StaffProfileSettingsSection roleName="Storekeeper / Warehouse Manager" />
+        </div>
+      ) : (
+      <>
+      {/* Main Action Card (Optimized for 1-2mm mobile screen margins) */}
+      <div data-theme-surface-level="2" className="bg-white p-1.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xs space-y-3 sm:space-y-4">
+        {/* Pipeline Tabs - Single Unified Pipeline with Sync Live Data */}
+        <PipelineStageTabs
+          title="Warehouse Orders & SKD Pipeline"
+          totalCount={displayedOrders.length}
+          stages={storeStages}
+          activeStageId={activeStage}
+          onSelectStage={(s) => {
+            setActiveStage(s);
+            setActiveNavTab(s);
+          }}
+          onSyncData={handleSyncData}
+          headerExtra={!['order_search', 'profile_settings'].includes(activeNavTab) ? <MonthlyOrderReport scope="store" onMonthOrdersChange={handleMonthlyOrdersChange} refreshKey={orders} /> : undefined}
+          syncing={syncing}
+        />
+
+        {/* Search & Order Sorting Toolbar */}
+        <div className="crm-scroll-row flex flex-row items-center gap-2 overflow-x-auto flex-nowrap py-0.5">
+          <div className="relative flex-1 min-w-[165px]">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder="Search by Order #, Client, City, or Product SKU..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:bg-white focus:border-amber-400 focus:outline-hidden transition-all"
+            />
+          </div>
+
+          {/* Due Days & Order Sorting */}
+          <div data-operational-order-filter-row className="flex items-center gap-2 shrink-0">
+            <div data-theme-due-days-filter="true" className="flex items-center gap-1.5 min-w-0 w-[145px] sm:w-auto bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-3xs shrink-0">
+              <span className="text-xs font-bold text-slate-500 whitespace-nowrap hidden md:inline">Due Days:</span>
+              <select
+                value={dueDaysFilter}
+                onChange={(e) => handleDueDaysChange(e.target.value)}
+                className="w-full sm:w-auto bg-transparent text-slate-800 text-xs font-semibold outline-none cursor-pointer focus:text-amber-600 truncate"
+              >
+                {DUE_DAYS_OPTIONS.map(opt => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
+            </div>{/* Universal Sort Selector */}
+            <div className="flex items-center gap-1.5 min-w-0 w-[135px] sm:w-auto bg-amber-500/10 border border-amber-500/30 rounded-xl px-2.5 py-1.5 shadow-3xs shrink-0">
+              <ArrowUpDown className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+              <select
+                value={orderSortOption}
+                onChange={(e) => setOrderSortOption(e.target.value as UniversalOrderSortOption)}
+                className="w-full sm:w-auto bg-transparent text-slate-900 text-xs font-bold outline-none cursor-pointer focus:text-amber-700 truncate"
+                title="Universal order sorting — Newest First by default"
+              >
+                {UNIVERSAL_SORT_OPTIONS.map(opt => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </div>
+
+        {/* Orders List */}
+        {displayedOrders.length === 0 ? (
+          <div className="border-2 border-dashed border-slate-200 rounded-2xl p-10 text-center space-y-2 bg-slate-50/50">
+            <div className="w-12 h-12 mx-auto rounded-2xl bg-slate-100 flex items-center justify-center text-slate-400">
+              <Boxes className="w-6 h-6" />
+            </div>
+            <p className="text-sm font-bold text-slate-700">No warehouse requests found in this view</p>
+            <p className="text-xs text-slate-400">
+              Store requests arrive from Factory Manager (Direct SKD) or Production Manager (Manufacturing materials).
+            </p>
+          </div>
+        ) : (
+          <div ref={orderListStart} className="space-y-3 pt-1 scroll-mt-20">
+            {visibleOrders.map((order, index) => {
+              const orderIndex = index;
+              const isDirectSkd = order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL';
+              const canIssue = !order.quantityRevision && !isOrderCancelled(order) && (order.materialStatus === 'PENDING' || order.materialStatus === 'REQUESTED' || !order.materialStatus) && order.factoryStage !== 'packing' && order.factoryStage !== 'dispatch' && order.factoryStage !== 'completed';
+              const canPack = !isOrderCancelled(order) && isDirectSkd && order.factoryStage === 'packing' && (!order.mixedPartCode || (order.mixedPartCode === 'A' && order.mixedCounterpartReadyForPacking === true && !order.mixedPackingReady));
+      const canDispatch = !isOrderCancelled(order) && !((order as any).dispatchSubmittedAt || (order as any).dispatchCompletedAt) && isDirectSkd && order.factoryStage === 'dispatch';
+              const uInfo = getOrderUrgencyInfo(order);
+              const perfInfo = getCompletedOrderPerformanceInfo(order);
+              const isOrderCompleted = isOrderCancelled(order) || perfInfo.isCompleted;
+
+              return (
+                <div
+                  key={order.id}
+                  id={`order-card-${order.id}`}
+                  data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)}
+                  className={`${getAlternatingOrderCardClass(orderIndex)} rounded-xl sm:rounded-2xl p-2 sm:p-4 hover:border-amber-400 hover:shadow-xs transition-all space-y-2.5 sm:space-y-3 relative overflow-hidden`}
+                >
+                  {/* Urgency Overlapping Stamp (Only for active running orders) */}
+                  {!isOrderCompleted && (
+                    <UrgentStamp isEmergency={uInfo.isEmergency} isTodayUrgent={uInfo.isTodayUrgent} remainingDays={uInfo.remainingDays} />
+                  )}
+                  {/* Big CANCELED stamp watermark if order is cancelled */}
+                  {isOrderCancelled(order) && (
+                    <div data-cancelled-stamp="true" className="absolute top-6 right-6 z-20 pointer-events-none select-none rotate-[-12deg] border-4 border-rose-600/95 bg-rose-50/95 text-rose-700 px-5 py-2 rounded-xl shadow-xl font-black font-mono tracking-widest text-lg sm:text-2xl uppercase">
+                      ❌ CANCELLED ORDER
+                    </div>
+                  )}
+
+                  {/* Pending Cancellation Warning Banner */}
+                  {order.approvalPendingStatus === 'PENDING_CANCELLATION' && (
+                    <div className="bg-amber-50 border border-amber-300 p-2 sm:p-2.5 rounded-xl text-xs flex items-center gap-2 text-amber-900 font-bold mb-2">
+                      <Clock className="w-4 h-4 text-amber-600 shrink-0 animate-spin" />
+                      <span>⏳ Cancellation Request Pending Admin Approval: "{order.cancellationReason || (order.pendingApproval as any)?.reason}"</span>
+                    </div>
+                  )}
+
+                  <OrderQuantityRevisionPanel order={order} audience="store" onChanged={() => { void fetchOrders(true); }} />
+                  {/* Primary Card Title: Shop Logo + Big Shop Name */}
+                  <div className="pb-2 border-b border-slate-100">
+                    <ShopCardTitle
+                      shopName={order.customerShopName || order.shopName}
+                      shopLogoUrl={order.shopLogoUrl || (order as any).customerPhotoUrl}
+                      city={order.city || order.customerCity}
+                    />
+                  </div>
+
+                  {/* Top Bar: Desktop (1 Row) vs Mobile (Single Row) */}
+                  <div className="pb-2 border-b border-slate-100">
+                    {/* MOBILE VIEW (Single Row: Order ID -> SKD/Finish Tag -> Circular Days Badge -> Date/Time) */}
+                    <div className="sm:hidden flex flex-col items-start gap-1 w-full">
+                      <div className="flex items-center gap-1.5 w-full flex-nowrap overflow-x-auto scrollbar-none">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const oid = String(order.id);
+                            navigator.clipboard.writeText(oid);
+                            setCopyToast(`Order ID #${oid} copied!`);
+                            setTimeout(() => setCopyToast(''), 2000);
+                          }}
+                          title="Tap to copy Order ID"
+                          className={`font-mono font-black text-xs text-amber-800 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 px-2 py-0.5 rounded-md border border-amber-300 shrink-0 whitespace-nowrap cursor-pointer transition-colors ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}
+                        >
+                          #{order.id}
+                        </button>
+                        <span className="hidden sm:contents"><OrderRouteBadge order={order} /></span>
+                        {(() => {
+                          const mobileBadge = getMobileCircleDaysBadge(order);
+                          return (
+                            <span
+                              title={getOrderTimelineLabel(order)}
+                              data-order-timeline-badge
+                              data-theme-foreground="fixed"
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-black tracking-tight shrink-0 shadow-2xs ${mobileBadge.badgeColorClass}`}
+                            >
+                              {mobileBadge.label}
+                            </span>
+                          );
+                        })()}
+                      </div>
+                      <div className={`font-mono text-[10px] text-slate-500 shrink-0 leading-tight ${!isOrderCompleted && (uInfo.isEmergency || uInfo.isTodayUrgent || (uInfo.remainingDays ?? 4) <= 1) ? 'flex items-center gap-1.5 text-left' : 'text-right'}`}>
+                        <span className="font-bold text-slate-700 block">{order.date}</span>
+                        <span className="text-[9px] text-slate-400 block">{order.time}</span>
+                      </div>
+                    </div>
+
+                    {/* DESKTOP VIEW (1 Single Row: Order ID -> SKD/Finish Logo -> Date/Time -> Delivery Timeline / Performance Tag) */}
+                    <div className="hidden sm:flex sm:items-center gap-3 flex-nowrap overflow-x-auto scrollbar-none">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const oid = String(order.id);
+                          navigator.clipboard.writeText(oid);
+                          setCopyToast(`Order ID #${oid} copied!`);
+                          setTimeout(() => setCopyToast(''), 2000);
+                        }}
+                        title="Tap to copy Order ID"
+                        className={`font-mono font-black text-sm text-amber-800 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 px-2.5 py-0.5 rounded-lg border border-amber-300 shrink-0 cursor-pointer transition-colors ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}
+                      >
+                        #{order.id}
+                      </button>
+                      <span className="hidden sm:contents"><OrderRouteBadge order={order} /></span>
+                      <div className="font-mono text-xs text-slate-500 shrink-0 leading-tight flex items-center gap-1.5">
+                        <span className="font-bold text-slate-700">{order.date}</span>
+                        <span className="text-[10px] text-slate-400">{order.time}</span>
+                      </div>
+                      {isOrderCompleted ? (
+                        <span className={`text-xs font-black font-sans px-2.5 py-0.5 rounded-md uppercase tracking-wide shrink-0 ${perfInfo.badgeColorClass}`}>
+                          {perfInfo.label}
+                        </span>
+                      ) : (
+                        <span data-theme-foreground="fixed" className={`text-xs font-black font-mono px-2 py-0.5 rounded-md shrink-0 ${getMobileCircleDaysBadge(order).badgeColorClass}`}>
+                          {getOrderTimelineLabel(order)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+
+
+                  {/* Multi-Item Specifications Breakdown Matrix */}
+                  <div className="mt-2">
+                    <OrderItemMatrixTable
+                      items={order.items || []}
+                      isSkdOrder={isDirectSkd}
+                      quantityResolver={(item) => calculatePipelineItemQuantities(item, isDirectSkd, hasRecordedMaterialIssue(order))}
+                      hideMatrixTitle={true}
+                        mobileMiddleBadge={<OrderRouteBadge order={order} />}
+                      headerAction={
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setInspectingOrder(order);
+                          }}
+                          className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black rounded-lg flex items-center gap-1.5 cursor-pointer transition-all shadow-2xs active:scale-95 shrink-0"
+                          title="View complete specifications and order details"
+                        >
+                          <Info className="w-3.5 h-3.5 shrink-0" />
+                          <span>View Order</span>
+                        </button>
+                      }
+                    />
+                  </div>
+
+                  {!isDirectSkd && order.productionRequisitionNotes && (
+                    <div className="mt-2 rounded-xl border-2 border-amber-400 bg-amber-50 px-3 py-2.5 text-xs text-amber-950 shadow-2xs">
+                      <strong className="inline text-[10px] uppercase tracking-wide">{order.productionRequisitionNoteBy || getInstructionAuthor(order, order.productionRequisitionNotes, 'PRODUCTION_STOCK_CHECK') || 'Legacy record'} (Stock): </strong>
+                      <span className="whitespace-pre-wrap break-words">{order.productionRequisitionNotes}</span>
+                    </div>
+                  )}
+
+                  {/* Attached Packaging, Parcel & Bilty Photos Thumbnails */}
+                  <OrderStagePhotosGrid thumbnailPreviewsOnly 
+                    order={order} 
+                    variant="compact" 
+                    showTitle={false} 
+                    className="pt-1"
+                  />
+
+                  {/* Interactive Store Keeper Actions Bottom Row */}
+                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 flex-wrap">
+
+                    <div className="flex items-center gap-2">
+                      {/* Action 1: Material Issue Button */}
+                      {canIssue && (
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => handleOpenMaterialIssue(order)}
+                            className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5 active:scale-95 transition-all"
+                          >
+                            <Boxes className="w-3.5 h-3.5" />
+                            <span>Issue Material (Full / Partial)</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCancellingOrder(order);
+                              setCancellationReason('');
+                            }}
+                            data-theme-button="danger"
+                            className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white border border-rose-700 font-bold text-xs rounded-xl cursor-pointer flex items-center gap-1.5 active:scale-95 transition-all"
+                            title="Reject/Cancel order with Admin approval"
+                          >
+                            <XCircle className="w-3.5 h-3.5 text-white shrink-0" />
+                            <span>Cancel / Reject Order</span>
+                          </button>
+                        </div>
+                      )}
+
+                      {/* Completed Badge for Production Orders */}
+                      {isOrderCancelled(order) ? (
+                        <span className="text-rose-700 bg-rose-50 border border-rose-200 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs">
+                          <XCircle className="w-3.5 h-3.5 text-rose-600" />
+                          <span>Order Cancelled — Material Issue Blocked</span>
+                        </span>
+                      ) : !isDirectSkd && isStoreCompleted(order) && (
+                        <span className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                          <span>✓ Material Accepted by Factory (Store Completed)</span>
+                        </span>
+                      )}
+
+                      {/* Production Material Forwarded / Awaiting Factory Acceptance */}
+                      {!isDirectSkd && !isStoreCompleted(order) && (order.materialStatus === 'FULL_ISSUED' || order.materialStatus === 'PARTIAL_ISSUED' || order.factoryStage === 'material_issued') && (
+                        <span className="text-blue-700 bg-blue-50 border border-blue-200 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs">
+                          <Clock className="w-3.5 h-3.5 text-blue-600" />
+                          <span>Material Issued • Awaiting Factory Acceptance</span>
+                        </span>
+                      )}
+
+                      {/* Action 2: Packing Photo Button (Direct SKD only) */}
+                      {isDirectSkd && canPack && order.factoryStage !== 'completed' && (
+                        <button
+                          onClick={() => setPackingOrder(order)}
+                          className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white font-black text-xs rounded-xl shadow-xs cursor-pointer flex items-center gap-1 active:scale-95 transition-all"
+                        >
+                          <Camera className="w-3.5 h-3.5" />
+                          <span>Upload Packing Photo</span>
+                        </button>
+                      )}
+                      {order.mixedPartCode === 'A' && order.factoryStage === 'packing' && !order.mixedCounterpartReadyForPacking && (
+                        <span className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">Waiting for Part B to reach shared packing</span>
+                      )}
+                      {order.mixedPartCode === 'A' && order.mixedBothPacked && !canDispatch && (
+                        <span className="rounded-xl border border-blue-300 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-900">Both parts packed · Submit the shared dispatch; Accounting can clear billing afterward</span>
+                      )}
+
+                      {/* Action 3: Dispatch & Bilty Photo (Direct SKD only) */}
+                      {isDirectSkd && canDispatch && order.factoryStage !== 'completed' && (
+                        <button
+                          onClick={() => {
+                            setDispatchOrder(order);
+                            setParcelPhotos([]);
+                            setBiltyPhoto('');
+                            setIsLocalDelivery(false);
+                          }}
+                          className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs rounded-xl shadow-xs cursor-pointer flex items-center gap-1 active:scale-95 transition-all"
+                        >
+                          <Truck className="w-3.5 h-3.5" />
+                          <span>Dispatch & Bilty Photos</span>
+                        </button>
+                      )}
+
+                      {isDirectSkd && ((order as any).dispatchSubmittedAt || order.factoryStage === 'completed' || order.orderStatus === 'completed' || order.orderStatus === 'dispatched') && (
+                        <span className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-xl text-xs font-bold flex items-center gap-1 shadow-2xs">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                          <span>{order.orderStatus === 'completed' || order.factoryStage === 'completed' ? '✓ Dispatched & Completed' : '✓ Dispatched · Accounting clearance pending'}</span>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+            {isAllOrdersView && visibleOrders.length < displayedOrders.length && (
+              <div className="flex flex-col items-center gap-2 py-3 text-xs font-bold">
+                <span role="status">Showing {visibleOrders.length} of {displayedOrders.length} orders</span>
+                <button type="button" onClick={() => setVisibleOrderCount(count => count + ordersPerPage)}
+                  className="min-h-10 rounded-lg border border-slate-300 px-4">Load more orders</button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* MODAL 1: Material Issue Modal */}
+      {issuingOrder && (
+        <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
+          <div className="bg-white w-full max-w-xl my-auto sm:my-0 rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div data-theme-navigation className="p-3.5 sm:p-4 flex items-start justify-between gap-2 shrink-0 border-b">
+              <div className="flex items-start gap-2 min-w-0 flex-1">
+                <Boxes className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+                <div className="min-w-0 flex-1">
+                  <h3 data-theme-foreground="navigation" className="font-bold text-sm truncate">Material Issue</h3>
+                  <p className="text-[11px] font-mono truncate">#{issuingOrder.masterOrderId || issuingOrder.id} • {issuingOrder.customerShopName || issuingOrder.customerName}</p>
+                </div>
+              </div>
+              <button type="button" onClick={() => setIssuingOrder(null)} data-theme-button="close" aria-label="Close Material Issue modal" className="text-slate-400 hover:text-white p-1.5 cursor-pointer shrink-0">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {(() => {
+              const isDirectSkd = issuingOrder.orderSource === 'DIRECT_SKD' || issuingOrder.factoryDivision === 'RAW_MATERIAL';
+              const activeItems = (issuingOrder.items || []).filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected);
+              const activeIssueQty = isDirectSkd
+                ? (activeItems.reduce((sum, it) => sum + (Number(it.quantity) || 0), 0) || issuingOrder.totalOrderedQty || 100)
+                : (issuingOrder.materialRequestedQty !== undefined
+                    ? issuingOrder.materialRequestedQty
+                    : (issuingOrder.toManufactureQty !== undefined
+                      ? issuingOrder.toManufactureQty
+                      : activeItems.reduce((sum, it) => sum + (it.toManufactureQty !== undefined ? it.toManufactureQty : (Number(it.quantity) || 0)), 0)));
+
+              return (
+                <div className="p-3.5 pb-14 sm:p-5 sm:pb-6 space-y-3.5 overflow-y-auto min-h-0 flex-1 text-xs touch-pan-y">
+                  {!isDirectSkd && issuingOrder.productionRequisitionNotes && (
+                    <div className="rounded-xl border-2 border-amber-400 bg-amber-50 px-3 py-2.5 text-amber-950">
+                      <strong className="inline text-[10px] uppercase tracking-wide">{issuingOrder.productionRequisitionNoteBy || getInstructionAuthor(issuingOrder, issuingOrder.productionRequisitionNotes, 'PRODUCTION_STOCK_CHECK') || 'Legacy record'} (Stock): </strong>
+                      <span className="whitespace-pre-wrap break-words">{issuingOrder.productionRequisitionNotes}</span>
+                    </div>
+                  )}
+                  {/* Single Line Header Banner */}
+                  <div className="p-2.5 bg-amber-50 rounded-xl border border-amber-300 flex items-center justify-between gap-2 text-xs">
+                    <span className="font-bold text-amber-950">
+                      {isDirectSkd ? 'Requested SKD Component Quantity:' : 'Material to Issue:'}
+                    </span>
+                    <strong className="text-sm font-black text-slate-950 font-mono bg-amber-400 px-3 py-0.5 rounded-lg border border-amber-500 shadow-2xs shrink-0">
+                      {activeIssueQty} Units
+                    </strong>
+                  </div>
+
+                  {/* Item-Wise Material Issuance Requirements Table */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-slate-700 gap-2">
+                      <span className="font-bold text-xs">Item-Wise Material Issuance Requirements:</span>
+                      <span className="text-[10px] text-slate-500 font-semibold shrink-0">Swipe for Qty →</span>
+                    </div>
+                    <div className="border border-slate-200/90 rounded-2xl overflow-hidden bg-white shadow-2xs">
+                      <MatrixScrollContainer minWidth="min-w-[640px]" maxHeightClass="max-h-64">
+                        <table className="w-full text-left text-xs border-collapse min-w-[640px]">
+                        <thead className="bg-slate-200/90 text-slate-950 font-black text-[10px] uppercase border-b-2 border-slate-300 sticky top-0 z-10 shadow-2xs">
+                          <tr>
+                            <th className="p-2 text-slate-950 font-black">Supply Type & Order Line</th>
+                            <th className="p-2 text-center text-slate-950 font-black whitespace-nowrap">Ordered</th>
+                            <th className="p-2 text-center text-slate-950 font-black whitespace-nowrap">Ready Stock</th>
+                            <th className="p-2 text-center text-amber-950 font-black bg-amber-200/80 border-l border-amber-300 whitespace-nowrap">To Issue</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 font-medium">
+                          {(issuingOrder.items || []).map((it, idx) => {
+                            const isRej = Boolean(it.isRejected || it.status === 'rejected' || it.rejected);
+                            const ord = Number(it.quantity) || 0;
+                            const rdy = it.readyStockQty !== undefined ? Number(it.readyStockQty) : 0;
+                            const requiresProduction = !isDirectSkd && (it.requiresProduction !== undefined ? Boolean(it.requiresProduction) : isProductionLineManufacturedItem(it));
+                            const mk = isRej ? 0 : Number(it.materialRequestQty ?? (isDirectSkd ? ord : (requiresProduction ? (it.toManufactureQty ?? Math.max(0, ord - rdy)) : ord))) || 0;
+                            if (!isDirectSkd && issuingOrder.readyStockIssue && mk === 0) return null;
+
+                            const modelStr = (it.modelNumber || '').trim();
+                            const rawSupplyTag = String(it.supplyType || it.supply_type || it.supplyPrefix || it.itemType || '');
+                            const normalizedSupplyType = tryNormalizeSupplyType(rawSupplyTag, false) || ((it as any).supplyMode === 'skd' || modelStr.toLowerCase().includes('skd') ? 'SKD' : 'Finish');
+                            const supplyTypeKey = getSupplyTypeBadgeKey(normalizedSupplyType);
+
+                            return (
+                              <tr key={it.id || idx} className={isRej ? 'bg-rose-50/60 line-through text-slate-400' : 'hover:bg-slate-50'}>
+                                <td className="p-2.5">
+                                  <div className="flex items-center gap-1.5 flex-nowrap whitespace-nowrap">
+                                    <span data-order-supply-type={supplyTypeKey} data-theme-foreground="fixed" className={`order-supply-badge inline-block px-1.5 py-0.5 text-[9px] font-black uppercase rounded-full tracking-wide shrink-0 ${isRej ? 'bg-slate-100 text-slate-500 border border-slate-200' : ''}`}>
+                                      {normalizedSupplyType}
+                                    </span>
+                                    <span className={`font-bold text-xs whitespace-nowrap ${isRej ? 'text-slate-400 line-through' : 'text-slate-900'}`}>
+                                      {formatOrderItemLine(it, { includeSupplyType: false })}
+                                    </span>
+                                  </div>
+                                </td>
+                                <td className="p-2.5 text-center font-mono font-bold text-slate-800">
+                                  {isRej ? <span className="text-slate-400 line-through">{it.quantity}</span> : `${it.quantity} pcs`}
+                                </td>
+                                <td className="p-2.5 text-center font-mono font-bold text-emerald-800 bg-emerald-50/30">
+                                  {isRej ? '-' : `${rdy} pcs`}
+                                </td>
+                                <td className="p-2.5 text-center bg-amber-100/60 border-l border-amber-200">
+                                  {isRej ? (
+                                    <span className="no-underline px-1.5 py-0.5 rounded text-[9px] font-black bg-rose-100 text-rose-700 uppercase">REJECTED</span>
+                                  ) : mk === 0 ? (
+                                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">0 pcs (Ready)</span>
+                                  ) : issueType === 'PARTIAL' ? (
+                                    <div className="flex items-center justify-center gap-1">
+                                      <input
+                                        type="number"
+                                        min="0"
+                                        max={mk}
+                                        value={itemIssueSplits[idx]?.issuedQty ?? 0}
+                                        onChange={(e) => handleItemIssuedQtyChange(idx, Number(e.target.value))}
+                                        className="w-16 p-1 bg-amber-50 border border-amber-300 rounded text-center text-xs font-black font-mono text-slate-900 focus:bg-white focus:outline-none"
+                                      />
+                                      <span className="text-[10px] text-slate-400">/ {mk}</span>
+                                    </div>
+                                  ) : (
+                                    <span className="px-2 py-0.5 rounded text-xs font-black bg-amber-400 text-slate-950 border border-amber-500 shadow-2xs">{mk} pcs</span>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                        <tfoot className="bg-slate-200/95 text-slate-950 font-black border-t-2 border-slate-300 text-xs sticky bottom-0 z-10 shadow-2xs">
+                          <tr>
+                            <td className="p-2.5 text-slate-950 font-black">Total Summary:</td>
+                            <td className="p-2.5 text-center font-mono text-slate-950 font-black">
+                              {(issuingOrder.items || []).filter(i => !i.isRejected && i.status !== 'rejected').reduce((s, i) => s + (Number(i.quantity) || 0), 0)} pcs
+                            </td>
+                            <td className="p-2.5 text-center font-mono text-slate-950 font-black bg-slate-300/30">
+                              {(issuingOrder.items || []).filter(i => !i.isRejected && i.status !== 'rejected').reduce((s, i) => s + (Number(i.readyStockQty) || 0), 0)} Ready
+                            </td>
+                            <td className="p-2.5 text-center font-mono text-amber-950 font-black bg-amber-300/80 border-l border-amber-300">
+                              {issueType === 'PARTIAL' ? issuedQuantity : activeIssueQty} To Issue
+                            </td>
+                          </tr>
+                        </tfoot>
+                      </table>
+                    </MatrixScrollContainer>
+                  </div>
+                  </div>
+
+                  {/* Compact Single-Line Action Buttons */}
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIssueType('FULL');
+                        const fullTotal = itemIssueSplits.reduce((acc, s) => acc + (s.isRejected ? 0 : s.toManufactureQty), 0);
+                        setIssuedQuantity(String(fullTotal));
+                      }}
+                      className={`py-2.5 px-3 rounded-xl border text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
+                        issueType === 'FULL'
+                          ? 'border-emerald-600 bg-emerald-600 text-white shadow-xs'
+                          : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
+                      }`}
+                    >
+                      <Check className="w-4 h-4" />
+                      <span>FULL FORWARD ({activeIssueQty} Pcs)</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setIssueType('PARTIAL')}
+                      className={`py-2.5 px-3 rounded-xl border text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
+                        issueType === 'PARTIAL'
+                          ? 'border-amber-500 bg-amber-500 text-slate-950 shadow-xs'
+                          : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
+                      }`}
+                    >
+                      <Split className="w-4 h-4" />
+                      <span>PARTIAL FORWARD</span>
+                    </button>
+                  </div>
+
+                  {issueType === 'PARTIAL' && (
+                    <div className="bg-amber-50/50 p-3 rounded-xl border border-amber-200 text-slate-800 space-y-1">
+                      <span className="text-xs font-black text-slate-700 block">Total Issued Quantity (Calculated from rows):</span>
+                      <strong className="text-sm font-black font-mono text-amber-950 bg-white border border-amber-300 px-2.5 py-1 rounded-lg inline-block">
+                        {issuedQuantity} pcs / {activeIssueQty} pcs
+                      </strong>
+                      <span className="text-[11px] text-slate-500 block">Enter material available item-wise in the table rows above.</span>
+                    </div>
+                  )}
+
+              {/* Multi-Photo Material Verification Upload */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                    <span>Material Verification Photos (Optional)</span>
+                    {issuePhotos.length > 0 && (
+                      <span className="bg-purple-100 text-purple-900 px-2 py-0.5 rounded-full text-[10px] font-black border border-purple-300">
+                        {issuePhotos.length} Attached
+                      </span>
+                    )}
+                  </label>
+                  {issuePhotos.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPhotoModalConfig({
+                          isOpen: true,
+                          title: 'Add More Material Issue Photos',
+                          description: 'Additional raw material photos.',
+                          allowMultiple: true,
+                          onConfirmPhotos: (urls) => {
+                            setIssuePhotos(prev => [...prev, ...urls]);
+                            setPhotoModalConfig(prev => ({ ...prev, isOpen: false }));
+                          }
+                        });
+                      }}
+                      className="text-[11px] font-bold text-amber-700 hover:text-amber-800 flex items-center gap-1 cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add More</span>
+                    </button>
+                  )}
+                </div>
+
+                {issuePhotos.length > 0 ? (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {issuePhotos.map((url, pIdx) => (
+                      <div key={pIdx} className="relative rounded-xl overflow-hidden border border-purple-400 h-24 bg-slate-900 group">
+                        <img 
+                          src={getThumbnailMediaUrl(url) || url} loading="lazy" decoding="async" 
+                          alt={`Material Issue #${pIdx + 1}`} 
+                          onClick={() => openDocumentViewer({
+                            url,
+                            images: issuePhotos,
+                            initialIndex: pIdx,
+                            title: `Material Verification Photo #${pIdx + 1}`,
+                            documentType: 'MATERIAL_ISSUE'
+                          })}
+                          className="w-full h-full object-cover cursor-pointer group-hover:scale-105 transition-transform" 
+                          title="Click to view full photo in gallery"
+                        />
+                        <span className="absolute bottom-1 left-1 bg-slate-950/80 text-purple-300 text-[9px] font-mono font-bold px-1.5 py-0.5 rounded">
+                          MAT #{pIdx + 1}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setIssuePhotos(prev => prev.filter((_, idx) => idx !== pIdx))}
+                          className="absolute top-1 right-1 p-1 bg-rose-600 hover:bg-rose-700 text-white rounded-md text-[10px] cursor-pointer shadow-xs"
+                          title="Remove Photo"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPhotoModalConfig({
+                        isOpen: true,
+                        title: 'Capture Material Issue Photos',
+                        description: 'Take photos or select images of raw material components and SKD parts being issued. Multiple photos supported.',
+                        allowMultiple: true,
+                        onConfirmPhotos: (urls) => {
+                          setIssuePhotos(urls);
+                          setPhotoModalConfig(prev => ({ ...prev, isOpen: false }));
+                        },
+                        onConfirm: (url) => {
+                          if (url) setIssuePhotos(prev => [...prev, url]);
+                          setPhotoModalConfig(prev => ({ ...prev, isOpen: false }));
+                        }
+                      });
+                    }}
+                    className="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-xl border border-dashed border-slate-300 flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    <Camera className="w-4 h-4 text-purple-600" />
+                    <span>Attach Material Verification Photos (Multiple Supported)</span>
+                  </button>
+                )}
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-slate-800 block mb-1">
+                  Store Notes (Optional)
+                </label>
+                <textarea
+                  value={issueNotes}
+                  onChange={(e) => setIssueNotes(e.target.value)}
+                  placeholder="e.g. Housing and diffusers issued, drivers dispatched from shelf 4..."
+                  rows={2}
+                  className="w-full p-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-900 placeholder:text-slate-400"
+                />
+              </div>
+            </div>
+            );
+            })()}
+
+            <div className="bg-slate-50 p-3.5 sm:p-4 border-t border-slate-200 flex items-center justify-end gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setIssuingOrder(null)}
+                className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-200 rounded-xl cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmMaterialIssue}
+                disabled={submittingIssue}
+                className="px-5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black rounded-xl shadow-xs cursor-pointer"
+              >
+                {submittingIssue ? 'Issuing...' : `Forward Material (${issueType === 'FULL' ? '100%' : issuedQuantity + ' Units'})`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 2: Packing Photo Modal for Direct SKD (Multiple Photos Allowed) */}
+      {packingOrder && (
+        <PhotoUploadModal
+          stagePhotoKind="Packing"
+          isOpen={true}
+          onClose={() => setPackingOrder(null)}
+          title="Direct SKD Packaging Photos"
+          description="Packed SKD boxes and packaging photos."
+          orderNumber={packingOrder.masterOrderId || packingOrder.id}
+          allowMultiple={true}
+          onConfirmPhotos={handleConfirmPacking}
+          submitting={submittingPacking}
+        />
+      )}
+
+      {/* MODAL 3: Direct SKD Dispatch Dual Photo Modal (Multiple Parcel Photos + Single Bilty) */}
+      {dispatchOrder && (
+        <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
+          <div className="bg-white w-full max-w-xl my-auto sm:my-0 rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div data-theme-navigation data-stage-dispatch-header className="p-3.5 sm:p-4 flex items-center justify-between shrink-0 border-b">
+              <div className="flex items-center gap-2">
+                <Truck className="w-5 h-5 text-amber-400" />
+                <h3 className="font-bold text-sm">Dispatch & Bilty: #{dispatchOrder.masterOrderId || dispatchOrder.id}</h3>
+              </div>
+              <button disabled={submittingDispatch} onClick={() => { setDispatchOrder(null); setIsLocalDelivery(false); }} className="text-slate-400 hover:text-white p-1 cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-3.5 sm:p-5 space-y-4 text-xs overflow-y-auto min-h-0 flex-1 touch-pan-y">
+              <DispatchPhotoFields
+                local={isLocalDelivery} onLocalChange={setIsLocalDelivery}
+                parcels={parcelPhotos} onParcelChange={setParcelPhotos}
+                bilty={biltyPhoto} onBiltyChange={setBiltyPhoto}
+                orderNumber={dispatchOrder.masterOrderId || dispatchOrder.id}
+                customerName={dispatchOrder.customerShopName || dispatchOrder.customerName}
+                busy={dispatchPhotoBusy || submittingDispatch} onBusy={setDispatchPhotoBusy}
+              />
+            </div>
+
+            <div className="bg-slate-50 p-3.5 sm:p-4 border-t border-slate-200 flex items-center justify-end gap-2 shrink-0">
+              <button
+                disabled={submittingDispatch}
+                type="button"
+                onClick={() => {
+                  setDispatchOrder(null);
+                  setIsLocalDelivery(false);
+                }}
+                className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-200 rounded-xl cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDispatch}
+                disabled={dispatchPhotoBusy || parcelPhotos.length === 0 || (!isLocalDelivery && !biltyPhoto) || submittingDispatch}
+                className="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-black rounded-xl shadow-xs cursor-pointer"
+              >
+                {submittingDispatch ? 'Saving Dispatch...' : 'DONE - Mark Completed ✓'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 4: Full Order Details Inspection Modal (Internally Scrollable & Mobile Optimized) */}
+      {inspectingOrder && (
+        <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
+          <div data-theme-surface-level="2" className="w-full max-w-3xl rounded-2xl sm:rounded-3xl shadow-2xl border my-auto sm:my-0 max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            {/* Modal Header */}
+            <div data-theme-navigation data-vista-order-title-bar="true" className="p-3.5 sm:p-4 flex flex-col gap-1.5 shrink-0 border-b">
+              <div className="flex items-center justify-between gap-2">
+                <h3 data-theme-foreground="navigation" className="font-bold text-sm sm:text-base text-white truncate">Full Order Details</h3>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      window.location.hash = `order-detail/${encodeURIComponent(String(inspectingOrder.id))}`;
+                    }}
+                    className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] rounded-lg transition-all hidden sm:flex items-center gap-1 cursor-pointer"
+                    title="Open full timeline history page"
+                  >
+                    <ExternalLink className="w-3 h-3" />
+                    <span>Timeline Page</span>
+                  </button>
+                  <button 
+                    type="button"
+                    onClick={() => setInspectingOrder(null)} 
+                    data-theme-button="close"
+                    className="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+                    aria-label="Close"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 flex-wrap text-[11px] font-mono">
+                <span data-vista-order-id="true" className="font-bold text-amber-400 shrink-0">#{inspectingOrder.id}</span>
+                <OrderRouteBadge order={inspectingOrder} />
+                <span className="truncate">• {inspectingOrder.customerShopName || inspectingOrder.customerName} ({inspectingOrder.customerCity || 'Surat'})</span>
+              </div>
+            </div>
+
+            {(() => {
+              const activeItems = (inspectingOrder.items || []).filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected);
+              const rejectedItems = (inspectingOrder.items || []).filter(i => Boolean(i.isRejected || i.status === 'rejected' || i.rejected));
+              const activeTotalQty = activeItems.length > 0 
+                ? activeItems.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0)
+                : (inspectingOrder.totalOrderedQty || 100);
+
+              const isDirectSkd = inspectingOrder.orderSource === 'DIRECT_SKD' || inspectingOrder.factoryDivision === 'RAW_MATERIAL';
+              const rQty = inspectingOrder.readyStockQty ?? 0;
+              const sumToManufacture = activeItems.reduce((acc, it) => acc + (it.toManufactureQty ?? Math.max(0, (Number(it.quantity) || 0) - (it.readyStockQty ?? 0))), 0);
+              const producedQtyForCalc = inspectingOrder.materialIssuedQty !== undefined 
+                ? inspectingOrder.materialIssuedQty 
+                : (inspectingOrder.producedQty !== undefined 
+                  ? inspectingOrder.producedQty 
+                  : (inspectingOrder.toManufactureQty !== undefined ? inspectingOrder.toManufactureQty : sumToManufacture));
+              const deliverableQty = isDirectSkd 
+                ? (inspectingOrder.materialIssuedQty !== undefined ? inspectingOrder.materialIssuedQty : activeTotalQty)
+                : (rQty + producedQtyForCalc);
+
+              return (
+                <div className="p-3 sm:p-5 space-y-4 overflow-y-auto overflow-x-auto min-h-0 flex-1 text-xs">
+                  {/* Summary Metric Cards */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-50 p-2.5 sm:p-3 rounded-2xl border border-slate-200">
+                    <div>
+                      <span className="text-[10px] text-slate-400 block font-bold uppercase">Deliverable Qty</span>
+                      <strong className="text-base text-slate-900">{deliverableQty} Units</strong>
+                      {rejectedItems.length > 0 && (
+                        <span className="text-[10px] text-rose-600 block">({rejectedItems.length} rejected excluded)</span>
+                      )}
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-400 block font-bold uppercase">Ready Stock</span>
+                      <strong className="text-base text-emerald-600">{inspectingOrder.readyStockQty ?? '-'}</strong>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-400 block font-bold uppercase">Manufacturing</span>
+                      <strong className="text-base text-blue-600">{inspectingOrder.toManufactureQty ?? '-'}</strong>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-400 block font-bold uppercase">Pipeline Route</span>
+                      <strong className="text-base text-purple-700 font-mono">
+                        {inspectingOrder.orderSource === 'DIRECT_SKD' || inspectingOrder.factoryDivision === 'RAW_MATERIAL' ? 'SKD' : 'Finish'}
+                      </strong>
+                    </div>
+                  </div>
+
+
+
+                  {/* Order Items Table with full specs & Internal Horizontal Scroll */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between flex-wrap gap-1">
+                      <h4 className="font-bold text-slate-800 text-xs sm:text-sm">Line Items & Technical Specifications</h4>
+                      <span className="text-slate-500 font-medium text-[11px]">
+                        {activeItems.length} Active / {(inspectingOrder.items || []).length} Total Lines
+                      </span>
+                    </div>
+
+                    {/* Table View (Internally Scrollable) */}
+                    <OrderItemMatrixTable
+                      items={inspectingOrder.items || []}
+                      isSkdOrder={isDirectSkd}
+                      showTitleHeader={false}
+                      maxHeightClass="max-h-96"
+                      quantityResolver={(item) => calculatePipelineItemQuantities(
+                        item,
+                        isDirectSkd,
+                        hasRecordedMaterialIssue(inspectingOrder)
+                      )}
+                    />
+
+                  </div>
+
+                  {/* Order creation and Factory Head routing instructions */}
+                  {(() => {
+                    const instructionEntries = getCleanOrderInstructionEntries(inspectingOrder);
+                    if (!instructionEntries.length) return null;
+                    return (
+                      <div className="p-3 bg-amber-50/90 border border-amber-200/90 rounded-2xl">
+                        <span className="text-[10px] uppercase font-bold text-amber-900 block mb-1">
+                          Special Factory & Store Instructions
+                        </span>
+                        <div className="space-y-2 text-xs text-amber-950 font-medium break-words whitespace-pre-wrap leading-relaxed">
+                          {instructionEntries.map((entry, index) => (
+                            <p key={index}>
+                              <strong className="font-bold">{entry.label}:</strong> {entry.text}
+                            </p>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  {/* Attached Stage Photos & Documents Grid */}
+                  <OrderStagePhotosGrid thumbnailPreviewsOnly 
+                    order={inspectingOrder} 
+                    showTitle={true}
+                    className="p-3 bg-slate-50 border border-slate-200 rounded-2xl"
+                  />
+                </div>
+              );
+            })()}
+
+            {/* Modal Footer */}
+            <div className="bg-slate-50 p-3 border-t border-slate-200 flex items-center justify-between gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  window.location.hash = `order-detail/${encodeURIComponent(String(inspectingOrder.id))}`;
+                }}
+                className="px-3 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl flex items-center gap-1.5 cursor-pointer transition-all"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>Open Full Timeline History Page</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setInspectingOrder(null)}
+                data-theme-button="secondary"
+                className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Sub-modal Photo Helper */}
+      <PhotoUploadModal
+        stagePhotoKind="Material Issue"
+        isOpen={photoModalConfig.isOpen}
+        onClose={() => setPhotoModalConfig(prev => ({ ...prev, isOpen: false }))}
+        title={photoModalConfig.title}
+        description={photoModalConfig.description}
+        allowMultiple={photoModalConfig.allowMultiple ?? true}
+        onConfirmPhoto={photoModalConfig.onConfirm}
+        onConfirmPhotos={photoModalConfig.onConfirmPhotos}
+      />
+
+      {/* FULLSCREEN BLOCKING ALERT OVERLAY (Admin Order Modification Alert) */}
+      {/* MODAL 4: Store Keeper Cancellation / Rejection Request Modal */}
+      {cancellingOrder && (
+        <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
+          <div className="bg-white w-full max-w-xl my-auto sm:my-0 rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div data-theme-navigation className="p-3.5 sm:p-4 flex items-start justify-between gap-2 shrink-0 border-b">
+              <div className="flex items-start gap-2 min-w-0 flex-1">
+                <XCircle className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
+                <div className="min-w-0">
+                  <h3 data-theme-foreground="navigation" className="font-bold text-sm truncate">Cancel / Reject Order</h3>
+                  <p className="text-[11px] font-mono truncate">Order #{cancellingOrder.masterOrderId || cancellingOrder.id}</p>
+                </div>
+              </div>
+              <button type="button" onClick={() => setCancellingOrder(null)} data-theme-button="close" aria-label="Close Cancel Order modal" className="text-slate-400 hover:text-white p-1.5 cursor-pointer shrink-0">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-3.5 sm:p-6 space-y-4 text-xs overflow-y-auto min-h-0 flex-1 touch-pan-y">
+              <div className="bg-rose-50 border border-rose-200 p-2.5 rounded-xl text-xs text-rose-800 font-bold">
+                ⚠️ Store Keeper Cancellation Request (Requires Admin Approval)
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-slate-800 block">
+                  Explanation / Reason for Cancellation *
+                </label>
+                <textarea
+                  required
+                  value={cancellationReason}
+                  onChange={(e) => setCancellationReason(e.target.value)}
+                  placeholder="Explain clearly to the Administrator why this order must be cancelled..."
+                  rows={4}
+                  className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="bg-slate-50 p-3.5 sm:p-4 border-t border-slate-200 flex items-center justify-end gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setCancellingOrder(null)}
+                className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-200 rounded-xl cursor-pointer"
+              >
+                Go Back
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmCancellationRequest}
+                disabled={submittingCancellation}
+                className="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-black rounded-xl shadow-xs cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+              >
+                {submittingCancellation ? (
+                  <>
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    <span>Submitting...</span>
+                  </>
+                ) : (
+                  <>
+                    <XCircle className="w-3.5 h-3.5" />
+                    <span>Submit Cancellation Request</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Tap-to-Copy Feedback Toast */}
+      {copyToast && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] bg-slate-900/95 text-white px-4 py-2.5 rounded-xl shadow-2xl text-xs font-bold flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 border border-slate-700">
+          <Check className="w-4 h-4 text-emerald-400" />
+          <span>{copyToast}</span>
+        </div>
+      )}
+      </>
+      )}
+
+      <QrCodeScannerModal
+        isOpen={isScannerOpen}
+        onClose={() => setIsScannerOpen(false)}
+        onScanSuccess={handleScanSuccess}
+      />
+      {!monthlyOrders && !['order_search', 'mounting_pcb', 'profile_settings'].includes(activeNavTab) && <InlineLoadMoreButton hasMore={hasOlderOrders} loading={loadingOlderOrders} onClick={() => { void loadOlderOrders(); }} label="Load more orders" loadingLabel="Loading orders…" />}
+    </OperationalDashboardLayout>
+  );
+};
+

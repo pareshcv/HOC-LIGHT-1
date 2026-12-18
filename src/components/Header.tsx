@@ -1,3 +1,4 @@
+import { announceDropdownOpen, DROPDOWN_OPEN_EVENT } from '../utils/dropdownCoordination';
 import React, { useState, useRef, useEffect } from 'react';
 import { useCatalogue } from '../context/CatalogueContext';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
@@ -70,12 +71,21 @@ export const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onO
   // Close search dropdown on click outside
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (searchContainerRef.current && !searchContainerRef.current.contains(e.target as Node)) {
-        setIsSearchFocused(false);
-      }
+      if (!(e.target instanceof Element) || !e.target.closest('[data-header-search]')) setIsSearchFocused(false);
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') setIsSearchFocused(false); };
+    const other = (event: Event) => {
+      const owner = (event as CustomEvent<{ owner: Element }>).detail?.owner;
+      if (!owner?.closest('[data-header-search]')) setIsSearchFocused(false);
+    };
+    document.addEventListener('pointerdown', handleClickOutside, true);
+    document.addEventListener('keydown', escape);
+    window.addEventListener(DROPDOWN_OPEN_EVENT, other);
+    return () => {
+      document.removeEventListener('pointerdown', handleClickOutside, true);
+      document.removeEventListener('keydown', escape);
+      window.removeEventListener(DROPDOWN_OPEN_EVENT, other);
+    };
   }, []);
 
   // Auto focus mobile search input when opened
@@ -117,7 +127,7 @@ export const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onO
           </div>
 
           {/* Center: Search Bar on Tablet & Desktop */}
-          <div ref={searchContainerRef} className="relative flex-1 max-w-xs sm:max-w-sm lg:max-w-md hidden md:block">
+          <div ref={searchContainerRef} data-header-search className="relative flex-1 max-w-xs sm:max-w-sm lg:max-w-md hidden md:block">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
               <input
@@ -128,7 +138,7 @@ export const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onO
                   setSearchQuery(e.target.value);
                   setIsSearchFocused(true);
                 }}
-                onFocus={() => setIsSearchFocused(true)}
+                onFocus={event => { announceDropdownOpen(event.currentTarget); setIsSearchFocused(true); }}
                 className="w-full pl-8 pr-7 py-1.5 bg-slate-50 hover:bg-slate-100/80 focus:bg-white text-xs border border-slate-200 focus:border-amber-500 rounded-xl outline-hidden transition-all shadow-2xs font-medium"
                 id="header-search-input"
               />
@@ -314,7 +324,7 @@ export const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onO
             {/* Primary Menu Button */}
             <button
               type="button"
-              onClick={() => setIsMenuDrawerOpen(true)}
+              onClick={() => { announceDropdownOpen(null); setIsSearchFocused(false); setIsMenuDrawerOpen(true); }}
               className="shrink-0 rounded-full transition-colors cursor-pointer"
               data-shared-header-menu="true"
               id="header-main-menu-btn"
@@ -326,7 +336,7 @@ export const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onO
         </div>
 
         {/* ROW 2: Dedicated Sticky Mobile Search Bar Panel (Always Visible on Mobile View) */}
-        <div data-theme-surface-level="2" className="block md:hidden border-t px-2.5 py-1.5 w-full relative">
+        <div data-header-search data-theme-surface-level="2" className="block md:hidden border-t px-2.5 py-1.5 w-full relative">
           <div className="relative max-w-full">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
             <input
@@ -337,7 +347,7 @@ export const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onO
                 setSearchQuery(e.target.value);
                 setIsSearchFocused(true);
               }}
-              onFocus={() => setIsSearchFocused(true)}
+              onFocus={event => { announceDropdownOpen(event.currentTarget); setIsSearchFocused(true); }}
               data-theme-surface-level="3" className="w-full pl-8 pr-7 py-1.5 text-xs border focus:border-amber-500 rounded-xl outline-hidden font-medium shadow-2xs"
               id="header-mobile-sticky-search-input"
             />

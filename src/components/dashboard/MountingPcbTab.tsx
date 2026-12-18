@@ -1,3 +1,5 @@
+import { InlineOrderRow, PipelineSplitPane } from './CleanPipelineCard';
+import { CompactOrderHeading } from './CompactOrderHeading';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { compressImageForUpload } from '../../utils/imageCompression';
 import { AlertCircle, CheckCircle2, ClipboardList, Copy, Pencil, Plus, Printer, RefreshCw, Send, Trash2, X } from 'lucide-react';
@@ -514,30 +516,30 @@ export const MountingPcbTab: React.FC<MountingPcbTabProps> = ({ hideJobWorkPayme
         <label className="flex items-center gap-2 text-xs font-semibold text-slate-900"><input type="checkbox" checked={showDeletedHistory} onChange={e => setShowDeletedHistory(e.target.checked)} />Show deleted</label>
       </div>
       {loading ? <p className="text-sm text-slate-900">Loading vouchers…</p> : !records.length ? <p className="text-sm text-slate-900">No {listDirection.toLowerCase()} vouchers recorded yet.</p> :
-        <div className="overflow-x-auto"><table data-theme-surface-level="2" className="pcb-ledger-table w-full min-w-[760px] text-left text-sm">
-          <thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-900"><th className="py-2 pr-3">Date</th><th className="py-2 pr-3">Voucher number</th><th className="py-2 pr-3">Party</th><th className="py-2 pr-3">Lines</th><th className="py-2 text-right">Quantity by type</th><th className="py-2 pl-3">Actions</th></tr></thead>
-          <tbody>{records.map(voucher => {
-            const activeLines = voucher.lines.filter(line => !line.deletedAt);
-            const quantityGroups = voucher.direction === 'OUTWARD'
-              ? [
-                  { label: 'Bare PCB', quantity: activeLines.filter(line => line.type === 'BARE_ISSUE').reduce((sum, line) => sum + Number(line.quantity || 0), 0) },
-                  { label: 'SMD', quantity: activeLines.filter(line => line.type === 'SMD_ISSUE').reduce((sum, line) => sum + Number(line.quantity || 0), 0) }
-                ]
-              : [
-                  { label: 'Bare PCB returned', quantity: activeLines.filter(line => line.type === 'BARE_RETURN').reduce((sum, line) => sum + Number(line.quantity || 0), 0) },
-                  { label: 'Finish PCB', quantity: activeLines.filter(line => line.type === 'FINISHED_RETURN').reduce((sum, line) => sum + Number(line.quantity || 0), 0) },
-                  { label: 'SMD returned', quantity: activeLines.filter(line => line.type === 'SMD_RETURN').reduce((sum, line) => sum + Number(line.quantity || 0), 0) }
-                ].filter(row => row.quantity > 0);
-            return <tr key={voucher.voucherId} className={'border-b border-slate-100 ' + (!activeLines.length ? 'text-slate-900' : '')}>
-              <td className="whitespace-nowrap py-2 pr-3">{voucher.date}</td>
-              <td className="py-2 pr-3"><button type="button" onClick={() => setSelectedVoucher(voucher)} className="font-bold text-indigo-700 underline decoration-indigo-300 underline-offset-2">{voucher.voucherNo}</button></td>
-              <td className="py-2 pr-3">{partyLookup.get(voucher.partyId) || 'Party'}</td>
-              <td className="py-2 pr-3">{activeLines.length} movement line(s)</td>
-              <td className="py-2 text-right"><div className="flex flex-col items-end gap-1">{quantityGroups.length ? quantityGroups.map(row => <span key={row.label} className="whitespace-nowrap text-xs font-bold">{row.label}: {row.quantity.toLocaleString('en-IN')} pcs</span>) : <span className="text-xs text-slate-500">—</span>}</div></td>
-              <td className="whitespace-nowrap py-2 pl-3">{listDirection === 'OUTWARD' && <button type="button" disabled={saving || !activeLines.some(line => line.type === 'BARE_ISSUE' || line.type === 'SMD_ISSUE')} onClick={() => setPrintingVoucher(voucher)} className="mr-2 text-xs font-bold text-emerald-700 disabled:opacity-40"><Printer className="mr-1 inline h-3.5 w-3.5" />Print Slip</button>}<button type="button" disabled={saving || !activeLines.length} onClick={() => openVoucherEditor(voucher)} className="mr-2 text-xs font-bold text-indigo-700 disabled:opacity-40"><Pencil className="mr-1 inline h-3.5 w-3.5" />Edit</button><button type="button" disabled={saving || !activeLines.length} onClick={() => void deleteVoucher(voucher)} className="text-xs font-bold text-rose-700 disabled:opacity-40"><Trash2 className="mr-1 inline h-3.5 w-3.5" />Delete</button></td>
-            </tr>;
-          })}</tbody>
-        </table></div>}
+        <PipelineSplitPane>{records.map(voucher => {
+          const activeLines = voucher.lines.filter(line => !line.deletedAt);
+          const groups = voucher.direction === 'OUTWARD' ? [
+            { label: 'Bare PCB', quantity: activeLines.filter(line => line.type === 'BARE_ISSUE').reduce((sum, line) => sum + Number(line.quantity || 0), 0) },
+            { label: 'SMD', quantity: activeLines.filter(line => line.type === 'SMD_ISSUE').reduce((sum, line) => sum + Number(line.quantity || 0), 0) }
+          ] : [
+            { label: 'Bare PCB returned', quantity: activeLines.filter(line => line.type === 'BARE_RETURN').reduce((sum, line) => sum + Number(line.quantity || 0), 0) },
+            { label: 'Finish PCB', quantity: activeLines.filter(line => line.type === 'FINISHED_RETURN').reduce((sum, line) => sum + Number(line.quantity || 0), 0) },
+            { label: 'SMD returned', quantity: activeLines.filter(line => line.type === 'SMD_RETURN').reduce((sum, line) => sum + Number(line.quantity || 0), 0) }
+          ].filter(row => row.quantity > 0);
+          return <article key={voucher.voucherId} data-theme-order-card="true">
+            <InlineOrderRow summary={<CompactOrderHeading name={partyLookup.get(voucher.partyId) || 'Party'} reference={voucher.voucherNo}
+              timestamp={voucher.date} stage={<span data-order-stage-badge>{listDirection === 'OUTWARD' ? 'Outward' : 'Inward'}</span>}
+              quantity={`${activeLines.length} lines`} />}>
+              <div className="flex flex-wrap gap-2 text-sm">{groups.map(row => <span key={row.label}>{row.label}: {row.quantity.toLocaleString('en-IN')} pcs</span>)}</div>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => setSelectedVoucher(voucher)} className="rounded-lg border px-3 py-1.5 text-xs">View voucher</button>
+                {listDirection === 'OUTWARD' && <button type="button" disabled={saving || !activeLines.some(line => line.type === 'BARE_ISSUE' || line.type === 'SMD_ISSUE')} onClick={() => setPrintingVoucher(voucher)} className="rounded-lg border px-3 py-1.5 text-xs disabled:opacity-40"><Printer className="mr-1 inline h-3.5 w-3.5" />Print Slip</button>}
+                <button type="button" disabled={saving || !activeLines.length} onClick={() => openVoucherEditor(voucher)} className="rounded-lg border px-3 py-1.5 text-xs disabled:opacity-40"><Pencil className="mr-1 inline h-3.5 w-3.5" />Edit</button>
+                <button type="button" disabled={saving || !activeLines.length} onClick={() => void deleteVoucher(voucher)} className="rounded-lg border px-3 py-1.5 text-xs disabled:opacity-40"><Trash2 className="mr-1 inline h-3.5 w-3.5" />Delete</button>
+              </div>
+            </InlineOrderRow>
+          </article>;
+        })}</PipelineSplitPane>}
     </section>;
   };
 

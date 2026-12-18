@@ -1,3 +1,4 @@
+import { issueGeneratedPiReceipt } from './server/generatedPiReceipt';
 import { createRevisionJsonCache } from './server/revisionJsonCache';
 import { createIsolatedSnapshotView } from './server/isolatedSnapshotView';
 import { getOperationalThumbnail, thumbnailFromDataUrl } from './server/operationalThumbnail';
@@ -2614,7 +2615,7 @@ app.post('/api/upload/generated-pi', async (req: Request, res: Response) => {
   try {
     const reference = typeof name === 'string' ? name.replace(/^PI-/i, '') : '';
     const url = await saveBase64Image(dataUrl, 'PI-' + reference.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 27));
-    return res.json({ success: true, url });
+    return res.json({ success: true, url, generatedPiReceipt: issueGeneratedPiReceipt(url, String(req.body?.referenceId || ''), actor) });
   } catch (error) {
     console.error('Generated PI image upload failed:', error);
     return res.status(500).json({ error: 'Could not store the generated PI image. Please retry.' });

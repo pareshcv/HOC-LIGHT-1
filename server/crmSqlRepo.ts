@@ -1,3 +1,4 @@
+import { normalizePartySearch } from '../src/utils/partySearch';
 import { createHash } from 'node:crypto';
 import {
   claimOrderWriteIdempotency,
@@ -81,6 +82,7 @@ export interface CrmListOptions {
   month?: string;
   query?: string;
   slim?: boolean;
+  accountingPiOnly?: boolean;
 }
 
 export interface CrmPage<T = any> {
@@ -283,6 +285,12 @@ export function buildCrmListQuery(options: CrmListOptions): { sql: string; count
   const filters: string[] = [scope.sql];
   const params: any[] = [...scope.params];
 
+  if (options.accountingPiOnly && collection === 'enquiries') {
+    // The accounting selector requires this field. Keep legacy values and
+    // apply the exact truthiness check in the selector after reading.
+    filters.push("JSON_CONTAINS_PATH(CASE WHEN JSON_VALID(data_json) THEN data_json ELSE '{}' END, 'one', '$.inquiryPiRequired') = 1");
+  }
+
   if (options.status && collection === 'enquiries') {
     filters.push("LOWER(COALESCE(status, '')) = LOWER(?)");
     params.push(options.status);
@@ -322,20 +330,30 @@ export function buildCrmListQuery(options: CrmListOptions): { sql: string; count
   }
 
   if (options.query && collection === 'enquiries') {
-    const query = String(options.query).trim();
+    const query = normalizePartySearch(options.query);
     if (query) {
-      const like = '%' + query.toLowerCase() + '%';
-      const digits = query.replace(/\D/g, '');
-      filters.push("(LOWER(CONCAT_WS(' ', id, customer_name, mobile, email, shop_name, status, JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.message')), JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.productName')), JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.modelNumber')))) LIKE ? OR EXISTS (SELECT 1 FROM enquiry_entries qe WHERE qe.enquiry_id = enquiries.id AND LOWER(CAST(qe.data_json AS CHAR)) LIKE ?)" +
-        (digits ? " OR REGEXP_REPLACE(mobile, '[^0-9]', '') LIKE ?" : '') + ')');
-      params.push(like, like);
-      if (digits) params.push('%' + digits + '%');
+      const fields = ["id", "customer_name", "mobile", "email", "shop_name", "status",
+        ...['customerName','customerShopName','customerMobile','customerPhone','customerEmail','city','companyName',
+          'contactPerson','message','productName','modelNumber'].map(key => "JSON_UNQUOTE(JSON_EXTRACT(data_json, '$." + key + "'))")];
+      const normalizeSql = (expression: string) => "REGEXP_REPLACE(LOWER(COALESCE(" + expression + ", '')), '[^[:alnum:]]+', '')";
+      const clauses = fields.map(field => normalizeSql(field) + ' LIKE ?');
+      clauses.push("EXISTS (SELECT 1 FROM enquiry_entries qe WHERE qe.enquiry_id = enquiries.id AND " +
+        normalizeSql('CAST(qe.data_json AS CHAR)') + " LIKE ?)");
+      filters.push('(' + clauses.join(' OR ') + ')');
+      const needles = /^91\d{10}$/.test(query) ? [query, query.slice(2)] : [query];
+      // Match pasted +91 numbers against ten-digit stored numbers.
+      if (needles.length === 2) {
+        const last = filters.pop()!;
+        filters.push('(' + last + ' OR ' + fields.map(field => normalizeSql(field) + ' LIKE ?').join(' OR ') + ')');
+      }
+      params.push(...clauses.map(() => '%' + query + '%'));
+      if (needles.length === 2) params.push(...fields.map(() => '%' + needles[1] + '%'));
     }
   }
 
   const baseWhere = filters.join(' AND ');
   const countSql = 'SELECT COUNT(*) AS totalMatches FROM ' + table + ' WHERE ' + baseWhere;
-  const statusCountsSql = collection === 'enquiries'
+  const statusCountsSql = collection === 'enquiries' && !options.accountingPiOnly
     ? "SELECT LOWER(COALESCE(status, 'pending')) AS status, COUNT(*) AS count FROM enquiries WHERE " + baseWhere + ' GROUP BY LOWER(COALESCE(status, \'pending\'))'
     : null;
   const pageFilters = [...filters];
@@ -589,8 +607,8 @@ async function writeRecord(connection: CrmSqlConnection, collection: CrmSqlColle
       'VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE ' +
       'customer_name = VALUES(customer_name), mobile = VALUES(mobile), email = VALUES(email), ' +
       'shop_name = VALUES(shop_name), status = VALUES(status), data_json = VALUES(data_json)',
-      [String(record.id), String(record.customerName || record.name || ''), String(record.mobile || ''),
-        String(record.email || ''), String(record.shopName || ''), String(record.status || 'new'),
+      [String(record.id), String(record.customerName || record.name || ''), String(record.customerMobile || record.customerPhone || record.mobile || ''),
+        String(record.customerEmail || record.email || ''), String(record.customerShopName || record.shopName || ''), String(record.status || 'new'),
         JSON.stringify(header), dateForSql(record) || new Date().toISOString()]
     );
     for (const [entryType, key] of [

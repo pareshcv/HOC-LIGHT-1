@@ -1,6 +1,27 @@
 import { matchesOrderAssignee } from './mixedOrderWorkflow';
 import { tryNormalizeSupplyType } from './universalOrderItemUtils';
 
+const standaloneReviewSupplyLabels: Record<string, string[]> = {
+  'chip & pcb': ['chip & pcb', 'chip and pcb', 'chip pcb', 'chip&pcb', 'chip', 'pcb'],
+  'extra item': ['extra item', 'extra items', 'extra', 'extras', 'other item', 'other items', 'other', 'others', 'misc', 'miscellaneous'],
+  finish: ['finish', 'finished', 'finishing', 'complete', 'full finish'],
+  housing: ['housing', 'house', 'housing only'],
+  skd: ['skd', 'complete skd'],
+  strip: ['strip', 'strips', 'led strip', 'led strips'],
+  smps: ['smps', 'power supply'],
+  driver: ['driver', 'drivers']
+};
+
+function isStandaloneReviewSupplyLabel(value: string, supply: unknown): boolean {
+  const normalizeLabel = (text: string) => text.normalize('NFKC').trim().toLowerCase().replace(/[_/]+/g, ' ').replace(/\s+/g, ' ');
+  const normalizedValue = normalizeLabel(value);
+  const normalizedSupply = normalizeLabel(String(supply || ''));
+  return Boolean(normalizedSupply && (
+    normalizedValue === normalizedSupply ||
+    standaloneReviewSupplyLabels[normalizedSupply]?.includes(normalizedValue)
+  ));
+}
+
 /** Clean stored and newly built review snapshots using the same display rules. */
 export function normalizeOrderReviewSpecification(value: unknown, supplyType: unknown): string {
   const supply = tryNormalizeSupplyType(supplyType, false);
@@ -8,9 +29,9 @@ export function normalizeOrderReviewSpecification(value: unknown, supplyType: un
   const unique: string[] = [];
   for (let part of parts) {
     if (/^custom$/i.test(part)) continue;
-    if (supply && tryNormalizeSupplyType(part, false) === supply) continue;
+    if (supply && isStandaloneReviewSupplyLabel(part, supply)) continue;
     const prefix = part.match(/^(.+?)\s*[:|]\s*(.+)$/);
-    if (prefix && supply && tryNormalizeSupplyType(prefix[1], false) === supply) part = prefix[2].trim();
+    if (prefix && supply && isStandaloneReviewSupplyLabel(prefix[1], supply)) part = prefix[2].trim();
     const key = part.toLowerCase().replace(/\s+/g, ' ');
     if (!unique.some(existing => existing.toLowerCase().replace(/\s+/g, ' ') === key)) unique.push(part);
   }
@@ -96,13 +117,27 @@ const lineValue = (item: any, keys: string[], fallback = '—'): string => {
 function reviewLine(item: any, includePrice: boolean) {
   if (!item) return null;
   const supplyType = lineValue(item, ['supplyType', 'itemType', 'category']);
+  const stripSupplyPrefix = (value: string) => {
+    const prefix = value.slice(0, supplyType.length);
+    const remainder = value.slice(supplyType.length);
+    if (!supplyType || prefix.toLocaleLowerCase() !== supplyType.toLocaleLowerCase() || !/^[\s·•:|–—-]/.test(remainder)) {
+      return value;
+    }
+    return remainder.replace(/^[\s·•:|–—-]+/, '').trim();
+  };
   const specificationParts = ['orderLine', 'productName', 'description', 'modelNumber', 'wattage', 'variant', 'itemName']
-    .map(key => item?.[key] == null ? '' : String(item[key]).trim())
+    .map(key => {
+      const value = item?.[key] == null ? '' : String(item[key]).trim();
+      return value && ['orderLine', 'variant'].includes(key) ? stripSupplyPrefix(value) : value;
+    })
     .filter(Boolean)
     .filter((value, index, values) => values.indexOf(value) === index);
   const specification = normalizeOrderReviewSpecification(specificationParts.reduce((result, value) => {
     if (!result) return value;
-    if (result.toLowerCase().includes(value.toLowerCase())) return result;
+    const current = result.toLocaleLowerCase();
+    const candidate = value.toLocaleLowerCase();
+    if (current.includes(candidate)) return result;
+    if (candidate.includes(current)) return value;
     return `${result} · ${value}`;
   }, ''), supplyType);
   const quantity = lineValue(item, ['quantity', 'qty']);

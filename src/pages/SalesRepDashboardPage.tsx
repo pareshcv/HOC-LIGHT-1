@@ -1,7 +1,9 @@
+import { OrderCardUrgency } from '../components/dashboard/CompactOrderHeading';
+import { UniversalActionButton } from '../components/common/UniversalActionButton';
+import { matchesCustomerSearch } from '../utils/partySearch';
 import { MixedPartStatuses, OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
 import { getDefaultItemTaxPercentage, parseItemTaxPercentage, type ItemTaxPercentage } from '../utils/orderItemTax';
 import { fetchOrderWrite } from '../utils/orderWriteIdempotency';
-import { useEnsureQueueRows } from '../hooks/useEnsureQueueRows';
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
 import { MonthSelect } from '../components/dashboard/MonthSelect';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
@@ -16,7 +18,7 @@ import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useOrderSupplyTypes } from '../utils/useOrderSupplyTypes';
 import { useDocumentViewer } from '../context/DocumentViewerContext';
 import { Customer, EnquiryRecord, OrderRecord, EnquiryStatus } from '../types';
-import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip, Legend } from 'recharts';
+import { RunningOrderStatusChart } from '../components/dashboard/RunningOrderStatusChart';
 import { CustomOrderFloatingModal } from '../components/CustomOrderFloatingModal';
 import { 
   usePipelineMonthFilter, 
@@ -28,6 +30,10 @@ import {
   formatShortInquiryId
 } from '../utils/pipelineDateUtils';
 import { UniversalOrderFilterBar } from '../components/dashboard/UniversalOrderFilterBar';
+import { CleanPipelineCard, PipelineSplitPane, revealPipelinePanel } from '../components/dashboard/CleanPipelineCard';
+import { InquiryEditDialog, type InquiryEditValues } from '../components/dashboard/InquiryEditDialog';
+import { inquiryPendingActions, orderPendingActions, noticesForOrder, subscribeSalesCardNotices, getSalesCardNotices, summarizeSalesCardQuantity } from '../utils/salesPendingActions';
+import { useSyncExternalStore } from 'react';
 import { OrderCardItemMatrix } from '../components/dashboard/OrderCardItemMatrix';
 import { CompanyRunningOrdersTab } from '../components/dashboard/CompanyRunningOrdersTab';
 import { UniversalOrderSortOption, sortOrdersUniversally } from '../utils/orderSortingUtils';
@@ -67,6 +73,7 @@ import {
   Key,
   Lock,
   Eye,
+  EyeOff,
   Bell,
   X,
   FileText,
@@ -117,6 +124,7 @@ import {
   ORDER_SUPPLY_TYPES,
   SupplyType,
   formatUniversalItemLine,
+  formatOrderItemLine,
   parseUniversalItemLine,
   parseToUniversalItem,
   isOrderCancelled,
@@ -140,6 +148,14 @@ export interface SalesRepDashboardPageProps {
 }
 
 // 8 CRM Pipeline Stages Definition + All Inquiries at position 9
+function formatInquiryCardTimestamp(inquiry: { createdAt?: string; date?: string; time?: string }): string {
+  const date = inquiry.createdAt ? new Date(inquiry.createdAt) : null;
+  if (date && Number.isFinite(date.getTime())) {
+    return new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }).format(date);
+  }
+  return [inquiry.date, inquiry.time].filter(Boolean).join(' · ') || 'Date not recorded';
+}
+
 export const PIPELINE_STAGES: { id: EnquiryStatus | 'all'; labelEn: string; labelGu: string; color: string; bg: string }[] = [
   { id: 'pending', labelEn: '1. New', labelGu: '1. New', color: 'text-amber-700', bg: 'bg-amber-100' },
   { id: 'contacted', labelEn: '2. Contacted', labelGu: '2. Contacted', color: 'text-blue-700', bg: 'bg-blue-100' },
@@ -379,6 +395,15 @@ export const extractEstimatePiInfo = (inq: EnquiryRecord): { requested: boolean;
   return { requested: false };
 };
 
+const sanitizeCustomerDirectorySnapshot = (customers: Customer[]): Customer[] =>
+  (Array.isArray(customers) ? customers : []).map(customer => {
+    const safeCustomer = { ...customer } as Customer & Record<string, unknown>;
+    for (const key of ['passwordHash', 'plainPassword', 'password', 'encryptedPassword', 'initialPassword', 'resetOtp', 'otp', 'resetToken']) {
+      delete safeCustomer[key];
+    }
+    return safeCustomer;
+  });
+
 export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ 
   setCurrentView,
   overrideSalesRep,
@@ -432,7 +457,11 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const [orderSortOption, setOrderSortOption] = useState<UniversalOrderSortOption>('NEWEST_FIRST');
   const [orderSearchQuery, setOrderSearchQuery] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [customers, setCustomers] = useDashboardSnapshotState<Customer[]>('sales-dashboard:customers', []);
+  const [customers, setCustomers] = useDashboardSnapshotState<Customer[]>('sales-dashboard:customers', [], sanitizeCustomerDirectorySnapshot);
+  const [revealedCustomerPasswords, setRevealedCustomerPasswords] = useState<Record<string, string>>({});
+  const [revealingCustomerPasswordId, setRevealingCustomerPasswordId] = useState<string | null>(null);
+  const [customerCredentialStatus, setCustomerCredentialStatus] = useState<Record<string, string>>({});
+  const customerCredentialRequestRef = useRef<AbortController | null>(null);
   const [customerTotalCount, setCustomerTotalCount] = useState(0);
   const [inquiries, setInquiries] = useDashboardSnapshotState<EnquiryRecord[]>('sales-dashboard:inquiries', []);
   const inquiryItemDraftsRef = useRef(new Map<string, any[]>());
@@ -446,6 +475,9 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   }, [inquiries]);
   const [inquiryStageCounts, setInquiryStageCounts] = useState<Record<string, number>>({});
   const [allTimeInquiryStageCounts, setAllTimeInquiryStageCounts] = useState<Record<string, number>>({});
+  const [inquiryRevision, setInquiryRevision] = useState(0);
+  const inquiryMutationRevision = useRef(0);
+  const inquiryLoadSequence = useRef(0);
   const [monthlyOrderSummaries, setMonthlyOrderSummaries] = useState<Array<{ month: string; count: number; billedAmount: number; completedCount: number }>>([]);
   const [monthlyCrmAnalytics, setMonthlyCrmAnalytics] = useState<any>(null);
   const [availableDashboardMonths, setAvailableDashboardMonths] = useState<string[]>([]);
@@ -489,18 +521,19 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     const params = new URLSearchParams({ salesRepId: salesRepUser.id, limit: '1', month: selectedMonth });
     if (searchQuery.trim()) params.set('q', searchQuery.trim());
     let active = true;
+    const revision = inquiryMutationRevision.current;
     fetch(`/api/crm/enquiries?${params.toString()}`)
       .then(response => response.ok ? response.json() : null)
-      .then(payload => { if (active && payload?.statusCounts) setInquiryStageCounts(payload.statusCounts); })
-      .catch(() => { if (active) setInquiryStageCounts({}); });
+      .then(payload => { if (active && revision === inquiryMutationRevision.current && payload?.statusCounts) setInquiryStageCounts(payload.statusCounts); })
+      .catch(() => { if (active && revision === inquiryMutationRevision.current) setInquiryStageCounts({}); });
     const allTimeParams = new URLSearchParams({ salesRepId: salesRepUser.id, limit: '1' });
     if (searchQuery.trim()) allTimeParams.set('q', searchQuery.trim());
     fetch(`/api/crm/enquiries?${allTimeParams.toString()}`)
       .then(response => response.ok ? response.json() : null)
-      .then(payload => { if (active && payload?.statusCounts) setAllTimeInquiryStageCounts(payload.statusCounts); })
-      .catch(() => { if (active) setAllTimeInquiryStageCounts({}); });
+      .then(payload => { if (active && revision === inquiryMutationRevision.current && payload?.statusCounts) setAllTimeInquiryStageCounts(payload.statusCounts); })
+      .catch(() => { if (active && revision === inquiryMutationRevision.current) setAllTimeInquiryStageCounts({}); });
     return () => { active = false; };
-  }, [salesRepUser?.id, selectedMonth, searchQuery]);
+  }, [salesRepUser?.id, selectedMonth, searchQuery, inquiryRevision]);
   useEffect(() => {
     if (!salesRepUser?.id) return;
     let active = true;
@@ -573,6 +606,9 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
   // Inline Item Row Editing State (Phase Evolution)
   // Inline Item Row Editing State (Universal Single-String Editing)
+  const salesCardNotices = useSyncExternalStore(subscribeSalesCardNotices, getSalesCardNotices, getSalesCardNotices);
+  const [editingInquiry, setEditingInquiry] = useState<{ inquiry: EnquiryRecord; items: any[] } | null>(null);
+  const [expandedInquiryItems, setExpandedInquiryItems] = useState<Record<string, boolean>>({});
   const [editingItemKey, setEditingItemKey] = useState<string | null>(null);
   const [editItemFullString, setEditItemFullString] = useState<string>('');
   const [editInquirySupplyType, setEditInquirySupplyType] = useState('Finish');
@@ -599,6 +635,24 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     try {
       localStorage.setItem('rep_orders_sort_method', method);
     } catch (e) {}
+  };
+
+  const saveInquiryDialog = async ({ items, customerId, needChangeInPi, generatePiHere }: InquiryEditValues) => {
+    if (!editingInquiry) return;
+    const inquiry = editingInquiry.inquiry;
+    const response = await fetch('/api/crm/enquiries/' + encodeURIComponent(inquiry.id) + '/items', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items, customerId, needChangeInPi, generatePiHere, updatedBy: salesRepUser?.name || 'Sales Representative' })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Could not save inquiry.');
+    setInquiries(previous => previous.map(entry => entry.id === inquiry.id
+      ? { ...entry, ...data.enquiry, inquiryItems: items } : entry));
+    if (generatePiHere) setPiFlowTarget({
+      kind: 'inquiry', id: String(inquiry.id), referenceId: String(inquiry.id),
+      party: data.enquiry?.customerShopName || inquiry.customerShopName || inquiry.customerName || '',
+      mobile: data.enquiry?.customerMobile || inquiry.customerMobile || inquiry.customerPhone, customerCity: data.enquiry?.city || inquiry.city || '', items
+    });
   };
 
   const handleStartEditItem = (inqId: string, idx: number, item: any) => {
@@ -1152,6 +1206,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const loadRepData = async (isInitial = false) => {
     if (!salesRepUser) return;
     const month = orderMonthRef.current;
+    const inquiryRevisionAtRequest = inquiryMutationRevision.current;
+    const inquiryRequest = ++inquiryLoadSequence.current;
     const request = ++orderRequestSequence.current;
     if (isInitial) setLoading(true);
     try {
@@ -1178,9 +1234,12 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       if (inqRes) {
         const inquiryPayload = await safeJson(inqRes);
         const inqData: EnquiryRecord[] = Array.isArray(inquiryPayload) ? inquiryPayload : inquiryPayload?.records || [];
-        setInquiryCursor(inquiryPayload?.nextCursor || null);
-        setHasMoreInquiries(Boolean(inquiryPayload?.hasMore));
-        if (inqData) {
+        if (inquiryRevisionAtRequest === inquiryMutationRevision.current && inquiryRequest === inquiryLoadSequence.current && inquiryPayload) {
+          setInquiryCursor(inquiryPayload?.nextCursor || null);
+          setHasMoreInquiries(Boolean(inquiryPayload?.hasMore));
+          if (inquiryPayload.statusCounts) setAllTimeInquiryStageCounts(inquiryPayload.statusCounts);
+        }
+        if (inqData && inquiryRevisionAtRequest === inquiryMutationRevision.current && inquiryRequest === inquiryLoadSequence.current) {
           // Detect new incoming inquiries
           if (!searchQuery.trim() && hasInitializedRef.current && prevInquiryCountRef.current !== null && inqData.length > prevInquiryCountRef.current) {
             const newest = inqData[0];
@@ -1334,6 +1393,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
         })
       });
       if (res.ok) {
+        inquiryMutationRevision.current += 1;
+        setInquiryRevision(current => current + 1);
         setInquiries(prev => prev.map(inq => 
           inq.id === inquiryId 
             ? { 
@@ -1347,11 +1408,17 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
         const previousStage = String(targetInq?.status || 'pending').toLowerCase();
         const nextStage = String(status || 'pending').toLowerCase();
         if (previousStage !== nextStage) {
-          setInquiryStageCounts(current => ({
+          const moveCount = (current: Record<string, number>) => ({
             ...current,
             [previousStage]: Math.max(0, (current[previousStage] || 0) - 1),
             [nextStage]: (current[nextStage] || 0) + 1
-          }));
+          });
+          setAllTimeInquiryStageCounts(moveCount);
+          const created = targetInq?.createdAt || targetInq?.date;
+          const date = created ? new Date(created) : null;
+          if (date && Number.isFinite(date.getTime()) && date.toISOString().slice(0, 7) === selectedMonth) {
+            setInquiryStageCounts(moveCount);
+          }
         }
       } else {
         const d = await res.json();
@@ -1615,6 +1682,65 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     alert(`${label} copied to clipboard!`);
   };
 
+  const toggleCustomerPassword = async (customerId: string) => {
+    if (revealedCustomerPasswords[customerId]) {
+      setRevealedCustomerPasswords(current => {
+        const next = { ...current };
+        delete next[customerId];
+        return next;
+      });
+      setCustomerCredentialStatus(current => ({ ...current, [customerId]: 'Password hidden.' }));
+      return;
+    }
+
+    customerCredentialRequestRef.current?.abort();
+    const controller = new AbortController();
+    customerCredentialRequestRef.current = controller;
+    setRevealingCustomerPasswordId(customerId);
+    setCustomerCredentialStatus(current => ({ ...current, [customerId]: '' }));
+    try {
+      const response = await fetch(`/api/customers/${encodeURIComponent(customerId)}/reveal-password`, {
+        method: 'GET',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        signal: controller.signal,
+        headers: { Accept: 'application/json' }
+      });
+      const result = await response.json().catch(() => ({}));
+      if (controller.signal.aborted) return;
+      if (!response.ok) throw new Error(result.error || 'Unable to retrieve this customer password.');
+      if (!result.isAvailable || typeof result.password !== 'string' || !result.password) {
+        setCustomerCredentialStatus(current => ({
+          ...current,
+          [customerId]: result.message || 'This password cannot be recovered. Reset it to create a new password.'
+        }));
+        return;
+      }
+      setRevealedCustomerPasswords(current => ({ ...current, [customerId]: result.password }));
+      setCustomerCredentialStatus(current => ({ ...current, [customerId]: 'Password revealed for this session.' }));
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      setCustomerCredentialStatus(current => ({
+        ...current,
+        [customerId]: error instanceof Error ? error.message : 'Unable to retrieve this customer password.'
+      }));
+    } finally {
+      if (customerCredentialRequestRef.current === controller) {
+        customerCredentialRequestRef.current = null;
+        setRevealingCustomerPasswordId(null);
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'customers') return;
+    customerCredentialRequestRef.current?.abort();
+    customerCredentialRequestRef.current = null;
+    setRevealingCustomerPasswordId(null);
+    setRevealedCustomerPasswords({});
+    setCustomerCredentialStatus({});
+  }, [activeTab]);
+
   const handleOpenEditCustomer = (cust: Customer) => {
     setEditingCustomer(cust);
   };
@@ -1763,19 +1889,6 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     return sum + (invoiceValue || splitInvoiceValue);
   }, 0), [filteredOrders]);
 
-  const activeSalesQueueCount = activeTab !== 'orders' ? 0 :
-    factoryOrderSubTab === 'running' ? factoryOrderCounts.running :
-    factoryOrderSubTab === 'completed' ? factoryOrderCounts.completed :
-    factoryOrderCounts.cancelled + factoryOrderCounts.rejected;
-  useEnsureQueueRows({
-    queueKey: `sales-rep:${activeTab}:${factoryOrderSubTab}:${orderMonth}`,
-    expectedCount: activeSalesQueueCount,
-    visibleCount: filteredOrders.length,
-    hasMore: hasOlderOrders,
-    loadingMore: loadingOlderOrders,
-    searchActive: orderStatusFilter !== 'ALL' || Boolean(orderSearchQuery.trim()) || dueDaysFilter !== 'ALL',
-    loadMore: loadOlderOrders
-  });
 
   if (!salesRepUser) {
     return (
@@ -1839,15 +1952,11 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
   // Filtered Lists
   const filteredCustomers = sortCustomersAZ(customers.filter(c => 
-    String(c.fullName || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-    String(c.shopName || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-    String(c.city || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-    String(c.mobile || '').includes(searchQuery)
+    matchesCustomerSearch(searchQuery, c)
   ));
 
   const filteredInquiries = inquiries
     .filter(inq => {
-      if (searchQuery.trim() && ![inq.id, inq.customerName, inq.customerShopName, inq.companyName, inq.city].some(value => String(value || '').toLowerCase().includes(searchQuery.toLowerCase()))) return false;
       if (inquiryStatusFilter === 'all') return true;
       if (inquiryStatusFilter === 'pending') return inq.status === 'pending' || !inq.status;
       return inq.status === inquiryStatusFilter;
@@ -2031,10 +2140,11 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                   className={`operational-nav-item ${
                     isActive ? 'operational-nav-item-active' : 'operational-nav-item-inactive'
                   }`}
+                  title={item.label}
                 >
                   <div className="flex items-center gap-3 md:gap-2.5 min-w-0">
                     <Icon className={`operational-nav-icon ${isActive ? 'text-slate-950' : 'text-slate-400'}`} />
-                    <span className="truncate">{item.label}</span>
+                    <span className="min-w-0 flex-1 truncate md:whitespace-normal md:line-clamp-2 md:leading-tight">{item.label}</span>
                   </div>
                   {item.badge !== undefined && (
                     <span className={`operational-nav-badge ${
@@ -2142,7 +2252,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
         {activeTab === 'overview' && (
           <div className="space-y-4 sm:space-y-6">
             {/* Sales Rep Welcome Banner */}
-            <div data-theme-surface-level="2" className="rounded-2xl p-3 sm:p-6 shadow-md border">
+            <div data-theme-surface-level="2" className="rounded-2xl p-3 sm:p-6 shadow-md border lg:pr-20">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3.5">
                   <UserAvatar
@@ -2456,7 +2566,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
           {/* TAB 1: 8-STAGE INQUIRIES PIPELINE */}
           {activeTab === 'inquiries' && (
-            <div className="space-y-3">
+            <div data-theme-pipeline-container="true" className="space-y-3">
               {/* Clean compact header with Month Filter */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-200">
                 <div>
@@ -2551,7 +2661,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                   No inquiries found in "{PIPELINE_STAGES.find(s => s.id === inquiryStatusFilter)?.labelEn}".
                 </div>
               ) : (
-                <div className="space-y-3">
+                <PipelineSplitPane key={inquiryStatusFilter + ":" + searchQuery}><div className="space-y-3">
                   {filteredInquiries.map((inq, inquiryIndex) => {
                     const custMobile = inq.phone || inq.customerMobile;
                     const cleanPhone = custMobile?.replace(/[^0-9]/g, '').slice(-10);
@@ -2582,7 +2692,6 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                       inq.shareInstructions ? `Instructions: ${inq.shareInstructions}` : ''
                     ].filter(Boolean).join('\n');
                     const currentStatus = (inq.status || 'pending') as EnquiryStatus;
-                    const isNewInquiry = currentStatus === 'pending' || !inq.status;
 
                     const shortInqId = formatShortInquiryId(inq);
 
@@ -2590,165 +2699,53 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                       <div 
                         key={inq.id} 
                         id={`enquiry-card-${inq.id}`}
-                        className={`${getAlternatingOrderCardClass(inquiryIndex)} hover:bg-slate-100 rounded-2xl p-2 sm:p-3.5 shadow-xs transition-colors space-y-1 md:space-y-2`}
+                        data-theme-inquiry-card="true"
+                        className={`${getAlternatingOrderCardClass(inquiryIndex)} rounded-2xl overflow-hidden shadow-xs`}
                       >
-                        {/* Primary Card Title: Shop Logo + Shop Name (or Customer Name for Walk-in) + City */}
-                        <div className="pb-1 md:pb-1.5 border-b border-slate-300">
-                          <ShopCardTitle
-                            shopName={inq.customerShopName || inq.shopName || inq.companyName || inq.customerName || inq.visitorName || 'Trade Buyer Shop'}
-                            shopLogoUrl={(inq as any).shopLogoUrl || (inq as any).customerPhotoUrl}
-                            city={inq.city}
-                          />
-                        </div>
-
-                        {/* 1. SECOND ROW: [New round badge] -> [Short Inquiry ID Badge #EN...] -> [WhatsApp Icon] -> [Call Icon] -> [Stage Dropdown] -> [Matrix] */}
-                        <div className="flex items-center gap-1 md:gap-1.5 flex-wrap pb-1 md:pb-1.5 border-b border-slate-300">
-                          {/* Small round green "New" badge / button */}
-                          {isNewInquiry && (
-                            <button
-                              type="button"
-                              onClick={() => updateInquiryStatus(inq.id, 'contacted')}
-                              className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[10px] sm:text-[11px] shadow-xs shrink-0 flex items-center justify-center cursor-pointer transition-transform active:scale-95 ring-2 ring-emerald-200"
-                              title="New - Click to mark Contacted"
-                            >
-                              new
-                            </button>
-                          )}
-
-                          {/* Short Inquiry ID Label (#EN...) */}
-                          <div className="inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg bg-slate-200 text-slate-800 font-mono font-extrabold text-[11px] sm:text-xs border border-slate-300 shrink-0 whitespace-nowrap" title={`Inquiry ID: #${shortInqId}`}>
-                            <span>#{shortInqId}</span>
-                          </div>
-
-                          {/* WhatsApp Reply Icon Button */}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              void shareContent({ title: `Inquiry #${shortInqId}`, text: waText });
-                              if (currentStatus === 'pending') {
-                                updateInquiryStatus(inq.id, 'contacted');
-                              }
-                            }}
-                            className="w-7 h-7 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg flex items-center justify-center shadow-xs cursor-pointer transition-colors shrink-0"
-                            title="Share this inquiry on WhatsApp"
-                            aria-label={`Share inquiry ${shortInqId} on WhatsApp`}
-                          >
-                            <svg aria-hidden="true" viewBox="0 0 32 32" className="h-4.5 w-4.5">
-                              <circle cx="16" cy="16" r="15" fill="#25D366" />
-                              <path fill="#fff" d="M23.4 8.6A10.4 10.4 0 0 0 6.9 21.1L5.5 26.5l5.5-1.4A10.4 10.4 0 0 0 23.4 8.6ZM16 24.7a8.6 8.6 0 0 1-4.4-1.2l-.3-.2-3.3.9.9-3.2-.2-.3A8.6 8.6 0 1 1 16 24.7Zm4.7-6.4c-.3-.1-1.6-.8-1.9-.9-.3-.1-.5-.1-.7.2l-.9 1.1c-.2.2-.3.2-.6.1a7 7 0 0 1-2.1-1.3 7.7 7.7 0 0 1-1.5-1.9c-.2-.3 0-.4.1-.6l.4-.5.3-.5c.1-.2 0-.4 0-.5l-.8-1.9c-.2-.5-.5-.4-.7-.4h-.6c-.2 0-.5.1-.8.4s-1 1-1 2.3 1 2.6 1.1 2.8c.1.2 2 3 4.8 4.2 1.8.8 2.5.9 3.4.8.5-.1 1.6-.7 1.8-1.3.2-.6.2-1.1.2-1.3-.1-.2-.3-.3-.5-.4Z" />
-                            </svg>
-                          </button>
-
-                          {/* Call Icon Button */}
-                          {cleanPhone && (
-                            <a
-                              href={`tel:+91${cleanPhone}`}
-                              data-theme-button="success"
-                              className="w-7 h-7 bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-600 rounded-lg flex items-center justify-center shadow-xs transition-colors shrink-0"
-                              title={`Call +91 ${cleanPhone}`}
-                              aria-label={`Call +91 ${cleanPhone}`}
-                            >
-                              <Phone className="w-3.5 h-3.5 text-white" />
-                            </a>
-                          )}
-
-                          {/* Stage Dropdown Selector OR Locked Converted Badge */}
-                          {currentStatus === 'converted' || inq.wonOrderId ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-1 text-[11px] sm:text-xs font-black bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-lg shadow-2xs shrink-0">
-                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                              <span>✓ Won</span>
-                            </span>
-                          ) : (
-                            <select
-                              value={currentStatus}
-                              onChange={(e) => {
-                                const val = e.target.value as EnquiryStatus;
-                                if (inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED') {
-                                  if (val !== 'pending' && val !== 'contacted' && val !== 'rejected') {
-                                    alert('Stage Locked: This inquiry requires an Estimate PI. It is locked in Contacted stage until Account Department shares the PI and you verify/accept it.');
-                                    return;
+                        <CleanPipelineCard
+                          name={inq.customerShopName || inq.shopName || inq.companyName || inq.customerName || inq.visitorName || 'Trade Buyer Shop'}
+                          city={inq.city} reference={'#' + shortInqId}
+                          timestamp={formatInquiryCardTimestamp(inq)}
+                          headerActions={<>
+                            <UniversalActionButton action="whatsapp" label="Share inquiry on WhatsApp" onClick={() => {
+                              if (cleanPhone?.length === 10) window.open(`https://wa.me/91${cleanPhone}?text=${encodeURIComponent(waText)}`, '_blank', 'noopener,noreferrer');
+                              else void shareContent({ title: `Inquiry #${shortInqId}`, text: waText });
+                              if (currentStatus === 'pending') void updateInquiryStatus(inq.id, 'contacted');
+                            }} />
+                            {cleanPhone && <UniversalActionButton action="call" label={`Call +91 ${cleanPhone}`} href={`tel:+91${cleanPhone}`} />}
+                            {currentStatus === 'converted' || inq.wonOrderId ? <span className="text-xs font-bold">Won</span> :
+                              <select aria-label="Change inquiry stage" value={currentStatus}
+                                className="h-9 min-w-0 max-w-[112px] rounded-lg border px-1 text-xs font-semibold"
+                                onChange={e => {
+                                  const val = e.target.value as EnquiryStatus;
+                                  if (inq.inquiryPiRequired && !['VERIFIED', 'ACCEPTED'].includes(String(inq.inquiryPiStatus || '')) && !['pending', 'contacted', 'rejected'].includes(val)) {
+                                    alert('Stage Locked: Verify and accept the Estimate PI first.'); return;
                                   }
-                                }
-                                if (val === 'rejected') {
-                                  handleOpenRejectModal(inq);
-                                } else if (val === 'converted') {
-                                  setConvertingInquiry(inq);
-                                } else {
-                                  updateInquiryStatus(inq.id, val);
-                                }
-                              }}
-                              className="text-[11px] sm:text-xs px-1.5 py-1 border border-slate-300 rounded-lg bg-white font-semibold outline-none cursor-pointer max-w-[100px] sm:max-w-none truncate shrink-0"
-                            >
-                              <option value="pending" className="text-[11px] sm:text-xs py-0.5">1. New</option>
-                              <option value="contacted" className="text-[11px] sm:text-xs py-0.5">2. Contacted</option>
-                              <option value="pricing_shared" disabled={inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED'} className="text-[11px] sm:text-xs py-0.5">
-                                3. Pricing Shared {inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED' ? '🔒' : ''}
-                              </option>
-                              <option value="followup_1" disabled={inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED'} className="text-[11px] sm:text-xs py-0.5">
-                                4. Follow-up 1 {inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED' ? '🔒' : ''}
-                              </option>
-                              <option value="followup_2" disabled={inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED'} className="text-[11px] sm:text-xs py-0.5">
-                                5. Follow-up 2 {inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED' ? '🔒' : ''}
-                              </option>
-                              <option value="followup_3" disabled={inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED'} className="text-[11px] sm:text-xs py-0.5">
-                                6. Follow-up 3 {inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED' ? '🔒' : ''}
-                              </option>
-                              <option value="converted" disabled={inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED'} className="text-[11px] sm:text-xs py-0.5">
-                                7. Won / Converted ✓ {inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED' ? '🔒' : ''}
-                              </option>
-                              <option value="rejected" className="text-[11px] sm:text-xs py-0.5">8. Rejected ✗</option>
-                            </select>
-                          )}
-
-                          {/* RELOCATED Itemized Matrix Button: Placed in top right header next to stage dropdown */}
-                          <button
-                            type="button"
-                            onClick={() => setViewingPiInquiry(inq)}
-                            className="px-2 py-1 sm:px-2.5 sm:py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] sm:text-xs rounded-lg shadow-2xs flex items-center gap-1 cursor-pointer transition-colors shrink-0"
-                            title="View Itemized Matrix"
-                          >
-                            <FileText className="w-3.5 h-3.5 shrink-0" />
-                            <span className="hidden xs:inline sm:inline">Itemized</span>
-                            <span>Matrix</span>
+                                  if (val === 'rejected') handleOpenRejectModal(inq);
+                                  else if (val === 'converted') setConvertingInquiry(inq);
+                                  else void updateInquiryStatus(inq.id, val);
+                                }}>
+                                {PIPELINE_STAGES.filter(st => st.id !== 'all').map(st =>
+                                  <option key={st.id} value={st.id} disabled={Boolean(inq.inquiryPiRequired && !['VERIFIED', 'ACCEPTED'].includes(String(inq.inquiryPiStatus || '')) && !['pending', 'contacted', 'rejected'].includes(st.id))}>{st.labelEn}</option>)}
+                              </select>}
+                          </>}
+                          stage={PIPELINE_STAGES.find(stage => stage.id === currentStatus)?.labelEn || currentStatus}
+                          {...summarizeSalesCardQuantity(inq.inquiryItems || [], inq.quantity)} actions={inquiryPendingActions(inq, todayStr)}
+                          onEdit={currentStatus !== 'converted' && !inq.wonOrderId && !inq.convertedOrderId ? () => setEditingInquiry({
+                            inquiry: inq, items: inq.inquiryItems?.length ? inq.inquiryItems :
+                              parseInquiryItemsFromText(inq.message, inq.modelNumber || inq.productModel, inq.productName, inq.selectedVariant, inq.quantity)
+                          }) : undefined}
+                          onAction={action => {
+                            if (action.key === 'contact') updateInquiryStatus(inq.id, 'contacted');
+                            else if (action.key === 'followup') { setReminderInquiry(inq); setIsReminderModalOpen(true); }
+                            else if (action.key === 'inquiry-pi') revealPipelinePanel('inquiry-pi-review-' + inq.id);
+                          }}>
+                        {['pricing_shared', 'followup_1', 'followup_2', 'followup_3'].includes(currentStatus) && (
+                          <button type="button" data-theme-button="secondary" className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold"
+                            onClick={() => { setReminderInquiry(inq); setIsReminderModalOpen(true); }}>
+                            <Bell size={14} /> {inq.reminderDate ? `Follow-up: ${inq.reminderDate}` : 'Set follow-up reminder'}
                           </button>
-
-                          {/* 🔔 Follow-up Alarm / Reminder Button: ONLY in pricing_shared, followup_1, followup_2, followup_3 */}
-                          {['pricing_shared', 'followup_1', 'followup_2', 'followup_3'].includes(currentStatus) && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setReminderInquiry(inq);
-                                setIsReminderModalOpen(true);
-                              }}
-                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold rounded-lg border shadow-2xs transition-all cursor-pointer ${
-                                inq.reminderDate && inq.reminderStatus !== 'completed'
-                                  ? inq.reminderDate <= todayStr
-                                    ? 'bg-rose-600 hover:bg-rose-700 text-white border-rose-700 animate-pulse ring-2 ring-rose-300'
-                                    : 'bg-amber-100 hover:bg-amber-200 text-amber-950 border-amber-300 ring-1 ring-amber-400'
-                                  : inq.reminderStatus === 'completed'
-                                  ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300'
-                                  : 'bg-white hover:bg-amber-50 text-slate-700 hover:text-amber-900 border-slate-300'
-                              }`}
-                              title={inq.reminderDate ? `Follow-up set for: ${inq.reminderDate}. Click to view or edit notes` : 'Set Follow-up Alarm & Notes'}
-                            >
-                              <Bell className={`w-3.5 h-3.5 ${
-                                inq.reminderDate && inq.reminderStatus !== 'completed'
-                                  ? inq.reminderDate <= todayStr ? 'text-white' : 'text-amber-600'
-                                  : 'text-amber-600'
-                              }`} />
-                              <span>
-                                {inq.reminderDate && inq.reminderStatus !== 'completed'
-                                  ? inq.reminderDate <= todayStr
-                                    ? `🔔 Due Today: ${inq.reminderDate.slice(5)}`
-                                    : `🔔 Alarm: ${inq.reminderDate.slice(5)}`
-                                  : inq.reminderStatus === 'completed'
-                                  ? `✓ Done (${inq.reminderDate?.slice(5)})`
-                                  : '🔔 Set Alarm'}
-                              </span>
-                            </button>
-                          )}
-                        </div>
-
+                        )}
                         {/* 2. Structured Items & Full-Width Single-Row Item Table */}
                         {(() => {
                           const rawItems = inq.inquiryItems && inq.inquiryItems.length > 0
@@ -2757,251 +2754,15 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
                           const orderInstructions = extractOrderInstructions(inq);
                           const estPi = extractEstimatePiInfo(inq);
+                          const isEditingInquiry = Boolean(editingItemKey?.startsWith(inq.id + '-'));
+                          const itemsExpanded = Boolean(expandedInquiryItems[inq.id] || isEditingInquiry);
                           const activeCount = rawItems.filter((i: any) => i.status !== 'rejected').length;
                           const totalActiveQty = rawItems.filter((i: any) => i.status !== 'rejected').reduce((sum: number, it: any) => sum + (Number(it.quantity) || 0), 0);
 
                           return (
                             <div className="space-y-2 pt-1">
                               {/* Item Rows Container - Full Width Single-Row Items */}
-                              <div className="bg-white rounded-xl border border-slate-300 overflow-hidden shadow-2xs">
-                                {/* Table Summary Bar */}
-                                <div className="bg-slate-100 px-3 py-1.5 border-b border-slate-200 flex items-center justify-between text-[11px] font-bold text-slate-700">
-                                  <span>
-                                    Requested Items ({rawItems.length} {rawItems.length === 1 ? 'Line' : 'Lines'})
-                                  </span>
-                                  <span className="font-mono text-amber-900 bg-amber-100 px-2.5 py-0.5 rounded-full text-[10px] font-bold border border-amber-200">
-                                    Active Qty: {totalActiveQty} {rawItems.length === 1 && rawItems[0]?.unit ? rawItems[0].unit : (rawItems.length > 0 && rawItems.every((it: any) => it.unit === rawItems[0]?.unit) && rawItems[0]?.unit ? rawItems[0].unit : 'Units')} {rawItems.length > activeCount && `(${rawItems.length - activeCount} rejected)`}
-                                  </span>
-                                </div>
-
-                                {/* Internal Responsive Table Container */}
-                                <div className="overflow-x-auto min-w-full">
-                                  <div className={editingItemKey?.startsWith(`${inq.id}-`) ? 'min-w-[440px]' : 'min-w-0 w-full'}>
-                                    {/* Table Column Headers: # -> Description -> Qty -> Unit -> Action */}
-                                    <div className="bg-slate-50/90 px-2 sm:px-3 py-1.5 border-b border-slate-200 flex items-center gap-1.5 sm:gap-2 text-[10px] sm:text-[11px] font-black text-slate-600 uppercase tracking-wider">
-                                      <div className="w-6 sm:w-8 shrink-0 text-center">#</div>
-                                      <div className="flex-1 min-w-0 px-1 sm:px-2 truncate">Description (Model & Specs)</div>
-                                      <div className="w-11 sm:w-16 shrink-0 text-center">Qty</div>
-                                      <div className="w-11 sm:w-16 shrink-0 text-center">Unit</div>
-                                      <div className="w-20 sm:w-24 shrink-0 text-right pr-1 sm:pr-2">Action</div>
-                                    </div>
-
-                                    {/* Single Row Item Lines (Sr No -> Description -> Qty -> Unit -> Action Buttons) */}
-                                    <div className="divide-y divide-slate-100 text-xs">
-                                  {rawItems.map((item: any, idx: number) => {
-                                    const rowKey = `${inq.id}-${idx}`;
-                                    const isEditing = editingItemKey === rowKey;
-                                    const isRejected = Boolean(item.isRejected || item.rejected || item.status === 'rejected');
-                                    const isSaving = savingItemKey === rowKey;
-
-                                    return (
-                                      <div
-                                        key={item.id || idx}
-                                        className={`px-2 sm:px-3 flex flex-wrap items-center transition-colors ${isEditing ? 'py-1 gap-x-1.5 gap-y-0.5' : 'py-1.5 sm:py-2 gap-1.5 sm:gap-2.5'} ${
-                                          isRejected
-                                            ? 'bg-rose-50/40 text-slate-400'
-                                            : isEditing
-                                            ? 'bg-amber-50/40'
-                                            : 'hover:bg-slate-50/80'
-                                        }`}
-                                      >
-                                        {isEditing ? (
-                                          <>
-                                            <div className="flex w-full items-center gap-1.5">
-                                              <span className="shrink-0 text-center font-bold">{idx + 1}</span>
-                                              <select aria-label="Supply type" className="order-line-control min-w-0 flex-1 rounded-xl border px-2"
-                                                value={editInquirySupplyType} onChange={event => {
-                                                  setEditInquirySupplyType(event.target.value);
-                                                  setEditInquiryTax(null);
-                                                  setEditItemUnit(getDefaultOrderUnit(event.target.value, editItemFullString));
-                                                }}>
-                                                {[...new Set([...orderSupplyTypes, editInquirySupplyType])].map(type => <option key={type}>{type}</option>)}
-                                              </select>
-                                            </div>
-                                            <div className="flex w-full items-center gap-1.5">
-                                              <OrderItemSuggestionInput
-                                                supplyType={editInquirySupplyType}
-                                                value={editItemFullString}
-                                                onChange={setEditItemFullString}
-                                                taxPercentage={editInquiryTax}
-                                                onTaxPercentageChange={setEditInquiryTax}
-                                                onUnitChange={setEditItemUnit}
-                                                placeholder="Item description / specifications"
-                                                className="relative min-w-0 flex-1"
-                                              />
-                                              <span className="shrink-0 rounded-lg border px-2 py-1">Tax {editInquiryTax == null ? '—' : editInquiryTax + '%'}</span>
-                                            </div>
-                                            <div className="flex w-full items-center gap-1.5">
-                                              {/* 3. Quantity Input */}
-                                              <div className="w-16 shrink-0">
-                                                <input
-                                                  type="text"
-                                                  inputMode="numeric"
-                                                  pattern="[0-9]*"
-                                                  autoComplete="off"
-                                                  placeholder="Qty"
-                                                  value={editItemQuantity}
-                                                  onKeyDown={blockNonIntegerQuantityKeys}
-                                                  onChange={(e) => setEditItemQuantity(sanitizeIntegerQuantityInput(e.target.value))}
-                                                  className="w-full text-center px-1.5 py-1 bg-white border border-amber-300 rounded text-xs font-mono font-bold text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-amber-500"
-                                                />
-                                              </div>
-
-                                              {/* 4. Unit Dropdown */}
-                                              <div className="w-[4.75rem] shrink-0">
-                                                <input
-                                                  data-unit-select="true"
-                                                  aria-label="Inquiry item unit"
-                                                  value={normalizeShortUnit(editItemUnit)}
-                                                  readOnly
-                                                  className="w-full px-2 py-1 bg-white border border-amber-300 rounded text-xs font-bold text-center text-slate-800 cursor-default"
-                                                />
-                                              </div>
-
-                                              {/* 5. Same Row Right Buttons: Cancel, Save, Reject */}
-                                              <div className="ml-auto shrink-0 flex items-center justify-end gap-1">
-                                                <button
-                                                  type="button"
-                                                  onClick={handleCancelEditItem}
-                                                  className="p-1 sm:p-1.5 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-200 cursor-pointer transition-colors"
-                                                  title="Cancel Editing"
-                                                >
-                                                  <X className="w-3.5 h-3.5" />
-                                                </button>
-
-                                                <button
-                                                  type="button"
-                                                  onClick={() => handleSaveItemEdit(inq, idx, rawItems)}
-                                                  disabled={isSaving}
-                                                  className="p-1 sm:p-1.5 rounded bg-amber-500 text-slate-950 font-bold hover:bg-amber-400 cursor-pointer shadow-2xs transition-colors"
-                                                  title="Save Changes"
-                                                >
-                                                  {isSaving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-                                                </button>
-
-                                                <button
-                                                  type="button"
-                                                  onClick={() => handleToggleItemReject(inq, idx, rawItems)}
-                                                  disabled={isSaving}
-                                                  className="p-1 sm:p-1.5 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer transition-colors"
-                                                  title="Reject Item"
-                                                >
-                                                  <X className="w-3.5 h-3.5" />
-                                                </button>
-                                              </div>
-                                            </div>
-                                            <div className="basis-full flex flex-wrap gap-x-5 gap-y-2 border-t border-amber-200 pt-2">
-                                              <label className="flex items-center gap-2 text-[11px] font-bold text-slate-800">
-                                                <input type="checkbox" checked={needChangeInquiryPi} onChange={event => { setNeedChangeInquiryPi(event.target.checked); if (!event.target.checked) setGenerateInquiryPiHere(false); }} className="h-4 w-4 rounded border-slate-400 text-amber-600" />
-                                                Need to Change in Proforma Invoice
-                                              </label>
-                                              <label className="flex items-center gap-2 text-[11px] font-bold text-emerald-800">
-                                                <input type="checkbox" checked={generateInquiryPiHere} onChange={event => { setGenerateInquiryPiHere(event.target.checked); if (event.target.checked) setNeedChangeInquiryPi(true); }} className="h-4 w-4 rounded border-slate-400 text-emerald-600" />
-                                                Generate PI Here
-                                              </label>
-                                            </div>
-                                          </>
-                                        ) : (
-                                          /* Single Row View Mode */
-                                          <>
-                                            {/* 1. Sr No. */}
-                                            <div className="w-6 sm:w-8 shrink-0 text-center">
-                                              <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-md bg-slate-900 text-amber-400 font-mono font-bold text-[11px] sm:text-xs inline-flex items-center justify-center">
-                                                {idx + 1}
-                                              </span>
-                                            </div>
-
-                                            {/* 2. Description - Unified Plain Text Format */}
-                                            <div className="flex-1 min-w-0">
-                                              <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
-                                                <span className={`text-[11px] sm:text-xs font-semibold text-slate-900 truncate ${isRejected ? 'line-through opacity-60' : ''}`}>
-                                                  {formatUniversalItemLine(item, { includeIndex: false, includeQuantity: false })}
-                                                </span>
-                                              {item.quotedPrice && <span className="shrink-0 rounded-md bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold text-indigo-800 border border-indigo-200">₹{item.quotedPrice}</span>}
-                                                {isRejected && (
-                                                  <span className="no-underline px-1.5 py-0.2 rounded text-[9px] font-extrabold bg-rose-100 text-rose-700 border border-rose-200 uppercase shrink-0">
-                                                    REJECTED
-                                                  </span>
-                                                )}
-                                              </div>
-                                            </div>
-
-                                            {/* 3. Quantity */}
-                                            <div className="w-11 sm:w-16 shrink-0 text-center font-mono font-bold text-[11px] sm:text-xs text-slate-900 bg-slate-50 py-1 rounded border border-slate-200">
-                                              {item.quantity || 1}
-                                            </div>
-
-                                            {/* 4. Unit */}
-                                            <div className="w-11 sm:w-16 shrink-0 text-center text-[10px] sm:text-xs font-semibold text-slate-700 bg-slate-50 py-1 rounded border border-slate-200">
-                                              {item.unit || 'PCS'}
-                                            </div>
-
-                                            {/* 5. Same Row Right Buttons: Edit, Save (disabled in view), Reject */}
-                                            <div className="w-20 sm:w-24 shrink-0 flex items-center justify-end gap-0.5 sm:gap-1">
-                                              <button
-                                                type="button"
-                                                onClick={() => handleStartEditItem(inq.id, idx, item)}
-                                                disabled={isRejected || isSaving}
-                                                className={`p-1 sm:p-1.5 rounded transition-all cursor-pointer ${
-                                                  isRejected
-                                                    ? 'text-slate-300 cursor-not-allowed'
-                                                    : 'text-slate-500 hover:text-amber-600 hover:bg-amber-50'
-                                                }`}
-                                                title="Edit Item Details"
-                                              >
-                                                <Pencil className="w-3.5 h-3.5" />
-                                              </button>
-
-                                              <button
-                                                type="button"
-                                                disabled={true}
-                                                className="p-1 sm:p-1.5 rounded text-slate-300 cursor-not-allowed"
-                                                title="Save (Active only in Edit mode)"
-                                              >
-                                                <Save className="w-3.5 h-3.5" />
-                                              </button>
-
-                                              <button
-                                                type="button"
-                                                onClick={() => handleToggleItemReject(inq, idx, rawItems)}
-                                                disabled={isSaving}
-                                                className={`p-1 sm:p-1.5 rounded transition-all cursor-pointer ${
-                                                  isRejected
-                                                    ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200 ring-1 ring-emerald-300'
-                                                    : 'text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 ring-1 ring-rose-300'
-                                                }`}
-                                                title={isRejected ? 'Restore Item (Unmark Rejected)' : 'Reject Item (Cross out)'}
-                                              >
-                                                {isRejected ? <RotateCcw className="w-3.5 h-3.5" /> : <X className="w-3.5 h-3.5 stroke-[2.5]" />}
-                                              </button>
-                                            </div>
-                                          </>
-                                        )}
-                                      </div>
-                                    );
-                                  })}
-                                </div>
-                              </div>
-                            </div>
-
-                            {/* Add Item Row Button inside container footer */}
-                            <div className="p-2 bg-slate-50/70 border-t border-slate-100 flex items-center justify-center">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setTargetInquiryForNewItem(inq);
-                                  setNewItemModel('');
-                                  setNewItemVariant('');
-                                  setNewItemQuantity('');
-                                  setIsAddItemModalOpen(true);
-                                }}
-                                className="w-full py-1.5 px-3 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-dashed border-amber-300 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
-                              >
-                                <Plus className="w-3.5 h-3.5 text-amber-700" />
-                                <span>Add Item / Row to Inquiry</span>
-                              </button>
-                            </div>
-                          </div>
+                              <OrderCardItemMatrix order={inq} items={rawItems} showQuotedPrice />
 
                               {/* Single-Row Order Instructions (With Add & Edit) */}
                               <div className="space-y-1">
@@ -3127,7 +2888,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                 <div className="space-y-2">
                                   {/* 1. PI Ready for Review: Shared by Accounts */}
                                   {inq.inquiryPiStatus === 'GENERATED' && (
-                                    <div className="p-3 bg-gradient-to-r from-blue-50 via-indigo-50 to-emerald-50 border-2 border-blue-400 rounded-xl space-y-2 text-xs shadow-xs">
+                                    <div id={'inquiry-pi-review-' + inq.id} data-theme-pi-review="pending" data-theme-surface-level="3" className="p-3 border rounded-xl space-y-2 text-xs">
                                       <div className="flex items-center justify-between flex-wrap gap-2">
                                         <div className="flex items-center gap-2">
                                           <span className="relative flex h-3 w-3">
@@ -3138,7 +2899,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                             Your inquiry PI is ready for review.
                                           </span>
                                         </div>
-                                        <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-blue-100 text-blue-800 border border-blue-300">
+                                        <span data-pi-surface="badge" className="px-2 py-0.5 rounded text-[10px] font-black uppercase border">
                                           Shared by Accounting Hub
                                         </span>
                                       </div>
@@ -3148,7 +2909,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                       </p>
 
                                       {inq.inquiryPiNotes && (
-                                        <div className="text-slate-700 italic bg-white p-2 rounded-lg border border-blue-200">
+                                        <div data-pi-surface="note" className="italic p-2 rounded-lg border">
                                           <strong className="text-slate-900 not-italic font-bold">Accounting Notice / Terms: </strong>
                                           "{inq.inquiryPiNotes}"
                                         </div>
@@ -3156,7 +2917,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
                                       <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
                                         {inq.inquiryPiFileUrl && (inq as any).inquiryPiPaymentBreakdown && (
-                                          <p className="w-full rounded-lg border border-blue-100 bg-white px-2 py-1.5 text-[12px] font-semibold text-slate-800 whitespace-pre-line">
+                                          <p data-pi-surface="note" className="w-full rounded-lg border px-2 py-1.5 text-[12px] font-semibold whitespace-pre-line">
                                             {formatPiSplitShareMessage((inq as any).inquiryPiPaymentBreakdown)}
                                           </p>
                                         )}
@@ -3173,7 +2934,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                               readOnly: !['VERIFIED', 'ACCEPTED'].includes(String(inq.inquiryPiStatus || '').toUpperCase()),
                                               documentType: 'PI'
                                             })}
-                                            className="px-3 py-1.5 bg-white hover:bg-blue-50 text-blue-700 border border-blue-300 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
+                                            data-theme-button="secondary" className="px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                                           >
                                             <Eye className="w-3.5 h-3.5" />
                                             <span>View Shared PI</span>
@@ -3189,7 +2950,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                               setInquiryPiRejectCustomNotes('');
                                               setInquiryPiRejectError('');
                                             }}
-                                            className="px-3.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 font-bold text-xs rounded-lg shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
+                                            data-theme-button="danger" className="px-3.5 py-1.5 font-bold text-xs rounded-lg flex items-center gap-1.5 cursor-pointer"
                                           >
                                             <X className="w-3.5 h-3.5 text-rose-600" />
                                             <span>Reject PI</span>
@@ -3198,7 +2959,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                           <button
                                             type="button"
                                             onClick={() => handleVerifyInquiryPi(inq)}
-                                            className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95 ring-2 ring-emerald-200"
+                                            data-theme-button="success" className="px-4 py-1.5 font-bold text-xs rounded-lg flex items-center gap-1.5 cursor-pointer"
                                           >
                                             <CheckCircle2 className="w-3.5 h-3.5 text-white" />
                                             <span>Verify & Accept PI</span>
@@ -3210,7 +2971,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
                                   {/* 2. PI Rejected State: Sent back to Accounting */}
                                   {inq.inquiryPiStatus === 'REJECTED' && (
-                                    <div className="p-2.5 bg-rose-50 border border-rose-300 rounded-xl space-y-1 text-xs text-rose-900 shadow-2xs">
+                                    <div data-theme-pi-review="rejected" data-theme-surface-level="3" className="p-2.5 border rounded-xl space-y-1 text-xs">
                                       <div className="flex items-center gap-2 font-bold">
                                         <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
                                         <span>Inquiry PI Rejected & Sent to Accounting Pending Queue</span>
@@ -3223,7 +2984,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
                                   {/* 4. PI Accepted & Verified: All Ahead Stages Unlocked */}
                                   {inq.inquiryPiStatus === 'VERIFIED' && (
-                                    <div className="p-2.5 bg-emerald-50 border border-emerald-300 rounded-xl flex items-center justify-between gap-2 text-xs text-emerald-900 shadow-2xs">
+                                    <div data-theme-pi-review="verified" data-theme-surface-level="3" className="p-2.5 border rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs">
                                       <div className="flex items-center gap-2 font-bold">
                                         <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                                         <span>✓ Inquiry PI Accepted & Verified — All Ahead Stages Unlocked</span>
@@ -3303,16 +3064,16 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                         )}
 
                         {/* Footer Timestamp */}
-                        <div className="text-[11px] text-slate-400 flex items-center gap-2 pt-1 border-t border-slate-200/60">
-                          <span>Received: {inq.date || inq.createdAt?.slice(0, 10)} {inq.time}</span>
+                        {inq.lastFollowupDate && <div className="text-[11px] text-slate-400 flex items-center gap-2 pt-1 border-t border-slate-200/60">
                           {inq.lastFollowupDate && (
                             <span>• Last Follow-up: {inq.lastFollowupDate}</span>
                           )}
-                        </div>
+                        </div>}
+                        </CleanPipelineCard>
                       </div>
                     );
                   })}
-                </div>
+                </div></PipelineSplitPane>
               )}
             </div>
           )}
@@ -3326,7 +3087,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                 <div>
                   <h3 className="font-bold text-slate-900 text-base">Registered Customer Directory & Credentials</h3>
                   <p className="text-xs text-slate-500">
-                    Retailers, contractors, and distributors registered with your Reference ID (+91 {salesRepUser.mobile}). Passwords and login details visible for instant support.
+                    Retailers, contractors, and distributors registered with your Reference ID (+91 {salesRepUser.mobile}). Passwords stay masked unless needed for customer support.
                   </p>
                 </div>
 
@@ -3360,8 +3121,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {filteredCustomers.map((cust) => {
-                    const custPass = cust.plainPassword || cust.mobile;
-                    const custShareText = encodeURIComponent(
+                    const custPass = revealedCustomerPasswords[cust.id] || '';
+                    const custShareText = custPass ? encodeURIComponent(
                       `*Lacto Enterprise & HOC Lighting - B2B Access*\n` +
                       `----------------------------------------\n` +
                       `Hello ${cust.fullName} (${cust.shopName}),\n` +
@@ -3371,8 +3132,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                       `🌐 *Login Link:* ${window.location.origin}/#auth\n\n` +
                       `Your Assigned Sales Representative: ${salesRepUser.name} (+91 ${salesRepUser.mobile})\n` +
                       `----------------------------------------`
-                    );
-                    const waShareUrl = `https://wa.me/91${cust.mobile}?text=${custShareText}`;
+                    ) : '';
+                    const waShareUrl = custPass ? `https://wa.me/91${cust.mobile}?text=${custShareText}` : '';
 
                     return (
                       <div key={cust.id} className="p-4 rounded-xl border border-slate-200 hover:border-amber-400 bg-slate-50/50 hover:bg-white transition-all space-y-3 shadow-2xs">
@@ -3433,19 +3194,37 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                             <div className="mt-0.5 font-mono text-[11px] text-slate-800 flex items-center gap-2 flex-wrap">
                               <span>ID: <strong>{cust.mobile}</strong></span>
                               <span>•</span>
-                              <span>Pass: <strong className="text-amber-900 font-bold">{custPass}</strong></span>
+                              <span>Pass: <strong className="text-amber-900 font-bold">{custPass || '••••••••'}</strong></span>
                             </div>
                           </div>
-                          
-                          <button
-                            type="button"
-                            onClick={() => copyToClipboard(`ID: ${cust.mobile} | Password: ${custPass}`, 'Credentials')}
-                            className="p-1.5 bg-white hover:bg-slate-100 border border-amber-300 rounded-lg text-slate-700 cursor-pointer transition-colors"
-                            title="Copy Login & Password"
-                          >
-                            <Copy className="w-3.5 h-3.5" />
-                          </button>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => { void toggleCustomerPassword(cust.id); }}
+                              disabled={revealingCustomerPasswordId === cust.id}
+                              className="h-8 w-8 inline-flex items-center justify-center bg-white hover:bg-amber-100 border border-amber-300 rounded-lg text-slate-700 cursor-pointer transition-colors disabled:opacity-60"
+                              title={custPass ? 'Hide customer password' : 'Reveal customer password'}
+                              aria-label={custPass ? 'Hide customer password' : 'Reveal customer password'}
+                            >
+                              {custPass ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className={`w-3.5 h-3.5 ${revealingCustomerPasswordId === cust.id ? 'animate-pulse' : ''}`} />}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => copyToClipboard(`ID: ${cust.mobile} | Password: ${custPass}`, 'Credentials')}
+                              disabled={!custPass}
+                              className="h-8 w-8 inline-flex items-center justify-center bg-white hover:bg-slate-100 border border-amber-300 rounded-lg text-slate-700 cursor-pointer transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+                              title={custPass ? 'Copy login ID and password' : 'Reveal the password before copying credentials'}
+                              aria-label="Copy login ID and password"
+                            >
+                              <Copy className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </div>
+                        {customerCredentialStatus[cust.id] && (
+                          <p role="status" className="-mt-2 text-[10px] leading-snug text-slate-600">
+                            {customerCredentialStatus[cust.id]}
+                          </p>
+                        )}
 
                         <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200">
                           <span className="text-[11px] text-slate-400 whitespace-nowrap shrink-0">
@@ -3464,19 +3243,32 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                             </button>
 
                             {/* Send Credentials WhatsApp Icon Button */}
-                            <a
-                              href={waShareUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="w-8 h-8 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg flex items-center justify-center shadow-2xs shrink-0 transition-colors"
-                              title="Send ID and Password to Customer on WhatsApp"
-                              aria-label="Send ID and Password to Customer on WhatsApp"
-                            >
-                              <svg aria-hidden="true" viewBox="0 0 32 32" className="h-5 w-5">
-                                <circle cx="16" cy="16" r="15" fill="#25D366" />
-                                <path fill="#fff" d="M23.4 8.6A10.4 10.4 0 0 0 6.9 21.1L5.5 26.5l5.5-1.4A10.4 10.4 0 0 0 23.4 8.6ZM16 24.7a8.6 8.6 0 0 1-4.4-1.2l-.3-.2-3.3.9.9-3.2-.2-.3A8.6 8.6 0 1 1 16 24.7Zm4.7-6.4c-.3-.1-1.6-.8-1.9-.9-.3-.1-.5-.1-.7.2l-.9 1.1c-.2.2-.3.2-.6.1a7 7 0 0 1-2.1-1.3 7.7 7.7 0 0 1-1.5-1.9c-.2-.3 0-.4.1-.6l.4-.5.3-.5c.1-.2 0-.4 0-.5l-.8-1.9c-.2-.5-.5-.4-.7-.4h-.6c-.2 0-.5.1-.8.4s-1 1-1 2.3 1 2.6 1.1 2.8c.1.2 2 3 4.8 4.2 1.8.8 2.5.9 3.4.8.5-.1 1.6-.7 1.8-1.3.2-.6.2-1.1.2-1.3-.1-.2-.3-.3-.5-.4Z" />
-                              </svg>
-                            </a>
+                            {waShareUrl ? (
+                              <a
+                                href={waShareUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="w-8 h-8 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg flex items-center justify-center shadow-2xs shrink-0 transition-colors"
+                                title="Send login ID and revealed password to the customer on WhatsApp"
+                                aria-label="Send login ID and password to customer on WhatsApp"
+                              >
+                                <svg aria-hidden="true" viewBox="0 0 32 32" className="h-5 w-5">
+                                  <circle cx="16" cy="16" r="15" fill="#25D366" />
+                                  <path fill="#fff" d="M23.4 8.6A10.4 10.4 0 0 0 6.9 21.1L5.5 26.5l5.5-1.4A10.4 10.4 0 0 0 23.4 8.6ZM16 24.7a8.6 8.6 0 0 1-4.4-1.2l-.3-.2-3.3.9.9-3.2-.2-.3A8.6 8.6 0 1 1 16 24.7Zm4.7-6.4c-.3-.1-1.6-.8-1.9-.9-.3-.1-.5-.1-.7.2l-.9 1.1c-.2.2-.3.2-.6.1a7 7 0 0 1-2.1-1.3 7.7 7.7 0 0 1-1.5-1.9c-.2-.3 0-.4.1-.6l.4-.5.3-.5c.1-.2 0-.4 0-.5l-.8-1.9c-.2-.5-.5-.4-.7-.4h-.6c-.2 0-.5.1-.8.4s-1 1-1 2.3 1 2.6 1.1 2.8c.1.2 2 3 4.8 4.2 1.8.8 2.5.9 3.4.8.5-.1 1.6-.7 1.8-1.3.2-.6.2-1.1.2-1.3-.1-.2-.3-.3-.5-.4Z" />
+                                </svg>
+                              </a>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => { void toggleCustomerPassword(cust.id); }}
+                                disabled={revealingCustomerPasswordId === cust.id}
+                                className="w-8 h-8 bg-slate-100 hover:bg-emerald-100 text-slate-600 hover:text-emerald-800 rounded-lg flex items-center justify-center border border-slate-300 shrink-0 transition-colors disabled:opacity-50"
+                                title="Reveal the password to prepare a WhatsApp message"
+                                aria-label="Reveal the password to prepare a WhatsApp message"
+                              >
+                                <Eye className="w-4 h-4" />
+                              </button>
+                            )}
                             <a
                               href={`tel:+91${cust.mobile}`}
                               data-theme-button="success"
@@ -3591,128 +3383,15 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                 <span>Filtered billed value: ₹{filteredBilledValue.toLocaleString('en-IN')}</span>
               </div>
 
-              {/* Recharts Pie Chart - Order Status Distribution */}
-              {orderStatusDistributionData.length > 0 && (
-                <div data-theme-surface-level="2" className="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200 shadow-sm">
-                  <div className="flex items-center justify-between mb-2">
-                    <h3 className="font-black text-sm sm:text-base text-slate-900 flex items-center gap-2">
-                      <span>My Running Orders Status Distribution</span>
-                      <span className="text-[10px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">Interactive Pie</span>
-                    </h3>
-                    {orderStatusFilter !== 'ALL' && (
-                      <button
-                        type="button"
-                        onClick={() => setOrderStatusFilter('ALL')}
-                        className="px-3 py-1 bg-slate-900 text-white text-xs font-bold rounded-xl hover:bg-slate-800 transition-colors cursor-pointer"
-                      >
-                        Clear Filter ({orderStatusFilter})
-                      </button>
-                    )}
-                  </div>
-                  <p className="text-xs text-slate-500 mb-2">Click on any chart segment or legend item to instantly filter and view your running orders for that stage.</p>
-                  <div className="w-full h-64 sm:h-72">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie
-                          data={orderStatusDistributionData}
-                          cx="50%"
-                          cy="50%"
-                          innerRadius={0}
-                          outerRadius={105}
-                          paddingAngle={1.5}
-                          dataKey="value"
-                          onClick={(entry: any) => {
-                            const key = entry?.statusKey || entry?.payload?.statusKey;
-                            if (key) {
-                              setOrderStatusFilter(key);
-                            }
-                          }}
-                          className="cursor-pointer"
-                          labelLine={false}
-                          label={({ cx, cy, midAngle, innerRadius, outerRadius, percent, name, value }: any) => {
-                            if (!value || percent <= 0) return null;
-                            const RADIAN = Math.PI / 180;
-                            const radius = (innerRadius || 0) + ((outerRadius || 105) - (innerRadius || 0)) * 0.58;
-                            const x = cx + radius * Math.cos(-midAngle * RADIAN);
-                            const y = cy + radius * Math.sin(-midAngle * RADIAN);
-                            const pctString = `${(percent * 100).toFixed(0)}%`;
-
-                            if (percent < 0.06) {
-                              return (
-                                <text
-                                  x={x}
-                                  y={y}
-                                  fill="#ffffff"
-                                  textAnchor="middle"
-                                  dominantBaseline="central"
-                                  style={{
-                                    fontSize: '10px',
-                                    fontWeight: 'bold',
-                                    filter: 'drop-shadow(0px 1px 2px rgba(0,0,0,0.85))',
-                                    pointerEvents: 'none',
-                                    userSelect: 'none'
-                                  }}
-                                >
-                                  {`${value} (${pctString})`}
-                                </text>
-                              );
-                            }
-
-                            return (
-                              <text
-                                x={x}
-                                y={y}
-                                fill="#ffffff"
-                                textAnchor="middle"
-                                dominantBaseline="central"
-                                style={{
-                                  fontSize: '11px',
-                                  fontWeight: '800',
-                                  filter: 'drop-shadow(0px 1.5px 2.5px rgba(0,0,0,0.9))',
-                                  pointerEvents: 'none',
-                                  userSelect: 'none'
-                                }}
-                              >
-                                <tspan x={x} dy="-0.5em">{name}</tspan>
-                                <tspan x={x} dy="1.2em">{`${value} (${pctString})`}</tspan>
-                              </text>
-                            );
-                          }}
-                        >
-                          {orderStatusDistributionData.map((entry, index) => (
-                            <Cell 
-                              key={`cell-${index}`} 
-                              fill={entry.color} 
-                              stroke="#ffffff"
-                              strokeWidth={1.5}
-                              className="cursor-pointer hover:opacity-85 transition-opacity" 
-                            />
-                          ))}
-                        </Pie>
-                        <Tooltip formatter={(value: any, name: any) => [`${value} Orders`, name]} />
-                        <Legend 
-                          verticalAlign="bottom" 
-                          height={36} 
-                          onClick={(e: any) => {
-                            const key = e?.payload?.statusKey || e?.statusKey;
-                            if (key) {
-                              setOrderStatusFilter(key);
-                            }
-                          }}
-                          wrapperStyle={{ fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}
-                        />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  </div>
-                </div>
-              )}
+              <RunningOrderStatusChart tab={factoryOrderSubTab} data={orderStatusDistributionData}
+                selectedStatus={orderStatusFilter} onStatusChange={setOrderStatusFilter} />
 
               {filteredOrders.length === 0 ? (
                 <div className="text-center py-12 text-slate-400 text-sm bg-slate-50 rounded-xl border border-dashed border-slate-200">
                   No orders found for the selected stage.
                 </div>
               ) : (
-                <div className="divide-y divide-slate-100">
+                <PipelineSplitPane key={orderStatusFilter + ":" + searchQuery}><div className="space-y-3">
                   {filteredOrders.map((ord, orderIndex) => {
                     const latestRevision = ord.piRevisions && ord.piRevisions.length > 0 
                       ? ord.piRevisions[ord.piRevisions.length - 1] 
@@ -3723,135 +3402,32 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     const isPiApproved = ord.piRequired && ord.piStatus === 'PI_APPROVED';
 
                     return (
-                      <div key={ord.id} id={`order-card-${ord.id}`} data-order-id={ord.masterOrderId || ord.id} data-theme-order-card="true" {...getOrderCardStateAttributes(ord)} className={`space-y-1.5 rounded-xl border border-slate-200 p-2.5 shadow-sm relative overflow-hidden xl:rounded-2xl xl:p-4 xl:space-y-3 ${getAlternatingOrderCardClass(orderIndex)}`}>
-                        <div className="flex flex-col gap-1.5 border-b border-slate-100 pb-1.5">
-                          <div className="flex min-w-0 items-start justify-between gap-2">
-                            <div className="min-w-0 flex-1">
-                              <div className="flex min-w-0 items-center gap-1.5">
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    const oid = String(ord.masterOrderId || ord.id);
-                                    navigator.clipboard.writeText(oid);
-                                    setCopyToast(`✓ Order ID #${oid} copied to clipboard!`);
-                                    setTimeout(() => setCopyToast(''), 2500);
-                                  }}
-                                  title="Tap to copy Order ID"
-                                  className={`shrink-0 font-mono text-[13px] font-extrabold text-amber-900 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 border border-amber-300 px-2 py-0.5 rounded cursor-pointer transition-colors ${isOrderCancelled(ord) ? 'cancelled-order-id' : ''}`}
-                                >
-                                  Order #{ord.id}
-                                </button>
-                                {ord.masterOrderId && ord.masterOrderId !== ord.id && (
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      const oid = String(ord.masterOrderId);
-                                      navigator.clipboard.writeText(oid);
-                                      setCopyToast(`✓ Master Order ID #${oid} copied!`);
-                                      setTimeout(() => setCopyToast(''), 2500);
-                                    }}
-                                    title="Tap to copy Master Order ID"
-                                    className={`min-w-0 truncate text-[11px] font-mono text-slate-600 bg-slate-100 hover:bg-slate-200 px-1.5 py-0.5 rounded cursor-pointer transition-colors ${isOrderCancelled(ord) ? 'cancelled-order-id' : ''}`}
-                                  >
-                                    Master #{ord.masterOrderId}
-                                  </button>
-                                )}
-                              </div>
-                              <div className="mt-1 flex flex-wrap items-center gap-1">
-                                <OrderRouteBadge order={ord} />
-                                <MixedPartStatuses order={ord} />
-                              </div>
-                              <div className="mt-1 truncate text-[15px] font-bold leading-tight text-slate-900">
-                                {ord.shopName || ord.customerShopName || (ord.customerName ? `${ord.customerName} (+91 ${ord.customerMobile})` : ord.customerMobile || 'Customer Shop')}
-                              </div>
-                              {(ord.holdStatus === 'ON_HOLD' || ord.orderStatus === 'HOLD') && (
-                                <span className="mt-0.5 inline-flex max-w-full truncate rounded border border-amber-300 bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-900">
-                                  HOLD: {ord.holdReason || 'Operations Paused'}
-                                </span>
-                              )}
-                              <p className="text-[11px] text-slate-400 mt-0.5">
-                                Placed: {ord.date} {ord.time} {ord.customerCity ? `• ${ord.customerCity}` : ''}
-                              </p>
-                            </div>
-                            {(() => {
-                              const status = getOrderStatusPresentation(ord);
-                              return <span
-                                className={`max-w-[44%] shrink-0 break-words rounded px-2 py-1 text-right text-[10px] font-bold uppercase leading-tight ${status.className}`}
-                                title={`Current order status: ${status.label}`}
-                              >
-                                {status.label}{status.key === 'completed' ? ' ✓' : ''}
-                              </span>;
-                            })()}
-                          </div>
-
-                          <div className="flex min-w-0 items-center gap-1.5 flex-nowrap">
-                            <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto">
-                            {!isOrderCancelled(ord) && (isPendingFactoryAcceptance(ord) || salesRepUser?.canEditOrders) ? (
-                              <button
-                                type="button"
-                                onClick={() => handleStartEditOrder(ord)}
-                                className="shrink-0 whitespace-nowrap px-2 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-black rounded-lg shadow-2xs flex items-center gap-1 cursor-pointer transition-colors active:scale-95"
-                                title={isPendingFactoryAcceptance(ord) ? "Edit Order items & instructions before Factory Acceptance" : "Edit running order items (Admin Rights)"}
-                              >
-                                <Pencil className="w-3.5 h-3.5" />
-                                <span>Edit Order</span>
-                              </button>
-                            ) : (
-                              <span className="shrink-0 whitespace-nowrap px-2 py-1 text-[10px] font-bold text-slate-500 bg-slate-100 rounded-lg border border-slate-200 flex items-center gap-1">
-                                <Lock className="w-3 h-3 text-slate-400" />
-                                <span>{isOrderCancelled(ord) ? 'Cancelled' : 'Locked'}</span>
-                              </span>
-                            )}
-
-                            <button
-                              type="button"
+                      <div key={ord.id} id={`order-card-${ord.id}`} data-order-id={ord.masterOrderId || ord.id} data-theme-order-card="true" {...getOrderCardStateAttributes(ord)} className={`rounded-xl border border-slate-200 shadow-sm relative overflow-hidden xl:rounded-2xl ${getAlternatingOrderCardClass(orderIndex)}`}>
+                        <CleanPipelineCard deliveryOrder={ord} name={ord.shopName || ord.customerShopName || ord.customerName || 'Trade Buyer Shop'}
+                          city={ord.customerCity} reference={'#' + (ord.masterOrderId || ord.id)}
+                          timestamp={formatInquiryCardTimestamp(ord)} showStage
+                          stage={getOrderStatusPresentation(ord).label}
+                          {...summarizeSalesCardQuantity(ord.items || [], ord.totalOrderedQty)}
+                          actions={[...orderPendingActions(ord), ...noticesForOrder(salesCardNotices, ord)]}
+                          urgent={<OrderCardUrgency order={ord} />} badges={<><OrderRouteBadge order={ord} /><MixedPartStatuses order={ord} /></>}
+                          headerActions={<>
+                            <UniversalActionButton action="whatsapp" label="Share order on WhatsApp" onClick={() => handleOpenFactoryOrderWhatsApp(ord)} />
+                            {String(ord.customerMobile || '').replace(/\D/g, '').slice(-10).length === 10 &&
+                              <UniversalActionButton action="call" label="Call customer" href={`tel:+91${String(ord.customerMobile).replace(/\D/g, '').slice(-10)}`} />}
+                            <button type="button" data-clean-timeline="true" title="View order timeline" aria-label="View order timeline"
                               onClick={() => {
-                                if (setCurrentView) {
-                                  setCurrentView('order-detail', ord.id);
-                                } else {
-                                  window.location.hash = `order-detail/${encodeURIComponent(String(ord.id))}`;
-                                }
-                              }}
-                              className="shrink-0 whitespace-nowrap px-2 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold rounded-lg border border-slate-300 flex items-center gap-1 cursor-pointer transition-colors"
-                              title="View Full Lifecycle & Audit Timestamps"
-                            >
-                              <Clock className="w-3.5 h-3.5 text-amber-600" />
-                              <span>Timeline</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => setViewingPiOrder(ord)}
-                              className="shrink-0 whitespace-nowrap px-2 py-1.5 bg-white hover:bg-amber-50 text-amber-800 text-[11px] font-bold rounded-lg border border-amber-300 flex items-center gap-1 cursor-pointer transition-colors"
-                              title="View itemized order matrix"
-                            >
-                              <FileText className="w-3.5 h-3.5" />
-                              <span>Item Matrix</span>
-                            </button>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleOpenFactoryOrderWhatsApp(ord);
-                              }}
-                              title="Share this order with the customer on WhatsApp"
-                              aria-label={`Share order ${ord.id} on WhatsApp`}
-                              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-emerald-300 bg-white transition-colors hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
-                            >
-                              <svg aria-hidden="true" viewBox="0 0 32 32" className="h-7 w-7">
-                                <circle cx="16" cy="16" r="15" fill="#25D366" />
-                                <path fill="#fff" d="M23.4 8.6A10.4 10.4 0 0 0 6.9 21.1L5.5 26.5l5.5-1.4A10.4 10.4 0 0 0 23.4 8.6ZM16 24.7a8.6 8.6 0 0 1-4.4-1.2l-.3-.2-3.3.9.9-3.2-.2-.3A8.6 8.6 0 1 1 16 24.7Zm4.7-6.4c-.3-.1-1.6-.8-1.9-.9-.3-.1-.5-.1-.7.2l-.9 1.1c-.2.2-.3.2-.6.1a7 7 0 0 1-2.1-1.3 7.7 7.7 0 0 1-1.5-1.9c-.2-.3 0-.4.1-.6l.4-.5.3-.5c.1-.2 0-.4 0-.5l-.8-1.9c-.2-.5-.5-.4-.7-.4h-.6c-.2 0-.5.1-.8.4s-1 1-1 2.3 1 2.6 1.1 2.8c.1.2 2 3 4.8 4.2 1.8.8 2.5.9 3.4.8.5-.1 1.6-.7 1.8-1.3.2-.6.2-1.1.2-1.3-.1-.2-.3-.3-.5-.4Z" />
-                              </svg>
-                            </button>
-                          </div>
-                        </div>
-                        <OrderCardItemMatrix order={ord} compact showTotalQuantity showQuotedPrice />
+                                if (setCurrentView) setCurrentView('order-detail', ord.id);
+                                else window.location.hash = 'order-detail/' + encodeURIComponent(String(ord.id));
+                              }}><Clock size={19} /></button>
+                          </>}
+                          onEdit={!isOrderCancelled(ord) && (isPendingFactoryAcceptance(ord) || salesRepUser?.canEditOrders) ? () => handleStartEditOrder(ord) : undefined}
+                          onAction={action => { if (action.key === 'order-pi') revealPipelinePanel('order-pi-review-' + ord.id);
+                            else if (action.key === 'notification') window.dispatchEvent(new Event('hoc-open-notification-shade')); }}>
+                        {(ord.holdStatus === 'ON_HOLD' || ord.orderStatus === 'HOLD') && <p className="text-xs font-semibold">Hold: {ord.holdReason || 'Operations paused'}</p>}
+                        <OrderCardItemMatrix order={ord} compact showItemsImmediately showQuotedPrice />
 
                         {/* COMMERCIAL DECISION / PI WORKFLOW PANEL */}
-                        <details className="rounded-lg border border-slate-200 bg-slate-50">
+                        <details id={'order-pi-review-' + ord.id} open={isPiNeedsVerification ? true : undefined} className="rounded-lg border border-slate-200 bg-slate-50">
                           <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-2 py-1 text-[12px] font-bold text-slate-700">
                             <span>Commercial / PI Actions</span>
                             <span className="min-w-0 max-w-[45%] truncate text-right font-mono text-[11px] text-slate-500">{ord.piStatus || (ord.piRequired ? 'PI required' : 'Not required')}</span>
@@ -4092,10 +3668,11 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                             </div>
                           )}
                         </div>
+                        </CleanPipelineCard>
                       </div>
                     );
                   })}
-                </div>
+                </div></PipelineSplitPane>
               )}
             </div>
           )}
@@ -4127,7 +3704,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
         isOpen={isAddCustomerModalOpen}
         onClose={() => setIsAddCustomerModalOpen(false)}
         onCustomerAdded={(newCustomer) => {
-          setCustomers(prev => [newCustomer, ...prev]);
+          const safeCustomer = sanitizeCustomerDirectorySnapshot([newCustomer])[0];
+          setCustomers(prev => [safeCustomer, ...prev]);
         }}
         currentRep={salesRepUser}
       />
@@ -4219,9 +3797,16 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
           editorRole="sales_rep"
           onClose={() => setEditingCustomer(null)}
           onSaved={(updatedCustomer) => {
+            const safeUpdatedCustomer = sanitizeCustomerDirectorySnapshot([updatedCustomer])[0];
             setCustomers(prev => prev.map(customer =>
-              customer.id === updatedCustomer.id ? { ...customer, ...updatedCustomer } : customer
+              customer.id === safeUpdatedCustomer.id ? { ...customer, ...safeUpdatedCustomer } : customer
             ));
+            setRevealedCustomerPasswords(current => {
+              const next = { ...current };
+              delete next[safeUpdatedCustomer.id];
+              return next;
+            });
+            setCustomerCredentialStatus(current => ({ ...current, [safeUpdatedCustomer.id]: '' }));
             setEditingCustomer(null);
           }}
         />
@@ -4732,6 +4317,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
         </div>
       )}
 
+      {editingInquiry && <InquiryEditDialog key={editingInquiry.inquiry.id} inquiry={editingInquiry.inquiry}
+        initialItems={editingInquiry.items} onClose={() => setEditingInquiry(null)} onSave={saveInquiryDialog} />}
       {/* Modal: Edit Order Pre-Factory Acceptance */}
       {editingOrder && (
         <div 

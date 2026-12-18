@@ -267,6 +267,10 @@ export function createCrmEnquiryDraftMiddleware(dependencies: EnquiryHandlerDepe
       }
     }
     const isEnquiryMutation = ['POST','PUT','PATCH','DELETE'].includes(method) && req.path !== '/crm/enquiries';
+    // The PI history GET handler performs its own scoped SQL read. A draft is
+    // only needed for mutations; loading every enquiry here duplicates that
+    // read and delays the accounting response.
+    if (method === 'GET' && /\/crm\/inquiry-pis\/?$/.test(req.path)) return next();
     if (isEnquiryMutation && !user) return res.status(401).json({ error: 'Authentication required to update inquiries.' });
     if (isEnquiryMutation && role === 'CUSTOMER') return res.status(403).json({ error: 'Customer accounts cannot change inquiry workflow records.' });
     if (isEnquiryMutation && role === 'ACCOUNTING' && !isAccountingPiRoute) return res.status(403).json({ error: 'Accounting access is limited to inquiry PI actions.' });
@@ -288,7 +292,8 @@ export function createCrmEnquiryDraftMiddleware(dependencies: EnquiryHandlerDepe
           }
           const q: any = req.query;
           const cursor = String(q.cursor || '');
-          const cursorMode = Boolean(cursor && !/^\d+$/.test(cursor)) || String(q.slim || '').toLowerCase() === 'true';
+          const paged = String(q.paged || '').toLowerCase() === 'true';
+          const cursorMode = paged || Boolean(cursor && !/^\d+$/.test(cursor)) || String(q.slim || '').toLowerCase() === 'true';
           const filters = {
             collection: 'enquiries' as const,
             actor,
@@ -300,7 +305,7 @@ export function createCrmEnquiryDraftMiddleware(dependencies: EnquiryHandlerDepe
             query: q.q ? String(q.q) : undefined,
             limit: cursorMode ? Math.max(1, Math.min(50, Number(q.limit) || 50)) : 100,
             cursor: cursorMode ? cursor || null : null,
-            slim: cursorMode
+            slim: cursorMode && !paged
           };
           if (cursorMode) {
             if (cursor) {

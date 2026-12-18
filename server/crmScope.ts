@@ -32,8 +32,27 @@ export function canAccessSalesRecord(db: any, actor: any, record: any, keys = ['
   return keys.some(key => record?.[key] && ids.has(String(record[key])));
 }
 
+/** Customer credential reveal is limited to administrators and the assigned sales team. */
+export function canRevealCustomerCredential(db: any, actor: any, customer: any): boolean {
+  const role = String(actor?.role || '').trim().toUpperCase().replace(/[\s-]+/g, '_');
+  if (['MAIN_ADMIN', 'ADMIN'].includes(role)) return true;
+  if (!['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(role)) return false;
+
+  const ids = salesScopeIds(db, actor);
+  if (customer?.assignedSalesRepId && ids.has(String(customer.assignedSalesRepId))) return true;
+  if (customer?.assignedSalesHeadId && ids.has(String(customer.assignedSalesHeadId))) return true;
+
+  // Keep access working for older customer rows linked only by the Sales Rep mobile reference.
+  const referenceDigits = String(customer?.referenceId || '').replace(/\D/g, '').slice(-10);
+  if (referenceDigits.length !== 10) return false;
+  return (db.salesReps || []).some((rep: any) => {
+    const repDigits = String(rep?.mobile || '').replace(/\D/g, '').slice(-10);
+    return ids.has(String(rep?.id || '')) && repDigits.length === 10 && repDigits === referenceDigits;
+  });
+}
+
 export function publicCustomer(customer: any) {
-  const { passwordHash, plainPassword, password, encryptedPassword, resetOtp, otp, resetToken, deliveryAddresses, ...safe } = customer;
+  const { passwordHash, plainPassword, initialPassword, password, encryptedPassword, resetOtp, otp, resetToken, deliveryAddresses, ...safe } = customer;
   return safe;
 }
 

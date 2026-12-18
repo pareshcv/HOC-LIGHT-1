@@ -75,6 +75,7 @@ export const AdminMemberManagementTab: React.FC = () => {
     canPlaceCustomOrder: false,
     canViewOrderHistoryTimeline: false,
     canViewAccountingData: false,
+    canUploadExternalPi: false,
     canEditOrders: false
   });
   const [newPassword, setNewPassword] = useState('');
@@ -206,6 +207,7 @@ export const AdminMemberManagementTab: React.FC = () => {
       canPlaceCustomOrder: false,
       canViewOrderHistoryTimeline: false,
       canViewAccountingData: false,
+    canUploadExternalPi: false,
       canEditOrders: false
     });
     setFormError('');
@@ -315,6 +317,7 @@ export const AdminMemberManagementTab: React.FC = () => {
       canPlaceCustomOrder: Boolean(member.canPlaceCustomOrder),
       canViewOrderHistoryTimeline: member.canViewOrderHistoryTimeline !== undefined ? Boolean(member.canViewOrderHistoryTimeline) : defaultHistoryAccess,
       canViewAccountingData: Boolean((member as any).canViewAccountingData),
+      canUploadExternalPi: member.canUploadExternalPi === true,
       canEditOrders: Boolean(member.canEditOrders)
     });
     setFormError('');
@@ -372,6 +375,7 @@ export const AdminMemberManagementTab: React.FC = () => {
           canPlaceCustomOrder: isPcbJobWorkParty ? false : formData.canPlaceCustomOrder,
           canViewOrderHistoryTimeline: isPcbJobWorkParty ? false : formData.canViewOrderHistoryTimeline,
           canViewAccountingData: isPcbJobWorkParty ? false : formData.canViewAccountingData,
+          canUploadExternalPi: formData.role === 'ACCOUNTING' && formData.canUploadExternalPi,
           canEditOrders: isPcbJobWorkParty ? false : formData.canEditOrders
         })
       });
@@ -604,7 +608,7 @@ export const AdminMemberManagementTab: React.FC = () => {
       </div>
 
       {/* Role Counts Summary Strip */}
-      <div data-theme-member-role-counts className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-8 gap-2.5">
+      <div data-theme-member-role-counts className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-8">
         {(Object.keys(ROLE_INFO) as MemberRole[]).map(roleKey => {
           const info = ROLE_INFO[roleKey];
           const Icon = info.icon;
@@ -623,19 +627,20 @@ export const AdminMemberManagementTab: React.FC = () => {
                 color: 'var(--theme-button-text, #ffffff)',
                 borderColor: 'var(--theme-accent, #d99019)',
                 boxShadow: '0 0 0 2px var(--theme-accent, #d99019)',
-                minHeight: 52
+                minHeight: 64
               } : {
                 backgroundColor: 'var(--theme-surface-4, #f8fafc)',
                 color: 'var(--theme-surface-text-4, #172033)',
                 borderColor: 'var(--theme-surface-border-4, #cbd5e1)',
-                minHeight: 52
+                minHeight: 64
               }}
-              className={`w-full p-2 rounded-xl border transition-all cursor-pointer select-none text-left flex items-center gap-2 ${
+              title={info.label}
+              className={`w-full p-2 rounded-xl border transition-all cursor-pointer select-none text-left flex items-start gap-2 ${
                 isSelected ? 'shadow-xs' : 'bg-white text-slate-800 border-slate-200 hover:border-slate-300'
               }`}
             >
-              <Icon className={`w-4 h-4 shrink-0 ${isSelected ? 'text-current' : 'text-[var(--theme-surface-muted-3,#64748b)]'}`} />
-              <h4 className="min-w-0 flex-1 text-[15px] font-bold leading-tight whitespace-normal break-words">
+              <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${isSelected ? 'text-current' : 'text-[var(--theme-surface-muted-3,#64748b)]'}`} />
+              <h4 className="min-w-0 flex-1 line-clamp-2 text-xs font-bold leading-snug whitespace-normal break-normal">
                 {info.label}
               </h4>
               <span
@@ -1042,6 +1047,11 @@ export const AdminMemberManagementTab: React.FC = () => {
                       </div>
                     </label>
 
+                    {formData.role === 'ACCOUNTING' && <label className="flex items-center gap-2.5 p-2 bg-white rounded-xl border border-blue-200 cursor-pointer col-span-1 sm:col-span-2">
+                      <input type="checkbox" checked={formData.canUploadExternalPi}
+                        onChange={event => setFormData({ ...formData, canUploadExternalPi: event.target.checked })} />
+                      <span className="font-bold text-slate-900">Allow external PI upload and paste</span>
+                    </label>}
                     <label className="flex items-start gap-2.5 p-2 bg-white rounded-xl border border-emerald-200 cursor-pointer hover:bg-emerald-50/50 transition-colors col-span-1 sm:col-span-2">
                       <input
                         type="checkbox"
@@ -1480,6 +1490,11 @@ export const AdminMemberManagementTab: React.FC = () => {
                       </div>
                     </label>
 
+                    {formData.role === 'ACCOUNTING' && <label className="flex items-center gap-2.5 p-2 bg-white rounded-xl border border-blue-200 cursor-pointer col-span-1 sm:col-span-2">
+                      <input type="checkbox" checked={formData.canUploadExternalPi}
+                        onChange={event => setFormData({ ...formData, canUploadExternalPi: event.target.checked })} />
+                      <span className="font-bold text-slate-900">Allow external PI upload and paste</span>
+                    </label>}
                     <label className="flex items-start gap-2.5 p-2 bg-white rounded-xl border border-emerald-200 cursor-pointer hover:bg-emerald-50/50 transition-colors col-span-1 sm:col-span-2">
                       <input
                         type="checkbox"

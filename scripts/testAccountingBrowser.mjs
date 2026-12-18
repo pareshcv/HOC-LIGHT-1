@@ -42,7 +42,7 @@ try{
  assert(await jvCard.evaluate(el=>{const s=getComputedStyle(el);return s.borderTopColor==='rgb(0, 0, 0)' && parseFloat(s.borderTopWidth)>=2;}));
  assert(await jvCard.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
  console.log('PASS JV pending entry has a separate black outline and fits mobile width');
- await page.getByRole('button',{name:'Post Stock Journal (JV)',exact:true}).click();
+ await page.getByRole('button',{name:'Post JV',exact:true}).click();
  assert.equal(await page.getByText('Approved PI Rate',{exact:false}).count(),0);assert.equal(await page.getByText('No verified current approval recorded',{exact:false}).count(),0);assert.equal(await page.getByText('₹99',{exact:true}).count(),1);
  assert.equal(await page.getByText(editedLine,{exact:true}).count(),1);
  const jvRows=page.locator('form table tbody tr');
@@ -61,7 +61,7 @@ try{
  const desktop=await browser.newContext({viewport:{width:1440,height:1000}});await fixture(desktop);const dp=await desktop.newPage();await dp.goto('http://127.0.0.1:4173/#accounting-dashboard');await dp.getByRole('button',{name:/3\. Stock Journal Pending/}).waitFor();assert.equal(await dp.getByRole('button',{name:/^Factory Running Orders \(Read-Only\)/}).count(),1);assert.equal(await dp.getByRole('button',{name:'Profile Management & Password',exact:true}).count(),1);assert.equal(await dp.getByRole('button',{name:/9\. Factory|10\. Profile/}).count(),0);await dp.getByRole('button',{name:/^Factory Running Orders \(Read-Only\)/}).click();await dp.getByRole('button',{name:'Profile Management & Password',exact:true}).click();console.log('PASS desktop sidebar: running orders and profile accessible independently from eight pipeline stages');await desktop.close();
  const originalItems=order.items;
  order.items=[...items,...Array.from({length:30},(_,i)=>({id:'extra-'+i,modelNumber:'EXTRA-'+i,quantity:1,readyStockQty:1,issuedQuantity:0,quotedPrice:10}))];
- const nested=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});await fixture(nested);const np=await nested.newPage();await np.goto('http://127.0.0.1:4173/#accounting-dashboard');await np.getByRole('button',{name:/3\. Stock Journal Pending/}).click();await np.getByRole('button',{name:'Post Stock Journal (JV)',exact:true}).click();
+ const nested=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});await fixture(nested);const np=await nested.newPage();await np.goto('http://127.0.0.1:4173/#accounting-dashboard');await np.getByRole('button',{name:/3\. Stock Journal Pending/}).click();await np.getByRole('button',{name:'Post JV',exact:true}).click();
  const inner=np.locator('form .overflow-auto').first();await swipe(np,inner,0,-140);const innerY=await inner.evaluate(el=>el.scrollTop);assert(innerY>0);
  await inner.evaluate(el=>el.scrollTop=el.scrollHeight);const parent=np.locator('form > .overflow-y-auto').first();const py=await parent.evaluate(el=>el.scrollTop);await swipe(np,inner,0,-140);const py2=await parent.evaluate(el=>el.scrollTop);assert(py2>py,`Nested table must chain at bottom: ${py} -> ${py2}`);
  console.log('PASS nested matrix: inner vertical scroll and bottom-edge chaining to modal',innerY,py,'->',py2);await nested.close();order.items=originalItems;

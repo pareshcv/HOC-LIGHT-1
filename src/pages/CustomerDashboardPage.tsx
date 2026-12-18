@@ -1,3 +1,5 @@
+import { InlineOrderRow, PipelineSplitPane } from '../components/dashboard/CleanPipelineCard';
+import { CompactOrderHeading, formatCardQuantity } from '../components/dashboard/CompactOrderHeading';
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
 import { IndiaLocationFields } from '../components/common/IndiaLocationFields';
 import { fetchOrderWrite } from '../utils/orderWriteIdempotency';
@@ -778,7 +780,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                 </div>
               ) : (
                 <div className="space-y-4">
-                  {orders.map((ord, orderIndex) => {
+                  <PipelineSplitPane>{orders.map((ord, orderIndex) => {
                     const approvedPi = ord.customerVisiblePi;
                     const isCancelledOrRejected = classifyFactoryOrderTab(ord) === 'cancelled_rejected' ||
                       String(ord.factoryStage || '').trim().toLowerCase() === 'rejected';
@@ -787,26 +789,11 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
 
                     return (
                       <div key={ord.id} id={`order-card-${ord.id}`} data-order-id={ord.masterOrderId || ord.id} data-theme-order-card="true" {...getOrderCardStateAttributes(ord)} className={`p-2.5 sm:p-4 rounded-2xl border shadow-2xs space-y-2.5 sm:space-y-3 relative overflow-hidden ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}>
-                        {isOrderCancelled(ord) && <div data-cancelled-stamp="true" className="absolute top-3 right-3 z-10 rotate-[-10deg] border-2 border-rose-600 bg-rose-50/95 px-2 py-1 rounded-lg text-[10px] font-black tracking-wider text-rose-800 pointer-events-none">CANCELLED</div>}
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className={`font-mono font-bold text-sm text-slate-900 bg-slate-100 px-2 py-0.5 rounded ${isOrderCancelled(ord) ? 'cancelled-order-id' : ''}`}>
-                              Order #{ord.id}
-                            </span>
-                            <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${getOrderStatusPresentation(ord).className}`}>
-                              {getOrderStatusPresentation(ord).label}
-                            </span>
-                            {pendingCancelReq && (
-                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200 animate-pulse">
-                                Cancellation Requested
-                              </span>
-                            )}
-                          </div>
-                          <div className="text-xs text-slate-400">
-                            Placed: {ord.date} {ord.time}
-                          </div>
-                        </div>
-
+                        <InlineOrderRow hidePending summary={<CompactOrderHeading deliveryOrder={ord} name={ord.customerShopName || ord.shopName || ord.customerName}
+                          city={ord.customerCity || ord.city} reference={ord.masterOrderId || ord.id}
+                          timestamp={[ord.date, ord.time].filter(Boolean).join(' · ')} quantity={formatCardQuantity(ord.items, ord.totalOrderedQty)}
+                          stage={<span data-order-stage-badge data-theme-foreground="fixed" className={getOrderStatusPresentation(ord).className}>{getOrderStatusPresentation(ord).label}</span>}
+                          badges={pendingCancelReq ? <span className="text-xs font-bold">Cancellation requested</span> : undefined} />}>
                         {/* Items */}
                         <div data-theme-surface-level="3" className="bg-slate-50 rounded-xl p-2 sm:p-3 text-xs space-y-1.5 border border-slate-200">
                           {ord.items.map((it, idx) => (
@@ -1060,25 +1047,14 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                           </div>
                         ) : null}
 
-                        {/* Order Actions (Cancel Request) */}
-                        <div className="flex justify-end pt-1">
-                          {!isOrderCancelled(ord) && ord.orderStatus !== 'dispatched' && ord.orderStatus !== 'completed' && !pendingCancelReq && (
-                            <button
-                              type="button"
-                              data-theme-button="cancel"
-                              onClick={() => {
-                                setCancelOrderId(ord.id);
-                                setCancelReason('');
-                              }}
-                              className="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
-                            >
-                              Request Order Cancellation
-                            </button>
-                          )}
-                        </div>
+                        {!isOrderCancelled(ord) && ord.orderStatus !== 'dispatched' && ord.orderStatus !== 'completed' && !pendingCancelReq && (
+                          <button type="button" data-theme-button="cancel" onClick={() => { setCancelOrderId(ord.id); setCancelReason(''); }}
+                            className="px-3 py-1.5 rounded-lg text-xs font-semibold">Request Order Cancellation</button>
+                        )}
+                        </InlineOrderRow>
                       </div>
                     );
-                  })}
+                  })}</PipelineSplitPane>
                 </div>
               )}
 
