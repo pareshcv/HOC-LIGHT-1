@@ -245,16 +245,28 @@ export const ThemeController: React.FC = () => {
   const [dirty,setDirty]=useState(false);
   const [inspectorEnabled,setInspectorEnabled]=useState(false);
   const [surfaceReference,setSurfaceReference]=useState<ThemeSurfaceReference|null>(null);
-  const [viewSaving,setViewSaving]=useState(false);
-  const websiteView=(settings as any)?.websiteView==='old'?'old':'new';
-  const changeWebsiteView=async(nextView:'old'|'new')=>{
+    const [viewSaving,setViewSaving]=useState(false);
+  const rawWebsiteView=(settings as any)?.websiteView;
+  const websiteView:'old'|'new'|'gemini'=rawWebsiteView==='old'?'old':rawWebsiteView==='gemini'?'gemini':'new';
+  const changeWebsiteView=async(nextView:'old'|'new'|'gemini')=>{
     if(!isAdminAuthenticated||nextView===websiteView)return;
     setViewSaving(true);setError('');
     try{
       await updateSettings({websiteView:nextView} as any);
-      setMessage(nextView==='old'?'Old View selected. Reloading all users onto the original website view…':'New View selected. Reloading all users onto the redesigned website view…');
+      setMessage(
+        nextView==='old'
+          ?'Old View selected. Reloading all users onto the original website view…'
+          :nextView==='gemini'
+            ?'Gemini View selected. Reloading all users onto the Gemini clean website view…'
+            :'New View selected. Reloading all users onto the redesigned website view…'
+      );
       window.location.reload();
     }catch(reason){
+      setError(reason instanceof Error?reason.message:'Website view could not be saved.');
+      setViewSaving(false);
+    }
+  };
+catch(reason){
       setError(reason instanceof Error?reason.message:'Website view could not be saved.');
       setViewSaving(false);
     }
@@ -396,9 +408,12 @@ export const ThemeController: React.FC = () => {
     {isAdminAuthenticated&&<div className="mt-3 grid gap-2 rounded-xl border border-sky-200 bg-sky-50 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(12rem,16rem)] sm:items-center">
       <div><h3 className="text-sm font-black text-slate-900">Website View</h3><p className="mt-1 text-xs text-slate-600">Choose the website design for every user and device. The change is saved globally and active sessions refresh automatically.</p></div>
       <label className="text-xs font-bold text-slate-700">Active website view
-        <select aria-label="Website View" value={websiteView} disabled={viewSaving} onChange={event=>void changeWebsiteView(event.target.value as 'old'|'new')} className="mt-1 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900 disabled:opacity-60">
-          <option value="new">New View — Redesigned</option><option value="old">Old View — Original</option>
+                <select aria-label="Website View" value={websiteView} disabled={viewSaving} onChange={event=>void changeWebsiteView(event.target.value as 'old'|'new'|'gemini')} className="mt-1 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900 disabled:opacity-60">
+          <option value="new">New View — Redesigned</option>
+          <option value="gemini">Gemini View — Clean &amp; Simple</option>
+          <option value="old">Old View — Original</option>
         </select>
+
       </label>
       {viewSaving&&<p className="text-xs font-semibold text-sky-800 sm:col-span-2">Saving website view…</p>}
     </div>}
