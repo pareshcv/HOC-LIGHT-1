@@ -73,6 +73,75 @@ interface OrderDetailHistoryPageProps {
 const countRecordedOrderEvents = (order: OrderRecord) =>
   collectOrderAuditEvents(order).length + (order.sourceInquiryTimeline?.length || 0);
 
+/** Fit the shop and city within the existing title row. */
+function HistoryShopIdentity({ name, city }: { name: string; city?: string | null }) {
+  const container = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = container.current;
+    if (!element) return;
+    const heading = element.querySelector<HTMLElement>('[data-history-shop-name]');
+    const badge = element.querySelector<HTMLElement>('[data-history-city]');
+    if (!heading) return;
+    let frame = 0;
+    let active = true;
+    const fit = () => {
+      if (!active || !element.clientWidth) return;
+      heading.style.removeProperty('font-size');
+      heading.style.removeProperty('white-space');
+      heading.style.removeProperty('overflow-wrap');
+      if (badge) badge.style.removeProperty('font-size');
+      const base = parseFloat(getComputedStyle(heading).fontSize);
+      const cityBase = badge ? parseFloat(getComputedStyle(badge).fontSize) : 0;
+      const cityText = badge?.querySelector<HTMLElement>('span');
+      if (cityText) {
+        for (let size = cityBase; size > 8 && cityText.scrollWidth > cityText.clientWidth + 1; size--) {
+          badge!.style.fontSize = (size - 1) + 'px';
+        }
+      }
+      const fits = () => heading.scrollWidth <= heading.clientWidth + 1;
+      for (let size = base; size > 12 && !fits(); size--) {
+        heading.style.fontSize = (size - 1) + 'px';
+        if (badge) badge.style.fontSize = Math.max(9, cityBase - (base - size + 1) / 2) + 'px';
+      }
+      if (!fits()) {
+        heading.style.whiteSpace = 'normal';
+        heading.style.overflowWrap = 'anywhere';
+        for (let size = parseFloat(getComputedStyle(heading).fontSize); size > 8 && heading.scrollHeight > 40; size--) {
+          heading.style.fontSize = (size - 1) + 'px';
+        }
+      }
+    };
+    const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(fit); };
+    let width = -1;
+    const observer = new ResizeObserver(() => {
+      if (width !== element.clientWidth) { width = element.clientWidth; schedule(); }
+    });
+    observer.observe(element);
+    void document.fonts?.ready.then(() => { if (active) schedule(); });
+    fit();
+    return () => { active = false; cancelAnimationFrame(frame); observer.disconnect(); };
+  }, [name, city]);
+  return (
+    <div ref={container} data-history-shop-identity className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
+      <h2 data-history-shop-name title={name} className="min-w-0 flex-1 md:flex-initial truncate text-lg sm:text-xl md:text-base lg:text-lg xl:text-xl font-black text-slate-950 tracking-tight leading-[1.05]">{name}</h2>
+      {city && <span data-history-city title={city} className="inline-flex min-w-0 max-w-[35%] items-center gap-1 font-bold text-slate-700 bg-slate-100 border border-slate-200 text-xs px-2 py-0.5 rounded-full shrink-0">
+        <MapPin className="w-3.5 h-3.5 text-slate-500 shrink-0" /><span className="truncate">{city}</span>
+      </span>}
+    </div>
+  );
+}
+
+function HistoryMobileSalesMeta({ order }: { order: OrderRecord }) {
+  return <div data-history-sales-meta className="flex min-w-0 items-center justify-between gap-2 text-[10px]">
+    <div className="flex min-w-0 items-center gap-1">
+      <span className="shrink-0 font-black uppercase text-blue-700">Sales Rep:</span>
+      <span className="min-w-0 truncate font-bold text-slate-800">{order.salesRepName || 'Sales Department'}</span>
+      {order.salesRepMobile && <a href={`tel:${order.salesRepMobile}`} className="shrink-0 whitespace-nowrap font-mono text-blue-700">— {order.salesRepMobile}</a>}
+    </div>
+    <time className="shrink-0 text-right font-mono text-[8px] leading-tight text-slate-600">{order.date || 'Today'}{order.time ? ` · ${order.time}` : ''}</time>
+  </div>;
+}
+
 export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   orderId,
   onBack,
@@ -610,7 +679,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                   const logoUrl = (order.shopLogoUrl || (order as any).customerPhotoUrl || '').trim();
                   if (!logoUrl) {
                     return (
-                      <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 flex items-center justify-center font-black text-sm shadow-2xs border border-amber-300 shrink-0">
+                      <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 flex items-center justify-center font-black text-2xl leading-none shadow-2xs border border-amber-300 shrink-0">
                         {(order.customerShopName || order.shopName || 'S').charAt(0).toUpperCase()}
                       </div>
                     );
@@ -632,22 +701,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                   );
                 })()}
 
-                <div data-mobile-history-identity className="min-w-0 flex-1">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <h2 className="text-lg sm:text-2xl font-black text-slate-950 tracking-tight leading-tight truncate shrink min-w-0">
-                      {order.customerShopName || order.shopName || 'Trade Buyer Shop'}
-                    </h2>
-                    {(order.city || order.customerCity) && (
-                      <span className="inline-flex items-center gap-1 font-bold text-slate-700 bg-slate-100 border border-slate-200 text-xs sm:text-sm px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full shrink-0 whitespace-nowrap">
-                        <MapPin className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                        <span>{order.customerCity || order.city}</span>
-                      </span>
-                    )}
-                  </div>
-                  <time data-mobile-history-date className="block truncate font-mono text-[8px] leading-tight text-slate-600">
-                    {order.date || 'Today'}{order.time ? ` · ${order.time}` : ''}
-                  </time>
-                </div>
+                <HistoryShopIdentity name={order.customerShopName || order.shopName || 'Trade Buyer Shop'} city={order.customerCity || order.city} />
               </div>
 
               {/* Keep customer phone on the existing title row without adding another row. */}
@@ -820,8 +874,8 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                   const logoUrl = (order.shopLogoUrl || (order as any).customerPhotoUrl || '').trim();
                   if (!logoUrl) {
                     return (
-                      <div className="w-12 h-12 lg:w-14 lg:h-14 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 flex items-center justify-center font-black text-lg shadow-2xs border border-amber-300">
-                        <Store className="w-6 h-6 lg:w-7 lg:h-7 text-slate-950 shrink-0" />
+                      <div className="w-12 h-12 lg:w-14 lg:h-14 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 flex items-center justify-center font-black text-3xl leading-none shadow-2xs border border-amber-300">
+                        {(order.customerShopName || order.shopName || 'S').charAt(0).toUpperCase()}
                       </div>
                     );
                   }
@@ -843,20 +897,9 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 })()}
               </div>
 
-              {/* 2. Shop Name (Sufficient Space) */}
-              <div className="min-w-0 max-w-[280px] lg:max-w-[360px]">
-                <h2 className="text-base lg:text-lg xl:text-xl font-black text-slate-950 truncate leading-tight" title={order.customerShopName || order.shopName}>
-                  {order.customerShopName || order.shopName || 'Trade Buyer Shop'}
-                </h2>
+              <div className="min-w-0 max-w-[360px] lg:max-w-[440px]">
+                <HistoryShopIdentity name={order.customerShopName || order.shopName || 'Trade Buyer Shop'} city={order.customerCity || order.city} />
               </div>
-
-              {/* 3. City Name */}
-              {(order.city || order.customerCity) && (
-                <span className="inline-flex items-center gap-1 font-bold text-slate-700 bg-slate-100 border border-slate-200 text-xs px-2.5 py-1 rounded-full shrink-0 whitespace-nowrap shadow-2xs">
-                  <MapPin className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                  <span>{order.customerCity || order.city}</span>
-                </span>
-              )}
             </div>
 
             {/* Right Side: Order Number + Badges + Action Buttons + Date/Time + Close */}
@@ -989,12 +1032,6 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                   {!canHoldOrCancel || isPackingOrDispatchStage ? <Lock className="w-3.5 h-3.5 shrink-0" /> : <X className="w-3.5 h-3.5 shrink-0" />}
                   <span>Cancel</span>
                 </button>
-              </div>
-
-              {/* 7. Date and Time */}
-              <div className="flex flex-col text-right font-mono text-[10px] lg:text-xs leading-tight text-slate-600 shrink-0 whitespace-nowrap px-1">
-                <span className="font-extrabold text-slate-800">{order.date || 'Today'}</span>
-                {order.time && <span className="text-slate-500 font-medium">{order.time}</span>}
               </div>
 
               {/* 8. Close Button (Last right corner) */}
@@ -1190,19 +1227,15 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
             <span className="text-[10px] font-bold text-blue-700 uppercase tracking-wider flex items-center gap-1">
               <User className="w-3.5 h-3.5" /> Assigned Sales Executive
             </span>
-            <h3 className="text-sm sm:text-base font-bold text-slate-900">
-              {order.salesRepName || 'Sales Department'}
-            </h3>
-            {order.salesRepMobile && (
-              <p className="text-xs text-slate-500">
-                Contact: <span className="font-mono text-slate-800">+91 {order.salesRepMobile}</span>
-              </p>
-            )}
+            <div className="flex min-w-0 items-start justify-between gap-2">
+              <div className="min-w-0">
+                <h3 className="text-sm sm:text-base font-bold text-slate-900">{order.salesRepName || 'Sales Department'}</h3>
+                {order.salesRepMobile && <a href={`tel:${order.salesRepMobile}`} className="text-xs font-mono text-slate-500">+91 {order.salesRepMobile}</a>}
+              </div>
+              <time className="shrink-0 text-right text-[10px] font-mono text-slate-600">{order.date || 'Today'}{order.time ? ` · ${order.time}` : ''}</time>
+            </div>
             <p className="text-xs text-slate-500">
               Order Type: <strong className="text-amber-700 font-mono">{orderTypeLabel}</strong>
-            </p>
-            <p className="text-xs text-slate-500">
-              Placed On: <strong className="text-slate-800">{order.date} at {order.time}</strong>
             </p>
           </div>
 
@@ -1435,17 +1468,9 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
           </div>
         </div>
 
-        {/* Compact mobile overview. Shop, city, order type, and date already appear in the sticky title. */}
+        {/* Compact mobile overview. Shop, city and order type appear in the sticky title. */}
         <section data-theme-surface-level="2" className="sm:hidden rounded-2xl border border-slate-200 bg-white p-2.5 shadow-xs space-y-2">
-          <div className="flex min-w-0 items-center gap-1 border-b border-slate-100 pb-1.5 text-[10px]">
-            <span className="shrink-0 font-black uppercase text-blue-700">Sales Rep:</span>
-            <span className="min-w-0 truncate font-bold text-slate-800">{order.salesRepName || 'Sales Department'}</span>
-            {order.salesRepMobile && (
-              <a href={`tel:${order.salesRepMobile}`} className="shrink-0 whitespace-nowrap font-mono text-blue-700">
-                — {order.salesRepMobile}
-              </a>
-            )}
-          </div>
+          <div className="border-b border-slate-100 pb-1.5"><HistoryMobileSalesMeta order={order} /></div>
           <div className="grid grid-cols-2 gap-2">
             <div className="min-w-0">
               <button type="button" onClick={() => setIsBillingExpanded(value => !value)} aria-expanded={isBillingExpanded} className="flex w-full items-center justify-between gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-left">
