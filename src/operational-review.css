@@ -623,3 +623,132 @@ html[data-theme-preset] body #root#root#root :is([data-desktop-approval-card], [
 /* Keep the action icon separate from its caption in both views. */
 html body #root#root#root [data-operational-details-action] { display: inline-flex !important; align-items: center; gap: .35rem !important; }
 html body #root#root#root [data-accounting-card-action="inspect"] [data-accounting-inspect-caption] { display: inline !important; }
+
+/* Production desktop headers share one centered line, including waiting actions. */
+@media (min-width: 1024px) {
+  html body #root#root#root [data-production-desktop-card] [data-compact-order-heading] {
+    display: flex !important;
+    flex-flow: row nowrap !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    box-sizing: border-box !important;
+    height: auto !important;
+    min-height: 44px !important;
+    max-height: none !important;
+    padding: 4px 8px !important;
+    gap: 6px !important;
+    overflow: visible !important;
+  }
+  html body #root#root#root [data-production-desktop-card] [data-compact-order-heading] > *,
+  html body #root#root#root [data-production-desktop-card] :is(
+    [data-order-heading-identity], [data-order-heading-indicators],
+    [data-order-heading-indicator-badges], [data-order-heading-status],
+    [data-order-heading-badges], [data-order-heading-actions], [data-order-heading-controls]
+  ) {
+    align-self: center !important;
+    align-items: center !important;
+    margin-block: 0 !important;
+    min-height: 0 !important;
+  }
+  html body #root#root#root [data-production-desktop-card] [data-order-heading-party] {
+    display: flex !important;
+    flex: 1 1 8rem !important;
+    min-width: 4rem !important;
+  }
+  html body #root#root#root [data-production-desktop-card] :is(
+    [data-order-heading-meta], [data-order-heading-indicators],
+    [data-order-heading-indicator-badges], [data-order-heading-status],
+    [data-order-heading-badges], [data-order-heading-actions], [data-order-heading-controls]
+  ) {
+    display: flex !important;
+    flex-flow: row nowrap !important;
+    flex: 0 0 auto !important;
+    width: auto !important;
+  }
+  html body #root#root#root [data-production-desktop-card] [data-order-heading-controls] :is(
+    [data-operational-readonly-status], [data-operational-view-action]
+  ) {
+    display: inline-flex !important;
+    flex: 0 0 126px !important;
+    width: 126px !important;
+    height: 30px !important;
+    min-height: 30px !important;
+    max-height: 30px !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex-flow: row nowrap !important;
+    gap: 5px !important;
+    padding: 0 6px !important;
+    white-space: nowrap !important;
+  }
+  html body #root#root#root [data-production-desktop-card] [data-order-heading-controls] :is(
+    [data-operational-action-caption], [data-order-action-symbol]
+  ) {
+    position: static !important;
+    margin: 0 !important;
+    white-space: nowrap !important;
+    line-height: 1.1 !important;
+  }
+
+  html body #root#root#root [data-desktop-enquiry-card] {
+    display: block !important;
+    padding: 8px 12px !important;
+    min-width: 0 !important;
+  }
+  html body #root#root#root [data-desktop-enquiry-row] {
+    display: flex;
+    flex-flow: row nowrap;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+  html body #root#root#root [data-desktop-enquiry-heading] {
+    display: flex;
+    flex: 1 1 auto;
+    flex-flow: row nowrap;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    text-align: left;
+    color: inherit;
+    cursor: pointer;
+    font-size: .75rem;
+  }
+  [data-desktop-enquiry-heading] > :is(strong, span) {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  [data-desktop-enquiry-heading] > svg,
+  [data-desktop-enquiry-actions] { flex: 0 0 auto; }
+  [data-desktop-enquiry-heading] > svg { margin-left: auto; }
+  [data-desktop-enquiry-actions] {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  [data-desktop-enquiry-actions] :is(a, button) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 5px 8px;
+    border-radius: 8px;
+  }
+  [data-desktop-enquiry-detail]:not([hidden]) {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--theme-surface-border-3, #94a3b8);
+  }
+}
+
+[data-enquiry-list] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+[data-enquiry-list] > [data-enquiry-wrapper] { display: block; min-width: 0; }
+@media (max-width: 1023px) {
+  [data-enquiry-list] { gap: 10px; }
+}

@@ -1,20 +1,17 @@
-import { OrderCardItemMatrix } from '../../components/dashboard/OrderCardItemMatrix';
+import { DesktopEnquiryCard } from '../../components/dashboard/DesktopEnquiryCard';
 import { MobileEnquiryCard } from '../../components/dashboard/MobileEnquiryCard';
 import React, { useEffect, useState } from 'react';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { EnquiryRecord } from '../../types';
 import { sortByOldestFirst, sortByNewestFirst } from '../../utils/pipelineDateUtils';
 import { sortOrdersUniversally, UNIVERSAL_SORT_OPTIONS, UniversalOrderSortOption } from '../../utils/orderSortingUtils';
-import { getAlternatingOrderCardClass } from '../../utils/universalOrderItemUtils';
 import { highlightNotificationTarget, useNotificationTargetListener } from '../../utils/notificationNavigation';
 import { 
   MessageSquare, 
-  Phone, 
   Mail, 
   Building, 
   MapPin, 
   Clock, 
-  Trash2, 
   Download, 
   CheckCircle2, 
   ExternalLink,
@@ -219,7 +216,7 @@ export const AdminEnquiriesPage: React.FC = () => {
           </p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div data-enquiry-list>
           {filteredEnquiries.map((enq, enqIndex) => {
             const genericNames = ['b2b client', 'direct b2b buyer'];
             const shopName = [enq.customerShopName, enq.shopName, enq.companyName].find(name => name?.trim() && !genericNames.includes(name.trim().toLowerCase()));
@@ -230,121 +227,8 @@ export const AdminEnquiriesPage: React.FC = () => {
             return (
             <div key={enq.id} id={`enquiry-card-${enq.id}`} data-enquiry-wrapper>
             <MobileEnquiryCard enquiry={enq} name={displayName} onDelete={() => { void handleDeleteEnquiry(enq.id); }} />
-            <div
-              key={enq.id}
-              data-desktop-enquiry-card
-              data-enquiry-id={enq.id}
-              data-theme-order-card="true"
-              aria-label={`WhatsApp enquiry ${enq.id}`}
-              className={`w-full min-w-0 max-w-full rounded-xl p-2 md:p-2.5 border shadow-2xs hover:border-amber-400 transition-all flex flex-col md:flex-row items-start md:items-center justify-between gap-1 md:gap-2 ${getAlternatingOrderCardClass(enqIndex)}`}
-            >
-              {/* Client and Product Info */}
-              <div className="space-y-0.5 md:space-y-1.5 min-w-0 w-full max-w-full md:w-auto flex-1">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 md:gap-2">
-                  <span className="text-xs font-bold text-slate-900">
-                    {displayName}
-                  </span>
-                  {showContactName && (
-                    <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-semibold">
-                      Contact: {enq.customerName}
-                    </span>
-                  )}
-                  {enq.createdByName && (
-                    <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-900 border border-amber-200 text-[10px] font-bold">
-                      Created by: {enq.createdByName}
-                    </span>
-                  )}
-                  {enq.city && (
-                    <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px]">
-                      {enq.city}
-                    </span>
-                  )}
-                  <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
-                    enq.status === 'converted' ? 'bg-emerald-100 text-emerald-800' :
-                    enq.status === 'contacted' ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-900'
-                  }`}>
-                    {enq.status.toUpperCase()}
-                  </span>
-                </div>
-
-                <OrderCardItemMatrix
-                  order={enq}
-                  items={enq.inquiryItems?.length ? enq.inquiryItems : [{
-                    modelNumber: enq.modelNumber || enq.productModel,
-                    productName: enq.productName || enq.modelNumber || enq.productModel || 'Inquiry item',
-                    variant: enq.selectedVariant,
-                    quantity: enq.quantity || 1,
-                    unit: (enq as any).unit || 'Pcs',
-                    quotedPrice: (enq as any).quotedPrice ?? (enq as any).quotePrice
-                  }]}
-                  compact
-                  showQuotedPrice
-                />
-                {!enq.inquiryItems?.some(item => item.quotedPrice !== undefined && item.quotedPrice !== null && item.quotedPrice !== '') &&
-                  Number((enq as any).quotedAmount) > 0 && (
-                    <div className="mt-1 flex items-center justify-end gap-1 text-xs font-bold" style={{ color: 'var(--theme-surface-heading-4, var(--theme-surface-text-4, #172033))' }}>
-                      <span>Quoted total</span><span>₹{Number((enq as any).quotedAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span>
-                    </div>
-                  )}
-                {!enq.inquiryItems?.length && enq.message && (
-                  <div
-                    title={enq.message}
-                    className="mt-1 truncate text-[10px] text-slate-600"
-                  >
-                    {enq.message.replace(/Please share commercial B2B quotation and availability\.?/gi, '').replace(/Thank you!?/gi, '').trim()}
-                  </div>
-                )}
-
-                <div className="text-[10px] text-slate-400 flex flex-wrap items-center gap-2 md:gap-3 pt-0.5 md:pt-1 break-words">
-                  <span>Logged: {new Date(enq.createdAt).toLocaleString()}</span>
-                  <span>Source: {enq.source || 'Website'}</span>
-                </div>
-              </div>
-
-              {/* Status and Action Buttons */}
-              <div className="flex flex-nowrap items-center gap-1.5 shrink-0 w-full md:w-auto justify-end pt-1 md:pt-0 border-t md:border-t-0 border-slate-100">
-                {enq.customerPhone && (
-                  <a
-                    href={`https://wa.me/${enq.customerPhone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Hello ${enq.customerName || 'Sir/Madam'}, thank you for your enquiry regarding ${enq.modelNumber} on HOC Lighting Solution.`)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    data-theme-button="success" data-vista-whatsapp-action="true" aria-label="WhatsApp Chat" title="WhatsApp Chat" className="admin-enquiry-whatsapp shrink-0 p-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors"
-                  >
-                    <MessageSquare className="w-3.5 h-3.5" />
-                    <span className="sr-only">WhatsApp Chat</span>
-                  </a>
-                )}
-
-                {enq.customerPhone && (
-                  <a
-                    href={`tel:${enq.customerPhone.replace(/[^0-9+]/g, '')}`}
-                    className="shrink-0 p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl"
-                    title="Call"
-                  >
-                    <Phone className="w-3.5 h-3.5" />
-                  </a>
-                )}
-
-                {/* Status Read-Only Badge */}
-                <span className={`shrink-0 px-2 py-1.5 rounded-xl text-[10px] font-bold uppercase tracking-wide ${
-                  enq.status === 'converted' ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' :
-                  enq.status === 'contacted' ? 'bg-blue-100 text-blue-800 border border-blue-200' : 'bg-amber-100 text-amber-900 border border-amber-200'
-                }`}>
-                  {enq.status || 'pending'}
-                </span>
-
-                {/* Direct 1-Click Delete Action */}
-                <button
-                  type="button"
-                  onClick={() => handleDeleteEnquiry(enq.id)}
-                  data-theme-button="delete" className="shrink-0 px-2 py-1.5 rounded-xl text-[10px] font-bold flex items-center gap-1 transition-all cursor-pointer shadow-2xs group"
-                  title="Delete this enquiry directly"
-                >
-                  <Trash2 className="w-3.5 h-3.5 shrink-0" />
-                  <span>Delete</span>
-                </button>
-              </div>
-            </div>
+            <DesktopEnquiryCard enquiry={enq} name={displayName} showContactName={showContactName}
+              index={enqIndex} onDelete={() => { void handleDeleteEnquiry(enq.id); }} />
             </div>
             );
           })}

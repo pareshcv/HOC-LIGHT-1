@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { DesktopEnquiryCard } from '../src/components/dashboard/DesktopEnquiryCard';
 import { MobileRevisionIssueMatrix } from '../src/components/dashboard/RevisionIssueMatrix';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -32,3 +33,15 @@ assert.match(chart, /outerRadius=\{desktop \? 105 : '86%'\}/);
 assert.match(css, /\[data-running-order-chart-plot\] \{ height: 18rem/);
 assert.match(chart, /tab !== 'running'/);
 console.log('Desktop order layout, issue matrix, chart and PCB contrast regression checks passed.');
+
+const inquiry = renderToStaticMarkup(<DesktopEnquiryCard enquiry={{
+  id: 'EN1', customerName: 'Test Customer', modelNumber: 'PCB 102', quantity: 2,
+  status: 'pending', createdAt: '2026-12-18T10:00:00Z'
+} as any} name="Test Customer" showContactName={false} index={0} onDelete={() => {}} />);
+assert.match(inquiry, /aria-expanded="false"/);
+assert.match(inquiry, /data-desktop-enquiry-detail="true" hidden|data-desktop-enquiry-detail="" hidden/);
+assert.doesNotMatch(inquiry, /data-theme-order-item-matrix/);
+const operationalCss = read('../src/operational-review.css');
+assert.match(operationalCss, /@media \(min-width: 1024px\) \{\s*html body #root#root#root \[data-production-desktop-card\]/);
+assert.match(operationalCss, /@media \(max-width: 1023px\) \{\s*\[data-enquiry-list\] \{ gap: 10px; \}/);
+console.log('Desktop inquiry disclosure and scoped spacing checks passed.');
