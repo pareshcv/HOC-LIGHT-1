@@ -864,3 +864,95 @@ html body #root#root#root [data-accounting-card-action="inspect"] [data-accounti
     font-size: 11px !important;
   }
 }
+
+/* Storekeeper desktop labels and actions. Keep the original labels on phones. */
+[data-store-desktop-label] { display: none !important; }
+@media (min-width: 1024px) {
+  html body #root#root#root [data-store-desktop-card] [data-store-desktop-label] {
+    display: inline !important;
+  }
+  html body #root#root#root [data-store-desktop-card] :is(
+    [data-operational-status-full], [data-operational-status-short]
+  ) {
+    display: none !important;
+  }
+  html body #root#root#root [data-store-desktop-card] [data-inline-order-row][data-operational-row] [data-order-heading-controls],
+  html body #root#root#root [data-store-desktop-card] [data-inline-order-row][data-operational-row] [data-order-heading-controls]:has([data-operational-readonly-status]):has([data-operational-view-action]) {
+    display: flex !important;
+    flex-flow: row nowrap !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    flex: 0 0 auto !important;
+    width: max-content !important;
+    gap: 5px !important;
+    margin: 0 !important;
+  }
+  html body #root#root#root [data-store-desktop-card] [data-inline-order-row][data-operational-row] [data-order-heading-controls] :is(div, section):has(button, [data-operational-readonly-status]) {
+    display: contents !important;
+  }
+  html body #root#root#root [data-store-desktop-card] [data-inline-order-row][data-operational-row] [data-order-heading-controls] [data-operational-readonly-status] {
+    display: inline-flex !important;
+    flex: 0 0 auto !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 4px !important;
+    width: max-content !important;
+    height: 26px !important;
+    min-height: 26px !important;
+    max-height: 26px !important;
+    margin: 0 !important;
+    padding: 0 7px !important;
+    font-size: 12px !important;
+    line-height: 1.1 !important;
+    white-space: nowrap !important;
+  }
+  html body #root#root#root [data-store-desktop-card] [data-order-stage-badge][data-store-stage-label] {
+    font-size: 0 !important;
+  }
+  html body #root#root#root [data-store-desktop-card] [data-order-stage-badge][data-store-stage-label] :is([data-stage-full], [data-stage-short]) {
+    display: none !important;
+  }
+  html body #root#root#root [data-store-desktop-card] [data-order-stage-badge][data-store-stage-label]::after {
+    content: attr(data-store-stage-label);
+    font-size: 12px;
+    line-height: 1.3;
+  }
+  html body #root#root#root [data-store-desktop-card] :is([data-store-status-kind="completed"], [data-store-stage-kind="completed"]) {
+    background: #e8c46b !important;
+    border-color: #b58b32 !important;
+    color: #30220b !important;
+    -webkit-text-fill-color: #30220b !important;
+  }
+  html body #root#root#root [data-store-desktop-card] [data-inline-order-row][data-operational-row] [data-order-heading-controls] [data-operational-view-action] {
+    display: inline-flex !important;
+    flex: 0 0 112px !important;
+    width: 112px !important;
+    height: 30px !important;
+    min-height: 30px !important;
+    max-height: 30px !important;
+    padding: 0 6px !important;
+    margin: 0 !important;
+    align-items: center !important;
+    justify-content: center !important;
+    white-space: nowrap !important;
+  }
+  html body #root#root#root [data-store-desktop-card] [data-inline-order-row][data-operational-row] [data-order-heading-controls] [data-workflow-action="store-dispatch"] {
+    display: inline-flex !important;
+    flex: 0 0 164px !important;
+    width: 164px !important;
+    height: 30px !important;
+    min-height: 30px !important;
+    max-height: 30px !important;
+    padding: 0 6px !important;
+    margin: 0 !important;
+    align-items: center !important;
+    justify-content: center !important;
+    white-space: nowrap !important;
+  }
+  html body #root#root#root [data-store-desktop-card] [data-order-heading-controls] :is(
+    [data-operational-view-action], [data-workflow-action="store-dispatch"]
+  ) > span {
+    white-space: nowrap !important;
+    font-size: 12px !important;
+  }
+}

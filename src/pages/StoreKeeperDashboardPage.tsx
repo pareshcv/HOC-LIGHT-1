@@ -846,12 +846,22 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
       const canDispatch = !isOrderCancelled(order) && !((order as any).dispatchSubmittedAt || (order as any).dispatchCompletedAt) && isDirectSkd && order.factoryStage === 'dispatch';
               const perfInfo = getCompletedOrderPerformanceInfo(order);
               const isOrderCompleted = isOrderCancelled(order) || perfInfo.isCompleted;
+              const stagePresentation = getOrderStatusPresentation(order);
+              const desktopStatusKind = String(order.orderStatus || '').toLowerCase() === 'completed' || order.factoryStage === 'completed'
+                ? 'completed' : String(order.orderStatus || '').toLowerCase() === 'dispatched' ||
+                  (order as any).dispatchSubmittedAt || (order as any).dispatchCompletedAt
+                  ? 'dispatched' : isStoreCompleted(order) ? 'accepted' : 'awaiting';
+              const desktopStatusLabel = {
+                completed: 'Completed', dispatched: 'Dispatch', accepted: 'Material Accepted', awaiting: 'Waiting for Accept'
+              }[desktopStatusKind];
+              const desktopStageLabel = stagePresentation.key === 'completed' ? 'Completed' :
+                stagePresentation.key === 'dispatched' ? 'Dispatch' : stagePresentation.label;
 
               return (
                 <div
                   key={order.id}
                   id={`order-card-${order.id}`}
-                  data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)}
+                  data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" data-store-desktop-card="true" {...getOrderCardStateAttributes(order)}
                   className={`${getAlternatingOrderCardClass(orderIndex)} rounded-xl sm:rounded-2xl p-2 sm:p-4 hover:border-amber-400 hover:shadow-xs transition-all space-y-2.5 sm:space-y-3 relative overflow-hidden`}
                 >
 <InlineOrderRow operationalActions="workflow" materialCardLayout storeActionLayout
@@ -859,7 +869,8 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
   summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.shopName || order.customerName}
   city={order.city || order.customerCity} reference={order.masterOrderId || order.id} quantity={formatCardQuantity(order.items, order.totalOrderedQty)}
   timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
-  stage={<span data-order-stage-badge data-theme-foreground="fixed" className={getOrderStatusPresentation(order).className}>{getOrderStatusPresentation(order).label}</span>}
+  stage={<span data-order-stage-badge data-theme-foreground="fixed" data-store-stage-kind={stagePresentation.key}
+    data-store-stage-label={desktopStageLabel} className={stagePresentation.className} title={stagePresentation.label}>{stagePresentation.label}</span>}
   urgent={<OrderCardUrgency order={order} />} badges={<OrderRouteBadge order={order} />} />} controls={<div className="flex items-center justify-end gap-2 border-slate-100 flex-wrap">
 
                     <div className="flex items-center gap-2">
@@ -886,17 +897,17 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
 
                       {/* Completed Badge for Production Orders */}
                       {!isOrderCancelled(order) && !isDirectSkd && isStoreCompleted(order) && (
-                        <span data-operational-readonly-status className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs">
+                        <span data-operational-readonly-status data-store-status-kind={desktopStatusKind} className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs">
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                          <span><span data-operational-status-full>Material Accepted by Factory (Store Completed)</span><span data-operational-status-short aria-hidden="true">Factory Accepted</span></span>
+                          <span><span data-operational-status-full>Material Accepted by Factory (Store Completed)</span><span data-operational-status-short aria-hidden="true">Factory Accepted</span><span data-store-desktop-label>{desktopStatusLabel}</span></span>
                         </span>
                       )}
 
                       {/* Production Material Forwarded / Awaiting Factory Acceptance */}
                       {!isOrderCancelled(order) && !isDirectSkd && !isStoreCompleted(order) && (order.materialStatus === 'FULL_ISSUED' || order.materialStatus === 'PARTIAL_ISSUED' || order.factoryStage === 'material_issued') && (
-                        <span data-operational-readonly-status className="text-blue-700 bg-blue-50 border border-blue-200 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs">
+                        <span data-operational-readonly-status data-store-status-kind={desktopStatusKind} className="text-blue-700 bg-blue-50 border border-blue-200 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs">
                           <Clock className="w-3.5 h-3.5 text-blue-600" />
-                          <span><span data-operational-status-full>Material Issued • Awaiting Factory Acceptance</span><span data-operational-status-short aria-hidden="true">Awaiting Acceptance</span></span>
+                          <span><span data-operational-status-full>Material Issued • Awaiting Factory Acceptance</span><span data-operational-status-short aria-hidden="true">Awaiting Acceptance</span><span data-store-desktop-label>{desktopStatusLabel}</span></span>
                         </span>
                       )}
 
@@ -934,11 +945,11 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                       )}
 
                       {isDirectSkd && ((order as any).dispatchSubmittedAt || order.factoryStage === 'completed' || order.orderStatus === 'completed' || order.orderStatus === 'dispatched') && (
-                        <span data-operational-readonly-status data-operational-dispatch-status className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-xl text-xs font-bold flex items-center gap-1 shadow-2xs">
+                        <span data-operational-readonly-status data-operational-dispatch-status data-store-status-kind={desktopStatusKind} className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-xl text-xs font-bold flex items-center gap-1 shadow-2xs">
                           <span data-dispatched-symbol aria-hidden="true"><Package size={20} /><Check size={9} /></span>
                           <span>
                             <span data-operational-status-full>{order.orderStatus === 'completed' || order.factoryStage === 'completed' ? 'Dispatched & Completed' : isOperationalBillingPendingOrder(order) ? 'Dispatched · Accounting clearance pending' : 'Dispatched'}</span>
-                            <span data-operational-status-short aria-hidden="true">{isOperationalBillingPendingOrder(order) && order.orderStatus !== 'completed' && order.factoryStage !== 'completed' ? 'Disp · Bill Pending' : 'Dispatched'}</span>
+                            <span data-operational-status-short aria-hidden="true">{isOperationalBillingPendingOrder(order) && order.orderStatus !== 'completed' && order.factoryStage !== 'completed' ? 'Disp · Bill Pending' : 'Dispatched'}</span><span data-store-desktop-label>{desktopStatusLabel}</span>
                           </span>
                         </span>
                       )}
