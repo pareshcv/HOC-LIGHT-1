@@ -7,6 +7,7 @@ import { StagePhotoPicker } from './StagePhotoPicker';
 import { MobileRevisionIssueMatrix } from './RevisionIssueMatrix';
 import { Send, X } from 'lucide-react';
 import { MaterialActionButton } from './MaterialActionButton';
+import { OrderActionIcon } from '../common/OrderActionPresentation';
 
 type Audience = 'production' | 'store' | 'factory' | 'accounting';
 type Action = { kind: 'request' | 'issue' | 'return' | 'propose-return' | 'verify-surplus' | 'advance' | 'post-finished-receipt' | 'post-return-correction'; batchId?: string; step?: RevisionStep };
@@ -54,7 +55,9 @@ function LegacyRequestReview({ order, audience, onChanged, compact = false }: {
   }
   const btn = 'rounded-lg border border-blue-300 bg-blue-100 px-3 py-2 text-xs font-bold text-blue-950';
   return <div className={compact ? "quantity-revision-inline" : "my-2 rounded-xl border border-blue-300 bg-blue-50 p-3 text-slate-950"}>
-    <MaterialActionButton kind="update" onClick={() => void show()} />
+    {audience === 'production'
+      ? <button type="button" data-material-request-action className={btn} onClick={() => void show()}><OrderActionIcon kind="edit" /> <span>Update Mat Req</span></button>
+      : <MaterialActionButton kind="update" onClick={() => void show()} />}
     {open && (compact ? createPortal(<div role="dialog" aria-modal="true" aria-label="Review material request" className="quantity-revision-dialog">
       <p className="text-xs">Recalculate the outstanding request from current order quantities and preserve previously issued material.</p>
       {!order.materialStoreKeeperId && audience !== "store" && <select aria-label="Storekeeper" value={keeperId} onChange={e => setKeeperId(e.target.value)} className="rounded-lg border bg-white p-2 text-sm"><option value="">Select Storekeeper</option>{keepers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</select>}
@@ -190,7 +193,9 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged, compact
         (revision.legacyRequestReview === undefined && !revision.batches.length)) && !revision.returnRequired && requester &&
         (revision.lines.every(l => Math.max(l.required, l.produced || 0) <= l.issued)
           ? <button className={button} onClick={() => open({kind: 'request'})}>Cancel / update pending request</button>
-          : <MaterialActionButton kind="update" onClick={() => open({kind: 'request'})} />)}
+          : audience === 'production'
+            ? <button className={button} onClick={() => open({kind: 'request'})}>Request / update material</button>
+            : <MaterialActionButton kind="update" onClick={() => open({kind: 'request'})} />)}
       {!compact && revision.needsRequest && !requester && <p className="text-xs font-semibold">Waiting for the responsible team to update the material request.</p>}
       {!revision.manualReview && revision.returnRequired && requester &&
         <button className={button} onClick={() => open({kind: 'propose-return'})}>Propose material return</button>}
