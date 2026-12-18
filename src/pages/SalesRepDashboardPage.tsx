@@ -2140,10 +2140,11 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                   className={`operational-nav-item ${
                     isActive ? 'operational-nav-item-active' : 'operational-nav-item-inactive'
                   }`}
+                  title={item.label}
                 >
                   <div className="flex items-center gap-3 md:gap-2.5 min-w-0">
                     <Icon className={`operational-nav-icon ${isActive ? 'text-slate-950' : 'text-slate-400'}`} />
-                    <span className="truncate">{item.label}</span>
+                    <span className="min-w-0 flex-1 truncate md:whitespace-normal md:line-clamp-2 md:leading-tight">{item.label}</span>
                   </div>
                   {item.badge !== undefined && (
                     <span className={`operational-nav-badge ${
@@ -2251,7 +2252,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
         {activeTab === 'overview' && (
           <div className="space-y-4 sm:space-y-6">
             {/* Sales Rep Welcome Banner */}
-            <div data-theme-surface-level="2" className="rounded-2xl p-3 sm:p-6 shadow-md border">
+            <div data-theme-surface-level="2" className="rounded-2xl p-3 sm:p-6 shadow-md border lg:pr-20">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3.5">
                   <UserAvatar

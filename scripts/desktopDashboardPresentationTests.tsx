@@ -46,6 +46,16 @@ assert.match(operationalCss, /@media \(min-width: 1024px\) \{\s*html body #root#
 assert.match(operationalCss, /@media \(max-width: 1023px\) \{\s*\[data-enquiry-list\] \{ gap: 10px; \}/);
 console.log('Desktop inquiry disclosure and scoped spacing checks passed.');
 
+const enquiryPage = read('../src/pages/admin/AdminEnquiriesPage.tsx');
+assert.match(enquiryPage, /sortOrdersUniversally\(pageEnquiries, sortOption\)/);
+assert.doesNotMatch(enquiryPage, /pageEnquiries\.filter\(/);
+assert.match(enquiryPage, /pageRequestSequence\.current/);
+assert.match(enquiryPage, /Showing \$\{filteredEnquiries\.length\} of \$\{pageTotal\} matching inquiries/);
+assert.match(enquiryPage, /Enquiries could not be loaded because the network request failed\. Retry the request\./);
+assert.match(operationalCss, /\[data-enquiry-list\] \{\s*display: flex;\s*flex-direction: column;\s*gap: 12px;/);
+assert.match(operationalCss, /@media \(max-width: 1023px\) \{\s*\[data-enquiry-list\] \{ gap: 10px; \}/);
+console.log('WhatsApp enquiry count, server-filtered rows, retries and responsive card spacing checks passed.');
+
 const productionPage = read('../src/pages/ProductionManagerDashboardPage.tsx');
 assert.match(productionPage, /data-production-material-requested=\{activeNavTab === 'production_line' && activeStage === 'material_requested' \? 'true' : undefined\}/);
 assert.match(operationalCss, /@media \(min-width: 1024px\) \{\s*html body #root#root#root \[data-production-material-requested="true"\]/);
@@ -61,3 +71,9 @@ for (const label of ['Completed', 'Dispatch', 'Material Accepted', 'Waiting for 
 assert.match(operationalCss, /@media \(min-width: 1024px\) \{\s*html body #root#root#root \[data-store-desktop-card\]/);
 assert.match(operationalCss, /\[data-workflow-action="store-dispatch"\] \{[^}]*width: 164px !important;[^}]*height: 30px !important;/);
 console.log('Storekeeper desktop status labels and action sizing checks passed.');
+
+const salesRepPage = read('../src/pages/SalesRepDashboardPage.tsx');
+assert.match(salesRepPage, /title=\{item\.label\}/);
+assert.match(salesRepPage, /min-w-0 flex-1 truncate md:whitespace-normal md:line-clamp-2 md:leading-tight/);
+assert.match(salesRepPage, /rounded-2xl p-3 sm:p-6 shadow-md border lg:pr-20/);
+console.log('Sales Rep desktop navigation labels wrap, and the overview header reserves notification clearance.');

@@ -1,6 +1,6 @@
 import { DesktopEnquiryCard } from '../../components/dashboard/DesktopEnquiryCard';
 import { MobileEnquiryCard } from '../../components/dashboard/MobileEnquiryCard';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { EnquiryRecord } from '../../types';
 import { sortByOldestFirst, sortByNewestFirst } from '../../utils/pipelineDateUtils';
@@ -32,6 +32,8 @@ export const AdminEnquiriesPage: React.FC = () => {
   const [pageHasMore, setPageHasMore] = useState(false);
   const [pageTotal, setPageTotal] = useState(0);
   const [loadingPage, setLoadingPage] = useState(false);
+  const [pageError, setPageError] = useState('');
+  const pageRequestSequence = useRef(0);
   useNotificationTargetListener(['admin'], target => {
     if (!target.enquiryId) return;
     setFilterStatus('all');
@@ -40,31 +42,53 @@ export const AdminEnquiriesPage: React.FC = () => {
     highlightNotificationTarget(target);
   });
 
-  const loadEnquiryPage = async (append = false): Promise<boolean | null> => {
-    if (loadingPage) return null;
+  const loadEnquiryPage = async (append = false, requestSequence?: number): Promise<boolean | null> => {
+    const currentRequest = requestSequence ?? ++pageRequestSequence.current;
+    const cursor = append ? pageCursor : null;
+    if (append && !cursor) return null;
     setLoadingPage(true);
+    setPageError('');
     try {
       const params = new URLSearchParams({ limit: '50', status: filterStatus });
       if (search.trim()) params.set('q', search.trim());
-      if (append && pageCursor) params.set('cursor', pageCursor);
+      if (cursor) params.set('cursor', cursor);
       const response = await fetch(`/api/crm/enquiries?${params.toString()}`, { cache: 'no-store' });
-      if (!response.ok) return response.status >= 500 ? null : false;
+      if (currentRequest !== pageRequestSequence.current) return null;
+      if (!response.ok) {
+        setPageError(`Enquiries could not be loaded (HTTP ${response.status}). Retry the request.`);
+        return response.status >= 500 ? null : false;
+      }
       const payload = await response.json();
-      const page: EnquiryRecord[] = payload.records || [];
+      if (currentRequest !== pageRequestSequence.current) return null;
+      const page: EnquiryRecord[] = Array.isArray(payload.records) ? payload.records : [];
       setPageEnquiries(current => append ? [...current, ...page.filter(entry => !current.some(row => row.id === entry.id))] : page);
       setPageCursor(payload.nextCursor || null);
       setPageHasMore(Boolean(payload.hasMore));
-      setPageTotal(Number(payload.totalMatches) || 0);
+      const totalMatches = Number(payload.totalMatches);
+      setPageTotal(Number.isFinite(totalMatches) ? Math.max(0, totalMatches) : page.length);
       return Boolean(payload.hasMore);
     } catch (error) {
       console.error('Could not load inquiry page:', error);
+      if (currentRequest === pageRequestSequence.current) setPageError('Enquiries could not be loaded because the network request failed. Retry the request.');
       return null;
-    } finally { setLoadingPage(false); }
+    } finally {
+      if (currentRequest === pageRequestSequence.current) setLoadingPage(false);
+    }
   };
 
   useEffect(() => {
-    const timer = window.setTimeout(() => { void loadEnquiryPage(false); }, search.trim() ? 300 : 0);
-    return () => window.clearTimeout(timer);
+    const requestSequence = ++pageRequestSequence.current;
+    setPageEnquiries([]);
+    setPageCursor(null);
+    setPageHasMore(false);
+    setPageTotal(0);
+    setPageError('');
+    setLoadingPage(true);
+    const timer = window.setTimeout(() => { void loadEnquiryPage(false, requestSequence); }, search.trim() ? 300 : 0);
+    return () => {
+      window.clearTimeout(timer);
+      if (pageRequestSequence.current === requestSequence) pageRequestSequence.current += 1;
+    };
   }, [filterStatus, search]);
 
   const handleDeleteEnquiry = async (id: string) => {
@@ -82,21 +106,10 @@ export const AdminEnquiriesPage: React.FC = () => {
     }, 3000);
   };
 
-  const filteredEnquiries = sortOrdersUniversally(
-    pageEnquiries.filter((e) => {
-      if (filterStatus !== 'all' && e.status !== filterStatus) return false;
-      if (search.trim()) {
-        const q = search.toLowerCase();
-        const inName = e.customerName?.toLowerCase().includes(q);
-        const inPhone = e.customerPhone?.toLowerCase().includes(q);
-        const inModel = e.modelNumber?.toLowerCase().includes(q);
-        const inComp = e.companyName?.toLowerCase().includes(q);
-        if (!inName && !inPhone && !inModel && !inComp) return false;
-      }
-      return true;
-    }),
-    sortOption
-  );
+  // The server owns search/status filtering and totalMatches. Keep the visible
+  // rows from that same page response so the list never silently disagrees
+  // with the count, including SQL-backed searches by city, email or message.
+  const filteredEnquiries = sortOrdersUniversally(pageEnquiries, sortOption);
 
   const handleExportCSV = () => {
     if (enquiries.length === 0) {
@@ -140,7 +153,10 @@ export const AdminEnquiriesPage: React.FC = () => {
             WhatsApp & B2B Trade Enquiries
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Track visitors who initiated quotation requests, model inquiries, or direct WhatsApp chats. {pageTotal} matching inquiries.
+            Track visitors who initiated quotation requests, model inquiries, or direct WhatsApp chats.
+          {loadingPage && filteredEnquiries.length === 0
+            ? ' Loading inquiries…'
+            : ` Showing ${filteredEnquiries.length} of ${pageTotal} matching inquiries.`}
           </p>
         </div>
 
@@ -205,7 +221,16 @@ export const AdminEnquiriesPage: React.FC = () => {
       </div>
 
       {/* Enquiries Cards or Table */}
-      {filteredEnquiries.length === 0 ? (
+      {pageError && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2.5 text-xs font-semibold text-rose-800">
+          <span>{pageError}</span>
+          <button type="button" onClick={() => { void loadEnquiryPage(pageEnquiries.length > 0 && pageHasMore); }} disabled={loadingPage}
+            className="rounded-lg border border-rose-400 bg-white px-3 py-1.5 font-bold text-rose-900 disabled:opacity-60">Retry</button>
+        </div>
+      )}
+      {pageError && filteredEnquiries.length === 0 ? null : loadingPage && filteredEnquiries.length === 0 ? (
+        <p role="status" className="rounded-xl border border-slate-200 bg-white p-6 text-center text-sm font-semibold text-slate-600">Loading inquiries…</p>
+      ) : filteredEnquiries.length === 0 ? (
         <div className="bg-white rounded-3xl p-12 text-center border border-slate-200 space-y-3">
           <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
             <MessageSquare className="w-6 h-6" />

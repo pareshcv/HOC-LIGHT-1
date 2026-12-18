@@ -31,6 +31,14 @@ assert.equal(issueRevisionBatch(revision, batch.id, quantities, 'Store', at, fal
 
 // Phone-only matrix sizing must leave the dialog and card as the scroll boundaries.
 const styles = readFileSync(new URL('../src/theme-ui-fixes.css', import.meta.url), 'utf8');
+const salesRepPage = readFileSync(new URL('../src/pages/SalesRepDashboardPage.tsx', import.meta.url), 'utf8');
+const enquiryPage = readFileSync(new URL('../src/pages/admin/AdminEnquiriesPage.tsx', import.meta.url), 'utf8');
+const enquiryStyles = readFileSync(new URL('../src/operational-review.css', import.meta.url), 'utf8');
+assert.match(salesRepPage, /min-w-0 flex-1 truncate md:whitespace-normal md:line-clamp-2 md:leading-tight/);
+assert.match(salesRepPage, /rounded-2xl p-3 sm:p-6 shadow-md border lg:pr-20/);
+assert.match(enquiryPage, /sortOrdersUniversally\(pageEnquiries, sortOption\)/);
+assert.match(styles, /\[data-mobile-enquiry-card\] \{ display: none; \}\s*@media \(max-width: 1023px\) \{\s*\[data-desktop-enquiry-card\] \{ display: none !important; \}\s*\[data-mobile-enquiry-card\] \{\s*display: block;/);
+assert.match(enquiryStyles, /@media \(max-width: 1023px\) \{\s*\[data-enquiry-list\] \{ gap: 10px; \}/);
 const phoneRules = styles.slice(styles.lastIndexOf('/* Phone order views'));
 assert.match(phoneRules, /@media \(max-width: 1023px\)/);
 assert.match(phoneRules, /\[data-mobile-order-dialog-body\][\s\S]*?overflow-x: hidden !important/);
