@@ -752,3 +752,93 @@ html body #root#root#root [data-accounting-card-action="inspect"] [data-accounti
 @media (max-width: 1023px) {
   [data-enquiry-list] { gap: 10px; }
 }
+
+/* Keep the Material Requested production header on one desktop line. */
+@media (min-width: 1024px) {
+  html body #root#root#root [data-production-material-requested="true"] [data-compact-order-heading] {
+    display: flex !important;
+    flex-flow: row nowrap !important;
+    align-items: center !important;
+    box-sizing: border-box !important;
+    height: 44px !important;
+    min-height: 44px !important;
+    max-height: 44px !important;
+    padding: 4px 8px !important;
+    gap: 6px !important;
+  }
+  html body #root#root#root [data-production-material-requested="true"] [data-order-heading-party] {
+    display: flex !important;
+    align-items: center !important;
+    flex: 1 1 9rem !important;
+    min-width: 0 !important;
+  }
+  html body #root#root#root [data-production-material-requested="true"] [data-order-heading-meta] {
+    display: flex !important;
+    flex-flow: row nowrap !important;
+    align-items: center !important;
+    flex: 0 1 auto !important;
+    min-width: 0 !important;
+    white-space: nowrap !important;
+  }
+  html body #root#root#root [data-production-material-requested="true"] :is(
+    [data-order-heading-indicators], [data-order-heading-indicator-badges],
+    [data-order-heading-status], [data-order-heading-badges],
+    [data-order-heading-actions], [data-order-heading-controls]
+  ) {
+    display: flex !important;
+    flex-flow: row nowrap !important;
+    align-items: center !important;
+    flex: 0 0 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    margin-block: 0 !important;
+  }
+  html body #root#root#root [data-production-material-requested="true"] [data-order-heading-controls] :is(div, section):has(button, [data-operational-readonly-status]):not([data-operational-readonly-status]) {
+    display: contents !important;
+  }
+  html body #root#root#root [data-production-material-requested="true"] [data-order-heading-controls] :is(
+    [data-operational-readonly-status], [data-operational-view-action], [data-material-request-action]
+  ) {
+    display: inline-flex !important;
+    flex: 0 0 var(--production-request-action-width, 126px) !important;
+    flex-flow: row nowrap !important;
+    align-items: center !important;
+    justify-content: center !important;
+    box-sizing: border-box !important;
+    width: var(--production-request-action-width, 126px) !important;
+    height: 30px !important;
+    min-height: 30px !important;
+    max-height: 30px !important;
+    margin: 0 !important;
+    padding: 0 5px !important;
+    gap: 5px !important;
+    white-space: nowrap !important;
+  }
+  html body #root#root#root [data-production-material-requested="true"] [data-order-heading-controls] :is(
+    [data-operational-action-caption], [data-order-action-symbol], [data-material-request-action] > span
+  ) {
+    position: static !important;
+    margin: 0 !important;
+    white-space: nowrap !important;
+    line-height: 1.1 !important;
+  }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  [data-production-material-requested="true"] {
+    --production-request-action-width: 112px;
+  }
+  html body #root#root#root [data-production-material-requested="true"] [data-order-heading-controls] :is(
+    [data-operational-readonly-status], [data-operational-view-action], [data-material-request-action]
+  ) {
+    font-size: 11px !important;
+    gap: 3px !important;
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1279px) {
+  html body #root#root#root [data-production-material-requested="true"] [data-order-heading-controls] :is(
+    [data-operational-action-caption], [data-material-request-action] > span
+  ) {
+    font-size: 11px !important;
+  }
+}

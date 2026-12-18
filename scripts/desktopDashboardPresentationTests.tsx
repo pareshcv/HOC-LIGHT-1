@@ -45,3 +45,9 @@ const operationalCss = read('../src/operational-review.css');
 assert.match(operationalCss, /@media \(min-width: 1024px\) \{\s*html body #root#root#root \[data-production-desktop-card\]/);
 assert.match(operationalCss, /@media \(max-width: 1023px\) \{\s*\[data-enquiry-list\] \{ gap: 10px; \}/);
 console.log('Desktop inquiry disclosure and scoped spacing checks passed.');
+
+const productionPage = read('../src/pages/ProductionManagerDashboardPage.tsx');
+assert.match(productionPage, /data-production-material-requested=\{activeNavTab === 'production_line' && activeStage === 'material_requested' \? 'true' : undefined\}/);
+assert.match(operationalCss, /@media \(min-width: 1024px\) \{\s*html body #root#root#root \[data-production-material-requested="true"\]/);
+assert.match(operationalCss, /\[data-operational-readonly-status\], \[data-operational-view-action\], \[data-material-request-action\]/);
+console.log('Production Material Requested desktop scope and action sizing checks passed.');
