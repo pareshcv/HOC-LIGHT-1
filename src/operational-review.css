@@ -142,16 +142,7 @@ html body #root#root#root [data-order-waiting-status] {
     transform: none !important;
     scale: none !important;
   }
-  html body #root#root#root [data-operational-row] [data-order-heading-controls]:has([data-operational-dispatch-status]) {
-    display: grid !important;
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    align-items: stretch !important;
-  }
-  html body #root#root#root [data-operational-row] [data-order-heading-controls]:has([data-operational-dispatch-status]) > * {
-    width: 100% !important;
-    min-width: 0 !important;
-    margin: 0 !important;
-  }
+
 }
 html[data-theme-preset] body #root#root#root :is(button[aria-pressed="true"], button[aria-selected="true"]) :is([data-theme-tab-count], .pipeline-stage-tab-count) {
   background: #172033 !important;
@@ -179,14 +170,146 @@ html[data-theme-preset] body [data-material-issue-matrix] [data-theme-metric="ph
 html[data-theme-preset] body [data-material-issue-matrix] [data-theme-metric="toProduce"] { background-color: #EDEC95 !important; }
 html[data-theme-preset] body [data-material-issue-matrix] [data-theme-metric="produced"] { background-color: #EDAA95 !important; }
 html[data-theme-preset] body [data-material-issue-matrix] [data-theme-metric="billed"] { background-color: #F7EEB0 !important; }
-@media (max-width: 767px) {
-  html body #root#root#root [data-operational-row] [data-order-heading-controls]:has([data-operational-dispatch-status]) > div:has([data-operational-dispatch-status]),
-  html body #root#root#root [data-operational-row] [data-order-heading-controls] div:has(> [data-operational-dispatch-status]) {
-    display: flex !important;
-    min-width: 0 !important;
-  }
-  html body #root#root#root [data-operational-row] [data-operational-dispatch-status] {
-    width: 100% !important;
-    justify-content: center;
-  }
+
+/* Match the shared dialog close control used by Full Order Details. */
+html body :is([data-material-issue-dialog], [data-quantity-action-dialog="issue"]) [data-material-dialog-close] {
+  display: inline-flex !important;
+  flex: 0 0 36px !important;
+  width: 36px !important;
+  min-width: 36px !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 9px !important;
+  background: #b42318 !important;
+  border: 1px solid #e45a50 !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+}
+html body [data-material-dialog-close] svg {
+  width: 20px !important;
+  height: 20px !important;
+  color: #fff !important;
+}
+html[data-theme-preset] body #root#root#root button[data-material-card-action],
+html body button[data-material-card-action] {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: .5rem !important;
+  padding: .4rem .75rem !important;
+  min-width: 0;
+  min-height: 2.25rem;
+  border: 1.5px solid #172033 !important;
+  border-radius: .7rem !important;
+  background: linear-gradient(135deg, #49a8ca, #368caf) !important;
+  color: #08141b !important;
+  -webkit-text-fill-color: #08141b !important;
+  font-weight: 700;
+  white-space: nowrap;
+}
+html body button[data-material-card-action] :is(span, svg) {
+  color: #08141b !important;
+  -webkit-text-fill-color: #08141b !important;
+  flex-shrink: 0;
+}
+html body button[data-material-card-action] [data-material-action-icons] {
+  display: inline-flex !important;
+  align-items: center;
+  gap: .2rem;
+}
+html body :is([data-material-issue-dialog], [data-quantity-action-dialog="issue"]) [data-material-forward-modes] {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: .65rem !important;
+}
+html body :is([data-material-issue-dialog], [data-quantity-action-dialog="issue"]) [data-material-forward-mode] {
+  display: inline-flex !important;
+  min-width: 0 !important;
+  min-height: 3rem !important;
+  height: auto !important;
+  padding: .55rem .5rem !important;
+  border-radius: .75rem !important;
+  gap: .45rem !important;
+  font-size: clamp(.78rem, 3.8vw, 1rem) !important;
+  line-height: 1.2 !important;
+}
+html body [data-material-forward-mode] svg { flex-shrink: 0; width: 20px; height: 20px; }
+
+/* A read-only stage and View Order share a row on every screen size. */
+html body #root#root#root [data-operational-row] [data-order-heading-controls]:has([data-operational-readonly-status]):has([data-operational-view-action]) {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: .5rem !important;
+  align-items: stretch !important;
+}
+html body #root#root#root [data-operational-row] [data-order-heading-controls]:has([data-operational-readonly-status]) div:has([data-operational-readonly-status]) {
+  display: contents !important;
+}
+html body #root#root#root [data-operational-row] [data-order-heading-controls]:has([data-operational-readonly-status]) :is([data-operational-readonly-status], [data-operational-view-action]) {
+  display: inline-flex !important;
+  flex: 1 1 calc(50% - .5rem) !important;
+  width: auto !important;
+  min-width: 0 !important;
+  min-height: 2.5rem !important;
+  height: auto !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: .35rem .5rem !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: .55rem !important;
+  border: 1.5px solid #172033 !important;
+  border-radius: .7rem !important;
+  text-align: center;
+}
+html body #root#root#root [data-operational-row] [data-order-heading-controls]:has([data-operational-readonly-status]) [data-operational-readonly-status] {
+  order: -2;
+}
+html body #root#root#root [data-operational-row] [data-order-heading-controls]:has([data-operational-readonly-status]) [data-operational-view-action] {
+  order: -1;
+}
+html body [data-dispatched-symbol] {
+  flex-shrink: 0;
+  width: 23px;
+  height: 22px;
+  align-items: center;
+}
+html body [data-dispatched-symbol] svg:first-child { width: 20px; height: 20px; }
+html body [data-dispatched-symbol] svg:last-child {
+  width: 9px;
+  height: 9px;
+  right: 0;
+  bottom: 0;
+  background: #294438;
+}
+
+html[data-theme-preset] body #root#root#root [data-operational-row] [data-order-heading-controls] button[data-material-card-action],
+html body button[data-material-card-action] {
+  width: auto !important;
+  height: auto !important;
+  min-height: 2.5rem !important;
+  flex: 1 1 auto !important;
+  font-size: clamp(.8rem, 3.5vw, 1rem) !important;
+  line-height: 1.2 !important;
+}
+html[data-theme-preset] body #root#root#root [data-operational-row] [data-order-heading-controls] button[data-material-card-action] :is(span, svg) {
+  color: #08141b !important;
+  -webkit-text-fill-color: #08141b !important;
+}
+html[data-theme-preset] body #root#root#root [data-operational-row] [data-order-heading-controls] button[data-material-card-action] [data-material-action-icons] svg,
+html body button[data-material-card-action] [data-material-action-icons] svg {
+  display: inline-block !important;
+  width: 19px !important;
+  height: 19px !important;
+}
+html body button[data-material-card-action="update"] [data-material-action-icons] svg:last-child,
+html[data-theme-preset] body #root#root#root [data-operational-row] button[data-material-card-action="update"] [data-material-action-icons] svg:last-child {
+  width: 14px !important;
+  height: 14px !important;
+}
+html body #root#root#root [data-operational-row] [data-order-heading-controls] [data-operational-action] {
+  gap: .5rem !important;
 }

@@ -82,7 +82,7 @@ function mobileActionCaptions(node: React.ReactNode, operational = false): React
         const [kind, caption] = presentation;
         return React.cloneElement(child as React.ReactElement<any>, {
           'data-order-action-kind': kind, 'data-order-action-button': true,
-          'data-operational-action': true, 'aria-label': caption
+          'data-operational-action': true, 'data-operational-view-action': kind === 'view' || undefined, 'aria-label': caption
         }, <><OrderActionSymbol kind={kind} /><span data-operational-action-caption>{caption}</span></>);
       }
     }
@@ -101,7 +101,7 @@ function mobileActionCaptions(node: React.ReactNode, operational = false): React
     const waiting = (child.type === 'div' || child.type === 'span') &&
       /^Awaiting Store Keeper Issue$/i.test(actionText(props.children));
     if (operational && waiting) {
-      return React.cloneElement(child as React.ReactElement<any>, { 'data-order-waiting-status': true },
+      return React.cloneElement(child as React.ReactElement<any>, { 'data-order-waiting-status': true, 'data-operational-readonly-status': true },
         <><OrderActionSymbol kind="waiting" /><span data-operational-action-caption>Awaiting issue</span></>);
     }
     return React.cloneElement(child as React.ReactElement<any>, waiting ? { 'data-order-waiting-status': true } : {}, mobileActionCaptions(props.children, operational));

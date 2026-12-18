@@ -6,6 +6,7 @@ import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { isOperationalBillingPendingOrder } from '../utils/accountingBillingQueue';
 import { InlineOrderRow, PipelineSplitPane } from '../components/dashboard/CleanPipelineCard';
 import { CompactOrderHeading, formatCardQuantity, OrderCardUrgency } from '../components/dashboard/CompactOrderHeading';
+import { MaterialActionButton } from '../components/dashboard/MaterialActionButton';
 import { MaterialIssueMatrix } from '../components/dashboard/MaterialIssueMatrix';
 import { MaterialForwardModes } from '../components/dashboard/RevisionIssueMatrix';
 import { classifyFactoryOrderTab } from '../utils/crmOrderStatusUtils';
@@ -863,13 +864,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                       {/* Action 1: Material Issue Button */}
                       {canIssue && (
                         <div className="flex items-center gap-2">
-                          <button data-workflow-action="store-issue"
-                            onClick={() => handleOpenMaterialIssue(order)}
-                            className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5 active:scale-95 transition-all"
-                          >
-                            <Boxes className="w-3.5 h-3.5" />
-                            <span>Issue Material (Full / Partial)</span>
-                          </button>
+                          <MaterialActionButton kind="issue" workflowAction="store-issue" onClick={() => handleOpenMaterialIssue(order)} />
 
                           <button data-operational-reject
                             type="button"
@@ -889,15 +884,15 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
 
                       {/* Completed Badge for Production Orders */}
                       {!isOrderCancelled(order) && !isDirectSkd && isStoreCompleted(order) && (
-                        <span className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs">
+                        <span data-operational-readonly-status className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs">
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                          <span><span data-operational-status-full>✓ Material Accepted by Factory (Store Completed)</span><span data-operational-status-short aria-hidden="true">Factory Accepted</span></span>
+                          <span><span data-operational-status-full>Material Accepted by Factory (Store Completed)</span><span data-operational-status-short aria-hidden="true">Factory Accepted</span></span>
                         </span>
                       )}
 
                       {/* Production Material Forwarded / Awaiting Factory Acceptance */}
                       {!isOrderCancelled(order) && !isDirectSkd && !isStoreCompleted(order) && (order.materialStatus === 'FULL_ISSUED' || order.materialStatus === 'PARTIAL_ISSUED' || order.factoryStage === 'material_issued') && (
-                        <span className="text-blue-700 bg-blue-50 border border-blue-200 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs">
+                        <span data-operational-readonly-status className="text-blue-700 bg-blue-50 border border-blue-200 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs">
                           <Clock className="w-3.5 h-3.5 text-blue-600" />
                           <span><span data-operational-status-full>Material Issued • Awaiting Factory Acceptance</span><span data-operational-status-short aria-hidden="true">Awaiting Acceptance</span></span>
                         </span>
@@ -937,10 +932,10 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                       )}
 
                       {isDirectSkd && ((order as any).dispatchSubmittedAt || order.factoryStage === 'completed' || order.orderStatus === 'completed' || order.orderStatus === 'dispatched') && (
-                        <span data-operational-dispatch-status className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-xl text-xs font-bold flex items-center gap-1 shadow-2xs">
-                          <span data-dispatched-symbol><Package className="w-3.5 h-3.5" /><Check size={10} /></span>
+                        <span data-operational-readonly-status data-operational-dispatch-status className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-xl text-xs font-bold flex items-center gap-1 shadow-2xs">
+                          <span data-dispatched-symbol aria-hidden="true"><Package size={20} /><Check size={9} /></span>
                           <span>
-                            <span data-operational-status-full>{order.orderStatus === 'completed' || order.factoryStage === 'completed' ? '✓ Dispatched & Completed' : isOperationalBillingPendingOrder(order) ? '✓ Dispatched · Accounting clearance pending' : '✓ Dispatched'}</span>
+                            <span data-operational-status-full>{order.orderStatus === 'completed' || order.factoryStage === 'completed' ? 'Dispatched & Completed' : isOperationalBillingPendingOrder(order) ? 'Dispatched · Accounting clearance pending' : 'Dispatched'}</span>
                             <span data-operational-status-short aria-hidden="true">{isOperationalBillingPendingOrder(order) && order.orderStatus !== 'completed' && order.factoryStage !== 'completed' ? 'Disp · Bill Pending' : 'Dispatched'}</span>
                           </span>
                         </span>
@@ -1014,7 +1009,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                   <p className="text-[11px] font-mono truncate">#{issuingOrder.masterOrderId || issuingOrder.id} • {issuingOrder.customerShopName || issuingOrder.customerName}</p>
                 </div>
               </div>
-              <button type="button" onClick={() => setIssuingOrder(null)} data-material-dialog-close data-theme-button="close" aria-label="Close Material Issue modal" className="text-slate-400 hover:text-white p-1.5 cursor-pointer shrink-0">
+              <button type="button" onClick={() => setIssuingOrder(null)} data-material-dialog-close data-theme-button="close" aria-label="Close" className="text-slate-400 hover:text-white p-1.5 rounded-lg cursor-pointer shrink-0">
                 <X className="w-5 h-5" />
               </button>
             </div>

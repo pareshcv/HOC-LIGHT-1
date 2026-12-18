@@ -5,8 +5,8 @@ import { getRevisionSummary, RevisionStep, revisionBillingBlocked, revisionIssue
 import { fetchOrderWrite } from '../../utils/orderWriteIdempotency';
 import { StagePhotoPicker } from './StagePhotoPicker';
 import { MobileRevisionIssueMatrix } from './RevisionIssueMatrix';
-import { Send } from 'lucide-react';
-import { OrderActionIcon } from '../common/OrderActionPresentation';
+import { Send, X } from 'lucide-react';
+import { MaterialActionButton } from './MaterialActionButton';
 
 type Audience = 'production' | 'store' | 'factory' | 'accounting';
 type Action = { kind: 'request' | 'issue' | 'return' | 'propose-return' | 'verify-surplus' | 'advance' | 'post-finished-receipt' | 'post-return-correction'; batchId?: string; step?: RevisionStep };
@@ -54,7 +54,7 @@ function LegacyRequestReview({ order, audience, onChanged, compact = false }: {
   }
   const btn = 'rounded-lg border border-blue-300 bg-blue-100 px-3 py-2 text-xs font-bold text-blue-950';
   return <div className={compact ? "quantity-revision-inline" : "my-2 rounded-xl border border-blue-300 bg-blue-50 p-3 text-slate-950"}>
-    <button type="button" data-material-request-action className={btn} onClick={() => void show()}><OrderActionIcon kind="edit" /> <span>Update Mat Req</span></button>
+    <MaterialActionButton kind="update" onClick={() => void show()} />
     {open && (compact ? createPortal(<div role="dialog" aria-modal="true" aria-label="Review material request" className="quantity-revision-dialog">
       <p className="text-xs">Recalculate the outstanding request from current order quantities and preserve previously issued material.</p>
       {!order.materialStoreKeeperId && audience !== "store" && <select aria-label="Storekeeper" value={keeperId} onChange={e => setKeeperId(e.target.value)} className="rounded-lg border bg-white p-2 text-sm"><option value="">Select Storekeeper</option>{keepers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</select>}
@@ -188,9 +188,9 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged, compact
     <div className={compact ? "quantity-revision-inline-actions" : "mt-2 flex flex-wrap gap-2"}>
       {!revision.manualReview && (revision.needsRequest || revision.legacyRequestReview ||
         (revision.legacyRequestReview === undefined && !revision.batches.length)) && !revision.returnRequired && requester &&
-        <button className={button} onClick={() => open({kind: 'request'})}>
-          {revision.lines.every(l => Math.max(l.required, l.produced || 0) <= l.issued) ? 'Cancel / update pending request' : 'Request / update material'}
-        </button>}
+        (revision.lines.every(l => Math.max(l.required, l.produced || 0) <= l.issued)
+          ? <button className={button} onClick={() => open({kind: 'request'})}>Cancel / update pending request</button>
+          : <MaterialActionButton kind="update" onClick={() => open({kind: 'request'})} />)}
       {!compact && revision.needsRequest && !requester && <p className="text-xs font-semibold">Waiting for the responsible team to update the material request.</p>}
       {!revision.manualReview && revision.returnRequired && requester &&
         <button className={button} onClick={() => open({kind: 'propose-return'})}>Propose material return</button>}
@@ -209,9 +209,9 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged, compact
           b.step === 'DISPATCH' && order.mixedPartCode ? store : revision.skd ? store : audience !== 'store';
         return <div key={b.id} className="flex items-center gap-2">
           {!compact && <span className="text-xs font-semibold">{labels[b.step]}</span>}
-          {canAct && !revision.manualReview && <button className={button} onClick={() => open({
-            kind: b.step === 'ISSUE' ? 'issue' : 'advance', batchId: b.id, step: b.step
-          })}>{b.step === 'ISSUE' ? 'Issue material' : 'Complete stage'}</button>}
+          {canAct && !revision.manualReview && (b.step === 'ISSUE'
+            ? <MaterialActionButton kind="issue" onClick={() => open({ kind: 'issue', batchId: b.id, step: b.step })} />
+            : <button className={button} onClick={() => open({ kind: 'advance', batchId: b.id, step: b.step })}>Complete stage</button>)}
         </div>;
       })}
     </div>
@@ -222,7 +222,7 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged, compact
             action.kind === 'verify-surplus' ? 'Confirm surplus segregation' : action.kind === 'post-finished-receipt' ? 'Post finished stock receipt' :
             action.kind === 'post-return-correction' ? 'Post return correction JV' : action.kind === 'issue' ? 'Issue outstanding material' : 'Update material request'}</h2>
           <p className="text-xs text-slate-600">Order #{order.id}</p></div>
-          <button type="button" aria-label="Close" disabled={busy || uploading} onClick={() => setAction(null)} data-material-dialog-close className="rounded-lg px-3 py-2 text-xl">×</button>
+          <button type="button" aria-label="Close" disabled={busy || uploading} onClick={() => setAction(null)} data-material-dialog-close={action.kind === 'issue' || undefined} data-theme-button="close" className="p-1.5 rounded-lg shrink-0"><X className="h-5 w-5" /></button>
         </header>
         <div className="space-y-3 overflow-y-auto p-4">
           <p className="text-sm text-slate-600">{action.kind === 'request' ? 'The outstanding request will be recalculated. Previously issued material remains recorded.' : 'Review the quantities and record this stage in the order history.'}</p>

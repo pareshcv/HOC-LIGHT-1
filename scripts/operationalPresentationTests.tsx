@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { collectOrderAuditEvents, filterOrderHistoryTimeline } from '../src/utils/orderHistoryTimeline';
 import { MixedPartFilter } from '../src/components/dashboard/MixedPartFilter';
 import { OrderSupplyTypeBadges } from '../src/components/dashboard/OrderRouteBadge';
+import { MaterialActionButton } from '../src/components/dashboard/MaterialActionButton';
 import { InlineOrderRow } from '../src/components/dashboard/CleanPipelineCard';
 import { PiPaymentSummary } from '../src/components/dashboard/PiPaymentSummary';
 import { getPiPaymentDisplayRows } from '../src/utils/piPaymentPresentation';
@@ -150,6 +151,14 @@ for (const [page, labels] of Object.entries(liveButtons)) {
   const source = readFileSync(new URL('../src/pages/' + page + '.tsx', import.meta.url), 'utf8');
   const buttons = source.match(/<button\b[\s\S]*?<\/button>/g) || [];
   for (const [label, expected] of Object.entries(labels)) {
+    if (page === 'StoreKeeperDashboardPage' && label === 'Issue Material (Full / Partial)') {
+      assert.match(source, /<MaterialActionButton kind="issue" workflowAction="store-issue"/);
+      const issue = renderToStaticMarkup(<MaterialActionButton kind="issue" workflowAction="store-issue" onClick={() => {}} />);
+      assert.match(issue, /data-material-card-action="issue"/);
+      assert.match(issue, /lucide-boxes/);
+      assert.match(issue, /Issue Material/);
+      continue;
+    }
     const matches = buttons.filter(button => button.includes('<span>' + label + '</span>'));
     const actual = matches.map(button => ({
       className: button.match(/className="([^"]*)"/)?.[1],
@@ -180,7 +189,8 @@ for (const [file, expected] of [
   assert.ok(source.includes('operationalActions='), file + ': missing operational card mode');
   assert.ok(!source.includes('workflowAction: '), file + ': operational pending shortcut remains');
   for (const action of expected) {
-    assert.ok(source.includes('data-workflow-action="' + action + '"'), file + ': missing control ' + action);
+    const sharedStoreIssue = action === 'store-issue' && source.includes('workflowAction="store-issue"');
+    assert.ok(sharedStoreIssue || source.includes('data-workflow-action="' + action + '"'), file + ': missing control ' + action);
 
   }
 }

@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { CompactOrderHeading } from '../src/components/dashboard/CompactOrderHeading';
 import { InlineOrderRow } from '../src/components/dashboard/CleanPipelineCard';
 import { isStoreOrderCompleted } from '../src/utils/storeOrderQueues';
+import { MaterialActionButton } from '../src/components/dashboard/MaterialActionButton';
 import { MobileRevisionIssueMatrix } from '../src/components/dashboard/RevisionIssueMatrix';
 
 const markup = renderToStaticMarkup(
@@ -47,3 +48,11 @@ assert.equal(isStoreOrderCompleted({ factoryDivision: 'PRODUCTION_LINE', factory
 assert.equal(isStoreOrderCompleted({ orderSource: 'DIRECT_SKD', factoryStage: 'material_issued' }), false);
 assert.equal(isStoreOrderCompleted({ orderSource: 'DIRECT_SKD', factoryStage: 'completed' }), true);
 assert.equal(isStoreOrderCompleted({ orderStatus: 'cancelled' }), true);
+
+for (const kind of ['issue', 'update'] as const) {
+  const action = renderToStaticMarkup(<MaterialActionButton kind={kind} onClick={() => {}} />);
+  assert.match(action, new RegExp('data-material-card-action="' + kind + '"'));
+  assert.ok(action.includes(kind === 'issue' ? 'Issue Material' : 'Update Mat Req'));
+  assert.equal((action.match(/<svg/g) || []).length, kind === 'issue' ? 1 : 2);
+}
+assert.match(markup, /data-operational-view-action="true"/);
