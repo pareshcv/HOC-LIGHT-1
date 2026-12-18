@@ -42,10 +42,10 @@ function isContactActionBar(node: React.ReactNode): boolean {
     (action.type === 'button' && Boolean((action.props as Record<string, unknown>)['data-clean-timeline'])));
 }
 
-export function InlineOrderRow({ summary, controls, children, open: controlledOpen, onToggle, pendingActions = [], pendingOrder, noticeOrder, onPendingAction, operationalActions, materialCardLayout = false, hidePending = false, salesDetail = false, extraControls, extraDetails }: {
+export function InlineOrderRow({ summary, controls, children, open: controlledOpen, onToggle, pendingActions = [], pendingOrder, noticeOrder, onPendingAction, operationalActions, materialCardLayout = false, storeActionLayout = false, hidePending = false, salesDetail = false, extraControls, extraDetails }: {
   summary: React.ReactNode; controls?: React.ReactNode; children: React.ReactNode; open?: boolean; onToggle?: () => void;
   pendingActions?: SalesPendingAction[]; pendingOrder?: OrderRecord; noticeOrder?: OrderRecord; onPendingAction?: (action: SalesPendingAction) => void;
-  operationalActions?: 'routing' | 'workflow'; materialCardLayout?: boolean; hidePending?: boolean; salesDetail?: boolean; extraControls?: React.ReactNode; extraDetails?: React.ReactNode;
+  operationalActions?: 'routing' | 'workflow'; materialCardLayout?: boolean; storeActionLayout?: boolean; hidePending?: boolean; salesDetail?: boolean; extraControls?: React.ReactNode; extraDetails?: React.ReactNode;
 }) {
   const id = useId();
   const rowRef = useRef<HTMLElement>(null);
@@ -85,7 +85,7 @@ export function InlineOrderRow({ summary, controls, children, open: controlledOp
   const header = React.isValidElement<React.ComponentProps<typeof CompactOrderHeading>>(summary) && summary.type === CompactOrderHeading
     ? React.cloneElement(summary, { controls: <>{controls}{extraControls}</>, toggle: toggleButton, equalActions: !operationalActions && !extraControls && isContactActionBar(controls), operationalActions: undefined, compactOperational: Boolean(operationalActions) })
     : <div data-inline-order-summary><div className="min-w-0 flex-1">{summary}</div>{controls}{extraControls}{toggleButton}</div>;
-  return <section ref={rowRef} data-inline-order-row data-material-card-layout={materialCardLayout || undefined} data-sales-detail-row={salesDetail || Boolean(pendingOrder) || undefined} data-operational-row={operationalActions || undefined} data-order-click-region data-order-card-clickable="true"
+  return <section ref={rowRef} data-inline-order-row data-material-card-layout={materialCardLayout || undefined} data-store-action-layout={storeActionLayout || undefined} data-sales-detail-row={salesDetail || Boolean(pendingOrder) || undefined} data-operational-row={operationalActions || undefined} data-order-click-region data-order-card-clickable="true"
     data-clean-selected={open ? 'true' : undefined} className="min-w-0"
     onClick={event => {
       const target = event.target;

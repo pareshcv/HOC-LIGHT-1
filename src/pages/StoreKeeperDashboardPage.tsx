@@ -852,7 +852,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                   data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)}
                   className={`${getAlternatingOrderCardClass(orderIndex)} rounded-xl sm:rounded-2xl p-2 sm:p-4 hover:border-amber-400 hover:shadow-xs transition-all space-y-2.5 sm:space-y-3 relative overflow-hidden`}
                 >
-<InlineOrderRow operationalActions="workflow" materialCardLayout
+<InlineOrderRow operationalActions="workflow" materialCardLayout storeActionLayout
   extraControls={<><OrderQuantityRevisionPanel compact order={order} audience="store" onChanged={() => { void fetchOrders(true); }} /> <button type="button" onClick={() => setInspectingOrder(order)} className="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold rounded-lg flex items-center gap-1.5" title="View complete specifications and order details"><Info className="w-3.5 h-3.5 shrink-0" /><span>View Order</span></button></>} extraDetails={<QuantityRevisionSummary order={order} />}
   summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.shopName || order.customerName}
   city={order.city || order.customerCity} reference={order.masterOrderId || order.id} quantity={formatCardQuantity(order.items, order.totalOrderedQty)}
@@ -909,10 +909,10 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                         </button>
                       )}
                       {order.mixedPartCode === 'A' && order.factoryStage === 'packing' && !order.mixedCounterpartReadyForPacking && (
-                        <span className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">Waiting for Part B to reach shared packing</span>
+                        <span data-store-card-note className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">Waiting for Part B to reach shared packing</span>
                       )}
                       {order.mixedPartCode === 'A' && order.mixedBothPacked && !canDispatch && (
-                        <span className="rounded-xl border border-blue-300 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-900">Both parts packed · Submit the shared dispatch; Accounting can clear billing afterward</span>
+                        <span data-store-card-note className="rounded-xl border border-blue-300 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-900">Both parts packed · Submit the shared dispatch; Accounting can clear billing afterward</span>
                       )}
 
                       {/* Action 3: Dispatch & Bilty Photo (Direct SKD only) */}

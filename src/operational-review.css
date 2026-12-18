@@ -378,3 +378,64 @@ html body #root#root#root [data-operational-row] [data-order-heading-controls] [
     grid-column: 1 / -1 !important;
   }
 }
+
+/* Storekeeper cards keep one consistent action height on both screen sizes. */
+html body #root#root#root [data-store-action-layout][data-operational-row][data-inline-order-row] [data-order-heading-controls] :is(button, a, [data-operational-readonly-status]):not([data-operational-reject]) {
+  box-sizing: border-box !important;
+  height: 2.25rem !important;
+  min-height: 2.25rem !important;
+  max-height: 2.25rem !important;
+  padding-block: .2rem !important;
+  line-height: 1.15 !important;
+}
+
+@media (max-width: 767px) {
+  html body #root#root#root [data-store-action-layout][data-operational-row][data-inline-order-row] [data-order-heading-controls] {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-auto-flow: row !important;
+    gap: .45rem !important;
+    align-items: stretch !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  /* Empty control wrappers must not occupy a grid cell. */
+  html body #root#root#root [data-store-action-layout][data-operational-row][data-inline-order-row] [data-order-heading-controls] :is(div, section) {
+    display: contents !important;
+  }
+  html body #root#root#root [data-store-action-layout][data-operational-row][data-inline-order-row] [data-order-heading-controls] :is(button, a):not([data-operational-reject]) {
+    display: inline-flex !important;
+    grid-column: auto !important;
+    grid-row: auto !important;
+    order: 0 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: .3rem !important;
+    padding-inline: .3rem !important;
+    container-type: inline-size;
+  }
+  html body #root#root#root [data-store-action-layout][data-operational-row][data-inline-order-row] [data-order-heading-controls] [data-material-card-action="update"] {
+    order: 1 !important;
+  }
+  html body #root#root#root [data-store-action-layout][data-operational-row][data-inline-order-row] [data-order-heading-controls] [data-operational-view-action] {
+    order: 2 !important;
+  }
+  html body #root#root#root [data-store-action-layout][data-operational-row][data-inline-order-row] [data-order-heading-controls]:has([data-operational-view-action]):not(:has(button:not([data-operational-view-action]):not([data-operational-reject]))):not(:has([data-operational-readonly-status])) [data-operational-view-action],
+  html body #root#root#root [data-store-action-layout][data-operational-row][data-inline-order-row] [data-order-heading-controls]:has([data-material-card-action="issue"]):has([data-material-card-action="update"]) [data-operational-view-action],
+  html body #root#root#root [data-store-action-layout][data-operational-row][data-inline-order-row] [data-order-heading-controls]:has([data-material-card-action="update"]):has([data-workflow-action]:not([data-operational-reject])) [data-operational-view-action] {
+    grid-column: 1 / -1 !important;
+  }
+  html body #root#root#root [data-store-action-layout][data-operational-row][data-inline-order-row] [data-order-heading-controls]:has([data-material-card-action="update"]):has([data-operational-readonly-status]) [data-operational-view-action],
+  html body #root#root#root [data-store-action-layout][data-operational-row][data-inline-order-row] [data-order-heading-controls] [data-store-card-note] {
+    grid-column: 1 / -1 !important;
+  }
+  html body #root#root#root [data-store-action-layout][data-operational-row][data-inline-order-row] [data-order-heading-controls] :is(button, a) > span:not([data-order-action-symbol]):not([data-material-action-icons]),
+  html body #root#root#root [data-store-action-layout][data-operational-row][data-inline-order-row] [data-order-heading-controls] [data-operational-action-caption] {
+    font-size: clamp(.72rem, 9cqw, 1rem) !important;
+    line-height: 1.15 !important;
+    white-space: nowrap !important;
+  }
+}

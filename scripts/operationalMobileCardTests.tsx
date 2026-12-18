@@ -59,19 +59,27 @@ for (const kind of ['issue', 'update'] as const) {
 }
 assert.match(markup, /data-operational-view-action="true"/);
 
-const materialCard = renderToStaticMarkup(<InlineOrderRow operationalActions="workflow" materialCardLayout
+const materialCard = renderToStaticMarkup(<InlineOrderRow operationalActions="workflow" materialCardLayout storeActionLayout
   summary={<CompactOrderHeading name="Test" reference="OD-2" />}
   controls={<div><MaterialActionButton kind="issue" onClick={() => {}} /></div>}
   extraControls={<><MaterialActionButton kind="update" onClick={() => {}} /><button>View Order</button><button>Order Details</button></>}>
   <div />
 </InlineOrderRow>);
 assert.match(materialCard, /data-material-card-layout="true"/);
+assert.match(materialCard, /data-store-action-layout="true"/);
 assert.match(materialCard, /data-operational-details-action="true"/);
 assert.match(materialCard, /data-material-card-action="issue"/);
 assert.match(materialCard, /data-material-card-action="update"/);
 const mobileStyles = readFileSync(new URL('../src/operational-review.css', import.meta.url), 'utf8');
 assert.match(mobileStyles, /@media \(max-width: 767px\) \{\s*html body #root#root#root \[data-material-card-layout\]/);
 assert.match(mobileStyles, /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+const storeStyles = mobileStyles.split('/* Storekeeper cards keep one consistent action height on both screen sizes. */')[1];
+assert.ok(storeStyles);
+assert.match(storeStyles, /height: 2\.25rem !important/);
+assert.match(storeStyles, /:is\(div, section\)\s*\{\s*display: contents !important/);
+assert.match(storeStyles, /:has\(\[data-material-card-action="issue"\]\):has\(\[data-material-card-action="update"\]\)/);
+assert.match(storeStyles, /grid-column: 1 \/ -1 !important/);
+assert.match(storeStyles, /font-size: clamp\(\.72rem, 9cqw, 1rem\) !important/);
 for (const page of ['FactoryManagerDashboardPage', 'StoreKeeperDashboardPage']) {
   const source = readFileSync(new URL('../src/pages/' + page + '.tsx', import.meta.url), 'utf8');
   assert.match(source, /<InlineOrderRow operationalActions="(?:routing|workflow)" materialCardLayout/);
