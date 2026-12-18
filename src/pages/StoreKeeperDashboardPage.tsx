@@ -961,11 +961,11 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                       )}
 
                       {isDirectSkd && ((order as any).dispatchSubmittedAt || order.factoryStage === 'completed' || order.orderStatus === 'completed' || order.orderStatus === 'dispatched') && (
-                        <span className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-xl text-xs font-bold flex items-center gap-1 shadow-2xs">
+                        <span data-operational-dispatch-status className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-xl text-xs font-bold flex items-center gap-1 shadow-2xs">
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                           <span>
                             <span data-operational-status-full>{order.orderStatus === 'completed' || order.factoryStage === 'completed' ? '✓ Dispatched & Completed' : isOperationalBillingPendingOrder(order) ? '✓ Dispatched · Accounting clearance pending' : '✓ Dispatched'}</span>
-                            <span data-operational-status-short aria-hidden="true">{isOperationalBillingPendingOrder(order) && order.orderStatus !== 'completed' && order.factoryStage !== 'completed' ? 'Disp · Bill Pend' : 'Dispatched'}</span>
+                            <span data-operational-status-short aria-hidden="true">{isOperationalBillingPendingOrder(order) && order.orderStatus !== 'completed' && order.factoryStage !== 'completed' ? 'Disp · Bill Pending' : 'Dispatched'}</span>
                           </span>
                         </span>
                       )}
@@ -1169,6 +1169,8 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                   <div className="grid grid-cols-2 gap-2 pt-1">
                     <button
                       type="button"
+                      data-material-forward-mode="full"
+                      aria-pressed={issueType === 'FULL'}
                       onClick={() => {
                         setIssueType('FULL');
                         const fullTotal = itemIssueSplits.reduce((acc, s) => acc + (s.isRejected ? 0 : s.toManufactureQty), 0);
@@ -1181,11 +1183,13 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                       }`}
                     >
                       <Check className="w-4 h-4" />
-                      <span>FULL FORWARD ({activeIssueQty} Pcs)</span>
+                      <span>Full forward ({activeIssueQty} Pcs)</span>
                     </button>
 
                     <button
                       type="button"
+                      data-material-forward-mode="partial"
+                      aria-pressed={issueType === 'PARTIAL'}
                       onClick={() => setIssueType('PARTIAL')}
                       className={`py-2.5 px-3 rounded-xl border text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
                         issueType === 'PARTIAL'
@@ -1194,7 +1198,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                       }`}
                     >
                       <Split className="w-4 h-4" />
-                      <span>PARTIAL FORWARD</span>
+                      <span>Partial forward</span>
                     </button>
                   </div>
 

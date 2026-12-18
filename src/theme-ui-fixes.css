@@ -4457,3 +4457,100 @@ html[data-theme-preset] body #root#root [data-order-action-kind="action"] {
   html body #root#root#root [data-operational-row] [data-order-waiting-status] [data-action-full] { display: none !important; }
   html body #root#root#root [data-operational-row] [data-order-waiting-status] [data-action-short] { display: inline !important; }
 }
+
+/* Operational action presentation is shared across screen sizes. */
+html[data-theme-preset] body #root#root#root :is([data-operational-action], [data-operational-row] [data-order-action-button]),
+html[data-theme-preset] body :is(#root#root#root, [data-quantity-action-dialog]) [data-material-forward-mode] {
+  border: 1.5px solid #111 !important;
+  box-shadow: none !important;
+}
+html[data-theme-preset] body #root#root#root [data-operational-action][data-order-action-kind="qc"] {
+  background-color: var(--order-action-dispatch) !important;
+  color: #fff !important;
+}
+html[data-theme-preset] body :is(#root#root#root, [data-quantity-action-dialog]) [data-material-forward-mode] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+}
+html[data-theme-preset] body :is(#root#root#root, [data-quantity-action-dialog]) [data-material-forward-mode="full"] {
+  background: linear-gradient(135deg, #176ba0, #124875) !important;
+}
+html[data-theme-preset] body :is(#root#root#root, [data-quantity-action-dialog]) [data-material-forward-mode="partial"] {
+  background: linear-gradient(135deg, #7050a0, #49317e) !important;
+}
+html[data-theme-preset] body :is(#root#root#root, [data-quantity-action-dialog]) [data-material-forward-mode][aria-pressed="true"] {
+  outline: 1px solid #111;
+  outline-offset: -3px;
+}
+
+@media (max-width: 767px) {
+  html body #root#root#root [data-operational-row] [data-order-heading-controls] [data-order-waiting-status] {
+    background: var(--order-action-neutral, #46566a) !important;
+    color: #fff !important;
+    border: 1.5px solid #111 !important;
+    box-shadow: none !important;
+  }
+  html body #root#root#root [data-operational-row] [data-order-heading-controls] [data-operational-action-caption] {
+    font-size: clamp(.75rem, 9.5cqw, 1rem) !important;
+    line-height: 1.1 !important;
+    white-space: nowrap !important;
+  }
+  html body #root#root#root [data-operational-row] [data-operational-dispatch-status] {
+    display: inline-flex !important;
+    flex: 1 1 calc(50% - .35rem) !important;
+    min-width: 0 !important;
+    height: 2.25rem !important;
+    margin: 0 !important;
+    padding: .2rem .35rem !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: .3rem !important;
+    white-space: nowrap !important;
+    font-size: clamp(.75rem, 3.2vw, .95rem) !important;
+    border: 1.5px solid #111 !important;
+    box-shadow: none !important;
+  }
+  html body [data-quantity-action-dialog] [data-revision-mobile-matrix-frame] {
+    border: 2px solid var(--theme-surface-border-4, var(--theme-surface-border-3, #94a3b8));
+    border-radius: .65rem;
+    overflow: hidden;
+    min-width: 0;
+  }
+  html body [data-quantity-action-dialog] [data-revision-mobile-matrix-frame] [data-universal-item-matrix-scroll="true"] {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    outline: none;
+  }
+  html body [data-quantity-action-dialog] [data-revision-mobile-matrix-frame] table[data-theme-order-matrix] {
+    width: max-content;
+    min-width: 100%;
+    border-collapse: collapse;
+  }
+  html body [data-quantity-action-dialog] [data-revision-mobile-matrix-frame] :is(th, td):not([data-theme-metric]) {
+    background: var(--theme-surface-2, #e2e8f0) !important;
+    color: var(--theme-surface-text-2, #172033) !important;
+    -webkit-text-fill-color: currentColor !important;
+  }
+  html body [data-quantity-action-dialog] [data-revision-mobile-matrix-frame] [data-theme-metric] {
+    background: var(--theme-metric-current-bg, #e2e8f0) !important;
+    color: var(--theme-metric-current-text, #172033) !important;
+    -webkit-text-fill-color: currentColor !important;
+  }
+  html body [data-quantity-action-dialog] [data-revision-mobile-matrix-frame] input {
+    color: #172033 !important;
+    -webkit-text-fill-color: #172033 !important;
+    background: #fff !important;
+    border: 1px solid #64748b;
+    border-radius: .35rem;
+    padding: .25rem;
+    width: 4.5rem;
+  }
+  html body [data-quantity-action-dialog] [data-revision-issue-matrix-mobile] [data-material-forward-mode] {
+    border: 1.5px solid #111 !important;
+  }
+}

@@ -4,6 +4,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { CompactOrderHeading } from '../src/components/dashboard/CompactOrderHeading';
 import { InlineOrderRow } from '../src/components/dashboard/CleanPipelineCard';
+import { MobileRevisionIssueMatrix } from '../src/components/dashboard/RevisionIssueMatrix';
 
 const markup = renderToStaticMarkup(
   <InlineOrderRow operationalActions="workflow" summary={<CompactOrderHeading name="Test" reference="OD-1" />}
@@ -17,10 +18,11 @@ const markup = renderToStaticMarkup(
 );
 assert.match(markup, /data-operational-row="workflow"/);
 assert.match(markup, /data-order-action-symbol/);
-assert.match(markup, /data-operational-qc="true">Send to QC/);
-assert.match(markup, /data-action-short="true">View Order/);
+assert.match(markup, /data-operational-action-caption="true">Send to QC/);
+assert.match(markup, /data-operational-action-caption="true">View Order/);
 assert.match(markup, /data-action-short="true">Edit Dept/);
-assert.match(markup, /aria-label="Complete Production → Send to QC"/);
+assert.match(markup, /aria-label="Send to QC"/);
+assert.match(markup, /data-order-action-kind="qc"/);
 
 for (const page of ['FactoryManagerDashboardPage', 'ProductionManagerDashboardPage', 'StoreKeeperDashboardPage']) {
   const source = readFileSync(new URL('../src/pages/' + page + '.tsx', import.meta.url), 'utf8');
@@ -31,4 +33,11 @@ const details = readFileSync(new URL('../src/components/dashboard/OperationalMob
 assert.match(details, /canViewQuotedPrice=\{false\}/);
 assert.ok(details.indexOf('<OrderHistoryItemMatrix') < details.indexOf('<details'));
 assert.ok(details.indexOf('<details') < details.indexOf('<OrderStagePhotosGrid'));
+const matrix = renderToStaticMarkup(<MobileRevisionIssueMatrix lines={[]} balances={{}} amounts={{}} mode="PARTIAL"
+  onModeChange={() => {}} onAmountChange={() => {}} />);
+assert.match(matrix, /data-revision-mobile-matrix-frame/);
+assert.match(matrix, /data-theme-order-matrix/);
+assert.match(matrix, /data-theme-metric="billed"/);
+assert.match(matrix, /data-material-forward-mode="full"/);
+assert.match(matrix, /data-material-forward-mode="partial" aria-pressed="true"/);
 console.log('Operational mobile card presentation checks passed.');

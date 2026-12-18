@@ -67,6 +67,24 @@ function mobileActionCaptions(node: React.ReactNode, operational = false): React
     if (!React.isValidElement<{ children?: React.ReactNode }>(child) ||
         (typeof child.type !== 'string' && child.type !== React.Fragment)) return child;
     const props = child.props as { children?: React.ReactNode; 'data-clean-timeline'?: unknown; title?: string; 'aria-label'?: string; 'data-order-card-action'?: string };
+    if (operational && (child.type === 'button' || child.type === 'a')) {
+      const label = props['data-order-card-action'] || actionText(props.children) || props.title || props['aria-label'] || '';
+      const captions: Record<string, [string, string]> = {
+        'view order': ['view', 'View Order'],
+        'issue material': ['material', 'Issue Material'],
+        'issue material (full / partial)': ['material', 'Issue Material'],
+        'complete production → send to qc': ['qc', 'Send to QC'],
+        'send to qc': ['qc', 'Send to QC']
+      };
+      const presentation = captions[label.trim().toLowerCase()];
+      if (presentation) {
+        const [kind, caption] = presentation;
+        return React.cloneElement(child as React.ReactElement<any>, {
+          'data-order-action-kind': kind, 'data-order-action-button': true,
+          'data-operational-action': true, 'aria-label': caption
+        }, <><OrderActionSymbol kind={kind} /><span data-operational-action-caption>{caption}</span></>);
+      }
+    }
     if (child.type === 'button' || child.type === 'a') {
       const label = props['data-order-card-action'] || actionText(props.children) || props.title || props['aria-label'] || '';
       const kind = orderActionKind(props['data-clean-timeline'] ? 'timeline' : label);
@@ -81,6 +99,10 @@ function mobileActionCaptions(node: React.ReactNode, operational = false): React
     }
     const waiting = (child.type === 'div' || child.type === 'span') &&
       /^Awaiting Store Keeper Issue$/i.test(actionText(props.children));
+    if (operational && waiting) {
+      return React.cloneElement(child as React.ReactElement<any>, { 'data-order-waiting-status': true },
+        <><OrderActionSymbol kind="waiting" /><span data-operational-action-caption>Awaiting issue</span></>);
+    }
     return React.cloneElement(child as React.ReactElement<any>, waiting ? { 'data-order-waiting-status': true } : {}, mobileActionCaptions(props.children, operational));
   });
 }

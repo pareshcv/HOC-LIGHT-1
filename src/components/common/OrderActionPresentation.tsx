@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRightLeft, Camera, Check, CircleX, ClipboardList, Clock, Eye, FileText, Layers, Package, Pencil, Search, Send, Truck, Upload, Wrench, Boxes } from 'lucide-react';
+import { ArrowRightLeft, Camera, Check, CircleX, ClipboardList, Clock, Eye, FileText, Layers, Package, Pencil, Search, Send, Truck, Upload, Wrench, Boxes, ShieldCheck } from 'lucide-react';
 
 export function orderActionKind(label: string) {
   const text = label.toLowerCase();
@@ -23,7 +23,7 @@ export function orderActionKind(label: string) {
 
 export function OrderActionIcon({ kind, size = 16 }: { kind: string; size?: number }) {
   const Icon = ({ danger: CircleX, history: Clock, upload: Upload, dispatch: Truck, waiting: Clock,
-    material: Boxes, photo: Camera, transfer: ArrowRightLeft, edit: Pencil, inspect: Search,
+    material: Boxes, qc: ShieldCheck, photo: Camera, transfer: ArrowRightLeft, edit: Pencil, inspect: Search,
     parcel: Package, document: FileText, accept: Check, route: Send, view: Eye, action: Wrench } as Record<string, typeof Eye>)[kind] || FileText;
   return <Icon size={size} aria-hidden="true" />;
 }
