@@ -2,6 +2,7 @@ import { WebsiteSettings } from '../types';
 import { DEFAULT_THEME_CONFIG } from '../theme/themeConfig';
 
 export const initialSettings: WebsiteSettings = {
+  websiteView: 'new',
   themeConfig: DEFAULT_THEME_CONFIG,
   companyName: 'HOC Light • Lacto Enterprise',
   tagline: 'A Better Way of Lighting | Complete Lighting & SKD Housing Solution',

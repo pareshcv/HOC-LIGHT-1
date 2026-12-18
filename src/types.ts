@@ -255,6 +255,7 @@ export interface StartupPreviewConfig {
 }
 
 export interface WebsiteSettings {
+  websiteView?: 'old' | 'new';
   companyName: string;
   tagline: string;
   subTagline?: string;
