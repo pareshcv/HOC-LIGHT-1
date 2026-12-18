@@ -917,12 +917,6 @@ html body #root#root#root [data-accounting-card-action="inspect"] [data-accounti
     font-size: 12px;
     line-height: 1.3;
   }
-  html body #root#root#root [data-store-desktop-card] :is([data-store-status-kind="completed"], [data-store-stage-kind="completed"]) {
-    background: #e8c46b !important;
-    border-color: #b58b32 !important;
-    color: #30220b !important;
-    -webkit-text-fill-color: #30220b !important;
-  }
   html body #root#root#root [data-store-desktop-card] [data-inline-order-row][data-operational-row] [data-order-heading-controls] [data-operational-view-action] {
     display: inline-flex !important;
     flex: 0 0 112px !important;
