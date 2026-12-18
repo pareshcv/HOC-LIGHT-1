@@ -42,11 +42,27 @@ const mobileActionLabels: Record<string, string> = {
   'Order Details': 'Details'
 };
 
-function mobileActionCaptions(node: React.ReactNode): React.ReactNode {
+const operationalCaptions: Record<string, string> = {
+  'Issue Material (Full / Partial)': 'Issue Material',
+  'Issue material': 'Issue Material',
+  'View Order': 'View Order',
+  'Order Details': 'Order Details',
+  'Edit Department / Transfer': 'Edit Dept',
+  'Complete Production → Send to QC': 'Send to QC',
+  'Check Ready Stock & Request Material': 'Request Material',
+  'Accept Material & Start Production': 'Accept Material',
+  'Conduct 4-Point QC Check': 'QC Check',
+  'Dispatch Parcel & Upload Bilty': 'Dispatch',
+  'Upload Packing Photo': 'Packing Photo',
+  'Dispatch & Bilty Photos': 'Dispatch',
+  'Cancel / Reject Order': 'Reject'
+};
+
+function mobileActionCaptions(node: React.ReactNode, operational = false): React.ReactNode {
   return React.Children.map(node, child => {
     if (typeof child === 'string') {
-      const short = mobileActionLabels[child.trim()];
-      return short ? <><span data-action-full>{child}</span><span data-action-short>{short}</span></> : child;
+      const short = (operational && operationalCaptions[child.trim()]) || mobileActionLabels[child.trim()];
+      return short ? <><span data-action-full>{child}</span><span data-action-short data-operational-qc={operational && child.trim() === 'Complete Production → Send to QC' || undefined}>{short}</span></> : child;
     }
     if (!React.isValidElement<{ children?: React.ReactNode }>(child) ||
         (typeof child.type !== 'string' && child.type !== React.Fragment)) return child;
@@ -56,15 +72,16 @@ function mobileActionCaptions(node: React.ReactNode): React.ReactNode {
       const kind = orderActionKind(props['data-clean-timeline'] ? 'timeline' : label);
       const content = props['data-clean-timeline']
         ? <>{props.children}<span data-mobile-contact-caption>Timeline</span></>
-        : mobileActionCaptions(props.children);
+        : mobileActionCaptions(props.children, operational);
       return React.cloneElement(child as React.ReactElement<any>, {
+        ...(operational && label ? { 'aria-label': label } : {}),
         'data-order-action-kind': kind,
         'data-order-action-button': true
       }, <><OrderActionSymbol kind={kind} />{content}</>);
     }
     const waiting = (child.type === 'div' || child.type === 'span') &&
       /^Awaiting Store Keeper Issue$/i.test(actionText(props.children));
-    return React.cloneElement(child as React.ReactElement<any>, waiting ? { 'data-order-waiting-status': true } : {}, mobileActionCaptions(props.children));
+    return React.cloneElement(child as React.ReactElement<any>, waiting ? { 'data-order-waiting-status': true } : {}, mobileActionCaptions(props.children, operational));
   });
 }
 
@@ -196,11 +213,11 @@ function ResponsiveStage({ stage }: { stage: React.ReactNode }) {
 }
 
 /** Shared responsive header for sales and operational order cards. */
-export function CompactOrderHeading({ name, city, reference, timestamp, badges, stage, quantity, urgent, controls, toggle, equalActions, deliveryOrder, operationalActions }: {
+export function CompactOrderHeading({ name, city, reference, timestamp, badges, stage, quantity, urgent, controls, toggle, equalActions, deliveryOrder, operationalActions, compactOperational = false }: {
   name?: string | null; city?: string | null; reference: string; timestamp?: string;
   badges?: React.ReactNode; stage?: React.ReactNode; quantity?: React.ReactNode; urgent?: React.ReactNode;
   controls?: React.ReactNode; toggle?: React.ReactNode; equalActions?: boolean; deliveryOrder?: OrderRecord;
-  operationalActions?: 'routing' | 'workflow';
+  operationalActions?: 'routing' | 'workflow'; compactOperational?: boolean;
 }) {
   const timing = deliveryOrder ? getDeliveryTiming(deliveryOrder) : null;
   const timingBadge = timing ? <span data-delivery-timing={timing.kind} data-theme-foreground="fixed" title={timing.title}>{timing.label}</span> : undefined;
@@ -214,7 +231,7 @@ export function CompactOrderHeading({ name, city, reference, timestamp, badges, 
     </div>
     <AdaptiveIndicators urgent={urgent} stage={stage} timingBadge={timingBadge} badges={badges} quantity={quantity} />
     {operationalActions ? toggle : (controls || toggle) ? <div data-order-heading-actions>
-      <div data-order-heading-controls>{mobileActionCaptions(controls)}</div>
+      <div data-order-heading-controls>{mobileActionCaptions(controls, compactOperational)}</div>
       {toggle}
     </div> : null}
   </header>;

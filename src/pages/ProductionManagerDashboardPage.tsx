@@ -1,3 +1,4 @@
+import { OperationalMobileOrderDetails } from '../components/dashboard/OperationalMobileOrderDetails';
 import { OrderQuantityRevisionPanel, QuantityRevisionSummary } from '../components/dashboard/OrderQuantityRevisionPanel';
 import { OrderIdentity } from '../components/dashboard/OrderIdentity';
 import { OrderInstructionsDisclosure } from '../components/dashboard/OrderInstructionsDisclosure';
@@ -1106,6 +1107,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                         </div>
                       </div>}>
 
+                  <OperationalMobileOrderDetails order={order} />
+                  <div className="hidden md:contents">
                     <div className="flex flex-col justify-between gap-3">
                       {/* Top & Middle: Order Info, Customer & Item Matrix */}
                       <div className="space-y-2 flex-1">
@@ -1156,7 +1159,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                       {/* Stage actions */}
 
                     </div>
-                  </InlineOrderRow>
+                    </div>
+                </InlineOrderRow>
 
                   </div>
                 );

@@ -4335,3 +4335,125 @@ html[data-theme-preset] body #root#root [data-order-action-kind="action"] {
     vertical-align: top;
   }
 }
+
+/* Factory, production and store cards on phones share the same detail layout. */
+@media (max-width: 767px) {
+  html body #root#root#root [data-operational-row] [data-clean-detail-panel]:has(> [data-operational-mobile-details]) {
+    padding: .125rem 1mm .25rem !important;
+    margin: 0 !important;
+    border-top: 0 !important;
+  }
+  html body #root#root#root [data-operational-row] [data-clean-detail-panel] > [data-operational-mobile-details] { margin: 0 !important; }
+  html body #root#root#root [data-operational-mobile-matrix] {
+    border: 2px solid var(--theme-surface-border-4, var(--theme-surface-border-3, #94a3b8));
+    border-radius: .65rem;
+    overflow: hidden;
+    background: var(--theme-surface-2, transparent);
+  }
+  html body #root#root#root [data-operational-mobile-matrix] [data-universal-item-matrix-scroll="true"] {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    outline: none;
+    overflow-x: auto !important;
+  }
+  html body #root#root#root [data-operational-mobile-matrix] table[data-theme-order-matrix] {
+    width: max-content;
+    min-width: 100%;
+    table-layout: auto;
+  }
+  html body #root#root#root [data-operational-mobile-instructions] {
+    border: 1px solid var(--theme-surface-border-3, #94a3b8);
+    border-radius: .6rem;
+    background: var(--theme-surface-3, transparent);
+    color: var(--theme-surface-text-3, inherit);
+  }
+  html body #root#root#root [data-operational-mobile-details] > :is([data-operational-mobile-matrix], [data-operational-mobile-instructions]) {
+    box-sizing: border-box;
+    width: 100%;
+    margin-inline: 0 !important;
+  }
+  html body #root#root#root [data-operational-row] [data-order-heading-actions] {
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  html body #root#root#root [data-operational-row] [data-order-heading-controls] {
+    display: flex !important;
+    flex: 1 1 100% !important;
+    flex-wrap: wrap !important;
+    align-items: stretch !important;
+    gap: .35rem !important;
+    min-width: 0 !important;
+  }
+  html body #root#root#root [data-operational-row] [data-order-heading-controls] :is(div:has(button), div:has(a), section:has(button)) {
+    display: contents !important;
+  }
+  html body #root#root#root [data-operational-row] [data-order-heading-controls] :is(button, a, [data-order-waiting-status], :is(div, span):has(> svg):has(> span):not(:has(button, a))) {
+    box-sizing: border-box !important;
+    display: inline-flex !important;
+    flex: 1 1 calc(50% - .35rem) !important;
+    width: auto !important;
+    min-width: 0 !important;
+    height: 2.25rem !important;
+    min-height: 2.25rem !important;
+    max-height: 2.25rem !important;
+    margin: 0 !important;
+    padding: .2rem .35rem !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: .3rem !important;
+    border-width: 1px !important;
+    border-radius: .6rem !important;
+    box-shadow: none !important;
+    outline: none;
+    white-space: nowrap !important;
+    font-size: clamp(.68rem, 3.1vw, .9rem) !important;
+    line-height: 1.1 !important;
+    container-type: inline-size;
+  }
+  html body #root#root#root [data-operational-row] [data-order-heading-controls] :is(button, a) > span:not([data-order-action-symbol]) {
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    clip: auto !important;
+    clip-path: none !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    font-size: inherit !important;
+    white-space: nowrap !important;
+  }
+  html body #root#root#root [data-operational-row] [data-order-heading-controls] :is(button, a) [data-action-full] { display: none !important; }
+  html body #root#root#root [data-operational-row] [data-order-heading-controls] :is(button, a) [data-action-short] { display: inline !important; }
+  html body #root#root#root [data-operational-row] [data-order-heading-controls] :is(button, a):focus-visible {
+    outline: 2px solid var(--theme-accent, #c69c47) !important;
+    outline-offset: 2px;
+  }
+}
+
+@container (min-width: 210px) {
+  @media (max-width: 767px) {
+    html body #root#root#root [data-operational-row] [data-order-heading-controls] :is(button, a) [data-action-full]:not(:has(+ [data-operational-qc])) { display: inline !important; }
+    html body #root#root#root [data-operational-row] [data-order-heading-controls] :is(button, a) [data-action-short]:not([data-operational-qc]) { display: none !important; }
+  }
+}
+
+[data-operational-status-short] { display: none; }
+@media (max-width: 767px) {
+  [data-operational-row] [data-operational-status-full] { display: none; }
+  [data-operational-row] [data-operational-status-short] { display: inline; }
+}
+@media (max-width: 767px) {
+  /* Keep the store issue and view actions together. Rejection remains available on expansion. */
+  html body #root#root#root [data-operational-row] [data-order-heading-controls] [data-operational-reject] {
+    display: none !important;
+  }
+}
+@media (max-width: 767px) {
+  html body #root#root#root [data-operational-row] [data-order-waiting-status] [data-action-full] { display: none !important; }
+  html body #root#root#root [data-operational-row] [data-order-waiting-status] [data-action-short] { display: inline !important; }
+}

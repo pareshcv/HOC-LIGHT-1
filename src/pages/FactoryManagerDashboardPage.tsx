@@ -1,3 +1,4 @@
+import { OperationalMobileOrderDetails } from '../components/dashboard/OperationalMobileOrderDetails';
 import { OrderQuantityRevisionPanel, QuantityRevisionSummary } from '../components/dashboard/OrderQuantityRevisionPanel';
 import { OrderIdentity } from '../components/dashboard/OrderIdentity';
 import { OrderInstructionsDisclosure } from '../components/dashboard/OrderInstructionsDisclosure';
@@ -997,7 +998,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                             title="Transfer the remaining active lines to the other Mixed Line part"
                           >
                             <ArrowRight className="w-3.5 h-3.5" />
-                            <span>Move remaining lines to {order.mixedPartCode === 'A' ? 'Production' : 'SKD'}</span>
+                            <span><span data-operational-status-full>Move remaining lines to {order.mixedPartCode === 'A' ? 'Production' : 'SKD'}</span><span data-operational-status-short aria-hidden="true">Move to {order.mixedPartCode === 'A' ? 'Production' : 'SKD'}</span></span>
                           </button>
                         )}
                         <button
@@ -1024,6 +1025,8 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                     </div>
                   )}
 
+                  <OperationalMobileOrderDetails order={order} />
+                  <div className="hidden md:contents">
                   {/* Single Unified Header: Shop Title + Metadata / Status */}
                   <div className="pb-1.5 border-b border-slate-100 space-y-1">
 
@@ -1040,6 +1043,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                     <MixedPartStatuses order={order} />
                   {/* Edit Department / Transfer button */}
 
+                  </div>
                   </div>
                 </InlineOrderRow>
 

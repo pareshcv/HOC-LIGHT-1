@@ -1,3 +1,4 @@
+import { OperationalMobileOrderDetails } from '../components/dashboard/OperationalMobileOrderDetails';
 import { OrderQuantityRevisionPanel, QuantityRevisionSummary } from '../components/dashboard/OrderQuantityRevisionPanel';
 import { OrderIdentity } from '../components/dashboard/OrderIdentity';
 import { OrderInstructionsDisclosure } from '../components/dashboard/OrderInstructionsDisclosure';
@@ -914,7 +915,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                       {!isOrderCancelled(order) && !isDirectSkd && isStoreCompleted(order) && (
                         <span className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs">
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                          <span>✓ Material Accepted by Factory (Store Completed)</span>
+                          <span><span data-operational-status-full>✓ Material Accepted by Factory (Store Completed)</span><span data-operational-status-short aria-hidden="true">Factory Accepted</span></span>
                         </span>
                       )}
 
@@ -922,7 +923,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                       {!isOrderCancelled(order) && !isDirectSkd && !isStoreCompleted(order) && (order.materialStatus === 'FULL_ISSUED' || order.materialStatus === 'PARTIAL_ISSUED' || order.factoryStage === 'material_issued') && (
                         <span className="text-blue-700 bg-blue-50 border border-blue-200 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs">
                           <Clock className="w-3.5 h-3.5 text-blue-600" />
-                          <span>Material Issued • Awaiting Factory Acceptance</span>
+                          <span><span data-operational-status-full>Material Issued • Awaiting Factory Acceptance</span><span data-operational-status-short aria-hidden="true">Awaiting Acceptance</span></span>
                         </span>
                       )}
 
@@ -962,7 +963,10 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                       {isDirectSkd && ((order as any).dispatchSubmittedAt || order.factoryStage === 'completed' || order.orderStatus === 'completed' || order.orderStatus === 'dispatched') && (
                         <span className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-xl text-xs font-bold flex items-center gap-1 shadow-2xs">
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                          <span>{order.orderStatus === 'completed' || order.factoryStage === 'completed' ? '✓ Dispatched & Completed' : isOperationalBillingPendingOrder(order) ? '✓ Dispatched · Accounting clearance pending' : '✓ Dispatched'}</span>
+                          <span>
+                            <span data-operational-status-full>{order.orderStatus === 'completed' || order.factoryStage === 'completed' ? '✓ Dispatched & Completed' : isOperationalBillingPendingOrder(order) ? '✓ Dispatched · Accounting clearance pending' : '✓ Dispatched'}</span>
+                            <span data-operational-status-short aria-hidden="true">{isOperationalBillingPendingOrder(order) && order.orderStatus !== 'completed' && order.factoryStage !== 'completed' ? 'Disp · Bill Pend' : 'Dispatched'}</span>
+                          </span>
                         </span>
                       )}
                     </div>
@@ -977,6 +981,11 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                   )}
 
 
+                  <OperationalMobileOrderDetails order={order} onReject={canIssue ? () => {
+                    setCancellingOrder(order);
+                    setCancellationReason('');
+                  } : undefined} />
+                  <div className="hidden md:contents">
 {/* Multi-Item Specifications Breakdown Matrix */}
                   <div className="mt-2">
                     <>
@@ -1006,6 +1015,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
 
                   {/* Interactive Store Keeper Actions Bottom Row */}
 
+                  </div>
                 </InlineOrderRow>
 
                   </div>
