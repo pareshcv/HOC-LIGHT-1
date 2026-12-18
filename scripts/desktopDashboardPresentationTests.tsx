@@ -51,3 +51,6 @@ assert.match(productionPage, /data-production-material-requested=\{activeNavTab 
 assert.match(operationalCss, /@media \(min-width: 1024px\) \{\s*html body #root#root#root \[data-production-material-requested="true"\]/);
 assert.match(operationalCss, /\[data-operational-readonly-status\], \[data-operational-view-action\], \[data-material-request-action\]/);
 console.log('Production Material Requested desktop scope and action sizing checks passed.');
+assert.match(operationalCss, /\[data-order-heading-controls\]:has\(\[data-operational-readonly-status\]\):has\(\[data-operational-view-action\]\) \{\s*display: flex !important;\s*flex-flow: row nowrap !important;/);
+assert.match(operationalCss, /\[data-production-material-requested="true"\] \[data-compact-order-heading\] \{[^}]*height: auto !important;[^}]*max-height: none !important;/);
+console.log('Production desktop action wrapping and clipping regression checks passed.');

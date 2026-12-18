@@ -753,16 +753,22 @@ html body #root#root#root [data-accounting-card-action="inspect"] [data-accounti
   [data-enquiry-list] { gap: 10px; }
 }
 
-/* Keep the Material Requested production header on one desktop line. */
+/* Keep Material Requested on one desktop line. The shared waiting-action rules
+   wrap the controls, so these selectors also override their :has() specificity. */
 @media (min-width: 1024px) {
+  html body #root#root#root [data-production-material-requested="true"] {
+    height: auto !important;
+    max-height: none !important;
+    min-width: 0 !important;
+  }
   html body #root#root#root [data-production-material-requested="true"] [data-compact-order-heading] {
     display: flex !important;
     flex-flow: row nowrap !important;
     align-items: center !important;
     box-sizing: border-box !important;
-    height: 44px !important;
+    height: auto !important;
     min-height: 44px !important;
-    max-height: 44px !important;
+    max-height: none !important;
     padding: 4px 8px !important;
     gap: 6px !important;
   }
@@ -782,8 +788,7 @@ html body #root#root#root [data-accounting-card-action="inspect"] [data-accounti
   }
   html body #root#root#root [data-production-material-requested="true"] :is(
     [data-order-heading-indicators], [data-order-heading-indicator-badges],
-    [data-order-heading-status], [data-order-heading-badges],
-    [data-order-heading-actions], [data-order-heading-controls]
+    [data-order-heading-status], [data-order-heading-badges]
   ) {
     display: flex !important;
     flex-flow: row nowrap !important;
@@ -793,10 +798,30 @@ html body #root#root#root [data-accounting-card-action="inspect"] [data-accounti
     min-width: 0 !important;
     margin-block: 0 !important;
   }
-  html body #root#root#root [data-production-material-requested="true"] [data-order-heading-controls] :is(div, section):has(button, [data-operational-readonly-status]):not([data-operational-readonly-status]) {
+  html body #root#root#root [data-production-material-requested="true"] [data-inline-order-row][data-operational-row] [data-order-heading-actions] {
+    display: flex !important;
+    flex: 0 0 auto !important;
+    flex-flow: row nowrap !important;
+    align-items: center !important;
+    width: max-content !important;
+    margin: 0 0 0 auto !important;
+  }
+  html body #root#root#root [data-production-material-requested="true"] [data-inline-order-row][data-operational-row] [data-order-heading-controls],
+  html body #root#root#root [data-production-material-requested="true"] [data-inline-order-row][data-operational-row] [data-order-heading-controls]:has([data-operational-readonly-status]):has([data-operational-view-action]) {
+    display: flex !important;
+    flex-flow: row nowrap !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    flex: 0 0 auto !important;
+    width: max-content !important;
+    min-width: 0 !important;
+    gap: 5px !important;
+    margin: 0 !important;
+  }
+  html body #root#root#root [data-production-material-requested="true"] [data-inline-order-row][data-operational-row] [data-order-heading-controls] :is(div, section):has(button, [data-operational-readonly-status]):not([data-operational-readonly-status]) {
     display: contents !important;
   }
-  html body #root#root#root [data-production-material-requested="true"] [data-order-heading-controls] :is(
+  html body #root#root#root [data-production-material-requested="true"] [data-inline-order-row][data-operational-row] [data-order-heading-controls] :is(
     [data-operational-readonly-status], [data-operational-view-action], [data-material-request-action]
   ) {
     display: inline-flex !important;
@@ -827,15 +852,12 @@ html body #root#root#root [data-accounting-card-action="inspect"] [data-accounti
   [data-production-material-requested="true"] {
     --production-request-action-width: 112px;
   }
-  html body #root#root#root [data-production-material-requested="true"] [data-order-heading-controls] :is(
+  html body #root#root#root [data-production-material-requested="true"] [data-inline-order-row][data-operational-row] [data-order-heading-controls] :is(
     [data-operational-readonly-status], [data-operational-view-action], [data-material-request-action]
   ) {
     font-size: 11px !important;
     gap: 3px !important;
   }
-}
-
-@media (min-width: 1024px) and (max-width: 1279px) {
   html body #root#root#root [data-production-material-requested="true"] [data-order-heading-controls] :is(
     [data-operational-action-caption], [data-material-request-action] > span
   ) {
