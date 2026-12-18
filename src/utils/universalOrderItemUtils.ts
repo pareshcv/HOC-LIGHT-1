@@ -570,17 +570,26 @@ export function getOrderItemSupplyLabel(item: any): string {
 
 /** Remove repeated display fragments within one line, without merging order rows. */
 export function deduplicateItemDisplayText(value: string, supplyType?: unknown): string {
-  const fragments = value.split(/\s*[·•]\s*/);
+  const fragments = value.split(/\s*[·•]\s*/).map(part => part.trim()).filter(Boolean);
   const supplyLabel = String(supplyType || '').trim().toLocaleLowerCase();
-  const parts = fragments.filter(part => fragments.length === 1 || part.trim().toLocaleLowerCase() !== supplyLabel)
-    .map(part => stripMatchingSupplyTypePrefix(part, supplyType).trim()).filter(Boolean);
+  if (fragments.length > 1 && fragments[0].toLocaleLowerCase() === supplyLabel) fragments.shift();
+  else if (fragments.length) fragments[0] = stripMatchingDisplayBadge(fragments[0], String(supplyType || ''));
   const seen = new Set<string>();
-  return parts.filter(part => {
+  return fragments.filter(part => {
     const key = part.replace(/\s+/g, ' ').toLocaleLowerCase();
-    if (seen.has(key)) return false;
+    if (!key || seen.has(key)) return false;
     seen.add(key);
     return true;
   }).join(' · ');
+}
+
+/** Remove a separate supply badge once, preserving the remaining specification. */
+export function stripMatchingDisplayBadge(value: string, supply: string): string {
+  const text = value.trim();
+  if (!supply.trim()) return text;
+  const escaped = supply.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const prefix = new RegExp('^' + escaped + '(?:\\s*[·•|:-]\\s*|\\s+)', 'i');
+  return text.replace(prefix, '').trim();
 }
 
 /** Current order display only. Commercial approval fingerprints keep their original formatter. */
@@ -594,14 +603,22 @@ export function formatOrderItemLine(item: any, options?: { includeSupplyType?: b
     /^(?:finish(?:ed)?|complete|skd|housing|strip|smps|chip\s*(?:&|and|_)\s*pcb|driver|extra(?:\s+item)?)\b/i.test(variant) || /^\d+\s/.test(variant) ||
     Boolean(u.modelNumber && variant.toLowerCase().includes(u.modelNumber.toLowerCase())));
   const saved = String(item?.orderLine || (fullVariant ? variant : '')).trim();
-  if (!saved) {
-    const description = deduplicateItemDisplayText(
-      formatUniversalItemLine(item, { includeQuantity: false, includeSupplyType: false }), supplyLabel
-    );
-    return options?.includeSupplyType === false ? description : `${supplyLabel} ${description}`.trim();
+  // An explicitly saved description is authoritative. Only remove the separate
+  // display badge prefix; words inside the specification remain untouched.
+  const explicitDescription = [item?.description, item?.customName, item?.productName]
+    .find(value => typeof value === 'string' && value.trim() &&
+      !/^(custom|standard|default|hoc-direct)$/i.test(value.trim()));
+  const savedDescription = typeof item?.description === 'string' && item.description.trim() &&
+    !/^(custom|standard|default|hoc-direct)$/i.test(item.description.trim()) ? item.description.trim() : '';
+  const source = saved || savedDescription || (u.isCustom && explicitDescription ? String(explicitDescription).trim() : '');
+  if (source) {
+    const withoutSupply = source.includes(' · ')
+      ? deduplicateItemDisplayText(source, supplyLabel)
+      : stripMatchingDisplayBadge(source, supplyLabel);
+    return options?.includeSupplyType === false ? withoutSupply : `${supplyLabel} ${withoutSupply}`.trim();
   }
-  const withoutSupply = deduplicateItemDisplayText(saved, supplyLabel);
-  return options?.includeSupplyType === false ? withoutSupply : `${supplyLabel} ${withoutSupply}`;
+  const description = formatUniversalItemLine(item, { includeQuantity: false, includeSupplyType: false });
+  return options?.includeSupplyType === false ? description : `${supplyLabel} ${description}`.trim();
 }
 
 /** Persist free-text edits separately from old parsed fields; quantity-only saves keep the line. */
@@ -611,6 +628,9 @@ export function editedOrderItemLine(previous: any, update: any): string | undefi
     'wattage', 'shape', 'bodyColor', 'reflectorColor', 'cct', 'driverType'].filter(key =>
       Object.prototype.hasOwnProperty.call(update, key) && update[key] !== previous?.[key]);
   if (!changed.length) return previous?.orderLine;
+  const descriptionEdit = ['description', 'customName', 'productName', 'name'].find(key =>
+    changed.includes(key) && String(update[key] || '').trim());
+  if (descriptionEdit) return String(update[descriptionEdit]).trim();
   if (changed.includes('variant')) {
     const variant = String(update.variant || '').trim();
     if (variant && !/^(standard|default)$/i.test(variant)) {

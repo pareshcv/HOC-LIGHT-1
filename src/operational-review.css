@@ -1,0 +1,192 @@
+
+/* Selected tab counts keep their own readable foreground across palettes. */
+html[data-theme-preset] body #root#root#root [data-theme-stage-tab][aria-selected="true"] .pipeline-stage-tab-count {
+  background: #172033 !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  border: 1px solid #64748b !important;
+}
+html[data-theme-preset] body #root#root#root [data-theme-stage-tab]:not([aria-selected="true"]) .pipeline-stage-tab-count {
+  background: var(--theme-surface-4, #e2e8f0) !important;
+  color: var(--theme-surface-text-4, #172033) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-4, #172033) !important;
+}
+
+/* Expanded sales rows start at the matrix without an empty band. */
+html body #root#root#root [data-sales-detail-row] > [data-clean-detail-panel] {
+  padding-top: 0 !important;
+  border-top: 0 !important;
+}
+html body #root#root#root [data-sales-detail-row] [data-theme-order-item-matrix] {
+  margin-top: 0 !important;
+  padding-top: .25rem !important;
+  border-top: 0 !important;
+}
+
+html body [data-material-issue-matrix] {
+  border: 2px solid var(--theme-surface-border-4, #94a3b8);
+  border-radius: .85rem;
+  overflow: hidden;
+  min-width: 0;
+}
+html body [data-material-issue-matrix] [data-universal-item-matrix-scroll="true"] {
+  max-height: 16rem !important;
+  overflow: auto !important;
+  min-width: 0;
+}
+html body [data-material-issue-matrix] table {
+  width: max-content !important;
+  min-width: 100% !important;
+  border-collapse: collapse;
+}
+html body [data-material-issue-matrix] :is(th, td) {
+  padding: .45rem .55rem;
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--theme-surface-border-3, #94a3b8);
+}
+html body [data-material-issue-matrix] :is(th, td):not([data-theme-metric]) {
+  background: var(--theme-surface-2, #e2e8f0) !important;
+  color: var(--theme-surface-text-2, #172033) !important;
+}
+html body [data-material-issue-matrix] [data-theme-metric] {
+  font-weight: 700;
+}
+html body [data-material-issue-matrix] input {
+  width: 4.75rem;
+  padding: .3rem;
+  border: 1px solid #64748b;
+  border-radius: .35rem;
+  background: #fff !important;
+  color: #172033 !important;
+  -webkit-text-fill-color: #172033 !important;
+}
+html body :is([data-material-issue-dialog], [data-quantity-action-dialog="issue"]) [data-material-dialog-close] {
+  display: inline-flex !important;
+  width: 2.25rem !important;
+  height: 2.25rem !important;
+  min-width: 2.25rem !important;
+  min-height: 2.25rem !important;
+  padding: 0 !important;
+  align-items: center;
+  justify-content: center;
+  border-radius: .55rem !important;
+  flex: none;
+}
+html body :is([data-material-issue-dialog], [data-quantity-action-dialog="issue"]) [data-material-forward-mode],
+html body [data-material-issue-dialog] [data-material-forward-submit] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  border: 1.5px solid #172033 !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+}
+html body :is([data-material-issue-dialog], [data-quantity-action-dialog="issue"]) [data-material-forward-mode="full"],
+html body [data-material-issue-dialog] [data-material-forward-submit] {
+  background: linear-gradient(135deg, #087cb5, #174b87) !important;
+}
+html body :is([data-material-issue-dialog], [data-quantity-action-dialog="issue"]) [data-material-forward-mode="partial"] {
+  background: linear-gradient(135deg, #7755ad, #483278) !important;
+}
+html body [data-material-forward-mode][aria-pressed="true"] {
+  outline: 2px solid var(--theme-surface-text-3, #64748b);
+  outline-offset: 1px;
+}
+html body [data-material-request-action] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  padding-inline: .65rem;
+  white-space: nowrap;
+}
+html body [data-order-waiting-status] [data-waiting-clock] {
+  animation: hoc-waiting-clock 2.5s linear infinite !important;
+  transform-origin: center;
+}
+html body #root#root#root [data-order-waiting-status] {
+  background: #46566a !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  border: 1.5px solid #172033 !important;
+}
+@keyframes hoc-waiting-clock { to { transform: rotate(360deg); } }
+[data-dispatched-symbol] { position: relative; display: inline-flex; }
+[data-dispatched-symbol] svg:last-child { position: absolute; right: -.3rem; bottom: -.2rem; background: #294438; border-radius: 50%; }
+@media (prefers-reduced-motion: reduce) {
+  html body [data-order-waiting-status] [data-waiting-clock] { animation: none !important; }
+}
+@media (max-width: 767px) {
+  html body #root#root#root [data-order-detail-action="hold"]:not(:disabled) {
+    background: #f59e0b !important;
+    border-color: #d97706 !important;
+    color: #0f172a !important;
+    -webkit-text-fill-color: #0f172a !important;
+  }
+  html body #root#root#root [data-order-detail-action="hold"] :is(svg, span) {
+    color: inherit !important;
+    -webkit-text-fill-color: inherit !important;
+  }
+  html body #root#root#root [data-theme-order-card]:has([data-operational-row]),
+  html body #root#root#root [data-operational-row],
+  html body #root#root#root [data-operational-row] > div:first-child,
+  html body #root#root#root [data-operational-row] [data-clean-detail-panel] {
+    transform: none !important;
+    scale: none !important;
+    animation: none !important;
+    transition: none !important;
+  }
+  html body #root#root#root [data-operational-row] [data-order-heading-controls] :is(button, a):active {
+    transform: none !important;
+    scale: none !important;
+  }
+  html body #root#root#root [data-operational-row] [data-order-heading-controls]:has([data-operational-dispatch-status]) {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    align-items: stretch !important;
+  }
+  html body #root#root#root [data-operational-row] [data-order-heading-controls]:has([data-operational-dispatch-status]) > * {
+    width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+  }
+}
+html[data-theme-preset] body #root#root#root :is(button[aria-pressed="true"], button[aria-selected="true"]) :is([data-theme-tab-count], .pipeline-stage-tab-count) {
+  background: #172033 !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  border: 1px solid #64748b !important;
+}
+html body [data-quantity-action-dialog="issue"] [data-material-forward-submit] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  background: linear-gradient(135deg, #087cb5, #174b87) !important;
+  color: #fff !important;
+}
+
+/* Material tables may be rendered in a portal outside the application root. */
+html[data-theme-preset] body [data-material-issue-matrix] [data-theme-metric] {
+  color: #000 !important;
+  -webkit-text-fill-color: #000 !important;
+  background-image: none !important;
+}
+html[data-theme-preset] body [data-material-issue-matrix] [data-theme-metric="order"] { background-color: #A3D0F7 !important; }
+html[data-theme-preset] body [data-material-issue-matrix] [data-theme-metric="physical"] { background-color: #8CDE9B !important; }
+html[data-theme-preset] body [data-material-issue-matrix] [data-theme-metric="toProduce"] { background-color: #EDEC95 !important; }
+html[data-theme-preset] body [data-material-issue-matrix] [data-theme-metric="produced"] { background-color: #EDAA95 !important; }
+html[data-theme-preset] body [data-material-issue-matrix] [data-theme-metric="billed"] { background-color: #F7EEB0 !important; }
+@media (max-width: 767px) {
+  html body #root#root#root [data-operational-row] [data-order-heading-controls]:has([data-operational-dispatch-status]) > div:has([data-operational-dispatch-status]),
+  html body #root#root#root [data-operational-row] [data-order-heading-controls] div:has(> [data-operational-dispatch-status]) {
+    display: flex !important;
+    min-width: 0 !important;
+  }
+  html body #root#root#root [data-operational-row] [data-operational-dispatch-status] {
+    width: 100% !important;
+    justify-content: center;
+  }
+}

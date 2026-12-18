@@ -4,6 +4,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { CompactOrderHeading } from '../src/components/dashboard/CompactOrderHeading';
 import { InlineOrderRow } from '../src/components/dashboard/CleanPipelineCard';
+import { isStoreOrderCompleted } from '../src/utils/storeOrderQueues';
 import { MobileRevisionIssueMatrix } from '../src/components/dashboard/RevisionIssueMatrix';
 
 const markup = renderToStaticMarkup(
@@ -41,3 +42,8 @@ assert.match(matrix, /data-theme-metric="billed"/);
 assert.match(matrix, /data-material-forward-mode="full"/);
 assert.match(matrix, /data-material-forward-mode="partial" aria-pressed="true"/);
 console.log('Operational mobile card presentation checks passed.');
+
+assert.equal(isStoreOrderCompleted({ factoryDivision: 'PRODUCTION_LINE', factoryStage: 'in_production' }), true);
+assert.equal(isStoreOrderCompleted({ orderSource: 'DIRECT_SKD', factoryStage: 'material_issued' }), false);
+assert.equal(isStoreOrderCompleted({ orderSource: 'DIRECT_SKD', factoryStage: 'completed' }), true);
+assert.equal(isStoreOrderCompleted({ orderStatus: 'cancelled' }), true);

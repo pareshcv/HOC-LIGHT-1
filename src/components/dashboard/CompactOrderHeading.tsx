@@ -13,7 +13,7 @@ import { getMobileOrderStageLabel } from '../../utils/mobileOrderStageLabel';
 const mobileActionLabels: Record<string, string> = {
   'Issue Material (Full / Partial)': 'Issue material',
   'Cancel / Reject Order': 'Cancel',
-  'Review / update material request': 'Review',
+  'Review / update material request': 'Update Mat Req',
   'View Order': 'View',
   'View Order Details': 'View',
   'Modify Items': 'Modify',
@@ -74,7 +74,8 @@ function mobileActionCaptions(node: React.ReactNode, operational = false): React
         'issue material': ['material', 'Issue Material'],
         'issue material (full / partial)': ['material', 'Issue Material'],
         'complete production → send to qc': ['qc', 'Send to QC'],
-        'send to qc': ['qc', 'Send to QC']
+        'send to qc': ['qc', 'Send to QC'],
+        'review / update material request': ['edit', 'Update Mat Req']
       };
       const presentation = captions[label.trim().toLowerCase()];
       if (presentation) {

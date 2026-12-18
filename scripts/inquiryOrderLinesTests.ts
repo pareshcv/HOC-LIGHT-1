@@ -32,3 +32,16 @@ assert.equal(getInquiryConversionLines({ inquiryItems: twoLines, items: twoLines
 assert.equal(formatOrderItemLine({ supplyType: 'Finish', orderLine: 'Finish · 101 Square White · 101 Square White' }), 'Finish 101 Square White');
 assert.equal(formatOrderItemLine({ supplyType: 'Driver', orderLine: 'Driver · 12W · 4000K' }), 'Driver 12W · 4000K');
 console.log('Inquiry/order line presentation tests passed.');
+
+const specification = '103 12W BK 4K IP-DRIVER';
+for (const supplyType of ['Finish', 'Driver']) {
+  assert.equal(formatOrderItemLine({ supplyType, description: specification }, { includeSupplyType: false }), specification);
+  assert.equal(formatOrderItemLine({ supplyType, orderLine: specification }, { includeSupplyType: false }), specification);
+}
+assert.equal(formatOrderItemLine({ supplyType: 'Driver', orderLine: 'Finish 103 12W BK 4K IP-DRIVER' }, { includeSupplyType: false }),
+  'Finish 103 12W BK 4K IP-DRIVER');
+assert.equal(formatOrderItemLine({ supplyType: 'Finish', orderLine: 'Driver 24V 36W' }, { includeSupplyType: false }), 'Driver 24V 36W');
+
+assert.equal(formatOrderItemLine({ supplyType: 'Driver', modelNumber: '103', description: 'Finish 103 12W BK 4K IP-DRIVER' },
+  { includeSupplyType: false }), 'Finish 103 12W BK 4K IP-DRIVER');
+assert.equal(formatOrderItemLine({ supplyType: 'Finish', orderLine: 'Driver 24V 36W' }, { includeSupplyType: false }), 'Driver 24V 36W');

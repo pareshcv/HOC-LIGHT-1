@@ -7,6 +7,7 @@ import { installUniversalWhatsAppShareInterceptor } from './utils/universalShare
 import { installDashboardApiCache } from './utils/dashboardApiCache';
 import './index.css';
 import './theme-ui-fixes.css';
+import './operational-review.css';
 
 // Initialize Secure Fetch Interceptor (attaches auth tokens to API requests)
 installSecureFetchInterceptor();

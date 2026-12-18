@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { RevisionIssueMatrix } from '../src/components/dashboard/RevisionIssueMatrix';
+import { MobileRevisionIssueMatrix } from '../src/components/dashboard/RevisionIssueMatrix';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const css = read('../src/theme-ui-fixes.css');
@@ -13,12 +13,13 @@ const lines = [
   { id: '1', label: 'Custom', unit: 'Pcs', ordered: 35, previousOrdered: 35, required: 35, ready: 0, issued: 0, production: true, processedFloor: 0 },
   { id: '2', label: 'Profile', unit: 'Mtr', ordered: 12.5, previousOrdered: 12.5, required: 12.5, ready: 0, issued: 2, production: true, processedFloor: 0 }
 ];
-const matrix = renderToStaticMarkup(<RevisionIssueMatrix lines={lines} amounts={{ '1': '35', '2': '10.5' }} onAmountChange={() => {}} />);
+const matrix = renderToStaticMarkup(<MobileRevisionIssueMatrix lines={lines} balances={{ '1': 35, '2': 10.5 }}
+  amounts={{ '1': '35', '2': '10.5' }} mode="PARTIAL" onModeChange={() => {}} onAmountChange={() => {}} />);
 assert.match(matrix, /Material issue quantities/);
-assert.match(matrix, /Issue quantity for Profile, row 2/);
+assert.match(matrix, /Issue quantity for Profile/);
 assert.match(matrix, /value="10.5"/);
-for (const heading of ['Item spec', 'Ordered', 'Required', 'Issued', 'Unit', 'Issue quantity']) assert.ok(matrix.includes(heading));
-assert.match(panel, /action.kind === 'issue' && <RevisionIssueMatrix/);
+for (const heading of ['Item description', 'Ordered', 'Required', 'Issued', 'Balance', 'To issue']) assert.ok(matrix.includes(heading));
+assert.match(panel, /action.kind === 'issue' && <MobileRevisionIssueMatrix/);
 assert.match(panel, /quantities: submittedAmounts/);
 assert.match(panel, /revisionIssueQuantities\(batch, amounts\)/);
 assert.match(css, /@media \(min-width: 1024px\) \{\s*\/\* Keep each order's identity/);

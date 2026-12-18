@@ -42,10 +42,10 @@ function isContactActionBar(node: React.ReactNode): boolean {
     (action.type === 'button' && Boolean((action.props as Record<string, unknown>)['data-clean-timeline'])));
 }
 
-export function InlineOrderRow({ summary, controls, children, open: controlledOpen, onToggle, pendingActions = [], pendingOrder, noticeOrder, onPendingAction, operationalActions, hidePending = false, extraControls, extraDetails }: {
+export function InlineOrderRow({ summary, controls, children, open: controlledOpen, onToggle, pendingActions = [], pendingOrder, noticeOrder, onPendingAction, operationalActions, hidePending = false, salesDetail = false, extraControls, extraDetails }: {
   summary: React.ReactNode; controls?: React.ReactNode; children: React.ReactNode; open?: boolean; onToggle?: () => void;
   pendingActions?: SalesPendingAction[]; pendingOrder?: OrderRecord; noticeOrder?: OrderRecord; onPendingAction?: (action: SalesPendingAction) => void;
-  operationalActions?: 'routing' | 'workflow'; hidePending?: boolean; extraControls?: React.ReactNode; extraDetails?: React.ReactNode;
+  operationalActions?: 'routing' | 'workflow'; hidePending?: boolean; salesDetail?: boolean; extraControls?: React.ReactNode; extraDetails?: React.ReactNode;
 }) {
   const id = useId();
   const rowRef = useRef<HTMLElement>(null);
@@ -85,7 +85,7 @@ export function InlineOrderRow({ summary, controls, children, open: controlledOp
   const header = React.isValidElement<React.ComponentProps<typeof CompactOrderHeading>>(summary) && summary.type === CompactOrderHeading
     ? React.cloneElement(summary, { controls: <>{controls}{extraControls}</>, toggle: toggleButton, equalActions: !operationalActions && !extraControls && isContactActionBar(controls), operationalActions: undefined, compactOperational: Boolean(operationalActions) })
     : <div data-inline-order-summary><div className="min-w-0 flex-1">{summary}</div>{controls}{extraControls}{toggleButton}</div>;
-  return <section ref={rowRef} data-inline-order-row data-operational-row={operationalActions || undefined} data-order-click-region data-order-card-clickable="true"
+  return <section ref={rowRef} data-inline-order-row data-sales-detail-row={salesDetail || Boolean(pendingOrder) || undefined} data-operational-row={operationalActions || undefined} data-order-click-region data-order-card-clickable="true"
     data-clean-selected={open ? 'true' : undefined} className="min-w-0"
     onClick={event => {
       const target = event.target;
@@ -129,7 +129,7 @@ export function CleanPipelineCard({ name, city, reference, stage, quantity, quan
   // Use the same row and selection context as operational cards.
   const unit = String(quantityUnit || 'Pcs').replace(/\b(\w+)\s+\1\b/gi, '$1').trim();
   const stageBadge = showStage && stage ? <span data-order-stage-badge data-theme-foreground="fixed">{stage.replace(/_/g, ' ')}</span> : undefined;
-  return <InlineOrderRow summary={<CompactOrderHeading name={name} city={city} reference={reference} timestamp={timestamp}
+  return <InlineOrderRow salesDetail summary={<CompactOrderHeading name={name} city={city} reference={reference} timestamp={timestamp}
     stage={stageBadge} urgent={urgent} quantity={`${quantity} ${unit}`} badges={badges} deliveryOrder={deliveryOrder} />} pendingActions={actions} onPendingAction={onAction}
     controls={<>{onEdit && <UniversalActionButton action="edit" label="Edit" onClick={onEdit} />}{headerActions}</>}>
     {children}

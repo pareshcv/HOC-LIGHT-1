@@ -9,6 +9,7 @@ export function orderActionKind(label: string) {
   if (/packing photo|photo|camera/.test(text)) return 'photo';
   if (/upload|create revision/.test(text)) return 'upload';
   if (/awaiting|waiting/.test(text)) return 'waiting';
+  if (/update material request|review \/ update material request/.test(text)) return 'edit';
   if (/issue material|issue\b|material request/.test(text)) return 'material';
   if (/transfer|department/.test(text)) return 'transfer';
   if (/modify|edit/.test(text)) return 'edit';
@@ -25,7 +26,7 @@ export function OrderActionIcon({ kind, size = 16 }: { kind: string; size?: numb
   const Icon = ({ danger: CircleX, history: Clock, upload: Upload, dispatch: Truck, waiting: Clock,
     material: Boxes, qc: ShieldCheck, photo: Camera, transfer: ArrowRightLeft, edit: Pencil, inspect: Search,
     parcel: Package, document: FileText, accept: Check, route: Send, view: Eye, action: Wrench } as Record<string, typeof Eye>)[kind] || FileText;
-  return <Icon size={size} aria-hidden="true" />;
+  return <Icon size={size} aria-hidden="true" data-waiting-clock={kind === 'waiting' || undefined} />;
 }
 
 export function actionText(node: React.ReactNode): string {

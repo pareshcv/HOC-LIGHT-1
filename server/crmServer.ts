@@ -39,6 +39,7 @@ import { resolveHostingerPersistentUploadsDir } from './uploadStorageUtils';
 import { isOrderCancelled, isProductionLineManufacturedItem, parseFinishedStockChangeQuantity } from '../src/utils/universalOrderItemUtils';
 import { isProductionLineOrder, normalizeOrderStage } from '../src/utils/orderQueuePredicates';
 import { isCustomerOrderArchive } from '../src/utils/customerOrderArchive';
+import { isStoreOrderCompleted } from '../src/utils/storeOrderQueues';
 import { verifiedStockJvItems } from '../src/utils/stockJvUtils';
 import { summarizeMountingPcbAutomaticUsage, summarizeMountingPcbJobWork, summarizeMountingPcbSmdStock } from '../src/utils/mountingPcbUtils';
 import { appendInstructionHistory } from '../src/utils/instructionHistoryUtils';
@@ -8018,7 +8019,7 @@ identifier, password } = req.body;
         else if (isOrderCancelled(order)) factoryOrderCounts.cancelled++;
         else factoryOrderCounts.rejected++;
       }
-      const dashboardStageCounts: Record<string, number> = { store_customer_completed: 0 };
+      const dashboardStageCounts: Record<string, number> = { store_customer_completed: 0, store_total: 0, store_completed: 0 };
       const incrementDashboardCount = (key: string, matches: boolean) => {
         if (matches) dashboardStageCounts[key] = (dashboardStageCounts[key] || 0) + 1;
       };
@@ -8092,12 +8093,13 @@ identifier, password } = req.body;
             (order.materialStatus === 'PENDING' || order.materialStatus === 'REQUESTED' || !order.materialStatus));
           const storeIssued = !storeCompleted && order.factoryStage !== 'packing' && order.factoryStage !== 'dispatch' &&
             (order.materialStatus === 'FULL_ISSUED' || order.materialStatus === 'PARTIAL_ISSUED' || order.factoryStage === 'material_issued');
-          incrementDashboardCount('store_total', true);
+          const inStoreMonth = !orderMonth || getYearMonth(order) === orderMonth;
+          incrementDashboardCount('store_total', inStoreMonth);
           incrementDashboardCount('store_new', storeNew);
           incrementDashboardCount('store_issued', storeIssued);
           incrementDashboardCount('store_packing', !cancelled && storeDirectSkd && order.factoryStage === 'packing');
           incrementDashboardCount('store_dispatch', !cancelled && !dispatchedToArchive && storeDirectSkd && order.factoryStage === 'dispatch');
-          incrementDashboardCount('store_completed', storeCompleted);
+          incrementDashboardCount('store_completed', inStoreMonth && isStoreOrderCompleted(order));
           incrementDashboardCount('store_customer_completed', isCustomerOrderArchive(order));
         }
       }

@@ -792,7 +792,6 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsResumeModalOpen(true)}
-                  data-order-detail-action="hold"
                   disabled={!canHoldOrCancel || isPackingOrDispatchStage || isCancelled}
                   className={`w-full px-1.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold rounded-lg flex items-center justify-center gap-1 shadow-2xs transition-all whitespace-nowrap ${
                     !canHoldOrCancel || isPackingOrDispatchStage || isCancelled
@@ -987,6 +986,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                   </button>
                 ) : (
                   <button
+                    data-order-detail-action="hold"
                     onClick={() => setIsHoldModalOpen(true)}
                     disabled={!canHoldOrCancel || isPackingOrDispatchStage || isCancelled}
                     className={`px-3 py-1.5 h-8 text-[11px] font-black rounded-lg flex items-center justify-center gap-1.5 border transition-all whitespace-nowrap ${

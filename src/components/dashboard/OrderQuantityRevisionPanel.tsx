@@ -4,7 +4,9 @@ import { OrderRecord } from '../../types';
 import { getRevisionSummary, RevisionStep, revisionBillingBlocked, revisionIssueQuantities, returnableMaterial, pendingFinishedReceipt, unverifiedSurplus, type MaterialReturnLine } from '../../utils/orderQuantityRevision';
 import { fetchOrderWrite } from '../../utils/orderWriteIdempotency';
 import { StagePhotoPicker } from './StagePhotoPicker';
-import { MobileRevisionIssueMatrix, RevisionIssueMatrix } from './RevisionIssueMatrix';
+import { MobileRevisionIssueMatrix } from './RevisionIssueMatrix';
+import { Send } from 'lucide-react';
+import { OrderActionIcon } from '../common/OrderActionPresentation';
 
 type Audience = 'production' | 'store' | 'factory' | 'accounting';
 type Action = { kind: 'request' | 'issue' | 'return' | 'propose-return' | 'verify-surplus' | 'advance' | 'post-finished-receipt' | 'post-return-correction'; batchId?: string; step?: RevisionStep };
@@ -52,7 +54,7 @@ function LegacyRequestReview({ order, audience, onChanged, compact = false }: {
   }
   const btn = 'rounded-lg border border-blue-300 bg-blue-100 px-3 py-2 text-xs font-bold text-blue-950';
   return <div className={compact ? "quantity-revision-inline" : "my-2 rounded-xl border border-blue-300 bg-blue-50 p-3 text-slate-950"}>
-    <button type="button" className={btn} onClick={() => void show()}>Review / update material request</button>
+    <button type="button" data-material-request-action className={btn} onClick={() => void show()}><OrderActionIcon kind="edit" /> <span>Update Mat Req</span></button>
     {open && (compact ? createPortal(<div role="dialog" aria-modal="true" aria-label="Review material request" className="quantity-revision-dialog">
       <p className="text-xs">Recalculate the outstanding request from current order quantities and preserve previously issued material.</p>
       {!order.materialStoreKeeperId && audience !== "store" && <select aria-label="Storekeeper" value={keeperId} onChange={e => setKeeperId(e.target.value)} className="rounded-lg border bg-white p-2 text-sm"><option value="">Select Storekeeper</option>{keepers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</select>}
@@ -220,7 +222,7 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged, compact
             action.kind === 'verify-surplus' ? 'Confirm surplus segregation' : action.kind === 'post-finished-receipt' ? 'Post finished stock receipt' :
             action.kind === 'post-return-correction' ? 'Post return correction JV' : action.kind === 'issue' ? 'Issue outstanding material' : 'Update material request'}</h2>
           <p className="text-xs text-slate-600">Order #{order.id}</p></div>
-          <button type="button" aria-label="Close" disabled={busy || uploading} onClick={() => setAction(null)} className="rounded-lg px-3 py-2 text-xl">×</button>
+          <button type="button" aria-label="Close" disabled={busy || uploading} onClick={() => setAction(null)} data-material-dialog-close className="rounded-lg px-3 py-2 text-xl">×</button>
         </header>
         <div className="space-y-3 overflow-y-auto p-4">
           <p className="text-sm text-slate-600">{action.kind === 'request' ? 'The outstanding request will be recalculated. Previously issued material remains recorded.' : 'Review the quantities and record this stage in the order history.'}</p>
@@ -232,8 +234,7 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged, compact
                 {keepers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
               </select>
             </label>}
-          {action.kind === 'issue' && <RevisionIssueMatrix lines={relevantLines} amounts={amounts}
-            onAmountChange={(id, value) => setAmounts(current => ({ ...current, [id]: value }))} />}
+
           {action.kind === 'issue' && <MobileRevisionIssueMatrix lines={relevantLines} balances={balances} amounts={amounts} mode={issueMode}
             onAmountChange={(id, value) => setAmounts(current => ({ ...current, [id]: value }))}
             onModeChange={mode => {
@@ -281,7 +282,7 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged, compact
         </div>
         <footer className="flex justify-end gap-2 border-t border-slate-200 p-4">
           <button disabled={busy || uploading} onClick={() => setAction(null)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm">Cancel</button>
-          <button disabled={busy || uploading} onClick={() => void submit()} className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{busy ? 'Saving…' : 'Confirm'}</button>
+          <button disabled={busy || uploading} data-material-forward-submit={action.kind === 'issue' || undefined} onClick={() => void submit()} className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{action.kind === 'issue' && <Send size={16} aria-hidden="true" />}{busy ? 'Saving…' : action.kind === 'issue' ? 'Forward Material' : 'Confirm'}</button>
         </footer>
       </div>
     </div>, document.body)}

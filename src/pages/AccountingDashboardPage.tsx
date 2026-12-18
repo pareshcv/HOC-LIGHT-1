@@ -565,7 +565,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
             setInquiryQueueError('Pending inquiry PIs could not be loaded. Retry the request.');
           }
         });
-    const pipelineCountsPromise = fetch(`/api/accounting/pipeline-counts?month=${month}&q=${query}`, { signal })
+    const pipelineCountsPromise = fetch(`/api/accounting/pipeline-counts?month=${month}&q=${query}`, { signal, cache: 'no-store' })
       .then(response => { if (!response.ok) throw new Error('Pipeline counts unavailable'); return response.json(); })
       .then(data => { if (isCurrent()) setPipelineCounts({ ...data, key: month + '|' + search }); })
       .catch(() => { /* Retain the last successful counts for the same filter. */ });
