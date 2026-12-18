@@ -765,31 +765,33 @@ roup relative block"
 
                   {/* Actions */}
                   <td data-theme-product-actions className="py-3 px-3 text-right">
-                    <div className="inline-flex items-center gap-1 pr-1">
+                    <div className="inline-flex items-center gap-1.5 pr-1">
                       <button
                         onClick={() => handleStartEdit(product)}
-                        className="p-1.5 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-700 hover:text-amber-900 transition-colors"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-300 bg-slate-100 p-0 text-slate-700 transition-colors hover:bg-amber-100 hover:text-amber-900"
                         title="Edit Product"
+                        aria-label={`Edit product ${product.modelNumber}`}
                       >
-                        <Edit3 className="w-3.5 h-3.5" />
+                        <Edit3 className="h-3.5 w-3.5" />
                       </button>
 
                       <button
                         onClick={() => handleDuplicate(product)}
-                        className="p-1.5 rounded-lg bg-slate-100 hover:bg-blue-100 text-slate-700 hover:text-blue-900 transition-colors"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-300 bg-slate-100 p-0 text-slate-700 transition-colors hover:bg-blue-100 hover:text-blue-900"
                         title="Duplicate Product"
+                        aria-label={`Duplicate product ${product.modelNumber}`}
                       >
-                        <Copy className="w-3.5 h-3.5" />
+                        <Copy className="h-3.5 w-3.5" />
                       </button>
 
                       <button
                         onClick={() => handleDelete(product.id, product.modelNumber)}
                         data-theme-danger-action="true"
                         aria-label={`Delete product ${product.modelNumber}`}
-                        className="p-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white transition-colors"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-red-700 bg-red-600 p-0 text-white transition-colors hover:bg-red-700"
                         title="Delete Product"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </div>
                   </td>

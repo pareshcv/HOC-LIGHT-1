@@ -49,7 +49,7 @@ import { getInquiryPiHistory, withApprovedInquiryPi } from '../src/utils/inquiry
 import { formatUniversalItemLine, editedOrderItemLine } from '../src/utils/universalOrderItemUtils';
 import { createCrmReportPdf, sumCrmReportRevenue, type CrmReportSections } from './crmReportPdf';
 import { listCrmRecords, type CrmSqlCollection } from './crmSqlRepo';
-import { canAccessSalesRecord, salesScopeIds, publicCustomer, sessionDisplayName } from './crmScope';
+import { canAccessSalesRecord, canRevealCustomerCredential, salesScopeIds, publicCustomer, sessionDisplayName } from './crmScope';
 import { createCrmEnquiryDraftMiddleware, getCrmEnquiryDraftDatabase, interceptCrmEnquirySnapshotSave } from './crmEnquiryHandlers';
 import { handleCrmActivitySqlRoute } from './crmActivityHandlers';
 import { handleCrmPipelineSqlRoute } from './crmPipelineHandlers';
@@ -15397,8 +15397,12 @@ identifier, password } = req.body;
     }
     if (password) {
       saved.passwordHash = hashPassword(password);
-      saved.plainPassword = password;
+      saved.encryptedPassword = encryptPasswordForReveal(password);
+      saved.passwordVersion = (Number(saved.passwordVersion) || 0) + 1;
+      saved.passwordUpdatedAt = new Date().toISOString();
     }
+    delete saved.plainPassword;
+    delete saved.password;
     if (isNew) {
       if ((db.customers || []).some((entry: any) => entry.id === saved.id)) return res.status(409).json({ error: 'Customer ID already exists. Please try again.' });
       db.customers.unshift(saved);
@@ -15422,7 +15426,7 @@ identifier, password } = req.body;
       `Accounting ${isNew ? 'created' : 'updated'} customer ${saved.shopName} (ID: ${saved.id}) assigned to ${saved.assignedSalesRepName}${saved.assignedSalesHeadName ? ` under ${saved.assignedSalesHeadName}` : ''}. Active follow-ups moved: ${reroutedInquiryCount}.`,
       getClientIp(req));
     await saveDatabase(db);
-    const { passwordHash: _passwordHash, plainPassword: _plainPassword, ...safeCustomer } = saved;
+    const { passwordHash: _passwordHash, plainPassword: _plainPassword, encryptedPassword: _encryptedPassword, ...safeCustomer } = saved;
     return res.status(isNew ? 201 : 200).json({ success: true, customer: safeCustomer, message: `Customer ${isNew ? 'created' : 'updated'} successfully.` });
   };
 
@@ -15527,10 +15531,10 @@ identifier, password } = req.body;
       shopLogoUrl: req.body.shopLogoUrl ? String(req.body.shopLogoUrl).trim() : (req.body.photoUrl ? String(req.body.photoUrl).trim() : undefined),
       avatarUrl: req.body.avatarUrl ? String(req.body.avatarUrl).trim() : undefined,
       createdAt: new Date().toISOString(),
-      plainPassword: finalPassword
+      encryptedPassword: encryptPasswordForReveal(finalPassword),
+      passwordVersion: 1,
+      passwordUpdatedAt: new Date().toISOString()
     };
-
-    (newCustomer as any).initialPassword = finalPassword;
 
     db.customers.unshift(newCustomer);
 
@@ -15561,7 +15565,7 @@ identifier, password } = req.body;
     );
     const whatsappUrl = `https://wa.me/91${cleanMobile}?text=${waText}`;
 
-    const { passwordHash: _, ...safeCustomer } = newCustomer;
+    const { passwordHash: _passwordHash, encryptedPassword: _encryptedPassword, ...safeCustomer } = newCustomer;
     return res.status(201).json({
       success: true,
       customer: {
@@ -15623,6 +15627,41 @@ identifier, password } = req.body;
     }
     return res.json(sanitized);
   });
+
+  router.get('/customers/:id/reveal-password', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD'), async (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const authUser = (req as any).user;
+    const customer = (db.customers || []).find((entry: any) => String(entry.id) === String(req.params.id));
+
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+
+    if (!customer || !canRevealCustomerCredential(db, authUser, customer)) {
+      return res.status(404).json({ error: 'Customer not found.' });
+    }
+
+    const result = getRevealedPassword(db, { role: 'CUSTOMER', id: customer.id });
+    logAudit(
+      db,
+      authUser?.name || 'Sales Staff',
+      String(authUser?.role || 'SALES_REPRESENTATIVE').toLowerCase(),
+      'SECURITY_AUDIT',
+      `Sales staff revealed customer credential for ${customer.shopName} (ID: ${customer.id}, available: ${result.isAvailable})`,
+      getClientIp(req)
+    );
+    await saveDatabase(db);
+
+    return res.json({
+      success: true,
+      isAvailable: result.isAvailable,
+      password: result.password,
+      message: result.message,
+      version: result.version,
+      updatedAt: result.updatedAt
+    });
+  });
+
   // Customer updates profile (or Sales Rep / Admin updates customer)
   router.put('/customers/:id', async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
@@ -15696,8 +15735,12 @@ identifier, password } = req.body;
     if (password !== undefined && String(password).trim().length > 0) {
       const finalPass = String(password).trim();
       customer.passwordHash = hashPassword(finalPass);
-      customer.plainPassword = finalPass;
+      customer.encryptedPassword = encryptPasswordForReveal(finalPass);
+      customer.passwordVersion = (Number(customer.passwordVersion) || 0) + 1;
+      customer.passwordUpdatedAt = new Date().toISOString();
     }
+    delete (customer as any).plainPassword;
+    delete (customer as any).password;
 
     const actor = editorName || customer.fullName;
     const actorRole = (editorRole === 'sales_rep' ? 'sales_rep' : (editorRole === 'super_admin' ? 'super_admin' : 'customer')) as any;

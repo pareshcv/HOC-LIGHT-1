@@ -608,7 +608,7 @@ export const AdminMemberManagementTab: React.FC = () => {
       </div>
 
       {/* Role Counts Summary Strip */}
-      <div data-theme-member-role-counts className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-8 gap-2.5">
+      <div data-theme-member-role-counts className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-8">
         {(Object.keys(ROLE_INFO) as MemberRole[]).map(roleKey => {
           const info = ROLE_INFO[roleKey];
           const Icon = info.icon;
@@ -627,19 +627,20 @@ export const AdminMemberManagementTab: React.FC = () => {
                 color: 'var(--theme-button-text, #ffffff)',
                 borderColor: 'var(--theme-accent, #d99019)',
                 boxShadow: '0 0 0 2px var(--theme-accent, #d99019)',
-                minHeight: 52
+                minHeight: 64
               } : {
                 backgroundColor: 'var(--theme-surface-4, #f8fafc)',
                 color: 'var(--theme-surface-text-4, #172033)',
                 borderColor: 'var(--theme-surface-border-4, #cbd5e1)',
-                minHeight: 52
+                minHeight: 64
               }}
-              className={`w-full p-2 rounded-xl border transition-all cursor-pointer select-none text-left flex items-center gap-2 ${
+              title={info.label}
+              className={`w-full p-2 rounded-xl border transition-all cursor-pointer select-none text-left flex items-start gap-2 ${
                 isSelected ? 'shadow-xs' : 'bg-white text-slate-800 border-slate-200 hover:border-slate-300'
               }`}
             >
-              <Icon className={`w-4 h-4 shrink-0 ${isSelected ? 'text-current' : 'text-[var(--theme-surface-muted-3,#64748b)]'}`} />
-              <h4 className="min-w-0 flex-1 text-[15px] font-bold leading-tight whitespace-normal break-words">
+              <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${isSelected ? 'text-current' : 'text-[var(--theme-surface-muted-3,#64748b)]'}`} />
+              <h4 className="min-w-0 flex-1 line-clamp-2 text-xs font-bold leading-snug whitespace-normal break-normal">
                 {info.label}
               </h4>
               <span

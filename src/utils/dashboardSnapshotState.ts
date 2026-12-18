@@ -7,6 +7,7 @@ const FACTORY_OPERATIONS_ORDERS_CACHE_KEY = 'factory-operations:orders';
 const memorySnapshots = new Map<string, { savedAt: number; value: unknown }>();
 const DASHBOARD_SNAPSHOT_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 const DASHBOARD_SNAPSHOT_MAX_CHARS = 1_500_000;
+const identitySnapshotSanitizer = <T,>(value: T): T => value;
 
 function readStoredValue(key: string): string | null {
   try {
@@ -58,7 +59,7 @@ function removeInlineImagePayloads(value: unknown): unknown {
   return value;
 }
 
-function readSnapshot<T>(key: string, fallback: T): T {
+function readSnapshot<T>(key: string, fallback: T, sanitize: (value: T) => T): T {
   if (typeof window === 'undefined') return fallback;
   const scope = getDashboardSessionScope();
   if (!scope) return fallback;
@@ -67,7 +68,9 @@ function readSnapshot<T>(key: string, fallback: T): T {
   const memorySnapshot = memorySnapshots.get(storageKey);
   if (memorySnapshot) {
     if (Date.now() - memorySnapshot.savedAt <= DASHBOARD_SNAPSHOT_MAX_AGE_MS) {
-      return memorySnapshot.value as T;
+      const safeValue = sanitize(memorySnapshot.value as T);
+      memorySnapshots.set(storageKey, { ...memorySnapshot, value: safeValue });
+      return safeValue;
     }
     memorySnapshots.delete(storageKey);
   }
@@ -79,8 +82,9 @@ function readSnapshot<T>(key: string, fallback: T): T {
     if (snapshot?.version !== 1 || !Number.isFinite(snapshot.savedAt)
       || Date.now() - snapshot.savedAt > DASHBOARD_SNAPSHOT_MAX_AGE_MS
       || !('value' in snapshot)) return fallback;
-    memorySnapshots.set(storageKey, { savedAt: snapshot.savedAt, value: snapshot.value });
-    return snapshot.value as T;
+    const safeValue = sanitize(snapshot.value as T);
+    memorySnapshots.set(storageKey, { savedAt: snapshot.savedAt, value: safeValue });
+    return safeValue;
   } catch {
     return fallback;
   }
@@ -131,12 +135,14 @@ function writeSnapshot<T>(key: string, value: T): void {
  */
 export function useDashboardSnapshotState<T>(
   key: string,
-  initialValue: T
+  initialValue: T,
+  sanitize: (value: T) => T = identitySnapshotSanitizer
 ): [T, Dispatch<SetStateAction<T>>] {
-  const [value, setValue] = useState<T>(() => readSnapshot(key, initialValue));
+  const [value, setValue] = useState<T>(() => readSnapshot(key, initialValue, sanitize));
   useEffect(() => {
-    rememberOrderVersions(value);
-    writeSnapshot(key, value);
-  }, [key, value]);
+    const safeValue = sanitize(value);
+    rememberOrderVersions(safeValue);
+    writeSnapshot(key, safeValue);
+  }, [key, value, sanitize]);
   return [value, setValue];
 }

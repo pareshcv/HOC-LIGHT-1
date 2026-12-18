@@ -698,3 +698,11 @@
   .cs-studio { height:calc(100dvh - 140px - env(safe-area-inset-bottom)); }
   .cs-preview { padding:5px 5px 32px; }
 }
+
+/* Reserve the default floating notification-bell corner so catalogue commands stay reachable. */
+.cs-studio .cs-head { box-sizing:border-box; padding-inline-end:72px; }
+@media (max-width:900px) {
+  .cs-studio .cs-head { padding-inline-end:72px; }
+  .cs-studio .cs-head > div:first-child { min-width:0; }
+  .cs-studio .cs-head-actions { min-width:0; }
+}

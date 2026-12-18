@@ -73,6 +73,7 @@ import {
   Key,
   Lock,
   Eye,
+  EyeOff,
   Bell,
   X,
   FileText,
@@ -394,6 +395,15 @@ export const extractEstimatePiInfo = (inq: EnquiryRecord): { requested: boolean;
   return { requested: false };
 };
 
+const sanitizeCustomerDirectorySnapshot = (customers: Customer[]): Customer[] =>
+  (Array.isArray(customers) ? customers : []).map(customer => {
+    const safeCustomer = { ...customer } as Customer & Record<string, unknown>;
+    for (const key of ['passwordHash', 'plainPassword', 'password', 'encryptedPassword', 'initialPassword', 'resetOtp', 'otp', 'resetToken']) {
+      delete safeCustomer[key];
+    }
+    return safeCustomer;
+  });
+
 export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ 
   setCurrentView,
   overrideSalesRep,
@@ -447,7 +457,11 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const [orderSortOption, setOrderSortOption] = useState<UniversalOrderSortOption>('NEWEST_FIRST');
   const [orderSearchQuery, setOrderSearchQuery] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [customers, setCustomers] = useDashboardSnapshotState<Customer[]>('sales-dashboard:customers', []);
+  const [customers, setCustomers] = useDashboardSnapshotState<Customer[]>('sales-dashboard:customers', [], sanitizeCustomerDirectorySnapshot);
+  const [revealedCustomerPasswords, setRevealedCustomerPasswords] = useState<Record<string, string>>({});
+  const [revealingCustomerPasswordId, setRevealingCustomerPasswordId] = useState<string | null>(null);
+  const [customerCredentialStatus, setCustomerCredentialStatus] = useState<Record<string, string>>({});
+  const customerCredentialRequestRef = useRef<AbortController | null>(null);
   const [customerTotalCount, setCustomerTotalCount] = useState(0);
   const [inquiries, setInquiries] = useDashboardSnapshotState<EnquiryRecord[]>('sales-dashboard:inquiries', []);
   const inquiryItemDraftsRef = useRef(new Map<string, any[]>());
@@ -1667,6 +1681,65 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     navigator.clipboard.writeText(text);
     alert(`${label} copied to clipboard!`);
   };
+
+  const toggleCustomerPassword = async (customerId: string) => {
+    if (revealedCustomerPasswords[customerId]) {
+      setRevealedCustomerPasswords(current => {
+        const next = { ...current };
+        delete next[customerId];
+        return next;
+      });
+      setCustomerCredentialStatus(current => ({ ...current, [customerId]: 'Password hidden.' }));
+      return;
+    }
+
+    customerCredentialRequestRef.current?.abort();
+    const controller = new AbortController();
+    customerCredentialRequestRef.current = controller;
+    setRevealingCustomerPasswordId(customerId);
+    setCustomerCredentialStatus(current => ({ ...current, [customerId]: '' }));
+    try {
+      const response = await fetch(`/api/customers/${encodeURIComponent(customerId)}/reveal-password`, {
+        method: 'GET',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        signal: controller.signal,
+        headers: { Accept: 'application/json' }
+      });
+      const result = await response.json().catch(() => ({}));
+      if (controller.signal.aborted) return;
+      if (!response.ok) throw new Error(result.error || 'Unable to retrieve this customer password.');
+      if (!result.isAvailable || typeof result.password !== 'string' || !result.password) {
+        setCustomerCredentialStatus(current => ({
+          ...current,
+          [customerId]: result.message || 'This password cannot be recovered. Reset it to create a new password.'
+        }));
+        return;
+      }
+      setRevealedCustomerPasswords(current => ({ ...current, [customerId]: result.password }));
+      setCustomerCredentialStatus(current => ({ ...current, [customerId]: 'Password revealed for this session.' }));
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      setCustomerCredentialStatus(current => ({
+        ...current,
+        [customerId]: error instanceof Error ? error.message : 'Unable to retrieve this customer password.'
+      }));
+    } finally {
+      if (customerCredentialRequestRef.current === controller) {
+        customerCredentialRequestRef.current = null;
+        setRevealingCustomerPasswordId(null);
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'customers') return;
+    customerCredentialRequestRef.current?.abort();
+    customerCredentialRequestRef.current = null;
+    setRevealingCustomerPasswordId(null);
+    setRevealedCustomerPasswords({});
+    setCustomerCredentialStatus({});
+  }, [activeTab]);
 
   const handleOpenEditCustomer = (cust: Customer) => {
     setEditingCustomer(cust);
@@ -3013,7 +3086,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                 <div>
                   <h3 className="font-bold text-slate-900 text-base">Registered Customer Directory & Credentials</h3>
                   <p className="text-xs text-slate-500">
-                    Retailers, contractors, and distributors registered with your Reference ID (+91 {salesRepUser.mobile}). Passwords and login details visible for instant support.
+                    Retailers, contractors, and distributors registered with your Reference ID (+91 {salesRepUser.mobile}). Passwords stay masked unless needed for customer support.
                   </p>
                 </div>
 
@@ -3047,8 +3120,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {filteredCustomers.map((cust) => {
-                    const custPass = cust.plainPassword || cust.mobile;
-                    const custShareText = encodeURIComponent(
+                    const custPass = revealedCustomerPasswords[cust.id] || '';
+                    const custShareText = custPass ? encodeURIComponent(
                       `*Lacto Enterprise & HOC Lighting - B2B Access*\n` +
                       `----------------------------------------\n` +
                       `Hello ${cust.fullName} (${cust.shopName}),\n` +
@@ -3058,8 +3131,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                       `🌐 *Login Link:* ${window.location.origin}/#auth\n\n` +
                       `Your Assigned Sales Representative: ${salesRepUser.name} (+91 ${salesRepUser.mobile})\n` +
                       `----------------------------------------`
-                    );
-                    const waShareUrl = `https://wa.me/91${cust.mobile}?text=${custShareText}`;
+                    ) : '';
+                    const waShareUrl = custPass ? `https://wa.me/91${cust.mobile}?text=${custShareText}` : '';
 
                     return (
                       <div key={cust.id} className="p-4 rounded-xl border border-slate-200 hover:border-amber-400 bg-slate-50/50 hover:bg-white transition-all space-y-3 shadow-2xs">
@@ -3120,19 +3193,37 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                             <div className="mt-0.5 font-mono text-[11px] text-slate-800 flex items-center gap-2 flex-wrap">
                               <span>ID: <strong>{cust.mobile}</strong></span>
                               <span>•</span>
-                              <span>Pass: <strong className="text-amber-900 font-bold">{custPass}</strong></span>
+                              <span>Pass: <strong className="text-amber-900 font-bold">{custPass || '••••••••'}</strong></span>
                             </div>
                           </div>
-                          
-                          <button
-                            type="button"
-                            onClick={() => copyToClipboard(`ID: ${cust.mobile} | Password: ${custPass}`, 'Credentials')}
-                            className="p-1.5 bg-white hover:bg-slate-100 border border-amber-300 rounded-lg text-slate-700 cursor-pointer transition-colors"
-                            title="Copy Login & Password"
-                          >
-                            <Copy className="w-3.5 h-3.5" />
-                          </button>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => { void toggleCustomerPassword(cust.id); }}
+                              disabled={revealingCustomerPasswordId === cust.id}
+                              className="h-8 w-8 inline-flex items-center justify-center bg-white hover:bg-amber-100 border border-amber-300 rounded-lg text-slate-700 cursor-pointer transition-colors disabled:opacity-60"
+                              title={custPass ? 'Hide customer password' : 'Reveal customer password'}
+                              aria-label={custPass ? 'Hide customer password' : 'Reveal customer password'}
+                            >
+                              {custPass ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className={`w-3.5 h-3.5 ${revealingCustomerPasswordId === cust.id ? 'animate-pulse' : ''}`} />}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => copyToClipboard(`ID: ${cust.mobile} | Password: ${custPass}`, 'Credentials')}
+                              disabled={!custPass}
+                              className="h-8 w-8 inline-flex items-center justify-center bg-white hover:bg-slate-100 border border-amber-300 rounded-lg text-slate-700 cursor-pointer transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+                              title={custPass ? 'Copy login ID and password' : 'Reveal the password before copying credentials'}
+                              aria-label="Copy login ID and password"
+                            >
+                              <Copy className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </div>
+                        {customerCredentialStatus[cust.id] && (
+                          <p role="status" className="-mt-2 text-[10px] leading-snug text-slate-600">
+                            {customerCredentialStatus[cust.id]}
+                          </p>
+                        )}
 
                         <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200">
                           <span className="text-[11px] text-slate-400 whitespace-nowrap shrink-0">
@@ -3151,19 +3242,32 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                             </button>
 
                             {/* Send Credentials WhatsApp Icon Button */}
-                            <a
-                              href={waShareUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="w-8 h-8 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg flex items-center justify-center shadow-2xs shrink-0 transition-colors"
-                              title="Send ID and Password to Customer on WhatsApp"
-                              aria-label="Send ID and Password to Customer on WhatsApp"
-                            >
-                              <svg aria-hidden="true" viewBox="0 0 32 32" className="h-5 w-5">
-                                <circle cx="16" cy="16" r="15" fill="#25D366" />
-                                <path fill="#fff" d="M23.4 8.6A10.4 10.4 0 0 0 6.9 21.1L5.5 26.5l5.5-1.4A10.4 10.4 0 0 0 23.4 8.6ZM16 24.7a8.6 8.6 0 0 1-4.4-1.2l-.3-.2-3.3.9.9-3.2-.2-.3A8.6 8.6 0 1 1 16 24.7Zm4.7-6.4c-.3-.1-1.6-.8-1.9-.9-.3-.1-.5-.1-.7.2l-.9 1.1c-.2.2-.3.2-.6.1a7 7 0 0 1-2.1-1.3 7.7 7.7 0 0 1-1.5-1.9c-.2-.3 0-.4.1-.6l.4-.5.3-.5c.1-.2 0-.4 0-.5l-.8-1.9c-.2-.5-.5-.4-.7-.4h-.6c-.2 0-.5.1-.8.4s-1 1-1 2.3 1 2.6 1.1 2.8c.1.2 2 3 4.8 4.2 1.8.8 2.5.9 3.4.8.5-.1 1.6-.7 1.8-1.3.2-.6.2-1.1.2-1.3-.1-.2-.3-.3-.5-.4Z" />
-                              </svg>
-                            </a>
+                            {waShareUrl ? (
+                              <a
+                                href={waShareUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="w-8 h-8 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg flex items-center justify-center shadow-2xs shrink-0 transition-colors"
+                                title="Send login ID and revealed password to the customer on WhatsApp"
+                                aria-label="Send login ID and password to customer on WhatsApp"
+                              >
+                                <svg aria-hidden="true" viewBox="0 0 32 32" className="h-5 w-5">
+                                  <circle cx="16" cy="16" r="15" fill="#25D366" />
+                                  <path fill="#fff" d="M23.4 8.6A10.4 10.4 0 0 0 6.9 21.1L5.5 26.5l5.5-1.4A10.4 10.4 0 0 0 23.4 8.6ZM16 24.7a8.6 8.6 0 0 1-4.4-1.2l-.3-.2-3.3.9.9-3.2-.2-.3A8.6 8.6 0 1 1 16 24.7Zm4.7-6.4c-.3-.1-1.6-.8-1.9-.9-.3-.1-.5-.1-.7.2l-.9 1.1c-.2.2-.3.2-.6.1a7 7 0 0 1-2.1-1.3 7.7 7.7 0 0 1-1.5-1.9c-.2-.3 0-.4.1-.6l.4-.5.3-.5c.1-.2 0-.4 0-.5l-.8-1.9c-.2-.5-.5-.4-.7-.4h-.6c-.2 0-.5.1-.8.4s-1 1-1 2.3 1 2.6 1.1 2.8c.1.2 2 3 4.8 4.2 1.8.8 2.5.9 3.4.8.5-.1 1.6-.7 1.8-1.3.2-.6.2-1.1.2-1.3-.1-.2-.3-.3-.5-.4Z" />
+                                </svg>
+                              </a>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => { void toggleCustomerPassword(cust.id); }}
+                                disabled={revealingCustomerPasswordId === cust.id}
+                                className="w-8 h-8 bg-slate-100 hover:bg-emerald-100 text-slate-600 hover:text-emerald-800 rounded-lg flex items-center justify-center border border-slate-300 shrink-0 transition-colors disabled:opacity-50"
+                                title="Reveal the password to prepare a WhatsApp message"
+                                aria-label="Reveal the password to prepare a WhatsApp message"
+                              >
+                                <Eye className="w-4 h-4" />
+                              </button>
+                            )}
                             <a
                               href={`tel:+91${cust.mobile}`}
                               data-theme-button="success"
@@ -3599,7 +3703,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
         isOpen={isAddCustomerModalOpen}
         onClose={() => setIsAddCustomerModalOpen(false)}
         onCustomerAdded={(newCustomer) => {
-          setCustomers(prev => [newCustomer, ...prev]);
+          const safeCustomer = sanitizeCustomerDirectorySnapshot([newCustomer])[0];
+          setCustomers(prev => [safeCustomer, ...prev]);
         }}
         currentRep={salesRepUser}
       />
@@ -3691,9 +3796,16 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
           editorRole="sales_rep"
           onClose={() => setEditingCustomer(null)}
           onSaved={(updatedCustomer) => {
+            const safeUpdatedCustomer = sanitizeCustomerDirectorySnapshot([updatedCustomer])[0];
             setCustomers(prev => prev.map(customer =>
-              customer.id === updatedCustomer.id ? { ...customer, ...updatedCustomer } : customer
+              customer.id === safeUpdatedCustomer.id ? { ...customer, ...safeUpdatedCustomer } : customer
             ));
+            setRevealedCustomerPasswords(current => {
+              const next = { ...current };
+              delete next[safeUpdatedCustomer.id];
+              return next;
+            });
+            setCustomerCredentialStatus(current => ({ ...current, [safeUpdatedCustomer.id]: '' }));
             setEditingCustomer(null);
           }}
         />

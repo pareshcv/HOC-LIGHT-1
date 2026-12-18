@@ -771,6 +771,9 @@ export interface Customer {
   createdAt: string;
   lastLogin?: string;
   isTestAccount?: boolean;
+  encryptedPassword?: string;
+  passwordVersion?: number;
+  passwordUpdatedAt?: string;
   plainPassword?: string;
 }
 

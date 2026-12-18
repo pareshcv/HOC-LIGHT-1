@@ -1579,7 +1579,7 @@ const tests: Test[] = [
       const db: any = {
         products: [], categories: [], settings: {},
         customers: [
-          { id: 'cust-alpha', fullName: 'Customer Alpha', shopName: 'Alpha Shop', mobile: '9999911111', plainPassword: 'secret123', status: 'active' },
+          { id: 'cust-alpha', fullName: 'Customer Alpha', shopName: 'Alpha Shop', mobile: '9999911111', plainPassword: 'secret123', initialPassword: 'secret123', encryptedPassword: 'encrypted-secret', status: 'active' },
           { id: 'cust-beta', fullName: 'Customer Beta', shopName: 'Beta Shop', mobile: '9999922222', plainPassword: 'secret456', status: 'active' }
         ],
         salesReps: [],
@@ -1622,7 +1622,7 @@ const tests: Test[] = [
         });
         assert.equal(customersRes.status, 200);
         const customersList = await customersRes.json() as any[];
-        assert.equal(customersList.some(c => 'plainPassword' in c || 'passwordHash' in c), false, 'customers list must not expose credentials');
+        assert.equal(customersList.some(c => 'plainPassword' in c || 'initialPassword' in c || 'passwordHash' in c || 'encryptedPassword' in c), false, 'customers list must not expose credentials');
 
         // 4. Customer A attempting to access Customer B order returns 404
         activeSessions.set('test-cust-alpha-session', {
