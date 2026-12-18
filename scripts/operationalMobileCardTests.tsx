@@ -23,6 +23,8 @@ assert.match(markup, /data-order-action-symbol/);
 assert.match(markup, /data-operational-action-caption="true">Send to QC/);
 assert.match(markup, /data-operational-action-caption="true">View Order/);
 assert.match(markup, /data-action-short="true">Edit Dept/);
+assert.match(markup, /data-material-department-caption="true">Edit Department/);
+assert.match(markup, /data-operational-department-action="true"/);
 assert.match(markup, /aria-label="Send to QC"/);
 assert.match(markup, /data-order-action-kind="qc"/);
 
@@ -56,3 +58,21 @@ for (const kind of ['issue', 'update'] as const) {
   assert.equal((action.match(/<svg/g) || []).length, kind === 'issue' ? 1 : 2);
 }
 assert.match(markup, /data-operational-view-action="true"/);
+
+const materialCard = renderToStaticMarkup(<InlineOrderRow operationalActions="workflow" materialCardLayout
+  summary={<CompactOrderHeading name="Test" reference="OD-2" />}
+  controls={<div><MaterialActionButton kind="issue" onClick={() => {}} /></div>}
+  extraControls={<><MaterialActionButton kind="update" onClick={() => {}} /><button>View Order</button><button>Order Details</button></>}>
+  <div />
+</InlineOrderRow>);
+assert.match(materialCard, /data-material-card-layout="true"/);
+assert.match(materialCard, /data-operational-details-action="true"/);
+assert.match(materialCard, /data-material-card-action="issue"/);
+assert.match(materialCard, /data-material-card-action="update"/);
+const mobileStyles = readFileSync(new URL('../src/operational-review.css', import.meta.url), 'utf8');
+assert.match(mobileStyles, /@media \(max-width: 767px\) \{\s*html body #root#root#root \[data-material-card-layout\]/);
+assert.match(mobileStyles, /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+for (const page of ['FactoryManagerDashboardPage', 'StoreKeeperDashboardPage']) {
+  const source = readFileSync(new URL('../src/pages/' + page + '.tsx', import.meta.url), 'utf8');
+  assert.match(source, /<InlineOrderRow operationalActions="(?:routing|workflow)" materialCardLayout/);
+}

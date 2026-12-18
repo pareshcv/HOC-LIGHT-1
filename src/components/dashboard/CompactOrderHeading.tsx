@@ -62,6 +62,9 @@ function mobileActionCaptions(node: React.ReactNode, operational = false): React
   return React.Children.map(node, child => {
     if (typeof child === 'string') {
       const short = (operational && operationalCaptions[child.trim()]) || mobileActionLabels[child.trim()];
+      if (operational && child.trim() === 'Edit Department / Transfer') {
+        return <><span data-action-full>{child}</span><span data-action-short>{short}</span><span data-material-department-caption>Edit Department</span></>;
+      }
       return short ? <><span data-action-full>{child}</span><span data-action-short data-operational-qc={operational && child.trim() === 'Complete Production → Send to QC' || undefined}>{short}</span></> : child;
     }
     if (!React.isValidElement<{ children?: React.ReactNode }>(child) ||
@@ -94,6 +97,8 @@ function mobileActionCaptions(node: React.ReactNode, operational = false): React
         : mobileActionCaptions(props.children, operational);
       return React.cloneElement(child as React.ReactElement<any>, {
         ...(operational && label ? { 'aria-label': label } : {}),
+        'data-operational-department-action': operational && /^Edit Department \/ Transfer$/i.test(label) || undefined,
+        'data-operational-details-action': operational && /^Order Details$/i.test(label) || undefined,
         'data-order-action-kind': kind,
         'data-order-action-button': true
       }, <><OrderActionSymbol kind={kind} />{content}</>);
