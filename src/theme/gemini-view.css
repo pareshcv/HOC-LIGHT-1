@@ -1,0 +1,160 @@
+/* HOC Light ERP — Gemini View (Clean & Simple UI Layer)
+   Scoped strictly to html[data-ui-view="gemini"] so Old View and New View stay untouched.
+   Uses verified --theme-* tokens from ThemeProvider.tsx and data-* hooks from CleanPipelineCard.tsx. */
+
+html[data-ui-view="gemini"] {
+  --gemini-gap-xs: 0.375rem;
+  --gemini-gap-sm: 0.5rem;
+  --gemini-gap-md: 0.75rem;
+  --gemini-gap-lg: 1rem;
+  --gemini-safe-bottom: 6rem;
+}
+
+html[data-ui-view="gemini"] body {
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Crisp keyboard focus across all 15 light & dark presets */
+html[data-ui-view="gemini"] :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--theme-input-focus, var(--theme-accent));
+  outline-offset: 2px;
+}
+
+/* Safe bottom padding so floating actions & bell avoid covering last controls */
+html[data-ui-view="gemini"] main {
+  padding-bottom: var(--gemini-safe-bottom);
+}
+
+/* Unified dropdown surface consistency using theme tokens */
+html[data-ui-view="gemini"] select {
+  background-color: var(--theme-dropdown-bg, var(--theme-input));
+  color: var(--theme-dropdown-text, var(--theme-input-text));
+  border-color: var(--theme-dropdown-border, var(--theme-input-border));
+}
+
+/* ── Shared Inline Order List & Row Rhythm ── */
+html[data-ui-view="gemini"] [data-order-row-list] {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+/* Do NOT override background-color / color here so admin-edit, rep-edit & cancelled colors stay intact */
+html[data-ui-view="gemini"] [data-inline-order-row] {
+  border-radius: var(--theme-surface-radius-2, 12px);
+  overflow: hidden;
+  transition: box-shadow 140ms ease, border-color 140ms ease;
+}
+
+html[data-ui-view="gemini"] [data-inline-order-row][data-clean-selected="true"] {
+  box-shadow:
+    0 0 0 1px var(--theme-accent),
+    var(--theme-surface-shadow-2, 0 4px 12px rgba(0, 0, 0, 0.18));
+}
+
+/* Fallback summary container when a caller does not pass CompactOrderHeading */
+html[data-ui-view="gemini"] [data-inline-order-summary] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gemini-gap-sm);
+  padding: 0.75rem;
+}
+
+/* Consistent touch-friendly expand / pending pill button */
+html[data-ui-view="gemini"] [data-clean-pipeline-toggle].order-expand-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.25rem;
+  min-width: 2.25rem;
+  padding: 0.375rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--theme-button-secondary-border, var(--theme-surface-border-2));
+  background-color: var(--theme-button-secondary, var(--theme-surface-4));
+  color: var(--theme-button-secondary-text, var(--theme-surface-text-4));
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+html[data-ui-view="gemini"] [data-clean-pipeline-toggle].order-expand-button:hover {
+  background-color: var(--theme-button-secondary-hover, var(--theme-button-secondary));
+  color: var(--theme-button-secondary-hover-text, var(--theme-button-secondary-text));
+}
+
+html[data-ui-view="gemini"] [data-clean-pipeline-toggle].order-pending-count {
+  border-color: var(--theme-accent);
+}
+
+html[data-ui-view="gemini"] [data-inline-order-row][data-clean-selected="true"] [data-clean-pipeline-toggle].order-expand-button {
+  background-color: var(--theme-button, var(--theme-accent));
+  border-color: var(--theme-button, var(--theme-accent));
+  color: var(--theme-button-text);
+}
+
+/* Inline expandable details panel — theme-matched border instead of harsh default line */
+html[data-ui-view="gemini"] [data-clean-detail-panel]:not([hidden]) {
+  border-top-width: 1px;
+  border-top-style: solid;
+  border-top-color: var(--theme-surface-border-2, var(--theme-surface-border-3));
+  padding: 0.75rem;
+}
+
+/* Pending actions stack inside expanded row */
+html[data-ui-view="gemini"] [data-clean-detail-panel] [aria-label="Pending actions"] {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding-bottom: 0.375rem;
+}
+
+html[data-ui-view="gemini"] [data-clean-detail-panel] [aria-label="Pending actions"] button {
+  min-height: 2.375rem;
+  border-radius: 0.625rem;
+  padding: 0.5rem 0.75rem;
+}
+
+html[data-ui-view="gemini"] [data-clean-detail-panel] [aria-label="Pending actions"] button[data-theme-button="info"] {
+  background-color: var(--theme-button-info);
+  color: var(--theme-button-info-text);
+  border-color: var(--theme-button-info);
+}
+
+html[data-ui-view="gemini"] [data-clean-detail-panel] [aria-label="Pending actions"] button[data-theme-button="info"]:hover {
+  background-color: var(--theme-button-info-hover);
+  color: var(--theme-button-info-hover-text);
+}
+
+html[data-ui-view="gemini"] [data-clean-detail-panel] [aria-label="Pending actions"] button:not([data-theme-button="info"]) {
+  background-color: var(--theme-surface-4);
+  color: var(--theme-surface-text-4);
+  border-color: var(--theme-surface-border-3, var(--theme-surface-border-2));
+}
+
+/* ── Mobile Ergonomics (<= 639px) ── */
+@media (max-width: 639px) {
+  html[data-ui-view="gemini"] [data-clean-pipeline-toggle].order-expand-button {
+    min-height: 2.5rem;
+    padding-inline: 0.625rem;
+  }
+
+  html[data-ui-view="gemini"] [data-clean-detail-panel] [aria-label="Pending actions"] button {
+    min-height: 2.625rem;
+  }
+}
+
+/* ── Desktop Spacing (>= 1024px) ── */
+@media (min-width: 1024px) {
+  html[data-ui-view="gemini"] [data-order-row-list] {
+    gap: 0.75rem;
+  }
+
+  html[data-ui-view="gemini"] [data-clean-detail-panel]:not([hidden]) {
+    padding: 0.875rem 1rem;
+  }
+}
