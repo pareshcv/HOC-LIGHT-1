@@ -255,7 +255,7 @@ export interface StartupPreviewConfig {
 }
 
 export interface WebsiteSettings {
-  websiteView?: 'old' | 'new';
+  websiteView?: 'old' | 'new' | 'gemini';
   companyName: string;
   tagline: string;
   subTagline?: string;
