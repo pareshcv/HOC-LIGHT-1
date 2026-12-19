@@ -1,6 +1,9 @@
 /* HOC Light ERP — Gemini View (Clean & Simple UI Layer)
    Scoped strictly to html[data-ui-view="gemini"] so Old View and New View stay untouched.
-   Uses verified --theme-* tokens from ThemeProvider.tsx and data-* hooks from CleanPipelineCard.tsx. */
+   Overrides verified cramped rules from src/operational-review.css while preserving:
+   - Edit/cancellation card colors (admin-edit, rep-edit, #A85E75 cancelled surface)
+   - Fixed supply/division badges, UrgentStamp, and metric colors
+   - Storekeeper desktop ::after stage labels, Hold button, and red danger/close actions */
 
 html[data-ui-view="gemini"] {
   --gemini-gap-xs: 0.375rem;
@@ -21,36 +24,50 @@ html[data-ui-view="gemini"] :is(button, a, input, select, textarea, [tabindex]):
   outline-offset: 2px;
 }
 
-/* Safe bottom padding so floating actions & bell avoid covering last controls */
+/* Safe bottom padding so floating actions & notification bell do not cover last controls */
 html[data-ui-view="gemini"] main {
   padding-bottom: var(--gemini-safe-bottom);
 }
 
-/* Unified dropdown surface consistency using theme tokens */
+/* Theme-matched dropdown controls */
 html[data-ui-view="gemini"] select {
   background-color: var(--theme-dropdown-bg, var(--theme-input));
   color: var(--theme-dropdown-text, var(--theme-input-text));
   border-color: var(--theme-dropdown-border, var(--theme-input-border));
 }
 
-/* ── Shared Inline Order List & Row Rhythm ── */
-html[data-ui-view="gemini"] [data-order-row-list] {
-  display: flex;
-  flex-direction: column;
-  gap: 0.625rem;
+/* Theme-aware active tab counters (adapts smoothly to Black Gold & light themes) */
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
+  [data-theme-stage-tab][aria-selected="true"],
+  button[aria-pressed="true"],
+  button[aria-selected="true"]
+) :is(.pipeline-stage-tab-count, [data-theme-tab-count]) {
+  background: var(--theme-button, #172033) !important;
+  color: var(--theme-button-text, #fff) !important;
+  -webkit-text-fill-color: var(--theme-button-text, #fff) !important;
+  border: 1px solid color-mix(in srgb, var(--theme-button-text, #fff) 30%, transparent) !important;
 }
 
-/* Do NOT override background-color / color here so admin-edit, rep-edit & cancelled colors stay intact */
+/* ── Shared Inline Order List & Row Rhythm ── */
+html[data-ui-view="gemini"] [data-order-row-list],
+html[data-ui-view="gemini"] [data-enquiry-list] {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+/* Keep overflow visible so focus outlines & dropdowns are never clipped;
+   do NOT override background/color so edit & cancellation colors remain intact */
 html[data-ui-view="gemini"] [data-inline-order-row] {
   border-radius: var(--theme-surface-radius-2, 12px);
-  overflow: hidden;
-  transition: box-shadow 140ms ease, border-color 140ms ease;
+  overflow: visible;
+  transition: box-shadow 140ms ease;
 }
 
 html[data-ui-view="gemini"] [data-inline-order-row][data-clean-selected="true"] {
   box-shadow:
-    0 0 0 1px var(--theme-accent),
-    var(--theme-surface-shadow-2, 0 4px 12px rgba(0, 0, 0, 0.18));
+    0 0 0 1.5px var(--theme-accent),
+    var(--theme-surface-shadow-2, 0 6px 16px rgba(0, 0, 0, 0.16));
 }
 
 /* Fallback summary container when a caller does not pass CompactOrderHeading */
@@ -59,10 +76,19 @@ html[data-ui-view="gemini"] [data-inline-order-summary] {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--gemini-gap-sm);
-  padding: 0.75rem;
+  padding: 0.75rem 0.875rem;
 }
 
-/* Consistent touch-friendly expand / pending pill button */
+/* Approval card shell polish (never alters cancelled #A85E75 / #D991A2 surfaces) */
+html[data-ui-view="gemini"] [data-desktop-approval-card] {
+  border-radius: var(--theme-surface-radius-2, 12px);
+}
+
+html[data-ui-view="gemini"] [data-desktop-approval-card] > summary {
+  padding: 0.75rem 1rem;
+}
+
+/* Consistent touch-friendly expand / pending toggle pill */
 html[data-ui-view="gemini"] [data-clean-pipeline-toggle].order-expand-button {
   display: inline-flex;
   align-items: center;
@@ -97,20 +123,26 @@ html[data-ui-view="gemini"] [data-inline-order-row][data-clean-selected="true"] 
   color: var(--theme-button-text);
 }
 
-/* Inline expandable details panel — theme-matched border instead of harsh default line */
-html[data-ui-view="gemini"] [data-clean-detail-panel]:not([hidden]) {
-  border-top-width: 1px;
-  border-top-style: solid;
-  border-top-color: var(--theme-surface-border-2, var(--theme-surface-border-3));
-  padding: 0.75rem;
+/* Inline expandable details panel — adaptive hairline divider using currentColor */
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-inline-order-row] > [data-clean-detail-panel]:not([hidden]),
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-sales-detail-row] > [data-clean-detail-panel]:not([hidden]) {
+  border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent) !important;
+  border-bottom-left-radius: var(--theme-surface-radius-2, 12px);
+  border-bottom-right-radius: var(--theme-surface-radius-2, 12px);
+  padding: 0.625rem 0.75rem 0.75rem !important;
+}
+
+html[data-ui-view="gemini"] [data-sales-detail-row] [data-theme-order-item-matrix] {
+  margin-top: 0 !important;
+  border-top: 0 !important;
 }
 
 /* Pending actions stack inside expanded row */
 html[data-ui-view="gemini"] [data-clean-detail-panel] [aria-label="Pending actions"] {
   display: flex;
   flex-direction: column;
-  gap: 0.375rem;
-  padding-bottom: 0.375rem;
+  gap: 0.45rem;
+  padding-bottom: 0.5rem;
 }
 
 html[data-ui-view="gemini"] [data-clean-detail-panel] [aria-label="Pending actions"] button {
@@ -136,11 +168,58 @@ html[data-ui-view="gemini"] [data-clean-detail-panel] [aria-label="Pending actio
   border-color: var(--theme-surface-border-3, var(--theme-surface-border-2));
 }
 
-/* ── Mobile Ergonomics (<= 639px) ── */
-@media (max-width: 639px) {
+/* Collapsible card details (<details>) */
+html[data-ui-view="gemini"] [data-compact-card-details] {
+  border-color: color-mix(in srgb, currentColor 22%, transparent);
+  border-radius: 0.75rem;
+}
+
+html[data-ui-view="gemini"] [data-compact-card-details] > summary {
+  min-height: 2.5rem;
+  padding: 0.5rem 0.75rem;
+}
+
+/* Material issue matrix — keep metric cell colors intact, theme-match editable inputs */
+html[data-ui-view="gemini"][data-theme-preset] body [data-material-issue-matrix] input {
+  background-color: var(--theme-input, #fff) !important;
+  color: var(--theme-input-text, #172033) !important;
+  -webkit-text-fill-color: var(--theme-input-text, #172033) !important;
+  border-color: var(--theme-input-border, #64748b) !important;
+  border-radius: 0.45rem;
+  min-height: 2.125rem;
+}
+
+html[data-ui-view="gemini"] [data-material-issue-matrix] :is(th, td) {
+  padding: 0.5rem 0.625rem;
+}
+
+/* Soften rounded corners on action buttons across cards */
+html[data-ui-view="gemini"] [data-order-heading-controls] :is(button, a) {
+  border-radius: 0.625rem;
+}
+
+/* ── Mobile & Tablet Ergonomics (<= 1023px) ── */
+@media (max-width: 1023px) {
+  html[data-ui-view="gemini"] [data-enquiry-list],
+  html[data-ui-view="gemini"] [data-order-row-list] {
+    gap: 0.625rem;
+  }
+
+  html[data-ui-view="gemini"] [data-compact-order-heading] {
+    padding: 0.75rem;
+    gap: 0.45rem;
+  }
+
+  html[data-ui-view="gemini"] [data-order-heading-actions] {
+    padding-top: 0.5rem;
+    margin-top: 0.25rem;
+    border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+    gap: 0.5rem;
+  }
+
   html[data-ui-view="gemini"] [data-clean-pipeline-toggle].order-expand-button {
     min-height: 2.5rem;
-    padding-inline: 0.625rem;
+    padding-inline: 0.75rem;
   }
 
   html[data-ui-view="gemini"] [data-clean-detail-panel] [aria-label="Pending actions"] button {
@@ -148,13 +227,130 @@ html[data-ui-view="gemini"] [data-clean-detail-panel] [aria-label="Pending actio
   }
 }
 
-/* ── Desktop Spacing (>= 1024px) ── */
-@media (min-width: 1024px) {
-  html[data-ui-view="gemini"] [data-order-row-list] {
-    gap: 0.75rem;
+/* Mobile Storekeeper & Material 2-column action grid — taller tap targets (40px) */
+@media (max-width: 767px) {
+  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-store-action-layout][data-operational-row][data-inline-order-row] [data-order-heading-controls] :is(button, a, [data-operational-readonly-status]):not([data-operational-reject]) {
+    height: 2.5rem !important;
+    min-height: 2.5rem !important;
+    max-height: 2.5rem !important;
+    border-radius: 0.625rem !important;
   }
 
-  html[data-ui-view="gemini"] [data-clean-detail-panel]:not([hidden]) {
-    padding: 0.875rem 1rem;
+  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-material-card-layout] [data-order-heading-controls] :is(button, a):not([data-operational-reject]) {
+    border-radius: 0.625rem !important;
+  }
+}
+
+/* ── Desktop Breathable Single-Row Layout (>= 1024px) ── */
+@media (min-width: 1024px) {
+  /* Relax the cramped 44px ceiling from operational-review.css */
+  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-operational-row] [data-compact-order-heading] {
+    height: auto !important;
+    min-height: 52px !important;
+    max-height: none !important;
+    padding: 8px 12px !important;
+    gap: 10px !important;
+  }
+
+  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-production-desktop-card] [data-compact-order-heading],
+  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-production-material-requested="true"] [data-compact-order-heading] {
+    min-height: 52px !important;
+    padding: 8px 12px !important;
+    gap: 8px !important;
+  }
+
+  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-order-heading-party],
+  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-order-heading-identity] {
+    min-width: 0;
+  }
+
+  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-order-heading-identity] > h3 {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Comfortable 34px desktop action controls on one horizontal bar */
+  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-operational-row] [data-order-heading-controls] :is(button, a, [data-operational-readonly-status]) {
+    height: 34px !important;
+    min-height: 34px !important;
+    max-height: 34px !important;
+    padding: 0 10px !important;
+    border-radius: 0.5rem !important;
+  }
+
+  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-production-material-requested="true"] [data-inline-order-row][data-operational-row] [data-order-heading-controls] :is(
+    [data-operational-readonly-status], [data-operational-view-action], [data-material-request-action]
+  ) {
+    height: 34px !important;
+    min-height: 34px !important;
+    max-height: 34px !important;
+    border-radius: 0.5rem !important;
+  }
+
+  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-store-desktop-card] [data-inline-order-row][data-operational-row] [data-order-heading-controls] :is(
+    [data-operational-view-action], [data-workflow-action="store-dispatch"]
+  ) {
+    height: 34px !important;
+    min-height: 34px !important;
+    max-height: 34px !important;
+    border-radius: 0.5rem !important;
+  }
+
+  /* Restore a visible, crisp circular + / - expand button on desktop operational rows
+     (operational-review.css previously hid it off-screen) */
+  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-operational-row] [data-clean-pipeline-toggle] {
+    position: static !important;
+    width: 2rem !important;
+    min-width: 2rem !important;
+    height: 2rem !important;
+    min-height: 2rem !important;
+    max-height: 2rem !important;
+    flex: 0 0 2rem !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    clip: auto !important;
+    border-radius: 999px !important;
+    font-size: 1rem !important;
+    line-height: 1 !important;
+  }
+
+  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-inline-order-row] > [data-clean-detail-panel]:not([hidden]) {
+    padding: 0.875rem 1rem !important;
+  }
+
+  /* Desktop enquiry rows — roomier single-line alignment */
+  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-desktop-enquiry-card] {
+    padding: 10px 14px !important;
+    border-radius: var(--theme-surface-radius-2, 12px);
+  }
+
+  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-desktop-enquiry-actions] :is(a, button) {
+    min-height: 32px;
+    padding: 6px 10px;
+    border-radius: 0.5rem;
+  }
+
+  html[data-ui-view="gemini"] [data-desktop-enquiry-detail]:not([hidden]) {
+    border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+    margin-top: 10px;
+    padding-top: 10px;
+  }
+}
+
+/* Keep tight 1024px–1279px laptops from overflowing horizontally */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-production-material-requested="true"] [data-order-heading-party] {
+    flex: 1 1 6rem !important;
+  }
+
+  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-operational-row] [data-clean-pipeline-toggle] {
+    width: 1.75rem !important;
+    min-width: 1.75rem !important;
+    height: 1.75rem !important;
+    min-height: 1.75rem !important;
+    max-height: 1.75rem !important;
+    flex: 0 0 1.75rem !important;
   }
 }
