@@ -266,11 +266,6 @@ export const ThemeController: React.FC = () => {
       setViewSaving(false);
     }
   };
-catch(reason){
-      setError(reason instanceof Error?reason.message:'Website view could not be saved.');
-      setViewSaving(false);
-    }
-  };
 
   useEffect(()=>{if(!dirty&&!customizing){setDraft(cloneTheme(activeTheme));}},[activeTheme,dirty,customizing]);
   useEffect(()=>{previewTheme(draft);return()=>clearPreview();},[draft,previewTheme,clearPreview]);
