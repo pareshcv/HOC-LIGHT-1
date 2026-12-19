@@ -1,18 +1,33 @@
-/* HOC Light ERP — Gemini View (Phase 4: "Crisp Ledger" Desktop + Mobile)
+/* HOC Light ERP — Gemini View (Phase 6: Windows Vista Aero 3D + Spotlight Focus)
    Scoped strictly to html[data-ui-view="gemini"] so Old View and New View stay untouched.
-   Preserves: edit/cancellation card colors (#A85E75), FINISH/SKD badges, UrgentStamp,
-   Storekeeper ::after stage labels, 5 metric colors, Hold button, red danger/close actions,
-   movable Notification Bell, and internal horizontal matrix scrolling. */
+   - Unified ~6px (0.375rem) card gap matching Accounting → Inquiry PI Revision (Desktop + Mobile)
+   - Unbroken symmetric left + right curved "( card )" brackets using real CSS borders
+     (opaque expanded panels cannot clip them); expands cleanly into a full 4-sided raised box
+   - Theme-adaptive Windows Vista Aero 3D glass bevel & ambient glow via var(--theme-accent)
+   - Uniform Windows Vista 3D glossy button shape (6px radius) & height (32px desktop / 38px mobile)
+     using inset box-shadow sheen so ALL solid & gradient colors stay 100% intact
+   - Spotlight focus: when any card expands, unselected siblings smoothly dim (~30–34% dull)
+     and return to 100% brightness immediately when closed
+   - Preserves: edit/cancelled colors (#A85E75), FINISH/SKD badges, UrgentStamp, 5 metric colors,
+     Storekeeper ::after stage labels, Hold button, red danger/close actions, movable Notification
+     Bell, and internal horizontal matrix scrolling. */
 
 html[data-ui-view="gemini"] {
-  --gemini-gap-xs: 0.375rem;
-  --gemini-gap-sm: 0.5rem;
-  --gemini-gap-md: 0.625rem;
-  --gemini-gap-lg: 0.875rem;
+  --gemini-card-gap: 0.375rem; /* ~6px — matches Inquiry PI Revision */
+  --gemini-accent-rail: 4px;
+  --gemini-btn-radius: 6px;
+  --gemini-btn-h-desktop: 32px;
+  --gemini-btn-h-mobile: 38px;
+  --gemini-radius-card: 10px;
   --gemini-safe-bottom: 5.5rem;
-  --gemini-hairline: color-mix(in srgb, currentColor 13%, transparent);
+  --gemini-hairline: color-mix(in srgb, currentColor 14%, transparent);
   --gemini-soft-tint: color-mix(in srgb, currentColor 6%, transparent);
-  --gemini-radius-card: calc(var(--theme-surface-radius-2, 12px) + 2px);
+  --gemini-bevel-top: color-mix(in srgb, #fff 34%, var(--theme-accent) 18%);
+  --gemini-bevel-bottom: color-mix(in srgb, #000 32%, var(--theme-accent) 10%);
+  --gemini-spec-inner: rgb(255 255 255 / 0.24);
+  --gemini-shade-inner: rgb(0 0 0 / 0.24);
+  --gemini-ambient-glow: color-mix(in srgb, var(--theme-accent) 44%, transparent);
+  --gemini-ambient-shadow: color-mix(in srgb, var(--theme-accent) 28%, rgb(0 0 0 / 0.38));
 }
 
 html[data-ui-view="gemini"] body {
@@ -30,12 +45,12 @@ html[data-ui-view="gemini"] main {
   padding-bottom: var(--gemini-safe-bottom);
 }
 
-/* Clean, unified dropdown corners */
+/* Unified dropdown corners */
 html[data-ui-view="gemini"] select {
   background-color: var(--theme-dropdown-bg, var(--theme-input));
   color: var(--theme-dropdown-text, var(--theme-input-text));
   border-color: var(--theme-dropdown-border, var(--theme-input-border));
-  border-radius: 0.6rem;
+  border-radius: var(--gemini-btn-radius);
 }
 
 /* ── Sleeker Sidebar Navigation Rhythm ── */
@@ -46,7 +61,7 @@ html[data-ui-view="gemini"] nav.operational-nav-menu {
 }
 
 html[data-ui-view="gemini"] nav.operational-nav-menu :is(.operational-nav-item, [data-theme-menu-item="true"]) {
-  border-radius: 0.55rem !important;
+  border-radius: var(--gemini-btn-radius) !important;
   padding-block: 0.45rem !important;
   padding-inline: 0.7rem !important;
   font-weight: 600;
@@ -54,7 +69,7 @@ html[data-ui-view="gemini"] nav.operational-nav-menu :is(.operational-nav-item, 
   transition: background-color 140ms ease, box-shadow 140ms ease;
 }
 
-/* ── Compact Accounting, CRM & Pipeline Tabs (Bring Orders Higher Up) ── */
+/* ── Windows Vista Aero 3D Glossy Tabs (Natural Height Preserved) ── */
 html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
   [data-theme-accounting-tab],
   [data-theme-crm-stat],
@@ -63,9 +78,16 @@ html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
   min-height: 0 !important;
   padding: 0.45rem 0.7rem !important;
   gap: 0.18rem !important;
-  border-radius: 0.7rem !important;
+  border-radius: 7px !important;
+  border-top: 1px solid var(--gemini-bevel-top) !important;
+  border-bottom: 1px solid var(--gemini-bevel-bottom) !important;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.34),
+    inset 0 18px 20px -12px rgb(255 255 255 / 0.14),
+    inset 0 -1px 0 rgb(0 0 0 / 0.26),
+    0 2px 5px -2px rgb(0 0 0 / 0.30) !important;
   font-variant-numeric: tabular-nums;
-  transition: box-shadow 150ms ease, border-color 150ms ease, background-color 150ms ease;
+  transition: box-shadow 160ms ease, border-color 160ms ease, background-color 160ms ease;
 }
 
 html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
@@ -73,25 +95,37 @@ html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
   [data-theme-crm-stat],
   [data-pipeline-stage-card]
 ):is([aria-selected="true"], [aria-pressed="true"]) {
+  border-color: var(--theme-accent) !important;
   box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.50),
+    inset 0 20px 22px -12px rgb(255 255 255 / 0.20),
     inset 0 -3px 0 var(--theme-accent),
-    0 4px 12px -6px rgba(0, 0, 0, 0.28) !important;
+    0 0 0 1px var(--gemini-ambient-glow),
+    0 6px 14px -6px var(--gemini-ambient-shadow) !important;
 }
 
 html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-theme-stage-tab] {
-  border-radius: 0.65rem !important;
+  border-radius: 7px !important;
   padding-block: 0.4rem !important;
   padding-inline: 0.7rem !important;
-  transition: box-shadow 140ms ease, background-color 140ms ease;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.30),
+    inset 0 14px 16px -10px rgb(255 255 255 / 0.14),
+    inset 0 -1px 0 rgb(0 0 0 / 0.24),
+    0 2px 4px -2px rgb(0 0 0 / 0.26);
+  transition: box-shadow 150ms ease, background-color 150ms ease;
 }
 
 html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-theme-stage-tab][aria-selected="true"] {
   box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.48),
+    inset 0 16px 16px -10px rgb(255 255 255 / 0.22),
     inset 0 -3px 0 var(--theme-accent),
-    0 4px 10px -6px rgba(0, 0, 0, 0.26) !important;
+    0 0 0 1px var(--gemini-ambient-glow),
+    0 5px 12px -5px var(--gemini-ambient-shadow) !important;
 }
 
-/* Theme-matched rounded tab counters (replaces fixed #172033 on dark themes) */
+/* Tab counters stay crisp rounded chips matching active theme */
 html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
   [data-theme-stage-tab][aria-selected="true"],
   button[aria-pressed="true"],
@@ -101,67 +135,439 @@ html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
   color: var(--theme-button-text, #fff) !important;
   -webkit-text-fill-color: var(--theme-button-text, #fff) !important;
   border: 1px solid color-mix(in srgb, var(--theme-button-text, #fff) 24%, transparent) !important;
-  border-radius: 999px !important;
+  border-radius: 6px !important;
   font-variant-numeric: tabular-nums;
   font-weight: 800;
 }
 
 html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-theme-stage-tab]:not([aria-selected="true"]) .pipeline-stage-tab-count {
-  border-radius: 999px !important;
+  border-radius: 6px !important;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
 }
 
-/* ── Shared List Rhythm ── */
+/* ── Unified Card-to-Card Spacing (~6px / 0.375rem across Desktop & Mobile) ── */
 html[data-ui-view="gemini"] [data-order-row-list],
-html[data-ui-view="gemini"] [data-enquiry-list] {
-  display: flex;
-  flex-direction: column;
-  gap: 0.65rem;
+html[data-ui-view="gemini"] [data-enquiry-list],
+html[data-ui-view="gemini"] div:not(:has(> header)):not(:has(> nav)):has(> :is(
+  [data-inline-order-row],
+  [data-production-desktop-card],
+  [data-store-desktop-card],
+  [data-theme-order-card],
+  [data-desktop-approval-card],
+  [data-mobile-approval-card],
+  [data-desktop-enquiry-card],
+  [data-enquiry-wrapper]
+) + :is(
+  [data-inline-order-row],
+  [data-production-desktop-card],
+  [data-store-desktop-card],
+  [data-theme-order-card],
+  [data-desktop-approval-card],
+  [data-mobile-approval-card],
+  [data-desktop-enquiry-card],
+  [data-enquiry-wrapper]
+)) {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: var(--gemini-card-gap) !important;
 }
 
-/* ── Signature "Crisp Ledger" Card Shell (Inset 4px Left Accent Rail) ──
-   Uses inset box-shadow so edit/cancelled background colors stay completely intact. */
-html[data-ui-view="gemini"] [data-inline-order-row],
-html[data-ui-view="gemini"] [data-desktop-enquiry-card] {
-  border-radius: var(--gemini-radius-card);
+html[data-ui-view="gemini"] :is([data-order-row-list], [data-enquiry-list]) > *,
+html[data-ui-view="gemini"] :is(
+  [data-inline-order-row],
+  [data-production-desktop-card],
+  [data-store-desktop-card],
+  [data-theme-order-card],
+  [data-desktop-approval-card],
+  [data-mobile-approval-card],
+  [data-desktop-enquiry-card],
+  [data-enquiry-wrapper]
+) + :is(
+  [data-inline-order-row],
+  [data-production-desktop-card],
+  [data-store-desktop-card],
+  [data-theme-order-card],
+  [data-desktop-approval-card],
+  [data-mobile-approval-card],
+  [data-desktop-enquiry-card],
+  [data-enquiry-wrapper]
+) {
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+}
+
+/* ── Signature Raised Vista 3D Symmetric Brackets "( card )" → Full Framed Box ──
+   Real CSS left/right 4px borders CANNOT be covered by opaque expanded child panels,
+   guaranteeing identical unbroken symmetry on BOTH desktop and mobile! */
+html[data-ui-view="gemini"] :is(
+  [data-inline-order-row],
+  [data-desktop-enquiry-card],
+  [data-desktop-approval-card]
+) {
+  border-radius: var(--gemini-radius-card) !important;
+  border-top: 1px solid var(--gemini-bevel-top) !important;
+  border-bottom: 1px solid var(--gemini-bevel-bottom) !important;
+  border-left: var(--gemini-accent-rail) solid var(--theme-accent) !important;
+  border-right: var(--gemini-accent-rail) solid var(--theme-accent) !important;
   box-shadow:
-    inset 4px 0 0 var(--theme-accent),
-    0 2px 6px -2px rgba(0, 0, 0, 0.14);
+    inset 0 1px 0 var(--gemini-spec-inner),
+    inset 0 6px 10px -6px rgb(255 255 255 / 0.16),
+    inset 0 -1px 0 var(--gemini-shade-inner),
+    0 2px 3px -1px rgb(0 0 0 / 0.30),
+    0 5px 12px -4px rgb(0 0 0 / 0.28);
+  transition: opacity 220ms ease, filter 220ms ease, box-shadow 200ms ease, border-color 180ms ease;
+}
+
+html[data-ui-view="gemini"] :is([data-inline-order-row], [data-desktop-enquiry-card]) {
   overflow: visible;
-  transition: box-shadow 150ms ease, border-color 150ms ease;
 }
 
-/* Approval card keeps overflow hidden so #A85E75 inner layers clip cleanly to radius */
 html[data-ui-view="gemini"] [data-desktop-approval-card] {
-  border-radius: var(--gemini-radius-card);
-  box-shadow:
-    inset 4px 0 0 var(--theme-accent),
-    0 2px 6px -2px rgba(0, 0, 0, 0.14);
   overflow: hidden;
-  transition: box-shadow 150ms ease, border-color 150ms ease;
 }
 
-html[data-ui-view="gemini"] [data-inline-order-row]:hover,
-html[data-ui-view="gemini"] [data-desktop-enquiry-card]:hover {
-  box-shadow:
-    inset 4px 0 0 var(--theme-accent),
-    0 7px 16px -8px rgba(0, 0, 0, 0.26);
+/* Theme-adaptive ambient raised glow on pointer hover (desktop only) */
+@media (hover: hover) and (pointer: fine) {
+  html[data-ui-view="gemini"] :is(
+    [data-inline-order-row],
+    [data-desktop-approval-card],
+    [data-desktop-enquiry-card]
+  ):not([data-order-cancelled="true"]):hover {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.38),
+      inset 0 8px 14px -8px rgb(255 255 255 / 0.22),
+      inset 0 -1px 0 rgb(0 0 0 / 0.28),
+      0 0 0 1px var(--gemini-ambient-glow),
+      0 10px 22px -8px var(--gemini-ambient-shadow);
+  }
 }
 
-/* Cancelled cards retain #A85E75 / #D991A2 with a soft pale rose rail */
-html[data-ui-view="gemini"] [data-order-cancelled="true"] {
+/* Expanded / active card closes brackets into a glowing 4-sided Vista raised frame */
+html[data-ui-view="gemini"] :is(
+  [data-inline-order-row],
+  [data-desktop-approval-card],
+  [data-desktop-enquiry-card]
+):not([data-order-cancelled="true"]):is(
+  [data-clean-selected="true"],
+  [open],
+  :has(> [data-clean-detail-panel]:not([hidden])),
+  :has([data-desktop-enquiry-detail]:not([hidden]))
+) {
+  position: relative;
+  z-index: 2;
+  opacity: 1 !important;
+  filter: none !important;
+  border-color: var(--theme-accent) !important;
   box-shadow:
-    inset 4px 0 0 #ffd1dc,
-    0 4px 12px -4px rgba(168, 94, 117, 0.36);
-}
-
-/* Expanded / selected order card pops forward cleanly */
-html[data-ui-view="gemini"] [data-inline-order-row][data-clean-selected="true"] {
-  box-shadow:
-    inset 5px 0 0 var(--theme-accent),
+    inset 0 1px 0 var(--theme-accent),
+    inset 0 -1px 0 var(--theme-accent),
+    inset 0 2px 10px -4px rgb(255 255 255 / 0.26),
     0 0 0 1px var(--theme-accent),
-    0 12px 24px -10px rgba(0, 0, 0, 0.3);
+    0 0 18px -4px var(--gemini-ambient-glow),
+    0 14px 28px -10px var(--gemini-ambient-shadow) !important;
+}
+
+/* Cancelled cards keep #A85E75 / #D991A2 surface with symmetric pale rose Vista rails */
+html[data-ui-view="gemini"] [data-order-cancelled="true"] {
+  border-left-color: #ffd1dc !important;
+  border-right-color: #ffd1dc !important;
+  border-top-color: rgb(255 209 220 / 0.55) !important;
+  border-bottom-color: rgb(0 0 0 / 0.35) !important;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.26),
+    inset 0 -1px 0 rgb(0 0 0 / 0.28),
+    0 4px 12px -4px rgb(168 94 117 / 0.42);
+}
+
+html[data-ui-view="gemini"] [data-order-cancelled="true"]:is(
+  [data-clean-selected="true"],
+  [open],
+  :has(> [data-clean-detail-panel]:not([hidden]))
+) {
+  position: relative;
+  z-index: 2;
+  opacity: 1 !important;
+  filter: none !important;
+  border-color: #ffd1dc !important;
+  box-shadow:
+    inset 0 1px 0 #ffd1dc,
+    inset 0 -1px 0 #ffd1dc,
+    0 0 0 1px #ffd1dc,
+    0 12px 26px -10px rgb(168 94 117 / 0.58) !important;
+}
+
+/* ── Spotlight Focus: Dim Unselected Sibling Cards (~30–34% Dull) When Any Card Expands ──
+   Pure CSS Selectors Level 4 (zero nested :has()). Restores full 100% brightness on close. */
+html[data-ui-view="gemini"] :is(
+  [data-order-row-list],
+  [data-enquiry-list],
+  div:not(:has(> header)):not(:has(> nav)):has(> :is(
+    [data-inline-order-row],
+    [data-production-desktop-card],
+    [data-store-desktop-card],
+    [data-theme-order-card],
+    [data-desktop-approval-card],
+    [data-mobile-approval-card],
+    [data-desktop-enquiry-card],
+    [data-enquiry-wrapper]
+  ) + :is(
+    [data-inline-order-row],
+    [data-production-desktop-card],
+    [data-store-desktop-card],
+    [data-theme-order-card],
+    [data-desktop-approval-card],
+    [data-mobile-approval-card],
+    [data-desktop-enquiry-card],
+    [data-enquiry-wrapper]
+  ))
+):has(
+  > [data-clean-selected="true"],
+  > [open],
+  > [data-clean-detail-panel]:not([hidden]),
+  > * > [data-clean-selected="true"],
+  > * > [data-clean-detail-panel]:not([hidden]),
+  > * > [data-desktop-enquiry-detail]:not([hidden]),
+  > * > * > [data-clean-detail-panel]:not([hidden]),
+  > * > * > [data-desktop-enquiry-detail]:not([hidden]),
+  > * > [data-theme-order-item-matrix]:not([hidden] *),
+  > * > * > [data-theme-order-item-matrix]:not([hidden] *)
+) > :is(
+  [data-inline-order-row],
+  [data-production-desktop-card],
+  [data-store-desktop-card],
+  [data-theme-order-card],
+  [data-desktop-approval-card],
+  [data-mobile-approval-card],
+  [data-desktop-enquiry-card],
+  [data-enquiry-wrapper]
+):not([data-clean-selected="true"]):not([open]):not(:has([data-clean-selected="true"])):not(:has([data-clean-detail-panel]:not([hidden]))):not(:has([data-desktop-enquiry-detail]:not([hidden]))):not(:has([data-theme-order-item-matrix]:not([hidden] *))) {
+  opacity: 0.66;
+  filter: saturate(0.65);
+  transition: opacity 220ms ease, filter 220ms ease, box-shadow 200ms ease, border-color 180ms ease;
+}
+
+/* Gently wake up a dimmed sibling on pointer hover (desktop) */
+@media (hover: hover) and (pointer: fine) {
+  html[data-ui-view="gemini"] :is(
+    [data-order-row-list],
+    [data-enquiry-list],
+    div:not(:has(> header)):not(:has(> nav)):has(> :is(
+      [data-inline-order-row],
+      [data-production-desktop-card],
+      [data-store-desktop-card],
+      [data-theme-order-card],
+      [data-desktop-approval-card],
+      [data-mobile-approval-card],
+      [data-desktop-enquiry-card],
+      [data-enquiry-wrapper]
+    ) + :is(
+      [data-inline-order-row],
+      [data-production-desktop-card],
+      [data-store-desktop-card],
+      [data-theme-order-card],
+      [data-desktop-approval-card],
+      [data-mobile-approval-card],
+      [data-desktop-enquiry-card],
+      [data-enquiry-wrapper]
+    ))
+  ) > :is(
+    [data-inline-order-row],
+    [data-production-desktop-card],
+    [data-store-desktop-card],
+    [data-theme-order-card],
+    [data-desktop-approval-card],
+    [data-mobile-approval-card],
+    [data-desktop-enquiry-card],
+    [data-enquiry-wrapper]
+  ):hover {
+    opacity: 0.96;
+    filter: none;
+  }
+}
+
+/* Keep the currently expanded wrapper at full crisp clarity */
+html[data-ui-view="gemini"] :is(
+  [data-theme-order-card],
+  [data-production-desktop-card],
+  [data-store-desktop-card],
+  [data-enquiry-wrapper]
+):is(
+  :has([data-clean-selected="true"]),
+  :has([data-clean-detail-panel]:not([hidden])),
+  :has([data-desktop-enquiry-detail]:not([hidden])),
+  :has([data-theme-order-item-matrix]:not([hidden] *))
+) {
+  opacity: 1 !important;
+  filter: none !important;
+  position: relative;
+  z-index: 2;
+}
+
+/* ── Unified Folded/Unfolded Detail Panel (Zero Double Boxes, Zero Broken Edges) ── */
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-inline-order-row] > [data-clean-detail-panel]:not([hidden]),
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-sales-detail-row] > [data-clean-detail-panel]:not([hidden]) {
+  background: transparent !important;
+  border: 0 !important;
+  border-top: 1px solid var(--gemini-hairline) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 0.65rem 0.95rem 0.78rem !important;
+}
+
+/* ── Hide + / - Expand Toggles Visually (Keep Pending Count & Keyboard Focus) ── */
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-clean-pipeline-toggle]:not(.order-pending-count) {
+  position: absolute !important;
+  width: 1px !important;
+  min-width: 1px !important;
+  height: 1px !important;
+  min-height: 1px !important;
+  max-height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  border: 0 !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-clean-pipeline-toggle]:not(.order-pending-count):focus-visible {
+  position: static !important;
+  width: auto !important;
+  min-width: 2rem !important;
+  height: auto !important;
+  min-height: 1.75rem !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0.2rem 0.55rem !important;
+  overflow: visible !important;
+  clip: auto !important;
+  clip-path: none !important;
+  border: 1px solid var(--theme-accent) !important;
+  border-radius: var(--gemini-btn-radius) !important;
+  background-color: var(--theme-button-secondary, var(--theme-surface-4));
+  color: var(--theme-button-secondary-text, var(--theme-surface-text-4));
+}
+
+/* Collapse empty actions wrapper so no orphan line/gap shows */
+html[data-ui-view="gemini"] [data-order-heading-actions]:not(:has([data-order-heading-controls] :is(button, a, [data-operational-readonly-status]))):not(:has(.order-pending-count)) {
+  border-top: 0 !important;
+  padding-top: 0 !important;
+  margin-top: 0 !important;
+  gap: 0 !important;
+  min-width: 0 !important;
+  width: 0 !important;
+  overflow: visible !important;
+}
+
+/* ── Windows Vista Aero 3D Raised Glossy Buttons (UNIFORM Shape & Height Everywhere!) ──
+   Uses layered inset box-shadow sheen so BOTH solid colors and gradients stay 100% intact.
+   Excludes: Notification Bell, tabs, sidebar links, copy-ID icon, accordion headers, hidden toggles. */
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
+  [data-order-heading-controls] :is(button, a),
+  [data-clean-detail-panel] button,
+  [data-desktop-enquiry-actions] :is(button, a),
+  button[data-material-card-action],
+  [data-workflow-action],
+  [data-operational-reject],
+  [data-material-request-action],
+  [data-accounting-card-action],
+  [data-order-action-button],
+  [data-clean-pipeline-toggle].order-pending-count,
+  [data-material-dialog-close],
+  [data-theme-button]:not([data-theme-stage-tab]):not([data-theme-accounting-tab]):not([data-theme-crm-stat]):not([data-pipeline-stage-card]):not([role="tab"]),
+  [data-inline-order-row] :is(button, a):not([data-clean-pipeline-toggle]):not([data-order-heading-meta] button):not([data-order-heading-meta] a):not([data-desktop-enquiry-heading]),
+  [data-enquiry-wrapper] :is(button, a):not([data-desktop-enquiry-heading]):not([data-order-heading-meta] button):not([data-order-heading-meta] a),
+  [data-theme-order-card] :is(button, a):not([data-clean-pipeline-toggle]):not([data-order-heading-meta] button):not([data-order-heading-meta] a):not([data-desktop-enquiry-heading]):not([role="tab"]):not([data-theme-stage-tab]):not([data-theme-accounting-tab]):not([data-theme-crm-stat]):not([data-pipeline-stage-card])
+):not([class*="fixed"]):not([style*="fixed"]):not([aria-label*="notification" i]):not([aria-label*="alert" i]):not([aria-label*="bell" i]):not([aria-label*="copy" i]) {
+  box-sizing: border-box !important;
+  border-radius: var(--gemini-btn-radius) !important;
+  border-width: 1px !important;
+  border-style: solid !important;
+  border-color: rgb(0 0 0 / 0.42) !important;
+  border-top-color: rgb(255 255 255 / 0.38) !important;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.56),
+    inset 0 -1px 0 rgb(0 0 0 / 0.30),
+    inset 0 16px 0 rgb(255 255 255 / 0.16),
+    inset 0 -8px 10px -6px rgb(0 0 0 / 0.24),
+    0 1px 2px rgb(0 0 0 / 0.30),
+    0 3px 6px -2px rgb(0 0 0 / 0.24) !important;
+  font-weight: 700 !important;
+  line-height: 1.1 !important;
+  letter-spacing: 0.01em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  transition: box-shadow 130ms ease, filter 130ms ease !important;
+}
+
+/* Vista glossy hover & pressed-in active states */
+@media (hover: hover) and (pointer: fine) {
+  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
+    [data-order-heading-controls] :is(button, a),
+    [data-clean-detail-panel] button,
+    [data-desktop-enquiry-actions] :is(button, a),
+    button[data-material-card-action],
+    [data-workflow-action],
+    [data-operational-reject],
+    [data-material-request-action],
+    [data-accounting-card-action],
+    [data-order-action-button],
+    [data-material-dialog-close],
+    [data-theme-button]:not([data-theme-stage-tab]):not([data-theme-accounting-tab]):not([data-theme-crm-stat]):not([data-pipeline-stage-card]):not([role="tab"]),
+    [data-inline-order-row] :is(button, a):not([data-clean-pipeline-toggle]):not([data-order-heading-meta] button):not([data-order-heading-meta] a):not([data-desktop-enquiry-heading]),
+    [data-enquiry-wrapper] :is(button, a):not([data-desktop-enquiry-heading]):not([data-order-heading-meta] button):not([data-order-heading-meta] a)
+  ):not(:disabled):not([class*="fixed"]):not([aria-label*="notification" i]):not([aria-label*="bell" i]):not([aria-label*="copy" i]):hover {
+    filter: brightness(1.07);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.72),
+      inset 0 -1px 0 rgb(0 0 0 / 0.28),
+      inset 0 16px 0 rgb(255 255 255 / 0.22),
+      inset 0 -8px 10px -6px rgb(0 0 0 / 0.18),
+      0 0 0 1px var(--gemini-ambient-glow),
+      0 4px 10px -2px var(--gemini-ambient-shadow) !important;
+  }
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
+  [data-order-heading-controls] :is(button, a),
+  [data-clean-detail-panel] button,
+  [data-desktop-enquiry-actions] :is(button, a),
+  button[data-material-card-action],
+  [data-workflow-action],
+  [data-operational-reject],
+  [data-material-request-action],
+  [data-accounting-card-action],
+  [data-order-action-button],
+  [data-theme-button]:not([data-theme-stage-tab]):not([data-theme-accounting-tab]):not([data-theme-crm-stat]):not([data-pipeline-stage-card]):not([role="tab"])
+):not(:disabled):active {
+  filter: brightness(0.95);
+  box-shadow:
+    inset 0 2px 4px rgb(0 0 0 / 0.40),
+    inset 0 14px 0 rgb(0 0 0 / 0.08),
+    inset 0 -1px 0 rgb(255 255 255 / 0.24),
+    0 1px 1px rgb(0 0 0 / 0.22) !important;
+}
+
+/* Match standalone toolbar/load-more buttons to the same 6px Vista Aero family (height stays flexible on wrap) */
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root main button:not([role="tab"]):not([data-theme-stage-tab]):not([data-theme-accounting-tab]):not([data-theme-crm-stat]):not([data-pipeline-stage-card]):not([data-clean-pipeline-toggle]):not([data-desktop-enquiry-heading]):not([data-order-heading-meta] button):not([class*="fixed"]):not([style*="fixed"]):not([aria-label*="notification" i]):not([aria-label*="alert" i]):not([aria-label*="bell" i]):not([aria-label*="copy" i]):not([aria-label*="sort" i]) {
+  border-radius: var(--gemini-btn-radius) !important;
+  border-top-color: rgb(255 255 255 / 0.34);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.48),
+    inset 0 -1px 0 rgb(0 0 0 / 0.28),
+    inset 0 16px 0 rgb(255 255 255 / 0.12),
+    0 2px 5px -2px rgb(0 0 0 / 0.26);
+}
+
+/* Keep read-only status label aligned to button shape/height, but MATTE (not clickable 3D) */
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-operational-readonly-status] {
+  border-radius: var(--gemini-btn-radius) !important;
+  border: 1px solid color-mix(in srgb, currentColor 26%, transparent) !important;
+  box-shadow: none !important;
 }
 
 /* ── Instant 3-Layer Reading Hierarchy ── */
@@ -187,12 +593,11 @@ html[data-ui-view="gemini"] [data-order-heading-meta] time {
   font-weight: 600;
 }
 
-/* Clean tabular pill for Quantity */
 html[data-ui-view="gemini"] [data-order-heading-quantity] {
   display: inline-flex;
   align-items: center;
   padding: 0.16rem 0.52rem;
-  border-radius: 0.45rem;
+  border-radius: 5px;
   background-color: var(--gemini-soft-tint);
   border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
   font-variant-numeric: tabular-nums;
@@ -201,17 +606,16 @@ html[data-ui-view="gemini"] [data-order-heading-quantity] {
   white-space: nowrap;
 }
 
-/* Capsule pills for stage & delivery timing (preserves Storekeeper ::after font-size trick) */
 html[data-ui-view="gemini"] [data-order-stage-badge]:not([data-store-stage-label]) {
-  border-radius: 999px;
-  padding: 0.18rem 0.58rem;
+  border-radius: 5px;
+  padding: 0.18rem 0.55rem;
   font-weight: 700;
   letter-spacing: 0.02em;
 }
 
 html[data-ui-view="gemini"] [data-delivery-timing] {
-  border-radius: 999px;
-  padding: 0.16rem 0.52rem;
+  border-radius: 5px;
+  padding: 0.16rem 0.5rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -221,82 +625,16 @@ html[data-ui-view="gemini"] [data-inline-order-summary] {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--gemini-gap-sm);
-  padding: 0.65rem 0.85rem 0.65rem 1rem;
+  padding: 0.65rem 0.95rem;
 }
 
 html[data-ui-view="gemini"] [data-desktop-approval-card] > summary {
-  padding: 0.72rem 1rem 0.72rem 1.15rem;
+  padding: 0.72rem 1rem;
 }
 
-/* ── Softer Button Borders (Calms Cluttered 1.5px Outlines From operational-review.css) ── */
-html[data-ui-view="gemini"][data-theme-preset] body #root#root#root button[data-material-card-action],
-html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-operational-row] [data-order-heading-controls] :is(
-  [data-operational-readonly-status],
-  [data-operational-view-action],
-  [data-order-waiting-status]
-) {
-  border-width: 1px !important;
-  border-color: color-mix(in srgb, currentColor 24%, transparent) !important;
-}
-
-html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-order-heading-controls] :is(button, a) {
-  border-radius: 0.55rem;
-  font-weight: 700;
-  transition: box-shadow 140ms ease, border-color 140ms ease;
-}
-
-html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-order-heading-controls] :is(button, a):hover {
-  box-shadow: 0 2px 8px -3px rgba(0, 0, 0, 0.28);
-}
-
-/* Consistent touch-friendly expand / pending toggle pill */
-html[data-ui-view="gemini"] [data-clean-pipeline-toggle].order-expand-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 2.15rem;
-  min-width: 2.15rem;
-  padding: 0.35rem 0.75rem;
-  border-radius: 999px;
-  border: 1px solid var(--theme-button-secondary-border, var(--theme-surface-border-2));
-  background-color: var(--theme-button-secondary, var(--theme-surface-4));
-  color: var(--theme-button-secondary-text, var(--theme-surface-text-4));
-  font-size: 0.74rem;
-  font-weight: 800;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease;
-}
-
-html[data-ui-view="gemini"] [data-clean-pipeline-toggle].order-expand-button:hover {
-  background-color: var(--theme-button-secondary-hover, var(--theme-button-secondary));
-  color: var(--theme-button-secondary-hover-text, var(--theme-button-secondary-text));
-}
-
-html[data-ui-view="gemini"] [data-clean-pipeline-toggle].order-pending-count {
-  border-color: var(--theme-accent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--theme-accent) 26%, transparent);
-}
-
-html[data-ui-view="gemini"] [data-inline-order-row][data-clean-selected="true"] [data-clean-pipeline-toggle].order-expand-button {
-  background-color: var(--theme-button, var(--theme-accent));
-  border-color: var(--theme-button, var(--theme-accent));
-  color: var(--theme-button-text);
-}
-
-/* ── Expanded Detail Drawer & Crisp Itemized Matrix (Horizontal Scroll Preserved) ── */
-html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-inline-order-row] > [data-clean-detail-panel]:not([hidden]),
-html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-sales-detail-row] > [data-clean-detail-panel]:not([hidden]) {
-  border-top: 1px solid var(--gemini-hairline) !important;
-  border-bottom-left-radius: var(--gemini-radius-card);
-  border-bottom-right-radius: var(--gemini-radius-card);
-  padding: 0.65rem 0.85rem 0.75rem 1rem !important;
-}
-
+/* ── Crisp Itemized Matrix (Internal Horizontal Scroll Preserved) ── */
 html[data-ui-view="gemini"] [data-theme-order-item-matrix] {
-  border-radius: 0.65rem;
+  border-radius: 7px;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
@@ -326,22 +664,10 @@ html[data-ui-view="gemini"] [data-clean-detail-panel] [aria-label="Pending actio
   padding-bottom: 0.45rem;
 }
 
-html[data-ui-view="gemini"] [data-clean-detail-panel] [aria-label="Pending actions"] button {
-  min-height: 2.35rem;
-  border-radius: 0.6rem;
-  padding: 0.45rem 0.8rem;
-  font-weight: 700;
-}
-
 html[data-ui-view="gemini"] [data-clean-detail-panel] [aria-label="Pending actions"] button[data-theme-button="info"] {
   background-color: var(--theme-button-info);
   color: var(--theme-button-info-text);
   border-color: var(--theme-button-info);
-}
-
-html[data-ui-view="gemini"] [data-clean-detail-panel] [aria-label="Pending actions"] button[data-theme-button="info"]:hover {
-  background-color: var(--theme-button-info-hover);
-  color: var(--theme-button-info-hover-text);
 }
 
 html[data-ui-view="gemini"] [data-clean-detail-panel] [aria-label="Pending actions"] button:not([data-theme-button="info"]) {
@@ -350,11 +676,10 @@ html[data-ui-view="gemini"] [data-clean-detail-panel] [aria-label="Pending actio
   border-color: var(--theme-surface-border-3, var(--theme-surface-border-2));
 }
 
-/* Lighter nested card details */
 html[data-ui-view="gemini"] [data-compact-card-details] {
   border-color: var(--gemini-hairline);
   background-color: color-mix(in srgb, currentColor 3%, transparent);
-  border-radius: 0.65rem;
+  border-radius: 7px;
 }
 
 html[data-ui-view="gemini"] [data-compact-card-details] > summary {
@@ -365,7 +690,7 @@ html[data-ui-view="gemini"] [data-compact-card-details] > summary {
 
 /* Material issue matrix — 5 metric colors untouched, inputs theme-matched */
 html[data-ui-view="gemini"] [data-material-issue-matrix] {
-  border-radius: 0.75rem;
+  border-radius: 8px;
   border-width: 1px;
 }
 
@@ -374,7 +699,7 @@ html[data-ui-view="gemini"][data-theme-preset] body [data-material-issue-matrix]
   color: var(--theme-input-text, #172033) !important;
   -webkit-text-fill-color: var(--theme-input-text, #172033) !important;
   border-color: var(--theme-input-border, #64748b) !important;
-  border-radius: 0.45rem;
+  border-radius: 5px;
   min-height: 2.15rem;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
@@ -384,37 +709,41 @@ html[data-ui-view="gemini"] [data-material-issue-matrix] :is(th, td) {
   padding: 0.45rem 0.6rem;
 }
 
-/* ── Mobile & Tablet Layout (<= 1023px) ── */
+/* ── Mobile & Tablet Layout (<= 1023px) — Uniform 38px Vista Buttons ── */
 @media (max-width: 1023px) {
-  html[data-ui-view="gemini"] [data-order-row-list],
-  html[data-ui-view="gemini"] [data-enquiry-list] {
-    gap: 0.68rem;
-  }
-
-  /* Extra left clearance for the 4px accent rail without breaking auto-fit JS width */
   html[data-ui-view="gemini"] [data-compact-order-heading] {
-    padding: 0.72rem 0.75rem 0.72rem 0.98rem;
-    gap: 0.48rem;
+    padding: 0.7rem 0.85rem;
+    gap: 0.45rem;
   }
 
   html[data-ui-view="gemini"] [data-order-heading-actions] {
-    padding-top: 0.5rem;
+    padding-top: 0.48rem;
     margin-top: 0.25rem;
     border-top: 1px solid var(--gemini-hairline);
-    gap: 0.5rem;
+    gap: 0.45rem;
   }
 
-  html[data-ui-view="gemini"] [data-clean-pipeline-toggle].order-expand-button {
-    min-height: 2.5rem;
-    padding-inline: 0.85rem;
-  }
-
-  html[data-ui-view="gemini"] [data-clean-detail-panel] [aria-label="Pending actions"] button {
-    min-height: 2.625rem;
-  }
-
-  html[data-ui-view="gemini"] [data-theme-order-item-matrix] :is(th, td) {
-    padding: 0.36rem 0.48rem;
+  /* Identical 38px height across ALL card action buttons on mobile */
+  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
+    [data-order-heading-controls] :is(button, a),
+    [data-clean-detail-panel] button,
+    [data-operational-readonly-status],
+    button[data-material-card-action],
+    [data-workflow-action],
+    [data-operational-reject],
+    [data-material-request-action],
+    [data-accounting-card-action],
+    [data-order-action-button],
+    [data-inline-order-row] :is(button, a):not([data-clean-pipeline-toggle]):not([data-order-heading-meta] button):not([data-order-heading-meta] a):not([data-desktop-enquiry-heading]),
+    [data-enquiry-wrapper] :is(button, a):not([data-desktop-enquiry-heading]):not([data-order-heading-meta] button):not([data-order-heading-meta] a)
+  ):not([class*="fixed"]):not([aria-label*="notification" i]):not([aria-label*="bell" i]):not([aria-label*="copy" i]) {
+    height: var(--gemini-btn-h-mobile) !important;
+    min-height: var(--gemini-btn-h-mobile) !important;
+    max-height: var(--gemini-btn-h-mobile) !important;
+    padding-inline: 0.55rem !important;
+    font-size: 0.76rem !important;
+    white-space: nowrap !important;
+    gap: 0.3rem !important;
   }
 
   html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
@@ -424,22 +753,14 @@ html[data-ui-view="gemini"] [data-material-issue-matrix] :is(th, td) {
   ) {
     padding: 0.4rem 0.5rem !important;
   }
+
+  html[data-ui-view="gemini"] [data-theme-order-item-matrix] :is(th, td) {
+    padding: 0.36rem 0.48rem;
+  }
 }
 
-/* Mobile <= 767px: 42px comfortable tap targets + unified "Edit Department" caption */
+/* Mobile <= 767px: keep Factory "Edit Department" caption consistent */
 @media (max-width: 767px) {
-  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-store-action-layout][data-operational-row][data-inline-order-row] [data-order-heading-controls] :is(button, a, [data-operational-readonly-status]):not([data-operational-reject]) {
-    height: 2.625rem !important;
-    min-height: 2.625rem !important;
-    max-height: 2.625rem !important;
-    border-radius: 0.6rem !important;
-  }
-
-  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-material-card-layout] [data-order-heading-controls] :is(button, a):not([data-operational-reject]) {
-    border-radius: 0.6rem !important;
-  }
-
-  /* Fix "Edit Dept" vs "Edit Department" inconsistency across Factory cards */
   html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-operational-department-action] :is([data-action-full], [data-action-short]) {
     display: none !important;
   }
@@ -449,21 +770,20 @@ html[data-ui-view="gemini"] [data-material-issue-matrix] :is(th, td) {
   }
 }
 
-/* ── Desktop Compact Executive Layout (>= 1024px) ── */
+/* ── Desktop Compact Executive Layout (>= 1024px) — Uniform 32px Vista Buttons ── */
 @media (min-width: 1024px) {
-  html[data-ui-view="gemini"] [data-order-row-list],
-  html[data-ui-view="gemini"] [data-enquiry-list] {
-    gap: 0.625rem;
-  }
-
   html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-operational-row] [data-compact-order-heading],
   html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-production-desktop-card] [data-compact-order-heading],
   html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-production-material-requested="true"] [data-compact-order-heading] {
     height: auto !important;
-    min-height: 50px !important;
+    min-height: 48px !important;
     max-height: none !important;
-    padding: 7px 12px 7px 15px !important;
+    padding: 7px 14px !important;
     gap: 10px !important;
+  }
+
+  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-operational-row] [data-compact-order-heading]:not(:has([data-order-heading-controls] :is(button, a, [data-operational-readonly-status]))):not(:has(.order-pending-count)) {
+    grid-template-columns: minmax(5rem, 1fr) minmax(0, max-content) max-content !important;
   }
 
   html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-order-heading-party],
@@ -478,54 +798,43 @@ html[data-ui-view="gemini"] [data-material-issue-matrix] :is(th, td) {
     white-space: nowrap;
   }
 
-  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-operational-row] [data-order-heading-controls] :is(button, a, [data-operational-readonly-status]),
-  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-production-material-requested="true"] [data-inline-order-row][data-operational-row] [data-order-heading-controls] :is(
-    [data-operational-readonly-status], [data-operational-view-action], [data-material-request-action]
-  ),
-  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-store-desktop-card] [data-inline-order-row][data-operational-row] [data-order-heading-controls] :is(
-    [data-operational-view-action], [data-workflow-action="store-dispatch"]
-  ) {
-    height: 33px !important;
-    min-height: 33px !important;
-    max-height: 33px !important;
-    padding: 0 10px !important;
-    border-radius: 0.5rem !important;
-  }
-
-  /* Restore crisp circular + / - expand button on desktop operational rows */
-  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-operational-row] [data-clean-pipeline-toggle] {
-    position: static !important;
-    width: 1.95rem !important;
-    min-width: 1.95rem !important;
-    height: 1.95rem !important;
-    min-height: 1.95rem !important;
-    max-height: 1.95rem !important;
-    flex: 0 0 1.95rem !important;
-    padding: 0 !important;
-    margin: 0 !important;
-    overflow: visible !important;
-    clip: auto !important;
-    border-radius: 999px !important;
-    font-size: 1rem !important;
-    line-height: 1 !important;
+  /* Identical 32px height across ALL desktop card & row action buttons; width adapts to caption */
+  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
+    [data-operational-row] [data-order-heading-controls] :is(button, a, [data-operational-readonly-status]),
+    [data-production-material-requested="true"] [data-inline-order-row][data-operational-row] [data-order-heading-controls] :is(
+      [data-operational-readonly-status], [data-operational-view-action], [data-material-request-action]
+    ),
+    [data-store-desktop-card] [data-inline-order-row][data-operational-row] [data-order-heading-controls] :is(
+      [data-operational-view-action], [data-workflow-action="store-dispatch"]
+    ),
+    [data-order-heading-controls] :is(button, a),
+    [data-clean-detail-panel] button,
+    [data-desktop-enquiry-actions] :is(button, a),
+    [data-workflow-action],
+    [data-operational-reject],
+    [data-material-request-action],
+    [data-accounting-card-action],
+    [data-order-action-button]
+  ):not([class*="fixed"]):not([aria-label*="notification" i]):not([aria-label*="bell" i]):not([aria-label*="copy" i]) {
+    height: var(--gemini-btn-h-desktop) !important;
+    min-height: var(--gemini-btn-h-desktop) !important;
+    max-height: var(--gemini-btn-h-desktop) !important;
+    padding: 0 11px !important;
+    width: auto !important;
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
   }
 
   html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-inline-order-row] > [data-clean-detail-panel]:not([hidden]) {
-    padding: 0.75rem 1rem 0.85rem 1.15rem !important;
+    padding: 0.72rem 1.05rem 0.85rem !important;
   }
 
   html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-desktop-enquiry-card] {
-    padding: 9px 14px 9px 16px !important;
+    padding: 9px 14px !important;
   }
 
   html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-desktop-enquiry-row] {
     gap: 10px;
-  }
-
-  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-desktop-enquiry-actions] :is(a, button) {
-    min-height: 32px;
-    padding: 5px 10px;
-    border-radius: 0.5rem;
   }
 
   html[data-ui-view="gemini"] [data-desktop-enquiry-detail]:not([hidden]) {
@@ -539,18 +848,9 @@ html[data-ui-view="gemini"] [data-material-issue-matrix] :is(th, td) {
   }
 }
 
-/* Keep tight 1024px–1279px laptops free of horizontal clipping */
+/* Keep tight 1024px–1279px laptops clean */
 @media (min-width: 1024px) and (max-width: 1279px) {
   html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-production-material-requested="true"] [data-order-heading-party] {
     flex: 1 1 6rem !important;
-  }
-
-  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-operational-row] [data-clean-pipeline-toggle] {
-    width: 1.75rem !important;
-    min-width: 1.75rem !important;
-    height: 1.75rem !important;
-    min-height: 1.75rem !important;
-    max-height: 1.75rem !important;
-    flex: 0 0 1.75rem !important;
   }
 }
