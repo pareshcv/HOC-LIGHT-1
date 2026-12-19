@@ -1,5 +1,5 @@
-import {StrictMode} from 'react';
-import {createRoot} from 'react-dom/client';
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { installSecureFetchInterceptor } from './security/secureFetchInterceptor';
 import { installUniversalWhatsAppShareInterceptor } from './utils/universalShare';
@@ -9,18 +9,26 @@ installSecureFetchInterceptor();
 installDashboardApiCache();
 installUniversalWhatsAppShareInterceptor();
 
+type WebsiteViewMode = 'old' | 'new' | 'gemini';
+const resolveWebsiteView = (value: unknown): WebsiteViewMode =>
+  value === 'old' ? 'old' : value === 'gemini' ? 'gemini' : 'new';
+
 // Keep the original application tree intact beside the redesigned tree. The
 // server-backed setting selects one complete app before React paints anything.
 async function startApplication() {
-  let websiteView: 'old' | 'new' = 'new';
+  let websiteView: WebsiteViewMode = 'new';
   try {
     const response = await fetch('/api/settings', { cache: 'no-store' });
     if (response.ok) {
       const settings = await response.json();
-      websiteView = settings?.websiteView === 'old' ? 'old' : 'new';
+      websiteView = resolveWebsiteView(settings?.websiteView);
     }
   } catch (error) {
     console.warn('[Website View] Could not read global view setting; using New View.', error);
+  }
+
+  if (typeof document !== 'undefined') {
+    document.documentElement.dataset.uiView = websiteView;
   }
 
   let App: React.ComponentType;
@@ -33,6 +41,9 @@ async function startApplication() {
     await import('./index.css');
     await import('./theme-ui-fixes.css');
     await import('./operational-review.css');
+    if (websiteView === 'gemini') {
+      await import('./theme/gemini-view.css');
+    }
     const redesigned = await import('./App.tsx');
     App = redesigned.default;
   }
@@ -47,7 +58,7 @@ async function startApplication() {
       const response = await fetch('/api/settings', { cache: 'no-store' });
       if (!response.ok) return;
       const settings = await response.json();
-      const latest = settings?.websiteView === 'old' ? 'old' : 'new';
+      const latest = resolveWebsiteView(settings?.websiteView);
       if (latest !== websiteView) window.location.reload();
     } catch {
       // A temporary network failure must not interrupt the active application.
