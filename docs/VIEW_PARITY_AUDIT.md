@@ -110,6 +110,14 @@ Additional Legacy behavior parity work in this continuation:
 - Legacy item-suggestion and native select menus now participate in the same dropdown ownership/dismissal coordination.
 - Legacy member-management UI now exposes the external PI permission in create/edit flows and defaults it to disabled.
 
+Additional Phase 3 parity work:
+- Shared inquiry/custom-order line normalization (`inquiryOrderLines`) is now used by Old, New, and Gemini; Legacy inquiry conversion now preserves structured source lines and custom supply labels.
+- Legacy custom-order creation uses the canonical custom line builder, and customer search in custom-order, product-share, brochure-share, CRM, running-order, and Universal Order Search flows uses normalized matching.
+- Legacy Accounting now uses the shared transient read retry helper; Legacy admin enquiry and order-approval screens also use stale-request protection and retry/error feedback.
+- Legacy month selector, select popup, and order-item suggestion dropdown now participate in the shared dropdown ownership/dismissal protocol.
+- Legacy PI generator and Accounting page now match New/Gemini draft invalidation, reference ID propagation, server receipt metadata, and accounting tax-calculation mode.
+- Legacy external PI upload UI is hidden unless the member's explicit `canUploadExternalPi` permission is enabled; member creation defaults this permission off and the admin create/edit forms expose it.
+
 ## Remaining inventory and classification
 
 The other divergent files remain intentionally under review. Many are view composition or presentation components and must not be wholesale copied. The next audit should prioritize:
