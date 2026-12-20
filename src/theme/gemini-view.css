@@ -2442,3 +2442,72 @@ html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-theme-
   min-width: 0 !important;
   margin-inline: 0.75rem !important;
 }
+
+/* ── Gemini order heading metrics are state-invariant (collapsed = expanded) ──
+   The card's selected state may change its available content width, but must
+   never change the visual scale or dimensions of its identity, reference,
+   timestamp, indicators, contact/action controls, or expand control. */
+html[data-ui-view="gemini"] body #root#root#root [data-inline-order-row] [data-compact-order-heading],
+html[data-ui-view="gemini"] body #root#root#root [data-accounting-card-row] [data-compact-order-heading] {
+  box-sizing: border-box !important;
+  font-size: 16px !important;
+  line-height: 1.25 !important;
+  zoom: 1 !important;
+}
+
+html[data-ui-view="gemini"] body #root#root#root [data-inline-order-row] [data-order-heading-identity] > h3,
+html[data-ui-view="gemini"] body #root#root#root [data-accounting-card-row] [data-order-heading-identity] > h3 {
+  font-size: 1.1rem !important;
+  line-height: 1.2 !important;
+  font-weight: 800 !important;
+}
+
+html[data-ui-view="gemini"] body #root#root#root [data-inline-order-row] [data-order-heading-city],
+html[data-ui-view="gemini"] body #root#root#root [data-accounting-card-row] [data-order-heading-city] {
+  font-size: 0.75rem !important;
+  line-height: 1.2 !important;
+}
+
+html[data-ui-view="gemini"] body #root#root#root [data-inline-order-row] [data-order-heading-meta] button,
+html[data-ui-view="gemini"] body #root#root#root [data-accounting-card-row] [data-order-heading-meta] button {
+  font-size: 0.8125rem !important;
+  line-height: 1.2 !important;
+}
+
+html[data-ui-view="gemini"] body #root#root#root [data-inline-order-row] [data-order-heading-meta] time,
+html[data-ui-view="gemini"] body #root#root#root [data-accounting-card-row] [data-order-heading-meta] time {
+  font-size: 0.75rem !important;
+  line-height: 1.2 !important;
+}
+
+html[data-ui-view="gemini"] body #root#root#root [data-inline-order-row] [data-order-heading-indicators],
+html[data-ui-view="gemini"] body #root#root#root [data-accounting-card-row] [data-order-heading-indicators],
+html[data-ui-view="gemini"] body #root#root#root [data-inline-order-row] [data-order-heading-quantity],
+html[data-ui-view="gemini"] body #root#root#root [data-accounting-card-row] [data-order-heading-quantity] {
+  font-size: 0.75rem !important;
+  line-height: 1.2 !important;
+}
+
+@media (max-width: 1023px) {
+  html[data-ui-view="gemini"] body #root#root#root [data-inline-order-row] [data-order-heading-controls] :is(button, a),
+  html[data-ui-view="gemini"] body #root#root#root [data-accounting-card-row] [data-order-heading-controls] :is(button, a) {
+    box-sizing: border-box !important;
+    height: var(--gemini-btn-h-mobile) !important;
+    min-height: var(--gemini-btn-h-mobile) !important;
+    max-height: var(--gemini-btn-h-mobile) !important;
+    font-size: 0.76rem !important;
+    line-height: 1 !important;
+    flex-shrink: 0 !important;
+  }
+}
+
+@media (min-width: 1024px) {
+  html[data-ui-view="gemini"] body #root#root#root [data-inline-order-row] [data-order-heading-controls] :is(button, a),
+  html[data-ui-view="gemini"] body #root#root#root [data-accounting-card-row] [data-order-heading-controls] :is(button, a) {
+    box-sizing: border-box !important;
+    height: var(--gemini-btn-h-desktop) !important;
+    min-height: var(--gemini-btn-h-desktop) !important;
+    max-height: var(--gemini-btn-h-desktop) !important;
+    flex-shrink: 0 !important;
+  }
+}
