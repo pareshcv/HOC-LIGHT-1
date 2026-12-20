@@ -249,6 +249,18 @@ assert.equal(sharedPartySearch.matchesPartySearch('not-found', 'SHREE MANI ELECT
 const legacyRunningOrdersSource = readFileSync(new URL('../src-legacy/components/dashboard/CompanyRunningOrdersTab.tsx', import.meta.url), 'utf8');
 assert.match(legacyRunningOrdersSource, /matchesPartySearch\(query, value\)/,
   'Legacy running orders must use the same normalized party search as New/Gemini');
+const legacyAdminEnquiries = readFileSync(new URL('../src-legacy/pages/admin/AdminEnquiriesPage.tsx', import.meta.url), 'utf8');
+const modernAdminEnquiries = readFileSync(new URL('../src/pages/admin/AdminEnquiriesPage.tsx', import.meta.url), 'utf8');
+for (const [label, source] of [['Old', legacyAdminEnquiries], ['New/Gemini', modernAdminEnquiries]] as const) {
+  assert.match(source, /pageRequestSequence/,
+    `${label} admin inquiries must reject stale search-page responses`);
+  assert.match(source, /new URLSearchParams\(\{ limit: '50', status: filterStatus \}\)/,
+    `${label} admin inquiries must send status filtering to the server`);
+  assert.match(source, /server owns search\/status filtering/,
+    `${label} admin inquiry result rows and counts must use the same server-filtered page`);
+  assert.match(source, /pageError/,
+    `${label} admin inquiries must surface failed page loads`);
+}
 const legacyOrderApproval = readFileSync(new URL('../src-legacy/components/admin/AdminOrderRequestsTab.tsx', import.meta.url), 'utf8');
 const modernOrderApproval = readFileSync(new URL('../src/components/admin/AdminOrderRequestsTab.tsx', import.meta.url), 'utf8');
 for (const [label, source] of [['Old', legacyOrderApproval], ['New/Gemini', modernOrderApproval]] as const) {
