@@ -1,10 +1,13 @@
-/* HOC Light ERP — Gemini View (Phase 12: +10% Rounding, 74% Action Icons, Red Modal Close/Cancel,
-   Photo Border Fix, Recorded Instructions Width Parity & First-Card Gap Lock)
+/* HOC Light ERP — Gemini View (Phase 13: Batch 1 Fixes + Phase 12 Base)
    Scoped strictly to html[data-ui-view="gemini"] so Old View and New View stay untouched.
-   Preserves: Option A locked inner border, Spotlight Dimming, oval #172033 count pills,
-   plain inline phone link, Admin Dashboard & Timeline Vista 3D, edit/cancelled colors (#A85E75),
-   FINISH/SKD badges, 5 metric colors, Storekeeper ::after stage labels, Hold amber button,
-   hidden + / - toggles, movable Notification Bell & internal horizontal matrix scrolling. */
+   Includes Phase 12 (+10% rounding, 74% Edit/WA/Call icons, Timeline caption, photo thumbnail
+   border fix, Recorded Instructions width parity, first-card gap lock, red modal Close/Cancel,
+   Option A locked border, Spotlight Dimming, oval #172033 count pills, plain phone link,
+   Admin Dashboard & Timeline Vista 3D) PLUS Batch 1:
+   - SS #17–18: MobileEnquiryCard 2-line clean layout (un-buttons [data-enquiry-heading], fixes overlap)
+   - SS #20: Catalogue Studio command popup anchored flush-right inside viewport
+   - SS #34: Item Suggestion toolbar locked; ONLY .suggestion-grid matrix scrolls horizontally
+   - SS #35: Notification Center Vista 3D drawer, theme-matched header, buttons, pills & cards */
 
 html[data-ui-view="gemini"] {
   --gemini-card-gap: 0.375rem; /* ~6px — matches Inquiry PI Revision */
@@ -22,7 +25,6 @@ html[data-ui-view="gemini"] {
   --gemini-closed-bevel-bottom: color-mix(in srgb, #000 32%, transparent);
   --gemini-ambient-glow: color-mix(in srgb, var(--theme-accent) 42%, transparent);
   --gemini-ambient-shadow: color-mix(in srgb, var(--theme-accent) 26%, rgb(0 0 0 / 0.36));
-  /* Reusable translucent satin Vista gradient (safe over ALL 15 light & dark themes) */
   --gemini-vista-card-grad: linear-gradient(
     180deg,
     rgb(255 255 255 / 0.10) 0%,
@@ -33,7 +35,6 @@ html[data-ui-view="gemini"] {
     inset 0 1px 0 rgb(255 255 255 / 0.22),
     inset 0 -1px 0 rgb(0 0 0 / 0.24),
     0 3px 10px -4px rgb(0 0 0 / 0.30);
-  /* Soft satin / dull-shining Vista Aero 3D button sheen */
   --gemini-vista-sheen:
     inset 0 1px 0 rgb(255 255 255 / 0.34),
     inset 0 12px 16px -8px rgb(255 255 255 / 0.18),
@@ -104,7 +105,7 @@ html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is([role="d
   box-shadow: 0 22px 48px -14px rgb(0 0 0 / 0.58) !important;
 }
 
-/* ── Soft Satin Vista 3D Tabs (+10% Rounder Corners Across Pipeline, Accounting & CRM) ── */
+/* ── Soft Satin Vista 3D Tabs (+10% Rounder Corners) ── */
 html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
   [data-theme-accounting-tab],
   [data-theme-crm-stat],
@@ -206,7 +207,7 @@ html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
   box-shadow: none !important;
 }
 
-/* ── Unified Card-to-Card Spacing (~6px) + First-Card Margin Lock (Fixes SS #5 & #10) ── */
+/* ── Unified Card-to-Card Spacing (~6px) + First-Card Margin Lock (SS #5 & #10) ── */
 html[data-ui-view="gemini"] [data-order-row-list],
 html[data-ui-view="gemini"] [data-enquiry-list],
 html[data-ui-view="gemini"] [data-theme-universal-order-list],
@@ -218,6 +219,7 @@ html[data-ui-view="gemini"] :is(div, section, ul):not(:has(> nav)):not(:has(> ma
   [data-desktop-approval-card],
   [data-mobile-approval-card],
   [data-desktop-enquiry-card],
+  [data-mobile-enquiry-card],
   [data-enquiry-wrapper]
 ) + :is(
   [data-inline-order-row],
@@ -227,6 +229,7 @@ html[data-ui-view="gemini"] :is(div, section, ul):not(:has(> nav)):not(:has(> ma
   [data-desktop-approval-card],
   [data-mobile-approval-card],
   [data-desktop-enquiry-card],
+  [data-mobile-enquiry-card],
   [data-enquiry-wrapper]
 )) {
   display: flex !important;
@@ -234,7 +237,6 @@ html[data-ui-view="gemini"] :is(div, section, ul):not(:has(> nav)):not(:has(> ma
   gap: var(--gemini-card-gap) !important;
 }
 
-/* Zeroes margin-top AND margin-bottom on ALL children including :first-child! */
 html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
   [data-order-row-list],
   [data-enquiry-list],
@@ -247,6 +249,7 @@ html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
     [data-desktop-approval-card],
     [data-mobile-approval-card],
     [data-desktop-enquiry-card],
+    [data-mobile-enquiry-card],
     [data-enquiry-wrapper]
   ) + :is(
     [data-inline-order-row],
@@ -256,6 +259,7 @@ html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
     [data-desktop-approval-card],
     [data-mobile-approval-card],
     [data-desktop-enquiry-card],
+    [data-mobile-enquiry-card],
     [data-enquiry-wrapper]
   ))
 ) > *,
@@ -263,7 +267,8 @@ html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
   [data-accounting-card-row],
   [data-desktop-approval-card],
   [data-mobile-approval-card],
-  [data-theme-order-card]
+  [data-theme-order-card],
+  [data-mobile-enquiry-card]
 ) {
   margin-top: 0 !important;
   margin-bottom: 0 !important;
@@ -275,7 +280,7 @@ html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
   [data-production-desktop-card],
   [data-store-desktop-card],
   [data-mobile-approval-card]
-):not([data-inline-order-row]):has(> [data-inline-order-row]) {
+):not([data-inline-order-row]):not([data-mobile-enquiry-card]):has(> [data-inline-order-row]) {
   box-sizing: border-box !important;
   width: 100% !important;
   max-width: 100% !important;
@@ -290,7 +295,7 @@ html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
   [data-production-desktop-card],
   [data-store-desktop-card],
   [data-mobile-approval-card]
-):not([data-inline-order-row]):is(
+):not([data-inline-order-row]):not([data-mobile-enquiry-card]):is(
   :has(> [data-inline-order-row][data-clean-selected="true"]),
   :has(> [data-inline-order-row] > [data-clean-detail-panel]:not([hidden]):not(.hidden)),
   :has(> [data-inline-order-row] > [data-accounting-card-details]:not([hidden]):not(.hidden))
@@ -304,7 +309,7 @@ html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
   [data-production-desktop-card],
   [data-store-desktop-card],
   [data-mobile-approval-card]
-):not([data-inline-order-row]) > [data-inline-order-row] {
+):not([data-inline-order-row]):not([data-mobile-enquiry-card]) > [data-inline-order-row] {
   width: 100% !important;
   max-width: 100% !important;
   min-width: 0 !important;
@@ -315,6 +320,7 @@ html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
 html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
   [data-inline-order-row],
   [data-desktop-enquiry-card],
+  [data-mobile-enquiry-card],
   [data-desktop-approval-card]
 ) {
   box-sizing: border-box !important;
@@ -339,7 +345,8 @@ html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
 
 html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
   [data-inline-order-row],
-  [data-desktop-enquiry-card]
+  [data-desktop-enquiry-card],
+  [data-mobile-enquiry-card]
 ) {
   overflow-x: clip !important;
 }
@@ -352,7 +359,8 @@ html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-deskto
   html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
     [data-inline-order-row],
     [data-desktop-approval-card],
-    [data-desktop-enquiry-card]
+    [data-desktop-enquiry-card],
+    [data-mobile-enquiry-card]
   ):not([data-order-cancelled="true"]):hover {
     border-top-color: color-mix(in srgb, var(--theme-accent) 60%, var(--gemini-closed-bevel-top)) !important;
     border-bottom-color: color-mix(in srgb, var(--theme-accent) 60%, var(--gemini-closed-bevel-bottom)) !important;
@@ -365,13 +373,15 @@ html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-deskto
 html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
   [data-inline-order-row],
   [data-desktop-approval-card],
-  [data-desktop-enquiry-card]
+  [data-desktop-enquiry-card],
+  [data-mobile-enquiry-card]
 ):not([data-order-cancelled="true"]):is(
   [data-clean-selected="true"],
   [open],
   :has(> [data-clean-detail-panel]:not([hidden]):not(.hidden)),
   :has(> [data-accounting-card-details]:not([hidden]):not(.hidden)),
-  :has([data-desktop-enquiry-detail]:not([hidden]):not(.hidden))
+  :has([data-desktop-enquiry-detail]:not([hidden]):not(.hidden)),
+  :has(> [data-enquiry-detail])
 ) {
   opacity: 1 !important;
   filter: none !important;
@@ -428,6 +438,7 @@ html[data-ui-view="gemini"] :is(
     [data-desktop-approval-card],
     [data-mobile-approval-card],
     [data-desktop-enquiry-card],
+    [data-mobile-enquiry-card],
     [data-enquiry-wrapper]
   ) + :is(
     [data-inline-order-row],
@@ -437,6 +448,7 @@ html[data-ui-view="gemini"] :is(
     [data-desktop-approval-card],
     [data-mobile-approval-card],
     [data-desktop-enquiry-card],
+    [data-mobile-enquiry-card],
     [data-enquiry-wrapper]
   ))
 ):has(
@@ -448,6 +460,7 @@ html[data-ui-view="gemini"] :is(
   > * > [data-clean-detail-panel]:not([hidden]):not(.hidden),
   > * > [data-accounting-card-details]:not([hidden]):not(.hidden),
   > * > [data-desktop-enquiry-detail]:not([hidden]):not(.hidden),
+  > * > [data-enquiry-detail],
   > * > * > [data-clean-detail-panel]:not([hidden]):not(.hidden),
   > * > * > [data-accounting-card-details]:not([hidden]):not(.hidden),
   > * > * > [data-desktop-enquiry-detail]:not([hidden]):not(.hidden)
@@ -459,8 +472,9 @@ html[data-ui-view="gemini"] :is(
   [data-desktop-approval-card],
   [data-mobile-approval-card],
   [data-desktop-enquiry-card],
+  [data-mobile-enquiry-card],
   [data-enquiry-wrapper]
-):not([data-clean-selected="true"]):not([open]):not(:has([data-clean-selected="true"])):not(:has([data-clean-detail-panel]:not([hidden]):not(.hidden))):not(:has([data-accounting-card-details]:not([hidden]):not(.hidden))):not(:has([data-desktop-enquiry-detail]:not([hidden]):not(.hidden))) {
+):not([data-clean-selected="true"]):not([open]):not(:has([data-clean-selected="true"])):not(:has([data-clean-detail-panel]:not([hidden]):not(.hidden))):not(:has([data-accounting-card-details]:not([hidden]):not(.hidden))):not(:has([data-desktop-enquiry-detail]:not([hidden]):not(.hidden))):not(:has(> [data-enquiry-detail])) {
   opacity: 0.66;
   filter: saturate(0.65);
   transition: opacity 220ms ease, filter 220ms ease, box-shadow 180ms ease, border-color 180ms ease;
@@ -478,6 +492,7 @@ html[data-ui-view="gemini"] :is(
       [data-desktop-approval-card],
       [data-mobile-approval-card],
       [data-desktop-enquiry-card],
+      [data-mobile-enquiry-card],
       [data-enquiry-wrapper]
     ) + :is(
       [data-inline-order-row],
@@ -487,6 +502,7 @@ html[data-ui-view="gemini"] :is(
       [data-desktop-approval-card],
       [data-mobile-approval-card],
       [data-desktop-enquiry-card],
+      [data-mobile-enquiry-card],
       [data-enquiry-wrapper]
     ))
   ) > :is(
@@ -497,6 +513,7 @@ html[data-ui-view="gemini"] :is(
     [data-desktop-approval-card],
     [data-mobile-approval-card],
     [data-desktop-enquiry-card],
+    [data-mobile-enquiry-card],
     [data-enquiry-wrapper]
   ):hover {
     opacity: 0.96;
@@ -508,15 +525,422 @@ html[data-ui-view="gemini"] :is(
   [data-theme-order-card],
   [data-production-desktop-card],
   [data-store-desktop-card],
+  [data-mobile-enquiry-card],
   [data-enquiry-wrapper]
 ):is(
   :has([data-clean-selected="true"]),
   :has([data-clean-detail-panel]:not([hidden]):not(.hidden)),
   :has([data-accounting-card-details]:not([hidden]):not(.hidden)),
-  :has([data-desktop-enquiry-detail]:not([hidden]):not(.hidden))
+  :has([data-desktop-enquiry-detail]:not([hidden]):not(.hidden)),
+  :has(> [data-enquiry-detail])
 ) {
   opacity: 1 !important;
   filter: none !important;
+}
+
+/* ── Batch 1 Fix: MobileEnquiryCard Clean 2-Line Layout (Fixes SS #17 & #18 Overlap) ── */
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-mobile-enquiry-card] {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 0.42rem !important;
+  width: 100% !important;
+  padding: 0.62rem 0.68rem !important;
+  background-image: var(--gemini-vista-card-grad);
+  cursor: pointer;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-mobile-enquiry-card] > button[data-enquiry-heading] {
+  all: unset;
+  box-sizing: border-box !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 0.22rem !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: inherit !important;
+  text-align: left !important;
+  white-space: normal !important;
+  cursor: pointer !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-mobile-enquiry-card] > button[data-enquiry-heading] > span:first-child {
+  display: flex !important;
+  align-items: baseline !important;
+  justify-content: space-between !important;
+  gap: 0.5rem !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-mobile-enquiry-card] > button[data-enquiry-heading] > span:first-child > strong {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  font-size: 0.88rem !important;
+  font-weight: 800 !important;
+  line-height: 1.25 !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+  word-break: break-word !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-mobile-enquiry-card] > button[data-enquiry-heading] > span:first-child > small {
+  flex: 0 0 auto !important;
+  max-width: 38% !important;
+  font-size: 0.72rem !important;
+  font-weight: 600 !important;
+  line-height: 1.25 !important;
+  opacity: 0.82 !important;
+  text-align: right !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-mobile-enquiry-card] > button[data-enquiry-heading] > span:last-child {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 0.14rem 0.5rem !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-mobile-enquiry-card] > button[data-enquiry-heading] > span:last-child > small {
+  font-size: 0.7rem !important;
+  font-weight: 500 !important;
+  line-height: 1.25 !important;
+  opacity: 0.78 !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-mobile-enquiry-card] > button[data-enquiry-heading] > span:last-child > small:last-child {
+  font-weight: 700 !important;
+  opacity: 0.9 !important;
+  margin-left: auto !important;
+  text-align: right !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-mobile-enquiry-card] > [data-enquiry-actions] {
+  display: flex !important;
+  align-items: center !important;
+  gap: 0.42rem !important;
+  width: 100% !important;
+  padding-top: 0.42rem !important;
+  border-top: 1px solid var(--gemini-hairline) !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-mobile-enquiry-card] > [data-enquiry-actions] > span {
+  margin-right: auto !important;
+  border-radius: 6px !important;
+  padding: 0.22rem 0.55rem !important;
+  font-size: 0.66rem !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.03em;
+  white-space: nowrap !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-mobile-enquiry-card] > [data-enquiry-actions] > :is(a, button) {
+  box-sizing: border-box !important;
+  width: 44px !important;
+  min-width: 44px !important;
+  height: var(--gemini-btn-h-mobile) !important;
+  min-height: var(--gemini-btn-h-mobile) !important;
+  max-height: var(--gemini-btn-h-mobile) !important;
+  padding: 0 !important;
+  border-radius: var(--gemini-btn-radius) !important;
+  border: 1px solid rgb(0 0 0 / 0.30) !important;
+  border-top-color: rgb(255 255 255 / 0.40) !important;
+  box-shadow: var(--gemini-vista-sheen) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-mobile-enquiry-card] > [data-enquiry-actions] > :is(a, button) > svg {
+  width: 22px !important;
+  height: 22px !important;
+  stroke-width: 2.2;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-mobile-enquiry-card] > [data-enquiry-actions] > a:is([href*="wa.me"], [href^="tel:"]) {
+  background-color: #16a34a !important;
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.16) 0%, transparent 50%, rgb(0 0 0 / 0.18) 100%) !important;
+  border-color: #15803d !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-mobile-enquiry-card] > [data-enquiry-actions] > button[aria-label="Delete inquiry"] {
+  background-color: #dc2626 !important;
+  background-image: linear-gradient(180deg, #ef4444 0%, #dc2626 50%, #b91c1c 100%) !important;
+  border-color: #991b1b !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-mobile-enquiry-card] > [data-enquiry-detail] {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 0.45rem !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  padding-top: 0.48rem !important;
+  border-top: 1px solid var(--gemini-hairline) !important;
+}
+
+/* ── Batch 1 Fix: Catalogue Studio Menu Popup Inside Viewport (Fixes SS #20) ── */
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root .cs-studio .cs-head {
+  position: relative !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root .cs-studio .cs-command-menu {
+  position: static !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root .cs-studio .cs-command-list {
+  position: absolute !important;
+  top: calc(100% + 4px) !important;
+  right: 0 !important;
+  left: auto !important;
+  width: min(360px, 100%) !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  max-height: min(68dvh, 520px) !important;
+  box-sizing: border-box !important;
+  z-index: 1500 !important;
+  border-radius: 12px !important;
+  border: 1px solid color-mix(in srgb, var(--theme-accent) 44%, var(--gemini-hairline)) !important;
+  background-image: var(--gemini-vista-card-grad) !important;
+  box-shadow: 0 18px 40px -10px rgb(0 0 0 / 0.56) !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root .cs-studio .cs-command-list button {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  height: auto !important;
+  min-height: 36px !important;
+  max-height: none !important;
+  padding: 8px 10px !important;
+  border: 1px solid transparent !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  text-align: left !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root .cs-studio .cs-command-list button:hover,
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root .cs-studio .cs-command-list button:focus-visible {
+  background: var(--theme-surface-4, var(--gemini-soft-tint)) !important;
+  border-color: var(--gemini-hairline) !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root .cs-studio .cs-command-pages > div {
+  grid-template-columns: minmax(0, 1fr) 48px 34px !important;
+  gap: 5px !important;
+  padding-inline: 2px !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root .cs-studio .cs-command-pages .cs-page-visibility {
+  padding: 0 !important;
+  justify-content: center !important;
+  border-radius: 8px !important;
+  border: 1px solid var(--gemini-hairline) !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root .cs-studio .cs-command-pages input {
+  width: 48px !important;
+  min-width: 0 !important;
+  border-radius: 8px !important;
+  text-align: center !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root .cs-studio .cs-editor-settings.is-open {
+  right: 0 !important;
+  left: auto !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root .cs-studio :is(.cs-btn, .cs-command-menu > summary.cs-btn) {
+  border-radius: var(--gemini-btn-radius) !important;
+  box-shadow: var(--gemini-vista-sheen);
+}
+
+/* ── Batch 1 Fix: Item Suggestion Toolbar Locked + Matrix-Only Scroll (Fixes SS #34) ── */
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root div:has(> #order-item-suggestion-settings),
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #order-item-suggestion-settings {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  overflow-x: clip !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #order-item-suggestion-settings .suggestion-grid-title {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  border-radius: var(--gemini-btn-radius) !important;
+  background-image: var(--gemini-vista-card-grad) !important;
+  box-shadow: var(--gemini-vista-card-shadow) !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #order-item-suggestion-settings .suggestion-grid-tools {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 0.4rem !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  overflow-x: clip !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #order-item-suggestion-settings .suggestion-grid-tools :is(input, select) {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  border-radius: 8px !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #order-item-suggestion-settings :is(
+  .suggestion-grid,
+  .suggestion-grid > div:has(> table),
+  div:has(> table):not(:has(.suggestion-grid-tools))
+) {
+  box-sizing: border-box !important;
+  display: block !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  overscroll-behavior-x: contain !important;
+  border-radius: 10px !important;
+  border: 1px solid var(--gemini-hairline) !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #order-item-suggestion-settings .suggestion-grid table {
+  width: max-content !important;
+  min-width: 100% !important;
+}
+
+/* ── Batch 1 Fix: Notification Center Full Vista 3D Redesign (Fixes SS #35) ── */
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root section[aria-label="Notification history"] {
+  border-radius: 14px !important;
+  border: 1px solid color-mix(in srgb, var(--theme-accent) 46%, var(--gemini-hairline)) !important;
+  border-left: var(--gemini-accent-rail) solid var(--theme-accent) !important;
+  border-right: var(--gemini-accent-rail) solid var(--theme-accent) !important;
+  background-image: var(--gemini-vista-card-grad) !important;
+  box-shadow: 0 24px 52px -12px rgb(0 0 0 / 0.62) !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root section[aria-label="Notification history"] > div > div.sticky.top-0 {
+  background-color: var(--theme-surface-3, #1e293b) !important;
+  background-image: var(--gemini-vista-card-grad) !important;
+  color: var(--theme-surface-heading-3, var(--theme-surface-text-3, #ffffff)) !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--theme-accent) 48%, var(--gemini-hairline)) !important;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.24),
+    0 4px 12px -6px rgb(0 0 0 / 0.42) !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root section[aria-label="Notification history"] > div > div.sticky.top-0 h2 {
+  color: var(--theme-surface-heading-3, var(--theme-surface-text-3, #ffffff)) !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root section[aria-label="Notification history"] > div > div.sticky.top-0 p {
+  color: var(--theme-surface-muted-3, var(--theme-surface-text-3, #cbd5e1)) !important;
+  opacity: 0.85;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root section[aria-label="Notification history"] > div > div.sticky.top-0 button {
+  box-sizing: border-box !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  max-height: 34px !important;
+  border-radius: var(--gemini-btn-radius) !important;
+  border: 1px solid rgb(0 0 0 / 0.30) !important;
+  border-top-color: rgb(255 255 255 / 0.36) !important;
+  box-shadow: var(--gemini-vista-sheen) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root section[aria-label="Notification history"] > div > div.sticky.top-0 button:not(:last-child) {
+  padding-inline: 0.55rem !important;
+  background-color: var(--theme-surface-4, #334155) !important;
+  background-image: var(--gemini-vista-card-grad) !important;
+  color: var(--theme-surface-text-4, #f8fafc) !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root section[aria-label="Notification history"] > div > div.sticky.top-0 button:not(:last-child) svg {
+  color: currentColor !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root section[aria-label="Notification history"] > div > div.sticky.top-0 button:last-child {
+  width: 34px !important;
+  min-width: 34px !important;
+  padding: 0 !important;
+  background-color: #dc2626 !important;
+  background-image: linear-gradient(180deg, #ef4444 0%, #dc2626 50%, #b91c1c 100%) !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border-color: #991b1b !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root section[aria-label="Notification history"] details > summary {
+  border-radius: 10px !important;
+  border: 1px solid var(--gemini-hairline) !important;
+  border-left: 3px solid var(--theme-accent) !important;
+  background-color: var(--theme-surface-3, #1e293b) !important;
+  background-image: var(--gemini-vista-card-grad) !important;
+  color: var(--theme-surface-heading-3, var(--theme-surface-text-3, #f8fafc)) !important;
+  box-shadow: var(--gemini-vista-card-shadow) !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root section[aria-label="Notification history"] details > summary > span:last-child {
+  border-radius: 999px !important;
+  min-width: 1.7rem !important;
+  padding: 0.12rem 0.56rem !important;
+  text-align: center !important;
+  font-variant-numeric: tabular-nums !important;
+  background: #172033 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border: 1px solid #64748b !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root section[aria-label="Notification history"] details > article,
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root section[aria-label="Notification history"] details > div > article {
+  border-radius: 10px !important;
+  border-width: 1px !important;
+  background-image: var(--gemini-vista-card-grad) !important;
+  box-shadow: var(--gemini-vista-card-shadow) !important;
+  transition: border-color 140ms ease, filter 140ms ease;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root section[aria-label="Notification history"] details article:not(.border-rose-300):not(.border-emerald-200):not(.border-sky-200) {
+  border-left: 3px solid color-mix(in srgb, var(--theme-accent) 78%, transparent) !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root section[aria-label="Notification history"] button:not(.sticky button) {
+  border-radius: var(--gemini-btn-radius) !important;
+  box-shadow: var(--gemini-vista-sheen) !important;
 }
 
 /* ── Unified Detail Panel & Clean Matrix / Recorded Instructions Width Parity (SS #3) ── */
@@ -541,7 +965,7 @@ html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
   overflow-x: clip !important;
 }
 
-/* Clean photo thumbnails inside expanded cards (fixes thick border & squished height in SS #1) */
+/* Clean photo thumbnails inside expanded cards (fixes thick border in SS #1) */
 html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
   [data-inline-order-row],
   [data-clean-detail-panel],
@@ -982,9 +1406,9 @@ html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
   [data-clean-pipeline-toggle].order-pending-count,
   [data-material-dialog-close],
   [data-theme-button]:not([data-theme-stage-tab]):not([data-theme-accounting-tab]):not([data-theme-crm-stat]):not([data-pipeline-stage-card]):not([role="tab"]),
-  [data-inline-order-row] :is(button, a):not([data-clean-pipeline-toggle]):not(.order-expand-button):not([data-order-heading-meta] button):not([data-order-heading-meta] a):not([data-order-contact-phone]):not([data-desktop-enquiry-heading]):not([data-theme-recorded-instructions] button):not([data-theme-order-item-matrix] button):not(:has(> img)):not(:has(picture)),
-  [data-enquiry-wrapper] :is(button, a):not([data-desktop-enquiry-heading]):not([data-order-heading-meta] button):not([data-order-heading-meta] a):not(:has(> img)),
-  [data-theme-order-card] :is(button, a):not([data-clean-pipeline-toggle]):not(.order-expand-button):not([data-order-heading-meta] button):not([data-order-heading-meta] a):not([data-order-contact-phone]):not([data-desktop-enquiry-heading]):not([data-theme-recorded-instructions] button):not([data-theme-order-item-matrix] button):not([role="tab"]):not([data-theme-stage-tab]):not([data-theme-accounting-tab]):not([data-theme-crm-stat]):not([data-pipeline-stage-card]):not(:has(> img)):not(:has(picture))
+  [data-inline-order-row] :is(button, a):not([data-clean-pipeline-toggle]):not(.order-expand-button):not([data-order-heading-meta] button):not([data-order-heading-meta] a):not([data-order-contact-phone]):not([data-desktop-enquiry-heading]):not([data-enquiry-heading]):not([data-theme-recorded-instructions] button):not([data-theme-order-item-matrix] button):not(:has(> img)):not(:has(picture)),
+  [data-enquiry-wrapper] :is(button, a):not([data-desktop-enquiry-heading]):not([data-enquiry-heading]):not([data-order-heading-meta] button):not([data-order-heading-meta] a):not(:has(> img)),
+  [data-theme-order-card]:not([data-mobile-enquiry-card]) :is(button, a):not([data-clean-pipeline-toggle]):not(.order-expand-button):not([data-order-heading-meta] button):not([data-order-heading-meta] a):not([data-order-contact-phone]):not([data-desktop-enquiry-heading]):not([data-enquiry-heading]):not([data-theme-recorded-instructions] button):not([data-theme-order-item-matrix] button):not([role="tab"]):not([data-theme-stage-tab]):not([data-theme-accounting-tab]):not([data-theme-crm-stat]):not([data-pipeline-stage-card]):not(:has(> img)):not(:has(picture))
 ):not([class*="fixed"]):not([style*="fixed"]):not([aria-label*="notification" i]):not([aria-label*="alert" i]):not([aria-label*="bell" i]):not([aria-label*="copy" i]) {
   box-sizing: border-box !important;
   border-radius: var(--gemini-btn-radius) !important;
@@ -1017,8 +1441,8 @@ html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
     [data-order-action-button],
     [data-material-dialog-close],
     [data-theme-button]:not([data-theme-stage-tab]):not([data-theme-accounting-tab]):not([data-theme-crm-stat]):not([data-pipeline-stage-card]):not([role="tab"]),
-    [data-inline-order-row] :is(button, a):not([data-clean-pipeline-toggle]):not(.order-expand-button):not([data-order-heading-meta] button):not([data-order-heading-meta] a):not([data-order-contact-phone]):not([data-desktop-enquiry-heading]):not([data-theme-recorded-instructions] button):not([data-theme-order-item-matrix] button):not(:has(> img)):not(:has(picture)),
-    [data-enquiry-wrapper] :is(button, a):not([data-desktop-enquiry-heading]):not([data-order-heading-meta] button):not([data-order-heading-meta] a):not(:has(> img))
+    [data-inline-order-row] :is(button, a):not([data-clean-pipeline-toggle]):not(.order-expand-button):not([data-order-heading-meta] button):not([data-order-heading-meta] a):not([data-order-contact-phone]):not([data-desktop-enquiry-heading]):not([data-enquiry-heading]):not([data-theme-recorded-instructions] button):not([data-theme-order-item-matrix] button):not(:has(> img)):not(:has(picture)),
+    [data-enquiry-wrapper] :is(button, a):not([data-desktop-enquiry-heading]):not([data-enquiry-heading]):not([data-order-heading-meta] button):not([data-order-heading-meta] a):not(:has(> img))
   ):not(:disabled):not([class*="fixed"]):not([aria-label*="notification" i]):not([aria-label*="bell" i]):not([aria-label*="copy" i]):hover {
     filter: brightness(1.05);
     box-shadow: var(--gemini-vista-sheen-hover) !important;
@@ -1044,7 +1468,7 @@ html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
 }
 
 /* Standalone toolbar / load-more / timeline / admin action buttons */
-html[data-ui-view="gemini"][data-theme-preset] body #root#root#root main button:not([role="tab"]):not([data-theme-stage-tab]):not([data-theme-accounting-tab]):not([data-theme-crm-stat]):not([data-pipeline-stage-card]):not([data-clean-pipeline-toggle]):not(.order-expand-button):not([data-desktop-enquiry-heading]):not([data-order-heading-meta] button):not([data-theme-recorded-instructions] button):not([data-theme-order-item-matrix] button):not([data-theme-inline-link]):not([data-theme-surface-level]):not([aria-expanded][class*="w-full"]):not([aria-haspopup="dialog"][class*="w-full"]):not(:has(> img)):not(:has(picture)):not([class*="fixed"]):not([style*="fixed"]):not([aria-label*="notification" i]):not([aria-label*="alert" i]):not([aria-label*="bell" i]):not([aria-label*="copy" i]):not([aria-label*="sort" i]) {
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root main button:not([role="tab"]):not([data-theme-stage-tab]):not([data-theme-accounting-tab]):not([data-theme-crm-stat]):not([data-pipeline-stage-card]):not([data-clean-pipeline-toggle]):not(.order-expand-button):not([data-desktop-enquiry-heading]):not([data-enquiry-heading]):not([data-order-heading-meta] button):not([data-theme-recorded-instructions] button):not([data-theme-order-item-matrix] button):not([data-theme-inline-link]):not([data-theme-surface-level]):not([aria-expanded][class*="w-full"]):not([aria-haspopup="dialog"][class*="w-full"]):not(.cs-icon-btn):not(.cs-page-visibility):not(.cs-command-list button):not(.cs-direction-pad button):not(.cs-compact-adjust button):not(:has(> img)):not(:has(picture)):not([class*="fixed"]):not([style*="fixed"]):not([aria-label*="notification" i]):not([aria-label*="alert" i]):not([aria-label*="bell" i]):not([aria-label*="copy" i]):not([aria-label*="sort" i]) {
   border-radius: var(--gemini-btn-radius) !important;
   border-top-color: rgb(255 255 255 / 0.28);
   box-shadow: var(--gemini-vista-sheen);
@@ -1362,8 +1786,8 @@ html[data-ui-view="gemini"] [data-material-issue-matrix] :is(th, td) {
     [data-material-request-action],
     [data-accounting-card-action],
     [data-order-action-button],
-    [data-inline-order-row] :is(button, a):not([data-clean-pipeline-toggle]):not(.order-expand-button):not([data-order-heading-meta] button):not([data-order-heading-meta] a):not([data-order-contact-phone]):not([data-desktop-enquiry-heading]):not([data-theme-recorded-instructions] button):not([data-theme-order-item-matrix] button):not(:has(> img)):not(:has(picture)),
-    [data-enquiry-wrapper] :is(button, a):not([data-desktop-enquiry-heading]):not([data-order-heading-meta] button):not([data-order-heading-meta] a):not(:has(> img))
+    [data-inline-order-row] :is(button, a):not([data-clean-pipeline-toggle]):not(.order-expand-button):not([data-order-heading-meta] button):not([data-order-heading-meta] a):not([data-order-contact-phone]):not([data-desktop-enquiry-heading]):not([data-enquiry-heading]):not([data-theme-recorded-instructions] button):not([data-theme-order-item-matrix] button):not(:has(> img)):not(:has(picture)),
+    [data-enquiry-wrapper] :is(button, a):not([data-desktop-enquiry-heading]):not([data-enquiry-heading]):not([data-order-heading-meta] button):not([data-order-heading-meta] a):not(:has(> img))
   ):not([class*="fixed"]):not([aria-label*="notification" i]):not([aria-label*="bell" i]):not([aria-label*="copy" i]) {
     height: var(--gemini-btn-h-mobile) !important;
     min-height: var(--gemini-btn-h-mobile) !important;
@@ -1427,7 +1851,7 @@ html[data-ui-view="gemini"] [data-material-issue-matrix] :is(th, td) {
 /* ── Desktop Compact Executive Layout (>= 1024px) — Sleek 3px Brackets + 6px Outer Pad + 32px Buttons ── */
 @media (min-width: 1024px) {
   html[data-ui-view="gemini"] {
-    --gemini-btn-radius: 9px; /* ~28% of 32px desktop height — matched +10% rounding */
+    --gemini-btn-radius: 9px;
   }
 
   html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-operational-row] [data-compact-order-heading],
