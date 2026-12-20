@@ -177,6 +177,17 @@ export function revisionIssueQuantities(batch: RevisionBatch | undefined, amount
   return Object.fromEntries((batch?.lines || []).map(line => [line.id, Number(amounts[line.id] || 0)]));
 }
 
+/** Return the first issue-line quantity outside the remaining batch balance. */
+export function findInvalidRevisionIssueLine(
+  batch: RevisionBatch | undefined,
+  amounts: Record<string, string>
+): RevisionBatch['lines'][number] | undefined {
+  return batch?.lines.find(line => {
+    const amount = Number(amounts[line.id] || 0);
+    return !Number.isFinite(amount) || amount < 0 || amount > line.quantity - line.issued;
+  });
+}
+
 export function advanceRevisionBatch(revision: OrderQuantityRevision, batchId: string, step: RevisionStep,
   actor: string, at: string, skd: boolean, photos: string[], notes?: string): string | undefined {
   const batch = revision.batches.find(b => b.id === batchId);
