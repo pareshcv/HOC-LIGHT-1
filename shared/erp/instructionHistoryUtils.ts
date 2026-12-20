@@ -1,6 +1,6 @@
 type InstructionHistoryEntry = {
   id: string;
-  stage: string;
+  stage?: string;
   instruction: string;
   createdBy?: string;
   createdRole?: string;
