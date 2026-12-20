@@ -63,6 +63,17 @@ assert.match(instructionsMatrix, /data-theme-recorded-instructions="true"/);
 assert.match(instructionsMatrix, /data-expanded="false"/);
 console.log('Recorded instructions rounded surface check passed.');
 
+const geminiOrderStyles = readFileSync(new URL('../src/theme/gemini-view.css', import.meta.url), 'utf8');
+const compactHeadingSource = readFileSync(new URL('../src/components/dashboard/CompactOrderHeading.tsx', import.meta.url), 'utf8');
+assert.match(compactHeadingSource, /dataset\.uiView === 'gemini'[\s\S]*?removeProperty\('--party-fit-size'\)[\s\S]*?return;/,
+  'Gemini order headings must bypass the width observer that dynamically shrinks party and city text');
+assert.match(geminiOrderStyles, /html\[data-ui-view="gemini"\]\[data-theme-preset\] body #root#root#root \[data-order-heading-identity\] > h3 \{[^}]*font-size: 1\.1rem !important;[^}]*text-overflow: ellipsis !important;/s,
+  'All Gemini dashboards must use one fixed party-name size and clip overflow instead of resizing on expansion');
+assert.match(geminiOrderStyles, /html\[data-ui-view="gemini"\]\[data-theme-preset\] body #root#root#root \[data-order-heading-identity\] > \[data-order-heading-city\] \{[^}]*font-size: 0\.75rem !important;/s,
+  'All Gemini dashboards must use one fixed city label size');
+assert.match(geminiOrderStyles, /html\[data-ui-view="gemini"\]\[data-theme-preset\] body #root#root#root \[data-theme-universal-order-list\] \[data-theme-recorded-instructions\] \{[^}]*margin-inline: 0\.75rem !important;/s,
+  'Gemini Universal Search Recorded Instructions surface must use the Item Matrix inset, not the matrix itself');
+
 import { OrderItemMatrixTable } from '../src/components/dashboard/OrderItemMatrixTable';
 const sharedMatrix = renderToStaticMarkup(<OrderItemMatrixTable items={[{ quantity: 5, modelNumber: '210' }]} />);
 for (const label of ['Order QTY', 'Ready STK', 'Produce QTY', 'Bill QTY']) assert.ok(sharedMatrix.includes(label));

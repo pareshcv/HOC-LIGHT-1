@@ -2395,3 +2395,50 @@ html[data-ui-view="gemini"] [data-material-issue-matrix] :is(th, td) {
     flex: 1 1 6rem !important;
   }
 }
+
+/* ── Gemini-only fixed order heading scale across every dashboard ──
+   Expanded/collapsed card width changes must clip text, never resize it. */
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-order-heading-identity] {
+  display: flex !important;
+  flex-flow: row nowrap !important;
+  align-items: baseline !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  column-gap: 0.4rem !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-order-heading-identity] > h3 {
+  flex: 1 1 0 !important;
+  width: 0 !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  font-size: 1.1rem !important;
+  line-height: 1.2 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-order-heading-identity] > [data-order-heading-city] {
+  flex: 0 1 auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: 35% !important;
+  margin-left: auto !important;
+  font-size: 0.75rem !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+/* Match Recorded Instructions to the Item Matrix's inner left/right edges.
+   The matrix wrapper already has its own inset; target the actual instructions
+   surface so it no longer stretches edge-to-edge across the card. */
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-theme-universal-order-list] [data-theme-recorded-instructions] {
+  box-sizing: border-box !important;
+  width: auto !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  margin-inline: 0.75rem !important;
+}
