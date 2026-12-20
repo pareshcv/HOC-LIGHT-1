@@ -1,3 +1,4 @@
+import { matchesCustomerSearch } from '../../utils/partySearch';
 import { InlineLoadMoreButton } from '../common/InlineLoadMoreButton';
 import { useOrderMonthOptions } from '../dashboard/MonthlyOrderReport';
 import { MonthSelect } from '../dashboard/MonthSelect';
@@ -1583,11 +1584,7 @@ export const CrmManagementTab: React.FC = () => {
 
   // Filtered Customers
   const filteredCustomers = sortCustomersAZ(customers.filter(c => {
-    const matchesSearch = 
-      c.fullName.toLowerCase().includes(customerSearch.toLowerCase()) ||
-      c.shopName.toLowerCase().includes(customerSearch.toLowerCase()) ||
-      c.mobile.includes(customerSearch) ||
-      c.city.toLowerCase().includes(customerSearch.toLowerCase());
+    const matchesSearch = matchesCustomerSearch(customerSearch, c);
     const matchesRep = selectedRepFilter === 'all' || c.assignedSalesRepId === selectedRepFilter;
     return matchesSearch && matchesRep;
   }));
