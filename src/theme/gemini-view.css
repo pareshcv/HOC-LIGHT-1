@@ -2511,3 +2511,12 @@ html[data-ui-view="gemini"] body #root#root#root [data-accounting-card-row] [dat
     flex-shrink: 0 !important;
   }
 }
+
+html[data-ui-view="gemini"] body #root#root#root [data-inline-order-row] [data-order-heading-actions] > :is(button, a),
+html[data-ui-view="gemini"] body #root#root#root [data-accounting-card-row] [data-order-heading-actions] > :is(button, a) {
+  font-size: 1.1rem !important;
+  line-height: 1.1 !important;
+  flex-shrink: 0 !important;
+  transform: none !important;
+  zoom: 1 !important;
+}
