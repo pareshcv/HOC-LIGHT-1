@@ -75,6 +75,7 @@ export const AdminMemberManagementTab: React.FC = () => {
     canPlaceCustomOrder: false,
     canViewOrderHistoryTimeline: false,
     canViewAccountingData: false,
+    canUploadExternalPi: false,
     canEditOrders: false
   });
   const [newPassword, setNewPassword] = useState('');
@@ -206,6 +207,7 @@ export const AdminMemberManagementTab: React.FC = () => {
       canPlaceCustomOrder: false,
       canViewOrderHistoryTimeline: false,
       canViewAccountingData: false,
+      canUploadExternalPi: false,
       canEditOrders: false
     });
     setFormError('');
@@ -244,6 +246,7 @@ export const AdminMemberManagementTab: React.FC = () => {
         canPlaceCustomOrder: isPcbJobWorkParty ? false : formData.canPlaceCustomOrder,
         canViewOrderHistoryTimeline: isPcbJobWorkParty ? false : formData.canViewOrderHistoryTimeline,
         canViewAccountingData: isPcbJobWorkParty ? false : formData.canViewAccountingData,
+        canUploadExternalPi: formData.role === 'ACCOUNTING' && formData.canUploadExternalPi,
         canEditOrders: isPcbJobWorkParty ? false : formData.canEditOrders
       };
 
@@ -315,6 +318,7 @@ export const AdminMemberManagementTab: React.FC = () => {
       canPlaceCustomOrder: Boolean(member.canPlaceCustomOrder),
       canViewOrderHistoryTimeline: member.canViewOrderHistoryTimeline !== undefined ? Boolean(member.canViewOrderHistoryTimeline) : defaultHistoryAccess,
       canViewAccountingData: Boolean((member as any).canViewAccountingData),
+      canUploadExternalPi: member.canUploadExternalPi === true,
       canEditOrders: Boolean(member.canEditOrders)
     });
     setFormError('');
@@ -1041,6 +1045,12 @@ export const AdminMemberManagementTab: React.FC = () => {
                         <div className="text-[10px] text-slate-500">Allow invoice, billing, payment, tax, and financial fields in order search</div>
                       </div>
                     </label>
+
+                    {formData.role === 'ACCOUNTING' && <label className="flex items-center gap-2.5 p-2 bg-white rounded-xl border border-blue-200 cursor-pointer col-span-1 sm:col-span-2">
+                      <input type="checkbox" checked={formData.canUploadExternalPi}
+                        onChange={event => setFormData({ ...formData, canUploadExternalPi: event.target.checked })} />
+                      <span className="font-bold text-slate-900">Allow external PI upload and paste</span>
+                    </label>}
 
                     <label className="flex items-start gap-2.5 p-2 bg-white rounded-xl border border-emerald-200 cursor-pointer hover:bg-emerald-50/50 transition-colors col-span-1 sm:col-span-2">
                       <input
