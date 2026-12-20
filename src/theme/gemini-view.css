@@ -2395,3 +2395,50 @@ html[data-ui-view="gemini"] [data-material-issue-matrix] :is(th, td) {
     flex: 1 1 6rem !important;
   }
 }
+
+/* ── Gemini-only order heading stability while cards expand/collapse ──
+   Keep the party and city typography fixed; use ellipsis instead of resizing text
+   when the available row width changes. Vista buttons, colors and card surfaces
+   are intentionally untouched. */
+@media (max-width: 1023px) {
+  html[data-ui-view="gemini"] [data-order-heading-identity] {
+    display: flex !important;
+    flex-flow: row nowrap !important;
+    align-items: baseline !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+  }
+
+  html[data-ui-view="gemini"] [data-order-heading-identity] > h3 {
+    flex: 1 1 0 !important;
+    width: 0 !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    font-size: 1.1rem !important;
+    line-height: 1.2 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+
+  html[data-ui-view="gemini"] [data-order-heading-identity] > [data-order-heading-city] {
+    flex: 0 1 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: 35% !important;
+    margin-left: auto !important;
+    font-size: 0.75rem !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+}
+
+/* Match the Recorded Instructions inset to the Universal Search Item Matrix frame. */
+html[data-ui-view="gemini"] [data-theme-universal-order-list] [data-theme-order-item-matrix] {
+  box-sizing: border-box !important;
+  width: auto !important;
+  max-width: calc(100% - 1.5rem) !important;
+  margin-inline: 0.75rem !important;
+}
