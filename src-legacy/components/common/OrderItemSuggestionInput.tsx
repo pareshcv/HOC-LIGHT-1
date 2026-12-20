@@ -413,7 +413,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
   const handleInputKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'ArrowDown') {
       if (!showList) {
-        setFocused(true);
+        openSuggestions();
         return;
       }
       if (totalOptions > 0) {
