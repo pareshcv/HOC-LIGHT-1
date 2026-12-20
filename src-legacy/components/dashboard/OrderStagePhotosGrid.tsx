@@ -3,8 +3,8 @@ import { Camera, Package, Truck, FileText, CheckCircle2, Eye, Boxes, Sparkles } 
 import { useDocumentViewer } from '../../context/DocumentViewerContext';
 import { getOperationalThumbnailUrl, getThumbnailMediaUrl } from '../../utils/privateMedia';
 import { AuthenticatedMediaImage } from '../common/AuthenticatedMediaImage';
-import { extractAllOrderPhotos, type CollectedPhotoItem } from '../../utils/orderStagePhotos';
-export { extractAllOrderPhotos, type CollectedPhotoItem } from '../../utils/orderStagePhotos';
+import { extractAllOrderPhotos, extractTimelineOrderPhotos, type CollectedPhotoItem } from '../../utils/orderStagePhotos';
+export { extractAllOrderPhotos, extractTimelineOrderPhotos, type CollectedPhotoItem } from '../../utils/orderStagePhotos';
 
 export interface OrderStagePhotosGridProps {
   order: any;
@@ -13,6 +13,7 @@ export interface OrderStagePhotosGridProps {
   className?: string;
   emptyMessage?: string;
   thumbnailPreviewsOnly?: boolean;
+  includeMixedParts?: boolean;
 }
 
 export const OrderStagePhotosGrid: React.FC<OrderStagePhotosGridProps> = ({
@@ -21,10 +22,11 @@ export const OrderStagePhotosGrid: React.FC<OrderStagePhotosGridProps> = ({
   showTitle = true,
   className = '',
   emptyMessage,
-  thumbnailPreviewsOnly = false
+  thumbnailPreviewsOnly = false,
+  includeMixedParts = false
 }) => {
   const { openDocumentViewer } = useDocumentViewer();
-  const photos = extractAllOrderPhotos(order);
+  const photos = includeMixedParts ? extractTimelineOrderPhotos(order) : extractAllOrderPhotos(order);
 
   if (photos.length === 0) {
     if (!emptyMessage) return null;
