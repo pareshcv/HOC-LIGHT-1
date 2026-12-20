@@ -179,6 +179,14 @@ for (const [label, source] of [['Old', legacyOrderMatrix], ['New/Gemini', modern
   assert.match(source, /formatGroupedOrderQuantities/,
     `${label} order matrix must not combine quantities with different units`);
 }
+const legacyMetricMatrix = readFileSync(new URL('../src-legacy/components/dashboard/OrderItemMatrixTable.tsx', import.meta.url), 'utf8');
+const modernMetricMatrix = readFileSync(new URL('../src/components/dashboard/OrderItemMatrixTable.tsx', import.meta.url), 'utf8');
+for (const [label, source] of [['Old', legacyMetricMatrix], ['New/Gemini', modernMetricMatrix]] as const) {
+  assert.match(source, /formatGroupedOrderQuantities/,
+    `${label} metric matrix totals must keep unlike quantity units separate`);
+  assert.match(source, /formatQuantityUnit\(isRej \? 0 : readyQty, it\.unit/,
+    `${label} ready quantity cells must display the source line's unit`);
+}
 
 // Keep distinct configuration words such as Finish and Driver in either order,
 // while removing only repeated display fragments.
