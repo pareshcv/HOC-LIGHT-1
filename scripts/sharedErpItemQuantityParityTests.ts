@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict';
+import * as sharedItems from '../shared/erp/universalOrderItemUtils';
+import * as newItems from '../src/utils/universalOrderItemUtils';
+import * as oldItems from '../src-legacy/utils/universalOrderItemUtils';
+import * as sharedQuantities from '../shared/erp/orderQuantityUtils';
+import * as newQuantities from '../src/utils/orderQuantityUtils';
+import * as oldQuantities from '../src-legacy/utils/orderQuantityUtils';
+
+for (const [name, fn] of Object.entries(sharedItems)) {
+  assert.equal(newItems[name as keyof typeof newItems], fn, `New/Gemini order-item export ${name} must use shared implementation`);
+  assert.equal(oldItems[name as keyof typeof oldItems], fn, `Old order-item export ${name} must use shared implementation`);
+}
+for (const [name, fn] of Object.entries(sharedQuantities)) {
+  assert.equal(newQuantities[name as keyof typeof newQuantities], fn, `New/Gemini quantity export ${name} must use shared implementation`);
+  assert.equal(oldQuantities[name as keyof typeof oldQuantities], fn, `Old quantity export ${name} must use shared implementation`);
+}
+
+// Keep distinct configuration words such as Finish and Driver in either order,
+// while removing only repeated display fragments.
+assert.equal(
+  sharedItems.deduplicateItemDisplayText('Finish · Finish Driver · Driver Finish · Driver Finish', 'Finish'),
+  'Finish Driver · Driver Finish'
+);
+assert.equal(sharedItems.stripMatchingDisplayBadge('Finish Driver 209 12W BK G.BK 3K', 'Finish'), 'Driver 209 12W BK G.BK 3K');
+const formatted = sharedItems.formatOrderItemLine({
+  supplyType: 'Finish',
+  description: 'Finish Driver 209 12W BK G.BK 3K',
+  quantity: 1,
+  unit: 'PCS'
+});
+assert.match(formatted, /^Finish\b/);
+assert.match(formatted, /Driver 209 12W BK G\.BK 3K/);
+
+const actualFacts = sharedQuantities.calculateItemQuantities({
+  quantity: 10, readyStockQty: 3, issuedQuantity: 2, producedQuantity: 8, toManufactureQty: 7
+});
+assert.equal(actualFacts.readyQty, 3);
+assert.equal(actualFacts.issuedQty, 2);
+assert.equal(actualFacts.deliverableQty, 5);
+const explicitZero = sharedQuantities.calculateItemQuantities({
+  quantity: 10, issuedQuantity: 0, producedQuantity: 8, toManufactureQty: 10
+});
+assert.equal(explicitZero.issuedQty, 0, 'Explicit persisted zero must override stale produced quantity');
+assert.equal(explicitZero.deliverableQty, 0);
+const rejected = sharedQuantities.calculateItemQuantities({ quantity: 10, issuedQuantity: 10, isRejected: true });
+assert.equal(rejected.deliverableQty, 0);
+assert.equal(rejected.isRej, true);
+const skd = sharedQuantities.calculateItemQuantities({ quantity: 10, readyStockQty: 6, issuedQuantity: 4 }, true);
+assert.equal(skd.readyQty, 0);
+assert.equal(skd.deliverableQty, 4);
+const pipelineBeforeIssue = sharedQuantities.calculatePipelineItemQuantities({
+  quantity: 10, toManufactureQty: 7, issuedQuantity: 2, readyStockQty: 1
+}, false, false);
+assert.equal(pipelineBeforeIssue.issuedQty, 7, 'Pipeline planned quantity is shown until a material issue is recorded');
+const pipelineAfterIssue = sharedQuantities.calculatePipelineItemQuantities({
+  quantity: 10, toManufactureQty: 7, issuedQuantity: 2, readyStockQty: 1
+}, false, true);
+assert.equal(pipelineAfterIssue.issuedQty, 2, 'Pipeline switches to actual issue quantity after issue is recorded');
+
+assert.equal(sharedQuantities.calculateOrderDeliverableQty({
+  items: [{ quantity: 10, readyStockQty: 3, issuedQuantity: 2 }, { quantity: 5, readyStockQty: 1, issuedQuantity: 1 }]
+}), 7);
+assert.equal(sharedQuantities.calculateOrderAcceptedQty({
+  items: [{ quantity: 10, readyStockQty: 3, issuedQuantity: 2 }]
+}), 5);
+const grouped = sharedQuantities.formatGroupedOrderQuantities(
+  [{ quantity: 3, unit: 'Pcs' }, { quantity: 2, unit: 'Pcs' }, { quantity: 4, unit: 'Set' }],
+  row => row.quantity,
+  row => row.unit
+);
+assert.match(grouped, /5\s*Pcs/i);
+assert.match(grouped, /4\s*Set/i);
+
+console.log('Shared ERP order-item and quantity parity checks passed for Old, New and Gemini views.');
