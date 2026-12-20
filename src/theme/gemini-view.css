@@ -2436,9 +2436,9 @@ html[data-ui-view="gemini"] [data-material-issue-matrix] :is(th, td) {
 }
 
 /* Match the Recorded Instructions inset to the Universal Search Item Matrix frame. */
-html[data-ui-view="gemini"] [data-theme-universal-order-list] [data-theme-order-item-matrix] {
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-theme-universal-order-list] [data-theme-order-item-matrix] {
   box-sizing: border-box !important;
-  width: auto !important;
+  width: calc(100% - 1.5rem) !important;
   max-width: calc(100% - 1.5rem) !important;
   margin-inline: 0.75rem !important;
 }
