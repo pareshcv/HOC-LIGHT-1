@@ -23,6 +23,9 @@ import * as oldOrderEditReview from '../src-legacy/utils/orderEditReview';
 import * as sharedInquiryPi from '../shared/erp/inquiryPiHistory';
 import * as newInquiryPi from '../src/utils/inquiryPiHistory';
 import * as oldInquiryPi from '../src-legacy/utils/inquiryPiHistory';
+import * as sharedAccountingQueue from '../shared/erp/accountingOrderQueuePredicates';
+import * as newAccountingQueue from '../src/utils/accountingOrderQueuePredicates';
+import * as oldAccountingQueue from '../src-legacy/utils/accountingOrderQueuePredicates';
 
 for (const [name, fn] of Object.entries(sharedItems)) {
   assert.equal(newItems[name as keyof typeof newItems], fn, `New/Gemini order-item export ${name} must use shared implementation`);
@@ -79,6 +82,22 @@ const approvedPi = sharedInquiryPi.getLatestApprovedInquiryPi([
   { id: 'latest-approved', fileUrl: '/approved.pdf', fileName: 'Approved', issuedAt: '2026-12-10', verifiedAt: '2026-12-20', status: 'ACCEPTED' }
 ] as any);
 assert.equal(approvedPi?.id, 'latest-approved', 'Only the latest approved inquiry PI may be carried into the timeline');
+
+for (const [name, fn] of Object.entries(sharedAccountingQueue)) {
+  assert.equal(newAccountingQueue[name as keyof typeof newAccountingQueue], fn, `New/Gemini Accounting queue export ${name} must use shared implementation`);
+  assert.equal(oldAccountingQueue[name as keyof typeof oldAccountingQueue], fn, `Old Accounting queue export ${name} must use shared implementation`);
+}
+const mixedPartA = { id: 'mixed-a', mixedParentOrderId: 'master', mixedPartCode: 'A', factoryStage: 'dispatch', orderStatus: 'dispatched', billingStatus: 'BILLING_PENDING', invoiceNumber: 'INV-A' };
+assert.equal(sharedAccountingQueue.isAccountingBillingPending(mixedPartA), false, 'Mixed Part A must not own the parent billing queue');
+assert.equal(sharedAccountingQueue.isAccountingDispatch(mixedPartA), false, 'Mixed Part A must not be counted as an independent dispatch');
+const mixedPartB = { ...mixedPartA, id: 'mixed-b', mixedPartCode: 'B', stockJournalStatus: 'PENDING' };
+assert.equal(sharedAccountingQueue.isAccountingMixedStockQueuePart(mixedPartB), true, 'Only Mixed Part B owns the stock journal queue');
+const rejected = { factoryStage: 'dispatch', orderStatus: 'dispatched', isRejected: true, billingStatus: 'BILLING_PENDING' };
+assert.equal(sharedAccountingQueue.isAccountingBillingPending(rejected), false, 'Rejected orders must not enter Accounting billing queue');
+assert.equal(sharedAccountingQueue.isAccountingDispatch(rejected), false, 'Rejected orders must not enter Accounting dispatch queue');
+const partialInvoice = { factoryStage: 'dispatch', orderStatus: 'dispatched', billingStatus: 'BILLING_PENDING', invoiceNumber: 'INV-PART', totalDeliverableQty: 10, deliveryParts: [{ status: 'billed', quantity: 4 }] };
+assert.equal(sharedAccountingQueue.isAccountingDispatchWithBill(partialInvoice), false, 'Partial invoices must remain outstanding until the master order is fully billed');
+assert.equal(sharedAccountingQueue.isAccountingDispatchWithoutBill(partialInvoice), true);
 
 // Keep distinct configuration words such as Finish and Driver in either order,
 // while removing only repeated display fragments.
