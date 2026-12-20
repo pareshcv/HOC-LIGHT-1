@@ -57,6 +57,9 @@ import * as oldOrderPhotos from '../src-legacy/utils/orderStagePhotos';
 import * as sharedPartySearch from '../shared/erp/partySearch';
 import * as newPartySearch from '../src/utils/partySearch';
 import * as oldPartySearch from '../src-legacy/utils/partySearch';
+import * as sharedInquiryLines from '../shared/erp/inquiryOrderLines';
+import * as newInquiryLines from '../src/utils/inquiryOrderLines';
+import * as oldInquiryLines from '../src-legacy/utils/inquiryOrderLines';
 
 for (const [name, fn] of Object.entries(sharedItems)) {
   assert.equal(newItems[name as keyof typeof newItems], fn, `New/Gemini order-item export ${name} must use shared implementation`);
@@ -364,6 +367,28 @@ assert.equal((legacyAccountingPageForPi.match(/accountingCalculations/g) || []).
   'Legacy inquiry and order PI generators must both use the canonical Accounting calculation mode');
 assert.equal((legacyAccountingPageForPi.match(/onDraftChange=\{\(\) => \{/g) || []).length, 2,
   'Legacy inquiry and order PI generators must clear stale generated attachments after draft edits');
+
+for (const [name, fn] of Object.entries(sharedInquiryLines)) {
+  assert.equal(newInquiryLines[name as keyof typeof newInquiryLines], fn, `New/Gemini inquiry-line export ${name} must use shared implementation`);
+  assert.equal(oldInquiryLines[name as keyof typeof oldInquiryLines], fn, `Old inquiry-line export ${name} must use shared implementation`);
+}
+const inquiryLines = sharedInquiryLines.getInquiryConversionLines({
+  items: [{ id: 'custom-line', supplyType: 'Extra Item', productName: 'Driver 209', quantity: 4, unit: 'pcs' }]
+});
+assert.equal(inquiryLines.length, 1, 'Inquiry conversion must use the structured items fallback when inquiryItems are absent');
+assert.equal(inquiryLines[0].supplyType, 'Extra Item', 'Inquiry conversion must preserve configured supply labels');
+const customLine = sharedInquiryLines.makeCustomOrderLine({
+  description: 'Driver 209 12W',
+  supplyType: 'Finish',
+  quantity: 5,
+  unit: 'pcs',
+  taxPercentage: 18,
+  quotedPrice: '125'
+});
+assert.equal(customLine.unit, 'Pcs');
+assert.equal(customLine.taxPercentage, 18);
+assert.equal(customLine.quotedPrice, '125');
+assert.equal(customLine.status, 'active');
 
 // Keep distinct configuration words such as Finish and Driver in either order,
 // while removing only repeated display fragments.
