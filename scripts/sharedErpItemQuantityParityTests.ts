@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import * as sharedItems from '../shared/erp/universalOrderItemUtils';
 import * as newItems from '../src/utils/universalOrderItemUtils';
 import * as oldItems from '../src-legacy/utils/universalOrderItemUtils';
@@ -153,6 +154,14 @@ for (const [name, fn] of Object.entries(sharedSafeStorage)) {
 for (const [name, fn] of Object.entries(sharedSecureFetch)) {
   assert.equal(newSecureFetch[name as keyof typeof newSecureFetch], fn, `New/Gemini secure-fetch export ${name} must use shared implementation`);
   assert.equal(oldSecureFetch[name as keyof typeof oldSecureFetch], fn, `Old secure-fetch export ${name} must use shared implementation`);
+}
+
+const legacyNotificationSource = readFileSync(new URL('../src-legacy/components/dashboard/NotificationCenter.tsx', import.meta.url), 'utf8');
+const modernNotificationSource = readFileSync(new URL('../src/components/dashboard/NotificationCenter.tsx', import.meta.url), 'utf8');
+for (const [label, source] of [['Old', legacyNotificationSource], ['New/Gemini', modernNotificationSource]] as const) {
+  assert.match(source, /loadedNoticeIdentityRef/ , `${label} notifications must isolate cached notices by signed-in identity`);
+  assert.match(source, /sameNoticeIdentity \? previous : \[\]/, `${label} notifications must not carry a prior user's notices into a new session`);
+  assert.match(source, /publishSalesCardNotices\(\[\.\.\.blockingAlerts\.map/, `${label} must feed durable blocking alerts into dashboard pending-action cards`);
 }
 
 // Keep distinct configuration words such as Finish and Driver in either order,
