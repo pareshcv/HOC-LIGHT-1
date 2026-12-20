@@ -1,5 +1,6 @@
 import { getMixedHistoryRows } from '../utils/mixedOrderEdits';
 import { collectOrderAuditEvents } from '../utils/orderHistoryTimeline';
+import { deduplicateTimelineEvents } from '../utils/orderTimeline';
 import { getDisplayOrderInstructions } from '../utils/orderInstructionDisplay';
 import { isAccountingBillingPendingOrder, isAccountingBillingCompletedOrder } from '../utils/accountingBillingQueue';
 import { isAccountingStockJvPendingOrder } from '../utils/accountingStockJvQueue';
