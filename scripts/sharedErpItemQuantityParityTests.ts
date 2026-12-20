@@ -196,6 +196,14 @@ for (const [label, source] of [['Old', legacyMetricMatrix], ['New/Gemini', moder
   assert.match(source, /formatQuantityUnit\(isRej \? 0 : readyQty, it\.unit/,
     `${label} ready quantity cells must display the source line's unit`);
 }
+const legacyRouteBadges = readFileSync(new URL('../src-legacy/components/dashboard/OrderRouteBadge.tsx', import.meta.url), 'utf8');
+const modernRouteBadges = readFileSync(new URL('../src/components/dashboard/OrderRouteBadge.tsx', import.meta.url), 'utf8');
+for (const [label, source] of [['Old', legacyRouteBadges], ['New/Gemini', modernRouteBadges]] as const) {
+  assert.match(source, /getOrderItemSupplyLabel/,
+    `${label} supply badges must use the canonical stored supply label`);
+  assert.match(source, /'Finish', 'Housing', 'SKD', 'Strip'/,
+    `${label} supply badge ordering must retain SKD as its own supply type`);
+}
 const legacyEnquiryItems = readFileSync(new URL('../src-legacy/components/dashboard/EnquiryItemTable.tsx', import.meta.url), 'utf8');
 const modernEnquiryItems = readFileSync(new URL('../src/components/dashboard/EnquiryItemTable.tsx', import.meta.url), 'utf8');
 for (const [label, source] of [['Old', legacyEnquiryItems], ['New/Gemini', modernEnquiryItems]] as const) {
