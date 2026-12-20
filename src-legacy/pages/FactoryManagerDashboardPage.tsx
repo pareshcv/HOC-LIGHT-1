@@ -316,7 +316,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
       // pendingFirst returns every non-terminal actionable order before paging terminal history.
       // That already includes the running factory queue, so a second factoryBucket=running
       // request only repeats the same full server scan and adds load without adding records.
-      const res = await fetchOrderWrite(`/api/orders?window=initial&pendingFirst=1&orderMonth=${currentReportMonth()}`, {
+      const res = await fetchOrderWrite(`/api/orders?window=initial&limit=20&pendingFirst=1&orderMonth=${currentReportMonth()}`, {
         headers: getAuthHeaders(),
         credentials: 'same-origin'
       });
