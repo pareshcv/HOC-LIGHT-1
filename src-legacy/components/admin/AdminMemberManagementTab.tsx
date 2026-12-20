@@ -1490,6 +1490,12 @@ export const AdminMemberManagementTab: React.FC = () => {
                       </div>
                     </label>
 
+                    {formData.role === 'ACCOUNTING' && <label className="flex items-center gap-2.5 p-2 bg-white rounded-xl border border-blue-200 cursor-pointer col-span-1 sm:col-span-2">
+                      <input type="checkbox" checked={formData.canUploadExternalPi}
+                        onChange={event => setFormData({ ...formData, canUploadExternalPi: event.target.checked })} />
+                      <span className="font-bold text-slate-900">Allow external PI upload and paste</span>
+                    </label>}
+
                     <label className="flex items-start gap-2.5 p-2 bg-white rounded-xl border border-emerald-200 cursor-pointer hover:bg-emerald-50/50 transition-colors col-span-1 sm:col-span-2">
                       <input
                         type="checkbox"
