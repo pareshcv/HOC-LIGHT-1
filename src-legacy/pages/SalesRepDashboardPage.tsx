@@ -2132,7 +2132,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
         )}
 
-        {shouldShowPendingActionCount('SALES_REPRESENTATIVE') && pendingActionItems.length > 0 &&
+        {shouldShowPendingActionCount(isSalesHead ? 'SALES_HEAD' : 'SALES_REPRESENTATIVE') && pendingActionItems.length > 0 &&
           !['crm', 'order_search', 'company_running_orders'].includes(activeTab) && (
           <section aria-label="Pending Actions" className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-3 shadow-sm">
             <div className="mb-2 flex items-center justify-between gap-2">
