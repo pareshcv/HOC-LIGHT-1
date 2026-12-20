@@ -1,6 +1,7 @@
 import { getMixedHistoryRows } from '../utils/mixedOrderEdits';
-import { deduplicateTimelineEvents } from '../utils/orderTimeline';
-import { isAccountingBillingPendingOrder } from '../utils/accountingBillingQueue';
+import { collectOrderAuditEvents, type OrderHistoryTimelineEvent } from '../utils/orderHistoryTimeline';
+import { getDisplayOrderInstructions } from '../utils/orderInstructionDisplay';
+import { isAccountingBillingPendingOrder, isAccountingBillingCompletedOrder } from '../utils/accountingBillingQueue';
 import { isAccountingStockJvPendingOrder } from '../utils/accountingStockJvQueue';
 import { auditDepartment, formatAuditTimestamp } from '../utils/orderAuditUtils';
 import React, { useState, useEffect, useRef } from 'react';
@@ -10,12 +11,12 @@ import { useCatalogue } from '../context/CatalogueContext';
 import { useDocumentViewer } from '../context/DocumentViewerContext';
 import { getApprovedPi, getApprovedPiLinePrice } from '../utils/accountingProvenance';
 import { formatPiSplitShareMessage } from '../utils/piShareMessage';
-import { OrderRecord, OrderAuditTrailItem, OrderApprovalRequest } from '../types';
+import { OrderRecord, OrderApprovalRequest } from '../types';
 import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
 import { getOrderUrgencyInfo, getOrderTimelineLabel, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge } from '../utils/urgencyUtils';
 import { formatOrderItemLine, getSupplyTypeBadgeKey, isOrderCancelled, parseToUniversalItem, stripMatchingSupplyTypePrefix } from '../utils/universalOrderItemUtils';
-import { formatInstructionByline, getOrderInstructionHistory } from '../utils/instructionHistoryUtils';
+import { formatInstructionByline } from '../utils/instructionHistoryUtils';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
@@ -61,35 +62,6 @@ interface OrderDetailHistoryPageProps {
   onBack: () => void;
   setCurrentView?: (view: string, slug?: string) => void;
 }
-
-const isSharedPlacementEvent = (event: { stage?: string; title?: string }) =>
-  ['ORDER_PLACED', 'ORDER_ENTRY_CONTEXT'].includes(String(event.stage || '').toUpperCase()) ||
-  /^(direct factory order placed|order entry source recorded)$/i.test(String(event.title || '').trim());
-
-const collectOrderAuditEvents = (order: OrderRecord): OrderAuditTrailItem[] => {
-  const result: OrderAuditTrailItem[] = [];
-  const ids = new Set<string>();
-  const fingerprints = new Set<string>();
-  const placement = new Set<string>();
-  const add = (event: OrderAuditTrailItem, part?: string) => {
-    const stage = String(event.stage || '').toUpperCase();
-    if (part && stage === 'FACTORY_ACCEPTED') return;
-    if (event.id && ids.has(event.id)) return;
-    const shared = isSharedPlacementEvent(event);
-    const sharedKey = /entry source recorded/i.test(event.title) ? 'ORDER_ENTRY_CONTEXT' : stage;
-    if (shared && placement.has(sharedKey)) return;
-    const fingerprint = [stage, event.timestamp, event.title, event.description, event.actorName]
-      .map(value => String(value || '').trim().replace(/\s+/g, ' ').toLowerCase()).join('|');
-    if (fingerprints.has(fingerprint)) return;
-    if (event.id) ids.add(event.id);
-    fingerprints.add(fingerprint);
-    if (shared) placement.add(sharedKey);
-    result.push(part && !shared ? { ...event, id: `mixed-${part}-${event.id}`, title: `Part ${part} · ${event.title}` } : event);
-  };
-  (order.orderAuditTrail || []).forEach(event => add(event));
-  (order.mixedChildren || []).forEach(part => (part.orderAuditTrail || []).forEach(event => add(event, part.mixedPartCode || '?')));
-  return deduplicateTimelineEvents(result);
-};
 
 const countRecordedOrderEvents = (order: OrderRecord) =>
   collectOrderAuditEvents(order).length + (order.sourceInquiryTimeline?.length || 0);
@@ -401,7 +373,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   const buildMilestones = (record: OrderRecord) => {
   const recordIsSkd = record.factoryDivision === 'RAW_MATERIAL' || record.orderSource === 'DIRECT_SKD' || record.orderType === 'SKD' || (!isMixedLineOrder && isSkdOrHousing);
   const billingPending = isAccountingBillingPendingOrder(record);
-  const billingDone = !billingPending && (record.billingStatus === 'BILLING_COMPLETED' || Boolean(String(record.invoiceNumber || '').trim()));
+  const billingDone = !billingPending && isAccountingBillingCompletedOrder(record);
   const stockJvPending = isAccountingStockJvPendingOrder(record);
   const piApplicable = record.piStatus !== 'PI_NOT_REQUIRED' && Boolean(record.piRequired || record.piFileUrl || record.piRevisions?.length);
   const piPending = piApplicable && record.piStatus !== 'PI_APPROVED';
@@ -1769,7 +1741,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
 
           {/* Central order instruction history */}
           {(() => {
-            const instructions = getOrderInstructionHistory(order);
+            const instructions = getDisplayOrderInstructions(order);
             if (instructions.length === 0) return null;
             return (
               <section data-theme-surface-level="3" className="mb-4 rounded-2xl border border-slate-300 bg-white overflow-hidden shadow-sm">
