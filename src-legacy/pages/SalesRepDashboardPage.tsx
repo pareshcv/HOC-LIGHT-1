@@ -1800,7 +1800,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
 
   const salesCardNotices = useSyncExternalStore(subscribeSalesCardNotices, getSalesCardNotices, getSalesCardNotices);
-  const pendingActionDate = new Date().toLocaleDateString('en-CA');
+  const pendingActionNow = new Date();
+  const pendingActionDate = `${pendingActionNow.getFullYear()}-${String(pendingActionNow.getMonth() + 1).padStart(2, '0')}-${String(pendingActionNow.getDate()).padStart(2, '0')}`;
   const pendingActionItems = [
     ...orders.flatMap(order => [...orderPendingActions(order), ...noticesForOrder(salesCardNotices, order)]
       .map(action => ({ kind: 'order' as const, order, action }))),
