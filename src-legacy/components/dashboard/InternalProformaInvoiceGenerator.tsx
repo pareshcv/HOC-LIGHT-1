@@ -23,6 +23,7 @@ type Props = {
   customerCity?: string;
   items: any[];
   initialSnapshot?: Record<string, any> | null;
+  onDraftChange?: () => void;
   onGenerated: (image: string, filename: string, paymentBreakdown?: Record<string, number | string>, photo?: File) => void;
 };
 
@@ -75,7 +76,7 @@ const GUJARAT_CITY_NAMES = ['Ahmedabad','Surat','Vadodara','Baroda','Rajkot','Bh
 const isGujaratParty = (state: string, city: string) =>
   /\bgujarat\b/i.test(state) || GUJARAT_CITY_NAMES.some(name => new RegExp(`\\b${name}\\b`, 'i').test(city));
 
-export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId, party, mobile, customerState = '', customerCity = '', items, initialSnapshot, onGenerated }) => {
+export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId, party, mobile, customerState = '', customerCity = '', items, initialSnapshot, onGenerated, onDraftChange }) => {
   const [lines, setLines] = useState<PiLineInput[]>(() => initialPiLines(items, initialSnapshot));
   // Keep the editable text separately from numeric calculation values so a
   // trailing decimal (for example, "6.") survives React rerenders as typed.
@@ -95,6 +96,13 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
   const [working, setWorking] = useState(false);
   const previewRef = useRef<HTMLDivElement>(null);
   const previewScrollRef = useRef<HTMLDivElement>(null);
+  const draftChangeRef = useRef(onDraftChange);
+  draftChangeRef.current = onDraftChange;
+  const draftInitialized = useRef(false);
+  useEffect(() => {
+    if (!draftInitialized.current) { draftInitialized.current = true; return; }
+    draftChangeRef.current?.();
+  }, [lines, paymentMode, forceGenerate, bankPercent, transportation, roundOff, oldBankAmount, oldCashAmount, bankRoundOff, cashRoundOff]);
 
   const hasBankPayment = paymentMode === 'bank' || (paymentMode === 'split' && bankPercent > 0);
 
@@ -111,6 +119,9 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
   const roundOffAmount = parseSignedMoneyDraft(roundOff);
   const bankRoundOffAmount = parseSignedMoneyDraft(bankRoundOff);
   const calculationLines = useMemo(() => paymentMode === 'bank' ? lines : lines.map(line => ({ ...line, taxMode: 'exclusive' as const })), [lines, paymentMode]);
+  const draftSignature = JSON.stringify([lines, paymentMode, forceGenerate, bankPercent, transportation, roundOff, oldBankAmount, oldCashAmount, bankRoundOff, cashRoundOff]);
+  const latestDraftSignature = useRef(draftSignature);
+  latestDraftSignature.current = draftSignature;
   const cashRoundOffAmount = parseSignedMoneyDraft(cashRoundOff);
   const totals = useMemo(() => {
     try {
@@ -202,7 +213,7 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}`, 'x-auth-token': token } : {})
         },
-        body: JSON.stringify({ dataUrl: image, name: filename }),
+        body: JSON.stringify({ dataUrl: image, name: filename, referenceId }),
       });
       const uploadData = await uploadResponse.json().catch(() => null);
       if (!uploadResponse.ok || !uploadData?.url) {
@@ -231,8 +242,13 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
         if (!previewReady && attempt < 2) await new Promise(resolve => window.setTimeout(resolve, 250 * (attempt + 1)));
       }
       if (!previewReady) throw new Error('The generated PI was saved, but its preview is not available yet. Please retry before submitting.');
+      if (latestDraftSignature.current !== draftSignature) {
+        setError('The PI changed while it was being generated. Generate it again to attach the latest values.');
+        return;
+      }
       const photo = new File([preparedImage.blob], filename, { type: preparedImage.mimeType });
       onGenerated(uploadData.url, filename, {
+        generatedPiReceipt: uploadData.generatedPiReceipt || '',
         paymentMode, bankPercent: paymentMode === 'bank' ? 100 : paymentMode === 'cash' ? 0 : bankPercent,
         bankAmount: totals.bankPayableTotal, cashAmount: totals.cashPayableTotal,
         totalAmount: totals.grandTotal, piDisplayTotal: documentTotal ?? 0, billingComparableTotal: totals.billingComparableTotal,
