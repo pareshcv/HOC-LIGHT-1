@@ -484,6 +484,18 @@ assert.equal(sharedOrderHistory.filterOrderHistoryTimeline(mixedHistory, 'A').le
 assert.equal(sharedOrderHistory.filterOrderHistoryTimeline(mixedHistory, 'B').length, 2,
   'Part B history must include shared master events and Part B events only');
 assert.equal(sharedDisplayStatus.displayStatus('BILLING_PENDING'), 'Billing pending');
+const displayInstructions = sharedInstructionDisplay.getDisplayOrderInstructions({
+  instructionHistory: [{ id: 'instruction-master', stage: 'ORDER_CREATION', instruction: 'Keep driver separate', createdBy: 'Admin', createdAt: '2026-12-20T10:00:00Z' }],
+  factoryInstructions: 'Protect the finished surface',
+  mixedChildren: [{ id: 'child-a', mixedPartCode: 'A', instructionHistory: [
+    { id: 'instruction-a', stage: 'FACTORY_ROUTING', instruction: 'Part A to SKD', createdBy: 'Factory', createdAt: '2026-12-20T11:00:00Z' }
+  ] }]
+});
+assert.ok(displayInstructions.some(entry => entry.instruction === 'Keep driver separate'));
+assert.ok(displayInstructions.some(entry => entry.instruction === 'Part A to SKD' && /Part A/.test(entry.stageLabel)));
+assert.ok(displayInstructions.some(entry => entry.instruction === 'Protect the finished surface'),
+  'Legacy alternate instruction fields must remain visible in the shared order history');
+
 
 // Keep distinct configuration words such as Finish and Driver in either order,
 // while removing only repeated display fragments.
