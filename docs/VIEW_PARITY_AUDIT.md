@@ -75,6 +75,42 @@ The list is a review inventory, not an instruction to overwrite Legacy with New/
 - `utils/orderQuantityUtils.ts`
 - `utils/universalOrderItemUtils.ts`
 
+## Phase 2 progress — shared domain and cross-view behavior
+
+The initial 60-file divergence inventory has now been reconciled for these 10 shared-software modules. Their Old and New/Gemini entry points re-export one canonical implementation from `shared/erp/`:
+
+- `accountingBillingQueue.ts`
+- `accountingOrderQueuePredicates.ts`
+- `crmOrderStatusUtils.ts`
+- `inquiryPiHistory.ts`
+- `mixedOrderWorkflow.ts`
+- `orderEditReview.ts`
+- `orderQuantityRevision.ts`
+- `orderQuantityUtils.ts`
+- `universalOrderItemUtils.ts`
+- `dashboardSnapshotState.ts`
+
+Additional modules that were already byte-identical across both app trees have also been moved behind shared entry points: `orderVersionSync`, `dashboardApiCache`, `safeStorage`, `privateMedia`, `appDataRefresh`, `pipelineDateUtils`, `accountingStockJvQueue`, and the secure fetch interceptor.
+
+Cross-view behavior alignment in the Legacy UI (without replacing its visual design):
+- Notification Center now isolates cached notification state by signed-in identity and publishes durable blocking alerts to the same pending-action card channel as New/Gemini.
+- Quantity Revision issue submissions now validate against the selected batch's remaining quantities and submit only that batch's line IDs.
+- Order editing preserves stored custom supply labels and existing supply-type options.
+- Order card and metric matrices preserve supply labels and display/group quantities by their actual units instead of assuming every quantity is pieces.
+
+Regression coverage now checks shared export identity, representative billing/mixed-line/quantity/inquiry-PI behavior, notification identity isolation, and Legacy/New matrix/editor parity.
+
+## Remaining inventory and classification
+
+The other divergent files remain intentionally under review. Many are view composition or presentation components and must not be wholesale copied. The next audit should prioritize:
+1. Authentication/session behavior and role transitions (`CustomerAuthContext`), keeping only route destinations view-specific.
+2. Remaining order/stock/PI data mapping and validation embedded in dashboard components.
+3. Photo/media history and upload behavior.
+4. Inquiry/CRM notification workflows and admin actions.
+5. Finally classify CSS, page composition, and view-specific components as presentation-only.
+
+Do not mark all remaining files as defects merely because their source differs. Each change needs a specific behavior contract and regression test.
+
 ## Phase 1 change delivered
 - Added `shared/erp/accountingBillingQueue.ts` as the canonical implementation.
 - Both `src/utils/accountingBillingQueue.ts` and `src-legacy/utils/accountingBillingQueue.ts` now re-export that same implementation.
