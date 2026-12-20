@@ -64,8 +64,13 @@ assert.match(instructionsMatrix, /data-expanded="false"/);
 console.log('Recorded instructions rounded surface check passed.');
 
 const geminiOrderStyles = readFileSync(new URL('../src/theme/gemini-view.css', import.meta.url), 'utf8');
-assert.match(geminiOrderStyles, /html\[data-ui-view="gemini"\] \[data-order-heading-identity\] > h3 \{[^}]*font-size: 1\.1rem !important;[^}]*text-overflow: ellipsis !important;/s,
-  'Gemini order headings must keep a fixed party-name size and clip overflow instead of resizing on expansion');
+const compactHeadingSource = readFileSync(new URL('../src/components/dashboard/CompactOrderHeading.tsx', import.meta.url), 'utf8');
+assert.match(compactHeadingSource, /dataset\.uiView === 'gemini'[\s\S]*?removeProperty\('--party-fit-size'\)[\s\S]*?return;/,
+  'Gemini order headings must bypass the width observer that dynamically shrinks party and city text');
+assert.match(geminiOrderStyles, /html\[data-ui-view="gemini"\]\[data-theme-preset\] body #root#root#root \[data-order-heading-identity\] > h3 \{[^}]*font-size: 1\.1rem !important;[^}]*text-overflow: ellipsis !important;/s,
+  'All Gemini dashboards must use one fixed party-name size and clip overflow instead of resizing on expansion');
+assert.match(geminiOrderStyles, /html\[data-ui-view="gemini"\]\[data-theme-preset\] body #root#root#root \[data-order-heading-identity\] > \[data-order-heading-city\] \{[^}]*font-size: 0\.75rem !important;/s,
+  'All Gemini dashboards must use one fixed city label size');
 assert.match(geminiOrderStyles, /html\[data-ui-view="gemini"\]\[data-theme-preset\] body #root#root#root \[data-theme-universal-order-list\] \[data-theme-order-item-matrix\] \{[^}]*margin-inline: 0\.75rem !important;/s,
   'Gemini Universal Search Recorded Instructions must use the Item Matrix inset');
 
