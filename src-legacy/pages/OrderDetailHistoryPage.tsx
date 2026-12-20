@@ -81,7 +81,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
     returnClickHandledRef.current = true;
     onBack();
   };
-  useEffect(() => { returnClickHandledRef.current = false; }, [orderId]);
+  useEffect(() => { returnClickHandledRef.current = false; setMatrixPartFilter('all'); }, [orderId]);
 
   const [order, setOrder] = useState<OrderRecord | null>(null);
   const [loading, setLoading] = useState(true);
@@ -90,6 +90,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   const [isPiHistoryModalOpen, setIsPiHistoryModalOpen] = useState(false);
   const [isOlderPiExpanded, setIsOlderPiExpanded] = useState(false);
   const [isInstructionsExpanded, setIsInstructionsExpanded] = useState(false);
+  const [matrixPartFilter, setMatrixPartFilter] = useState<'all' | 'A' | 'B'>('all');
 
   // Hold / Resume Modal
   const [isHoldModalOpen, setIsHoldModalOpen] = useState(false);
@@ -347,6 +348,9 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
         item,
         part: isMixedLineOrder ? mixedParts.find(candidate => candidate.factoryDivision === (item as any).workflowDivision) : undefined
       }));
+  const visibleMatrixRows = matrixRows.filter(row =>
+    matrixPartFilter === 'all' || row.part?.mixedPartCode === matrixPartFilter
+  );
   // Determine if SKD / Housing or Finished
   const isSkd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD' || order.orderType === 'SKD' || (order.items && order.items.some(i => i.itemType === 'SKD' || i.modelNumber === 'SKD'));
   const hasOnlySkdOrHousingItems = activeItems.length > 0 && activeItems.every(it => {
@@ -1516,8 +1520,13 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               <span>Model & Item Specifications</span>
             </h3>
             <div className="flex items-center gap-2">
+              {mixedParts.length > 0 && <select aria-label="Filter item matrix by mixed part" value={matrixPartFilter}
+                onChange={event => setMatrixPartFilter(event.target.value as 'all' | 'A' | 'B')}
+                className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-bold text-slate-800">
+                <option value="all">All Parts</option><option value="A">Part A</option><option value="B">Part B</option>
+              </select>}
               <span className="text-xs text-slate-500 font-mono">
-                {matrixRows.length} Item Types{mixedParts.length ? ' · Part A / Part B' : ''}
+                {visibleMatrixRows.length} Item Types{matrixPartFilter !== 'all' ? ` · Part ${matrixPartFilter}` : mixedParts.length ? ' · Part A / Part B' : ''}
               </span>
             </div>
           </div>
@@ -1537,7 +1546,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
-                {matrixRows.map(({ item: it, part }, idx) => {
+                {visibleMatrixRows.map(({ item: it, part }, idx) => {
                   const partIsSkd = part
                     ? part.factoryDivision === 'RAW_MATERIAL' || part.orderSource === 'DIRECT_SKD' || part.orderType === 'SKD'
                     : isSkd;
