@@ -1,3 +1,4 @@
+import { matchesPartySearch } from '../utils/partySearch';
 import { MixedPartStatuses, OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
 import { onAppDataRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect, useMemo, useLayoutEffect } from 'react';
@@ -236,7 +237,6 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
   // Multi-field fuzzy search filter
   const filteredOrders = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const qDigits = q.replace(/\D/g, '');
 
     const matches = orders.filter(ord => {
       if (!ord) return false;
@@ -269,28 +269,9 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
       // Query filter
       if (!q) return true;
 
-      // 1. Order ID & Master Order ID
-      const orderId = String(ord.id || '').toLowerCase();
-      const masterId = String(ord.masterOrderId || '').toLowerCase();
-      if (orderId.includes(q) || masterId.includes(q)) return true;
-
-      // 2. Shop Name & Customer Name
-      const shopName = String(ord.shopName || ord.customerShopName || '').toLowerCase();
-      const customerName = String(ord.customerName || '').toLowerCase();
-      if (shopName.includes(q) || customerName.includes(q)) return true;
-
-      // 3. Customer Mobile Number
-      const mobile = String(ord.customerMobile || (ord as any).mobile || '').replace(/\D/g, '');
-      if (qDigits && mobile.includes(qDigits)) return true;
-
-      // 4. Sales Representative Name / ID
-      const repName = String(ord.salesRepName || '').toLowerCase();
-      const repId = String(ord.salesRepId || '').toLowerCase();
-      if (repName.includes(q) || repId.includes(q)) return true;
-
-      // 5. City
-      const city = String(ord.customerCity || (ord as any).city || '').toLowerCase();
-      if (city.includes(q)) return true;
+      if (matchesPartySearch(q, ord.id, ord.masterOrderId, ord.shopName, ord.customerShopName,
+        ord.customerName, ord.customerMobile, (ord as any).mobile, ord.customerCity, (ord as any).city,
+        ord.salesRepName, ord.salesRepId, (ord as any).customerEmail, (ord as any).customerPhone)) return true;
 
       // 6. Items Model Number / Description
       if (Array.isArray(ord.items)) {
