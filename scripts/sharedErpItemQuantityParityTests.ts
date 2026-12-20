@@ -8,6 +8,12 @@ import * as oldQuantities from '../src-legacy/utils/orderQuantityUtils';
 import * as sharedRevision from '../shared/erp/orderQuantityRevision';
 import * as newRevision from '../src/utils/orderQuantityRevision';
 import * as oldRevision from '../src-legacy/utils/orderQuantityRevision';
+import * as sharedMixedEdits from '../shared/erp/mixedOrderEdits';
+import * as newMixedEdits from '../src/utils/mixedOrderEdits';
+import * as oldMixedEdits from '../src-legacy/utils/mixedOrderEdits';
+import * as sharedMixedWorkflow from '../shared/erp/mixedOrderWorkflow';
+import * as newMixedWorkflow from '../src/utils/mixedOrderWorkflow';
+import * as oldMixedWorkflow from '../src-legacy/utils/mixedOrderWorkflow';
 
 for (const [name, fn] of Object.entries(sharedItems)) {
   assert.equal(newItems[name as keyof typeof newItems], fn, `New/Gemini order-item export ${name} must use shared implementation`);
@@ -26,6 +32,15 @@ assert.deepEqual(sharedRevision.revisionIssueQuantities(
   { lines: [{ id: 'line-a' }, { id: 'line-b' }] } as any,
   { 'line-a': '3', 'line-b': '0', 'unrelated-line': '99' }
 ), { 'line-a': 3, 'line-b': 0 }, 'Revision issue submissions must be limited to the selected batch line IDs');
+
+for (const [name, fn] of Object.entries(sharedMixedEdits)) {
+  assert.equal(newMixedEdits[name as keyof typeof newMixedEdits], fn, `New/Gemini mixed-edit export ${name} must use shared implementation`);
+  assert.equal(oldMixedEdits[name as keyof typeof oldMixedEdits], fn, `Old mixed-edit export ${name} must use shared implementation`);
+}
+for (const [name, fn] of Object.entries(sharedMixedWorkflow)) {
+  assert.equal(newMixedWorkflow[name as keyof typeof newMixedWorkflow], fn, `New/Gemini mixed-workflow export ${name} must use shared implementation`);
+  assert.equal(oldMixedWorkflow[name as keyof typeof oldMixedWorkflow], fn, `Old mixed-workflow export ${name} must use shared implementation`);
+}
 
 // Keep distinct configuration words such as Finish and Driver in either order,
 // while removing only repeated display fragments.
