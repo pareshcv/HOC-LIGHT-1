@@ -246,6 +246,16 @@ for (const [name, fn] of Object.entries(sharedPartySearch)) {
 assert.equal(sharedPartySearch.matchesPartySearch('9714748496', ' +91 97147-48496 '), true);
 assert.equal(sharedPartySearch.matchesPartySearch('Shree-Mani', 'SHREE MANI ELECTRICALS'), true);
 assert.equal(sharedPartySearch.matchesPartySearch('not-found', 'SHREE MANI ELECTRICALS'), false);
+const legacySelectPopup = readFileSync(new URL('../src-legacy/components/common/SelectPopupHandler.tsx', import.meta.url), 'utf8');
+const modernSelectPopup = readFileSync(new URL('../src/components/common/SelectPopupHandler.tsx', import.meta.url), 'utf8');
+for (const [label, source] of [['Old', legacySelectPopup], ['New/Gemini', modernSelectPopup]] as const) {
+  assert.match(source, /DROPDOWN_OPEN_EVENT/,
+    `${label} select popup must participate in shared dropdown dismissal`);
+  assert.match(source, /details:has\(> \[role="menu"\]\)/,
+    `${label} select popup must coordinate with native command menus`);
+  assert.match(source, /menus\(\)\.forEach\(menu => \{ if \(menu !== target\) menu\.open = false; \}\)/,
+    `${label} opening a native menu must close other open native menus`);
+}
 const legacySuggestionInput = readFileSync(new URL('../src-legacy/components/common/OrderItemSuggestionInput.tsx', import.meta.url), 'utf8');
 const modernSuggestionInput = readFileSync(new URL('../src/components/common/OrderItemSuggestionInput.tsx', import.meta.url), 'utf8');
 for (const [label, source] of [['Old', legacySuggestionInput], ['New/Gemini', modernSuggestionInput]] as const) {
