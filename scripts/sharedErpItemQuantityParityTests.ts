@@ -41,6 +41,12 @@ import * as oldDashboardCache from '../src-legacy/utils/dashboardApiCache';
 import * as sharedSnapshotState from '../shared/erp/dashboardSnapshotState';
 import * as newSnapshotState from '../src/utils/dashboardSnapshotState';
 import * as oldSnapshotState from '../src-legacy/utils/dashboardSnapshotState';
+import * as sharedSafeStorage from '../shared/erp/safeStorage';
+import * as newSafeStorage from '../src/utils/safeStorage';
+import * as oldSafeStorage from '../src-legacy/utils/safeStorage';
+import * as sharedSecureFetch from '../shared/security/secureFetchInterceptor';
+import * as newSecureFetch from '../src/security/secureFetchInterceptor';
+import * as oldSecureFetch from '../src-legacy/security/secureFetchInterceptor';
 
 for (const [name, fn] of Object.entries(sharedItems)) {
   assert.equal(newItems[name as keyof typeof newItems], fn, `New/Gemini order-item export ${name} must use shared implementation`);
@@ -133,6 +139,15 @@ for (const [name, fn] of Object.entries(sharedDashboardCache)) {
 for (const [name, fn] of Object.entries(sharedSnapshotState)) {
   assert.equal(newSnapshotState[name as keyof typeof newSnapshotState], fn, `New/Gemini snapshot-state export ${name} must use shared implementation`);
   assert.equal(oldSnapshotState[name as keyof typeof oldSnapshotState], fn, `Old snapshot-state export ${name} must use shared implementation`);
+}
+
+for (const [name, fn] of Object.entries(sharedSafeStorage)) {
+  assert.equal(newSafeStorage[name as keyof typeof newSafeStorage], fn, `New/Gemini safe-storage export ${name} must use shared implementation`);
+  assert.equal(oldSafeStorage[name as keyof typeof oldSafeStorage], fn, `Old safe-storage export ${name} must use shared implementation`);
+}
+for (const [name, fn] of Object.entries(sharedSecureFetch)) {
+  assert.equal(newSecureFetch[name as keyof typeof newSecureFetch], fn, `New/Gemini secure-fetch export ${name} must use shared implementation`);
+  assert.equal(oldSecureFetch[name as keyof typeof oldSecureFetch], fn, `Old secure-fetch export ${name} must use shared implementation`);
 }
 
 // Keep distinct configuration words such as Finish and Driver in either order,
