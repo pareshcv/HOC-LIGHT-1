@@ -2916,6 +2916,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   customerState={String((selectedInquiryForPi as any).customerState || (selectedInquiryForPi as any).state || (selectedInquiryForPi as any).address || '')}
                   customerCity={String((selectedInquiryForPi as any).city || '')}
                   items={inquiryPiItems}
+                  onDraftChange={() => { if (inquiryPiPaymentBreakdown?.generatorSnapshot) { setInquiryPiFile(''); setInquiryPiFileName(''); setInquiryPiPaymentBreakdown(null); } }}
                   onGenerated={(image, filename, breakdown) => { setInquiryPiFile(image); setInquiryPiFileName(filename); setInquiryPiPaymentBreakdown(breakdown || null); }}
                 />
                 {memberUser?.canUploadExternalPi === true && <>
@@ -3031,6 +3032,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   customerState={String((selectedOrderForPi as any).customerState || (selectedOrderForPi as any).state || (selectedOrderForPi as any).customerAddress || '')}
                   customerCity={String(selectedOrderForPi.customerCity || selectedOrderForPi.city || '')}
                   items={selectedOrderForPi.items || []}
+                  onDraftChange={() => { if (piPaymentBreakdown?.generatorSnapshot) { setPiFileUrl(''); setPiFileName(''); setPiPaymentBreakdown(null); } }}
                   onGenerated={(image, filename, breakdown) => { setPiFileUrl(image); setPiFileName(filename); setPiPaymentBreakdown(breakdown || null); }}
                 />
                 {memberUser?.canUploadExternalPi === true && <>
