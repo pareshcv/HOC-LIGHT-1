@@ -100,6 +100,16 @@ Cross-view behavior alignment in the Legacy UI (without replacing its visual des
 
 Regression coverage now checks shared export identity, representative billing/mixed-line/quantity/inquiry-PI behavior, notification identity isolation, and Legacy/New matrix/editor parity.
 
+Additional Legacy behavior parity work in this continuation:
+- Shared order-photo extraction now covers audit metadata, stage previews, thumbnails, and Mixed Line child photos; the Legacy gallery uses the same extractor.
+- Legacy inquiry list now uses server-owned search/status filtering, total counts from the same response, stale-request guards, and visible retry errors.
+- Legacy order-approval hub now uses the dedicated approval-center API, abortable transient-read retry, safe field matching, and visible retry errors.
+- Legacy Accounting dashboard now gates external PI upload behind the explicit member permission, supports compact Excel PI import, clears stale generated PI attachments after edits, and opts into the same Accounting PI calculation mode.
+- Legacy order search and running-order/customer search now use shared normalized party matching.
+- Legacy CRM editor, order matrices, inquiry item table, and route badges preserve stored supply labels, SKD identity, duplicate-free item specifications, and actual quantity units.
+- Legacy item-suggestion and native select menus now participate in the same dropdown ownership/dismissal coordination.
+- Legacy member-management UI now exposes the external PI permission in create/edit flows and defaults it to disabled.
+
 ## Remaining inventory and classification
 
 The other divergent files remain intentionally under review. Many are view composition or presentation components and must not be wholesale copied. The next audit should prioritize:
