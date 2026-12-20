@@ -2909,6 +2909,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
 
                 <InternalProformaInvoiceGenerator
                   key={`${selectedInquiryForPi.id}-${piInitialSnapshot?.revisionSourceId || 'new'}`}
+                  accountingCalculations
                   referenceId={String(selectedInquiryForPi.id)}
                   initialSnapshot={piInitialSnapshot}
                   party={selectedInquiryForPi.customerShopName || selectedInquiryForPi.companyName || selectedInquiryForPi.customerName || ''}
@@ -3025,6 +3026,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
 
                 <InternalProformaInvoiceGenerator
                   key={`${selectedOrderForPi.id}-${piInitialSnapshot?.revisionSourceId || 'new'}`}
+                  accountingCalculations
                   referenceId={selectedOrderForPi.masterOrderId || selectedOrderForPi.id}
                   initialSnapshot={piInitialSnapshot}
                   party={selectedOrderForPi.customerShopName || selectedOrderForPi.shopName || selectedOrderForPi.customerName || ''}
