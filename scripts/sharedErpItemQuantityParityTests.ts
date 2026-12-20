@@ -27,6 +27,9 @@ import * as oldInquiryPi from '../src-legacy/utils/inquiryPiHistory';
 import * as sharedAccountingQueue from '../shared/erp/accountingOrderQueuePredicates';
 import * as newAccountingQueue from '../src/utils/accountingOrderQueuePredicates';
 import * as oldAccountingQueue from '../src-legacy/utils/accountingOrderQueuePredicates';
+import * as sharedPiProvenance from '../shared/erp/accountingProvenance';
+import * as newPiProvenance from '../src/utils/accountingProvenance';
+import * as oldPiProvenance from '../src-legacy/utils/accountingProvenance';
 import * as sharedRefresh from '../shared/erp/appDataRefresh';
 import * as newRefresh from '../src/utils/appDataRefresh';
 import * as oldRefresh from '../src-legacy/utils/appDataRefresh';
@@ -403,6 +406,21 @@ assert.equal(customLine.unit, 'Pcs');
 assert.equal(customLine.taxPercentage, 18);
 assert.equal(customLine.quotedPrice, '125');
 assert.equal(customLine.status, 'active');
+
+for (const [name, fn] of Object.entries(sharedPiProvenance)) {
+  assert.equal(newPiProvenance[name as keyof typeof newPiProvenance], fn, `New/Gemini PI provenance export ${name} must use shared implementation`);
+  assert.equal(oldPiProvenance[name as keyof typeof oldPiProvenance], fn, `Old PI provenance export ${name} must use shared implementation`);
+}
+const approvedPiOrder = {
+  piRevisions: [
+    { id: 'approved-1', revisionNumber: 1, verified: true, isCurrentApproved: true, paymentBreakdown: { billingComparableTotal: 100, cashAmount: 40, bankAmount: 60 } },
+    { id: 'pending-2', revisionNumber: 2, verified: false, isCurrentApproved: false, paymentBreakdown: { billingComparableTotal: 999, cashAmount: 999, bankAmount: 0 } }
+  ]
+};
+assert.equal(sharedPiProvenance.getApprovedPi(approvedPiOrder)?.id, 'approved-1',
+  'A pending PI revision must never replace the currently approved revision');
+assert.equal(sharedPiProvenance.getApprovedPiPaymentBreakdown(approvedPiOrder)?.billingComparableTotal, 100,
+  'Accounting payment terms must be read from the approved PI revision only');
 
 // Keep distinct configuration words such as Finish and Driver in either order,
 // while removing only repeated display fragments.
