@@ -73,6 +73,15 @@ assert.match(geminiOrderStyles, /html\[data-ui-view="gemini"\]\[data-theme-prese
   'All Gemini dashboards must use one fixed city label size');
 assert.match(geminiOrderStyles, /html\[data-ui-view="gemini"\]\[data-theme-preset\] body #root#root#root \[data-theme-universal-order-list\] \[data-theme-recorded-instructions\] \{[^}]*margin-inline: 0\.75rem !important;/s,
   'Gemini Universal Search Recorded Instructions surface must use the Item Matrix inset, not the matrix itself');
+assert.match(geminiOrderStyles, /html\[data-ui-view="gemini"\] body #root#root#root \[data-inline-order-row\] \[data-compact-order-heading\][\s\S]*?font-size: 16px !important;[\s\S]*?zoom: 1 !important;/,
+  'Gemini inline order headers must use a fixed base scale in both collapsed and expanded states');
+assert.match(geminiOrderStyles, /\[data-order-heading-meta\] button \{\s*font-size: 0\.8125rem !important;/,
+  'Gemini order references must keep a fixed font size when the card expands');
+assert.match(geminiOrderStyles, /\[data-order-heading-meta\] time \{\s*font-size: 0\.75rem !important;/,
+  'Gemini order timestamps must keep a fixed font size when the card expands');
+assert.match(geminiOrderStyles, /\[data-order-heading-controls\] :is\(button, a\)[\s\S]*?height: var\(--gemini-btn-h-mobile\) !important;[\s\S]*?font-size: 0\.76rem !important;/,
+  'Gemini mobile order action buttons must keep fixed dimensions and caption size');
+
 
 import { OrderItemMatrixTable } from '../src/components/dashboard/OrderItemMatrixTable';
 const sharedMatrix = renderToStaticMarkup(<OrderItemMatrixTable items={[{ quantity: 5, modelNumber: '210' }]} />);
