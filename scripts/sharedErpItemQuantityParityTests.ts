@@ -191,9 +191,9 @@ const explicitZero = sharedQuantities.calculateItemQuantities({
 });
 assert.equal(explicitZero.issuedQty, 0, 'Explicit persisted zero must override stale produced quantity');
 assert.equal(explicitZero.deliverableQty, 0);
-const rejected = sharedQuantities.calculateItemQuantities({ quantity: 10, issuedQuantity: 10, isRejected: true });
-assert.equal(rejected.deliverableQty, 0);
-assert.equal(rejected.isRej, true);
+const rejectedQuantity = sharedQuantities.calculateItemQuantities({ quantity: 10, issuedQuantity: 10, isRejected: true });
+assert.equal(rejectedQuantity.deliverableQty, 0);
+assert.equal(rejectedQuantity.isRej, true);
 const skd = sharedQuantities.calculateItemQuantities({ quantity: 10, readyStockQty: 6, issuedQuantity: 4 }, true);
 assert.equal(skd.readyQty, 0);
 assert.equal(skd.deliverableQty, 4);
