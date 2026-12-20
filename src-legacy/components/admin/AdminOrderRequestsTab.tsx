@@ -2,7 +2,8 @@ import { onAppDataRefresh, registerBackgroundRefresh } from '../../utils/appData
 import React, { useState, useEffect } from 'react';
 import { useDashboardSnapshotState } from '../../utils/dashboardSnapshotState';
 import { OrderRecord, OrderRequestRecord, OrderApprovalRequest } from '../../types';
-import { isOrderCancelled } from '../../utils/universalOrderItemUtils';
+import { isOrderCancelled, isOrderRejected } from '../../utils/universalOrderItemUtils';
+import { fetchReadWithRetry } from '../../utils/mobileReadRetry';
 import { highlightNotificationTarget, useNotificationTargetListener } from '../../utils/notificationNavigation';
 import { 
   ShieldCheck, 
@@ -30,6 +31,8 @@ export const AdminOrderRequestsTab: React.FC = () => {
   const [requests, setRequests] = useDashboardSnapshotState<OrderRequestRecord[]>('admin-order-requests:requests', []);
   const [approvalRequests, setApprovalRequests] = useDashboardSnapshotState<OrderApprovalRequest[]>('admin-order-requests:approvals', []);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const loadController = React.useRef<AbortController | null>(null);
   const [statusFilter, setStatusFilter] = useState<'PENDING' | 'APPROVED' | 'REJECTED' | 'ALL'>('PENDING');
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | 'GATES' | 'MODIFICATIONS'>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
@@ -49,56 +52,31 @@ export const AdminOrderRequestsTab: React.FC = () => {
   const [decisionError, setDecisionError] = useState<string | null>(null);
 
   const loadData = async () => {
+    if (loadController.current && !loadController.current.signal.aborted) return;
+    loadController.current?.abort();
+    const controller = new AbortController();
+    loadController.current = controller;
     setLoading(true);
     try {
-      const res = await fetch('/api/orders?window=all');
-      if (res.ok) {
-        const orderList: OrderRecord[] = await res.json();
-        setOrders(orderList);
-
-        // Aggregate modification requests
-        const allReqs: OrderRequestRecord[] = [];
-        const allApprovals: OrderApprovalRequest[] = [];
-
-        orderList.forEach(o => {
-          if (o.modificationRequests && o.modificationRequests.length > 0) {
-            o.modificationRequests.forEach(r => {
-              allReqs.push(r);
-            });
-          }
-
-          if (o.pendingApproval) {
-            allApprovals.push(o.pendingApproval);
-          }
-          if (o.approvalHistory && o.approvalHistory.length > 0) {
-            o.approvalHistory.forEach(a => {
-              if (!allApprovals.some(x => x.id === a.id)) {
-                allApprovals.push(a);
-              }
-            });
-          }
-        });
-
-        // Sort: pending first, then by date oldest first (FIFO)
-        allReqs.sort((a, b) => {
-          if (a.status === 'PENDING' && b.status !== 'PENDING') return -1;
-          if (a.status !== 'PENDING' && b.status === 'PENDING') return 1;
-          return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
-        });
-
-        allApprovals.sort((a, b) => {
-          if (a.status === 'PENDING' && b.status !== 'PENDING') return -1;
-          if (a.status !== 'PENDING' && b.status === 'PENDING') return 1;
-          return new Date(a.requestedAt).getTime() - new Date(b.requestedAt).getTime();
-        });
-
-        setRequests(allReqs);
-        setApprovalRequests(allApprovals);
-      }
-    } catch (err) {
-      console.error('Failed to load order requests & approval gates:', err);
+      const response = await fetchReadWithRetry('/api/admin/order-approval-center', { signal: controller.signal });
+      if (!response.ok) throw new Error('Order approval history could not be loaded.');
+      const data = await response.json();
+      if (controller.signal.aborted) return;
+      if (!Array.isArray(data.orders) || !Array.isArray(data.requests) || !Array.isArray(data.approvals))
+        throw new Error('Invalid order approval history response.');
+      const pendingFirst = (a: { status: string }, b: { status: string }) =>
+        Number(b.status === 'PENDING') - Number(a.status === 'PENDING');
+      setOrders(data.orders);
+      setRequests(data.requests.sort((a: OrderRequestRecord, b: OrderRequestRecord) =>
+        pendingFirst(a, b) || (Date.parse(a.createdAt) || 0) - (Date.parse(b.createdAt) || 0)));
+      setApprovalRequests(data.approvals.sort((a: OrderApprovalRequest, b: OrderApprovalRequest) =>
+        pendingFirst(a, b) || (Date.parse(a.requestedAt) || 0) - (Date.parse(b.requestedAt) || 0)));
+      setLoadError('');
+    } catch {
+      if (!controller.signal.aborted) setLoadError('Order approval history could not be loaded. Please retry.');
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
+      if (loadController.current === controller) loadController.current = null;
     }
   };
 
@@ -106,7 +84,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
     void loadData();
     const stopEvents = onAppDataRefresh(() => { void loadData(); }, ['orders', 'notifications']);
     const stopPolling = registerBackgroundRefresh(loadData, 15000, { suppressWhenRevisionHealthy: true });
-    return () => { stopEvents(); stopPolling(); };
+    return () => { loadController.current?.abort(); stopEvents(); stopPolling(); };
   }, []);
 
   // Handle standard modification request decision
