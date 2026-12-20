@@ -1,5 +1,5 @@
 import { getMixedHistoryRows } from '../utils/mixedOrderEdits';
-import { collectOrderAuditEvents, type OrderHistoryTimelineEvent } from '../utils/orderHistoryTimeline';
+import { collectOrderAuditEvents } from '../utils/orderHistoryTimeline';
 import { getDisplayOrderInstructions } from '../utils/orderInstructionDisplay';
 import { isAccountingBillingPendingOrder, isAccountingBillingCompletedOrder } from '../utils/accountingBillingQueue';
 import { isAccountingStockJvPendingOrder } from '../utils/accountingStockJvQueue';
@@ -462,7 +462,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   return milestones;
   };
   const milestones = buildMilestones(order);
-  const billingDone = !isAccountingBillingPendingOrder(order) && (order.billingStatus === 'BILLING_COMPLETED' || Boolean(String(order.invoiceNumber || '').trim()));
+  const billingDone = !isAccountingBillingPendingOrder(order) && isAccountingBillingCompletedOrder(order);
   const lastDoneMilestoneIndex = milestones.reduce((lastIdx, milestone, index) => (milestone.done ? index : lastIdx), 0);
   const firstApplicableAfterDoneIdx = milestones.findIndex(
     (item, idx) => idx > lastDoneMilestoneIndex && !item.done && !item.notApplicable
