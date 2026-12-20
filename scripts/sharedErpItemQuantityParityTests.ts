@@ -359,8 +359,8 @@ for (const [label, source] of [['Old', legacySalesRepPage], ['New/Gemini', moder
     `${label} Sales Rep dashboard must show order PI and notice pending actions`);
   assert.match(source, /inquiryPendingActions/,
     `${label} Sales Rep dashboard must show inquiry contact, PI, and follow-up actions`);
-  assert.match(source, /Pending Action/,
-    `${label} Sales Rep dashboard must expose a pending-action surface`);
+  assert.match(source, /orderPendingActions\(ord\)/,
+    `${label} Sales Rep order cards must derive their pending action list`);
 }
 for (const page of ['FactoryManagerDashboardPage.tsx', 'ProductionManagerDashboardPage.tsx', 'StoreKeeperDashboardPage.tsx']) {
   for (const root of ['src/pages/', 'src-legacy/pages/']) {
