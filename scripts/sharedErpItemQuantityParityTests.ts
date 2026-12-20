@@ -54,6 +54,9 @@ import * as oldSalesPending from '../src-legacy/utils/salesPendingActions';
 import * as sharedOrderPhotos from '../shared/erp/orderStagePhotos';
 import * as newOrderPhotos from '../src/utils/orderStagePhotos';
 import * as oldOrderPhotos from '../src-legacy/utils/orderStagePhotos';
+import * as sharedPartySearch from '../shared/erp/partySearch';
+import * as newPartySearch from '../src/utils/partySearch';
+import * as oldPartySearch from '../src-legacy/utils/partySearch';
 
 for (const [name, fn] of Object.entries(sharedItems)) {
   assert.equal(newItems[name as keyof typeof newItems], fn, `New/Gemini order-item export ${name} must use shared implementation`);
@@ -235,6 +238,17 @@ const mixedTimelinePhotos = sharedOrderPhotos.extractTimelineOrderPhotos(photoHi
 assert.equal(mixedTimelinePhotos.length, 4, 'Mixed timeline must retain unique child, audit and preview images while deduplicating the master copy');
 assert.ok(mixedTimelinePhotos.some(photo => photo.partCode === 'A'));
 assert.ok(mixedTimelinePhotos.some(photo => photo.partCode === 'B'));
+
+for (const [name, fn] of Object.entries(sharedPartySearch)) {
+  assert.equal(newPartySearch[name as keyof typeof newPartySearch], fn, `New/Gemini party-search export ${name} must use shared implementation`);
+  assert.equal(oldPartySearch[name as keyof typeof oldPartySearch], fn, `Old party-search export ${name} must use shared implementation`);
+}
+assert.equal(sharedPartySearch.matchesPartySearch('9714748496', ' +91 97147-48496 '), true);
+assert.equal(sharedPartySearch.matchesPartySearch('Shree-Mani', 'SHREE MANI ELECTRICALS'), true);
+assert.equal(sharedPartySearch.matchesPartySearch('not-found', 'SHREE MANI ELECTRICALS'), false);
+const legacyRunningOrdersSource = readFileSync(new URL('../src-legacy/components/dashboard/CompanyRunningOrdersTab.tsx', import.meta.url), 'utf8');
+assert.match(legacyRunningOrdersSource, /matchesPartySearch\(query, value\)/,
+  'Legacy running orders must use the same normalized party search as New/Gemini');
 
 // Keep distinct configuration words such as Finish and Driver in either order,
 // while removing only repeated display fragments.
