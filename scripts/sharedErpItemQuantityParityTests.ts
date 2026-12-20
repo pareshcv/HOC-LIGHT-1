@@ -327,6 +327,13 @@ for (const [label, source] of [['Old', legacyPiGenerator], ['New/Gemini', modern
   assert.match(source, /generatedPiReceipt/,
     `${label} PI generator must preserve the server-generated receipt metadata`);
 }
+assert.match(legacyPiGenerator, /accountingCalculations \|\| paymentMode === 'bank'/,
+  'Legacy Accounting PI must use the same inclusive/exclusive tax calculation rules as New/Gemini');
+const legacyAccountingPageForPi = readFileSync(new URL('../src-legacy/pages/AccountingDashboardPage.tsx', import.meta.url), 'utf8');
+assert.equal((legacyAccountingPageForPi.match(/accountingCalculations/g) || []).length, 2,
+  'Legacy inquiry and order PI generators must both use the canonical Accounting calculation mode');
+assert.equal((legacyAccountingPageForPi.match(/onDraftChange=\{\(\) => \{/g) || []).length, 2,
+  'Legacy inquiry and order PI generators must clear stale generated attachments after draft edits');
 
 // Keep distinct configuration words such as Finish and Driver in either order,
 // while removing only repeated display fragments.
