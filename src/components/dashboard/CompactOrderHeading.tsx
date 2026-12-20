@@ -135,6 +135,14 @@ function OrderHeadingIdentity({ name, city }: { name?: string | null; city?: str
   useEffect(() => {
     const element = identity.current;
     if (!element) return;
+    // Gemini cards keep a fixed heading scale across collapsed and expanded states.
+    // The legacy fit observer reacts to the card's changing available width and
+    // writes smaller inline font-size variables, causing the visible jump.
+    if (document.documentElement.dataset.uiView === 'gemini') {
+      element.style.removeProperty('--party-fit-size');
+      element.style.removeProperty('--city-fit-size');
+      return;
+    }
     const media = window.matchMedia('(max-width: 1023px)');
     let frame = 0;
     let active = true;
