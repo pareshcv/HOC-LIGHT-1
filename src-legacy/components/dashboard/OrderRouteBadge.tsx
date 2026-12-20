@@ -1,5 +1,5 @@
 import React from 'react';
-import { getSupplyTypeBadgeKey, parseToUniversalItem } from '../../utils/universalOrderItemUtils';
+import { getSupplyTypeBadgeKey, getOrderItemSupplyLabel } from '../../utils/universalOrderItemUtils';
 
 import { getOrderRouteBadgeKind, type OrderRouteLike } from '../../utils/orderRouteBadge';
 export { getOrderRouteBadgeKind, type OrderRouteLike, type OrderRouteBadgeKind } from '../../utils/orderRouteBadge';
@@ -26,15 +26,12 @@ export const OrderRouteBadge: React.FC<{ order?: OrderRouteLike | null; classNam
   );
 };
 
-const SUPPLY_TYPE_ORDER = ['Finish', 'Housing', 'Strip', 'SMPS', 'Driver', 'Chip & PCB', 'Extra Item'];
+const SUPPLY_TYPE_ORDER = ['Finish', 'Housing', 'SKD', 'Strip', 'SMPS', 'Driver', 'Chip & PCB', 'Extra Item'];
 
 export const OrderSupplyTypeBadges: React.FC<{ items?: unknown[] | null; className?: string }> = ({ items, className = '' }) => {
   const supplyTypes = Array.from(new Set(
     (items || [])
-      .map(item => {
-        const type = String(parseToUniversalItem(item).supplyType || '').trim();
-        return type.toUpperCase() === 'SKD' ? 'Strip' : type;
-      })
+      .map(item => getOrderItemSupplyLabel(item))
       .filter(Boolean)
   )).sort((left, right) => {
     const leftIndex = SUPPLY_TYPE_ORDER.indexOf(left);
