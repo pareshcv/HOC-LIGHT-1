@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { announceDropdownOpen, DROPDOWN_OPEN_EVENT } from '../../utils/dropdownCoordination';
 import { measureSelectPopup } from '../../utils/selectPopupPlacement';
 
 interface SelectOption {
@@ -30,6 +31,49 @@ export function SelectPopupHandler() {
   const optionsRef = useRef<SelectOption[]>([]);
   const highlightedIndexRef = useRef<number>(-1);
   const menuRef = useRef<HTMLDivElement | null>(null);
+
+  // Native details-based command menus participate in the same dismissal rules.
+  useEffect(() => {
+    const menuSelector = 'details:has(> [role="menu"]), details[data-command-menu], details.cs-command-menu, details.cs-tool-popover';
+    const menus = () => Array.from(document.querySelectorAll<HTMLDetailsElement>(menuSelector));
+    const onToggle = (event: Event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLDetailsElement) || !target.open || !target.matches(menuSelector)) return;
+      const owner = target.querySelector('summary');
+      announceDropdownOpen(owner);
+      menus().forEach(menu => { if (menu !== target) menu.open = false; });
+    };
+    const outside = (event: Event) => {
+      if (!(event.target instanceof Node)) return;
+      menus().forEach(menu => { if (menu.open && !menu.contains(event.target as Node)) menu.open = false; });
+    };
+    const choose = (event: MouseEvent) => {
+      if (!(event.target instanceof Element) || !event.target.closest('button, [role="menuitem"]')) return;
+      menus().forEach(menu => { if (menu.open && menu.contains(event.target as Node)) menu.open = false; });
+    };
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      menus().forEach(menu => {
+        if (menu.open) { menu.open = false; menu.querySelector('summary')?.focus(); }
+      });
+    };
+    const other = (event: Event) => {
+      const owner = (event as CustomEvent<{ owner: Element }>).detail?.owner;
+      menus().forEach(menu => { if (menu.open && (!owner || !menu.contains(owner))) menu.open = false; });
+    };
+    document.addEventListener('toggle', onToggle, true);
+    document.addEventListener('click', choose, true);
+    document.addEventListener('pointerdown', outside, true);
+    document.addEventListener('keydown', key, true);
+    window.addEventListener(DROPDOWN_OPEN_EVENT, other);
+    return () => {
+      document.removeEventListener('toggle', onToggle, true);
+      document.removeEventListener('click', choose, true);
+      document.removeEventListener('pointerdown', outside, true);
+      document.removeEventListener('keydown', key, true);
+      window.removeEventListener(DROPDOWN_OPEN_EVENT, other);
+    };
+  }, []);
 
   useEffect(() => {
     let activePointer: {
