@@ -51,6 +51,9 @@ import * as oldSecureFetch from '../src-legacy/security/secureFetchInterceptor';
 import * as sharedSalesPending from '../shared/erp/salesPendingActions';
 import * as newSalesPending from '../src/utils/salesPendingActions';
 import * as oldSalesPending from '../src-legacy/utils/salesPendingActions';
+import * as sharedOrderPhotos from '../shared/erp/orderStagePhotos';
+import * as newOrderPhotos from '../src/utils/orderStagePhotos';
+import * as oldOrderPhotos from '../src-legacy/utils/orderStagePhotos';
 
 for (const [name, fn] of Object.entries(sharedItems)) {
   assert.equal(newItems[name as keyof typeof newItems], fn, `New/Gemini order-item export ${name} must use shared implementation`);
@@ -200,6 +203,30 @@ assert.equal(sharedSalesPending.shouldShowPendingActionCount('SALES_HEAD'), true
 assert.equal(sharedSalesPending.shouldShowPendingActionCount('ACCOUNTING'), true);
 assert.equal(sharedSalesPending.shouldShowPendingActionCount('FACTORY_MANAGER'), false);
 assert.equal(sharedSalesPending.shouldShowPendingActionCount('STORE_KEEPER'), false);
+
+for (const [name, fn] of Object.entries(sharedOrderPhotos)) {
+  assert.equal(newOrderPhotos[name as keyof typeof newOrderPhotos], fn, `New/Gemini order-photo export ${name} must use shared implementation`);
+  assert.equal(oldOrderPhotos[name as keyof typeof oldOrderPhotos], fn, `Old order-photo export ${name} must use shared implementation`);
+}
+const photoHistoryOrder = {
+  id: 'ORD-PHOTO-1',
+  mixedChildren: [
+    { id: 'ORD-PHOTO-1-A', mixedPartCode: 'A', factoryPhotos: [{ photoUrl: '/media/material-a.webp', stage: 'MATERIAL' }] },
+    { id: 'ORD-PHOTO-1-B', mixedPartCode: 'B', factoryPhotos: [{ photoUrl: '/media/qc-b.webp', stage: 'QC' }] }
+  ],
+  factoryPhotos: [{ photoUrl: '/media/material-a.webp', stage: 'MATERIAL' }],
+  orderAuditTrail: [{ stage: 'QC_INSPECTION', metadata: { photoUrls: ['/media/qc-audit.webp'] }, actorName: 'Factory' }],
+  stagePhotoPreview: [{ url: '/media/packing-preview.webp', stageKey: 'PACKING', thumbnailUrl: '/media/thumb.webp' }]
+};
+const allOrderPhotos = sharedOrderPhotos.extractAllOrderPhotos(photoHistoryOrder);
+assert.ok(allOrderPhotos.some(photo => photo.url === '/media/qc-audit.webp' && photo.stageKey === 'QC'),
+  'Photo extraction must include metadata-backed audit trail images');
+assert.ok(allOrderPhotos.some(photo => photo.url === '/media/packing-preview.webp' && photo.thumbnailUrl === '/media/thumb.webp'),
+  'Photo extraction must include paginated stage photo previews and thumbnails');
+const mixedTimelinePhotos = sharedOrderPhotos.extractTimelineOrderPhotos(photoHistoryOrder);
+assert.equal(mixedTimelinePhotos.length, 2, 'Mixed timeline must deduplicate the same image copied onto the master and child');
+assert.ok(mixedTimelinePhotos.some(photo => photo.partCode === 'A'));
+assert.ok(mixedTimelinePhotos.some(photo => photo.partCode === 'B'));
 
 // Keep distinct configuration words such as Finish and Driver in either order,
 // while removing only repeated display fragments.
