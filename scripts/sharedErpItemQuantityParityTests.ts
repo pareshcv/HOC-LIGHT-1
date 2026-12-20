@@ -65,6 +65,11 @@ assert.deepEqual(sharedRevision.revisionIssueQuantities(
   { lines: [{ id: 'line-a' }, { id: 'line-b' }] } as any,
   { 'line-a': '3', 'line-b': '0', 'unrelated-line': '99' }
 ), { 'line-a': 3, 'line-b': 0 }, 'Revision issue submissions must be limited to the selected batch line IDs');
+const issueBatch = { lines: [{ id: 'line-a', quantity: 8, issued: 3 }, { id: 'line-b', quantity: 4, issued: 4 }] } as any;
+assert.equal(sharedRevision.findInvalidRevisionIssueLine(issueBatch, { 'line-a': '5', 'line-b': '0' }), undefined);
+assert.equal(sharedRevision.findInvalidRevisionIssueLine(issueBatch, { 'line-a': '6' })?.id, 'line-a');
+assert.equal(sharedRevision.findInvalidRevisionIssueLine(issueBatch, { 'line-a': '-1' })?.id, 'line-a');
+assert.equal(sharedRevision.findInvalidRevisionIssueLine(issueBatch, { 'line-a': 'abc' })?.id, 'line-a');
 
 for (const [name, fn] of Object.entries(sharedMixedEdits)) {
   assert.equal(newMixedEdits[name as keyof typeof newMixedEdits], fn, `New/Gemini mixed-edit export ${name} must use shared implementation`);
