@@ -352,6 +352,22 @@ for (const [label, source] of [['Old', legacyAdminEnquiries], ['New/Gemini', mod
   assert.match(source, /pageError/,
     `${label} admin inquiries must surface failed page loads`);
 }
+for (const page of ['FactoryManagerDashboardPage.tsx', 'ProductionManagerDashboardPage.tsx', 'StoreKeeperDashboardPage.tsx']) {
+  const legacyPage = readFileSync(new URL('../src-legacy/pages/' + page, import.meta.url), 'utf8');
+  const modernPage = readFileSync(new URL('../src/pages/' + page, import.meta.url), 'utf8');
+  assert.match(legacyPage, /window=initial&limit=20/,
+    `Legacy ${page} must cap its initial queue read`);
+  assert.match(modernPage, /window=initial&limit=20/,
+    `New/Gemini ${page} must cap its initial queue read`);
+}
+for (const page of ['ProductionManagerDashboardPage.tsx', 'StoreKeeperDashboardPage.tsx']) {
+  const legacyPage = readFileSync(new URL('../src-legacy/pages/' + page, import.meta.url), 'utf8');
+  const modernPage = readFileSync(new URL('../src/pages/' + page, import.meta.url), 'utf8');
+  assert.match(legacyPage, /isOperationalBillingPendingOrder/,
+    `Legacy ${page} must display the shared parent-billing clearance state`);
+  assert.match(modernPage, /isOperationalBillingPendingOrder/,
+    `New/Gemini ${page} must display the shared parent-billing clearance state`);
+}
 const legacySalesRepPage = readFileSync(new URL('../src-legacy/pages/SalesRepDashboardPage.tsx', import.meta.url), 'utf8');
 const modernSalesRepPage = readFileSync(new URL('../src/pages/SalesRepDashboardPage.tsx', import.meta.url), 'utf8');
 for (const [label, source] of [['Old', legacySalesRepPage], ['New/Gemini', modernSalesRepPage]] as const) {
