@@ -26,6 +26,21 @@ import * as oldInquiryPi from '../src-legacy/utils/inquiryPiHistory';
 import * as sharedAccountingQueue from '../shared/erp/accountingOrderQueuePredicates';
 import * as newAccountingQueue from '../src/utils/accountingOrderQueuePredicates';
 import * as oldAccountingQueue from '../src-legacy/utils/accountingOrderQueuePredicates';
+import * as sharedRefresh from '../shared/erp/appDataRefresh';
+import * as newRefresh from '../src/utils/appDataRefresh';
+import * as oldRefresh from '../src-legacy/utils/appDataRefresh';
+import * as sharedMedia from '../shared/erp/privateMedia';
+import * as newMedia from '../src/utils/privateMedia';
+import * as oldMedia from '../src-legacy/utils/privateMedia';
+import * as sharedOrderVersions from '../shared/erp/orderVersionSync';
+import * as newOrderVersions from '../src/utils/orderVersionSync';
+import * as oldOrderVersions from '../src-legacy/utils/orderVersionSync';
+import * as sharedDashboardCache from '../shared/erp/dashboardApiCache';
+import * as newDashboardCache from '../src/utils/dashboardApiCache';
+import * as oldDashboardCache from '../src-legacy/utils/dashboardApiCache';
+import * as sharedSnapshotState from '../shared/erp/dashboardSnapshotState';
+import * as newSnapshotState from '../src/utils/dashboardSnapshotState';
+import * as oldSnapshotState from '../src-legacy/utils/dashboardSnapshotState';
 
 for (const [name, fn] of Object.entries(sharedItems)) {
   assert.equal(newItems[name as keyof typeof newItems], fn, `New/Gemini order-item export ${name} must use shared implementation`);
@@ -98,6 +113,27 @@ assert.equal(sharedAccountingQueue.isAccountingDispatch(rejected), false, 'Rejec
 const partialInvoice = { factoryStage: 'dispatch', orderStatus: 'dispatched', billingStatus: 'BILLING_PENDING', invoiceNumber: 'INV-PART', totalDeliverableQty: 10, deliveryParts: [{ status: 'billed', quantity: 4 }] };
 assert.equal(sharedAccountingQueue.isAccountingDispatchWithBill(partialInvoice), false, 'Partial invoices must remain outstanding until the master order is fully billed');
 assert.equal(sharedAccountingQueue.isAccountingDispatchWithoutBill(partialInvoice), true);
+
+for (const [name, fn] of Object.entries(sharedRefresh)) {
+  assert.equal(newRefresh[name as keyof typeof newRefresh], fn, `New/Gemini refresh export ${name} must use shared implementation`);
+  assert.equal(oldRefresh[name as keyof typeof oldRefresh], fn, `Old refresh export ${name} must use shared implementation`);
+}
+for (const [name, fn] of Object.entries(sharedMedia)) {
+  assert.equal(newMedia[name as keyof typeof newMedia], fn, `New/Gemini media export ${name} must use shared implementation`);
+  assert.equal(oldMedia[name as keyof typeof oldMedia], fn, `Old media export ${name} must use shared implementation`);
+}
+for (const [name, fn] of Object.entries(sharedOrderVersions)) {
+  assert.equal(newOrderVersions[name as keyof typeof newOrderVersions], fn, `New/Gemini order-version export ${name} must use shared implementation`);
+  assert.equal(oldOrderVersions[name as keyof typeof oldOrderVersions], fn, `Old order-version export ${name} must use shared implementation`);
+}
+for (const [name, fn] of Object.entries(sharedDashboardCache)) {
+  assert.equal(newDashboardCache[name as keyof typeof newDashboardCache], fn, `New/Gemini dashboard-cache export ${name} must use shared implementation`);
+  assert.equal(oldDashboardCache[name as keyof typeof oldDashboardCache], fn, `Old dashboard-cache export ${name} must use shared implementation`);
+}
+for (const [name, fn] of Object.entries(sharedSnapshotState)) {
+  assert.equal(newSnapshotState[name as keyof typeof newSnapshotState], fn, `New/Gemini snapshot-state export ${name} must use shared implementation`);
+  assert.equal(oldSnapshotState[name as keyof typeof oldSnapshotState], fn, `Old snapshot-state export ${name} must use shared implementation`);
+}
 
 // Keep distinct configuration words such as Finish and Driver in either order,
 // while removing only repeated display fragments.
