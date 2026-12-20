@@ -1,13 +1,17 @@
-/* HOC Light ERP — Gemini View (Phase 13: Batch 1 Fixes + Phase 12 Base)
+/* HOC Light ERP — Gemini View (Phase 14: Batch 2 Vista 3D + Phase 13 Complete Base)
    Scoped strictly to html[data-ui-view="gemini"] so Old View and New View stay untouched.
-   Includes Phase 12 (+10% rounding, 74% Edit/WA/Call icons, Timeline caption, photo thumbnail
-   border fix, Recorded Instructions width parity, first-card gap lock, red modal Close/Cancel,
-   Option A locked border, Spotlight Dimming, oval #172033 count pills, plain phone link,
-   Admin Dashboard & Timeline Vista 3D) PLUS Batch 1:
-   - SS #17–18: MobileEnquiryCard 2-line clean layout (un-buttons [data-enquiry-heading], fixes overlap)
-   - SS #20: Catalogue Studio command popup anchored flush-right inside viewport
-   - SS #34: Item Suggestion toolbar locked; ONLY .suggestion-grid matrix scrolls horizontally
-   - SS #35: Notification Center Vista 3D drawer, theme-matched header, buttons, pills & cards */
+   Includes Phase 13 (Option A locked inner border, Spotlight Dimming, oval #172033 count pills,
+   +10% rounder buttons/tabs, 74% Edit/WA/Call icons, photo border fix, Recorded Instructions
+   width parity, first-card gap lock, red modal Close/Cancel, Admin Dashboard & Timeline Vista 3D,
+   MobileEnquiryCard 2-line fix, Catalogue Studio menu fix, Suggestion matrix-only scroll,
+   Notification Center Vista 3D) PLUS Batch 2 (verified against AdminMemberManagementTab.tsx,
+   CrmManagementTab.tsx, AdminProductsPage.tsx, AdminLightingSimulatorTab.tsx):
+   - SS #4: Member Management Vista 3D banner, role filter cards, oval count pills, table & modals
+   - SS #6–9: CRM Sales Reps, Customer Accounts, Audit Log, Active Sessions KPIs/table Vista 3D,
+     uniform [data-theme-crm-stat-count] oval pills & CRM customer-order first-card gap lock
+   - SS #8: Fixes inconsistent Modify Items colors ([data-order-card-action="modify"] unified Blue)
+   - SS #15: Fixes white-on-gold Product Catalogue tab caption + table/buttons Vista 3D
+   - SS #19: True Vista 3D ON/OFF toggle switch (white pearl knob + centered label + pill track) */
 
 html[data-ui-view="gemini"] {
   --gemini-card-gap: 0.375rem; /* ~6px — matches Inquiry PI Revision */
@@ -93,7 +97,7 @@ html[data-ui-view="gemini"] nav.operational-nav-menu :is(.operational-nav-item, 
 }
 
 /* ── Soft Satin Vista 3D Elevation Across Role Dashboards & Dialog Modals ── */
-html[data-ui-view="gemini"][data-theme-preset] body #root#root#root main [data-theme-surface-level="2"]:not([data-inline-order-row]):not([data-theme-order-card]):not([role="dialog"]):not(#admin-dashboard-page *):not(#order-detail-history-page *):not(:has([data-inline-order-row])) {
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root main [data-theme-surface-level="2"]:not([data-inline-order-row]):not([data-theme-order-card]):not([role="dialog"]):not(#admin-dashboard-page *):not(#order-detail-history-page *):not([data-theme-member-role-counts] *):not(#admin-lighting-simulator *):not(:has([data-inline-order-row])) {
   background-image: var(--gemini-vista-card-grad);
   box-shadow: var(--gemini-vista-card-shadow);
 }
@@ -159,14 +163,16 @@ html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-theme-
     0 4px 10px -4px var(--gemini-ambient-shadow) !important;
 }
 
-/* ── Uniform Oval Count Pills Across ALL Main & Sub-Stage Tabs ── */
+/* ── Uniform Oval Count Pills Across ALL Main, Sub-Stage, CRM & Member Role Tabs ── */
 html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
   [data-theme-stage-tab][aria-selected="true"],
   [data-theme-accounting-tab][aria-selected="true"],
   [data-theme-accounting-tab][aria-pressed="true"],
+  [data-theme-crm-stat][aria-pressed="true"],
+  [data-theme-member-role-counts] > button[aria-pressed="true"],
   button[aria-pressed="true"],
   button[aria-selected="true"]
-) :is(.pipeline-stage-tab-count, [data-theme-tab-count]) {
+) :is(.pipeline-stage-tab-count, [data-theme-tab-count], [data-theme-crm-stat-count], [data-theme-member-role-count]) {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -187,9 +193,11 @@ html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
 html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
   [data-theme-stage-tab]:not([aria-selected="true"]),
   [data-theme-accounting-tab]:not([aria-selected="true"]):not([aria-pressed="true"]),
+  [data-theme-crm-stat]:not([aria-pressed="true"]),
+  [data-theme-member-role-counts] > button:not([aria-pressed="true"]),
   button[aria-pressed="false"],
   button[aria-selected="false"]
-) :is(.pipeline-stage-tab-count, [data-theme-tab-count]) {
+) :is(.pipeline-stage-tab-count, [data-theme-tab-count], [data-theme-crm-stat-count], [data-theme-member-role-count]) {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -211,6 +219,7 @@ html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
 html[data-ui-view="gemini"] [data-order-row-list],
 html[data-ui-view="gemini"] [data-enquiry-list],
 html[data-ui-view="gemini"] [data-theme-universal-order-list],
+html[data-ui-view="gemini"] [data-theme-crm-order-list],
 html[data-ui-view="gemini"] :is(div, section, ul):not(:has(> nav)):not(:has(> main)):has(> :is(
   [data-inline-order-row],
   [data-production-desktop-card],
@@ -241,6 +250,7 @@ html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
   [data-order-row-list],
   [data-enquiry-list],
   [data-theme-universal-order-list],
+  [data-theme-crm-order-list],
   :is(div, section, ul):not(:has(> nav)):not(:has(> main)):has(> :is(
     [data-inline-order-row],
     [data-production-desktop-card],
@@ -536,6 +546,425 @@ html[data-ui-view="gemini"] :is(
 ) {
   opacity: 1 !important;
   filter: none !important;
+}
+
+/* ── Batch 2 Fix: Member Management Vista 3D (SS #4) ── */
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root div:has(> [data-theme-member-role-counts]) > div[data-theme-surface-level="2"] {
+  border-radius: calc(var(--gemini-radius-card) + 2px) !important;
+  border-top: 1px solid var(--gemini-closed-bevel-top) !important;
+  border-bottom: 1px solid var(--gemini-closed-bevel-bottom) !important;
+  border-left: var(--gemini-accent-rail) solid var(--theme-accent) !important;
+  border-right: var(--gemini-accent-rail) solid var(--theme-accent) !important;
+  background-image: var(--gemini-vista-card-grad) !important;
+  box-shadow: var(--gemini-vista-card-shadow) !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-theme-member-role-counts] > button {
+  border-radius: var(--gemini-tab-radius) !important;
+  border-top: 1px solid rgb(255 255 255 / 0.24) !important;
+  border-bottom: 1px solid rgb(0 0 0 / 0.30) !important;
+  border-left: 2px solid color-mix(in srgb, var(--theme-accent) 45%, var(--gemini-hairline)) !important;
+  border-right: 1px solid var(--gemini-hairline) !important;
+  background-image: var(--gemini-vista-card-grad) !important;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.22),
+    inset 0 14px 20px -10px rgb(255 255 255 / 0.14),
+    inset 0 -10px 16px -12px rgb(0 0 0 / 0.26),
+    0 2px 6px -2px rgb(0 0 0 / 0.28) !important;
+  transition: box-shadow 160ms ease, border-color 160ms ease, filter 140ms ease !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-theme-member-role-counts] > button[aria-pressed="true"] {
+  border-color: var(--theme-accent) !important;
+  border-left-width: var(--gemini-accent-rail) !important;
+  border-right-width: var(--gemini-accent-rail) !important;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.36),
+    inset 0 16px 22px -10px rgb(255 255 255 / 0.20),
+    inset 0 -3px 0 var(--theme-accent),
+    0 6px 14px -6px var(--gemini-ambient-shadow) !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root div:has(> [data-theme-member-role-counts]) > div:has(> div > table) {
+  border-radius: calc(var(--gemini-radius-card) + 2px) !important;
+  border-top: 1px solid var(--gemini-closed-bevel-top) !important;
+  border-bottom: 1px solid var(--gemini-closed-bevel-bottom) !important;
+  border-left: var(--gemini-accent-rail) solid var(--theme-accent) !important;
+  border-right: var(--gemini-accent-rail) solid var(--theme-accent) !important;
+  background-image: var(--gemini-vista-card-grad) !important;
+  box-shadow: var(--gemini-vista-card-shadow) !important;
+  overflow: hidden !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root div:has(> [data-theme-member-role-counts]) table thead tr {
+  background-image: var(--gemini-vista-card-grad) !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--theme-accent) 40%, var(--gemini-hairline)) !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root div:has(> [data-theme-member-role-counts]) table tbody tr {
+  transition: background-color 140ms ease;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root div:has(> [data-theme-member-role-counts]) table tbody tr:hover {
+  background-color: var(--gemini-soft-tint) !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-theme-member-role-badge="true"] {
+  border-radius: 8px !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), 0 1px 3px rgb(0 0 0 / 0.2) !important;
+}
+
+/* Member row action buttons (compact Vista 3D colors) */
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root div:has(> [data-theme-member-role-counts]) table td button:is([title="Reveal verified password"], [title="Mask password"]) {
+  height: 26px !important;
+  min-height: 26px !important;
+  max-height: 26px !important;
+  padding: 0 6px !important;
+  border-radius: 7px !important;
+  box-shadow: var(--gemini-vista-sheen) !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root div:has(> [data-theme-member-role-counts]) table td button[title="Edit details"] {
+  background-color: #2563eb !important;
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.16) 0%, transparent 50%, rgb(0 0 0 / 0.18) 100%) !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border-color: #1d4ed8 !important;
+  border-radius: var(--gemini-btn-radius) !important;
+  box-shadow: var(--gemini-vista-sheen) !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root div:has(> [data-theme-member-role-counts]) table td button[title="Promote to Sales Head"] {
+  background-color: #7c3aed !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border-color: #6d28d9 !important;
+  border-radius: var(--gemini-btn-radius) !important;
+  box-shadow: var(--gemini-vista-sheen) !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root div:has(> [data-theme-member-role-counts]) table td button[title*="Reset password"] {
+  background-color: #1e293b !important;
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.14) 0%, transparent 50%, rgb(0 0 0 / 0.22) 100%) !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border-color: #0f172a !important;
+  border-radius: var(--gemini-btn-radius) !important;
+  box-shadow: var(--gemini-vista-sheen) !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root div:has(> [data-theme-member-role-counts]) table td button[title="Delete member account"] {
+  background-color: #dc2626 !important;
+  background-image: linear-gradient(180deg, #ef4444 0%, #dc2626 50%, #b91c1c 100%) !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border-color: #991b1b !important;
+  border-radius: var(--gemini-btn-radius) !important;
+  box-shadow: var(--gemini-vista-sheen) !important;
+}
+
+/* Member modal headers & Cancel/Dismiss buttons -> Red Vista 3D */
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root div:has(> [data-theme-member-role-counts]) div.fixed.inset-0 > div {
+  border-radius: 13px !important;
+  border: 1px solid color-mix(in srgb, var(--theme-accent) 42%, var(--gemini-hairline)) !important;
+  box-shadow: 0 22px 48px -14px rgb(0 0 0 / 0.58) !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root div:has(> [data-theme-member-role-counts]) div.fixed.inset-0 > div > div:first-child button,
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root div:has(> [data-theme-member-role-counts]) div.fixed.inset-0 form > div:last-child > button[type="button"],
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root div:has(> [data-theme-member-role-counts]) div.fixed.inset-0 > div > div:last-child > button[type="button"]:first-child {
+  background-color: #dc2626 !important;
+  background-image: linear-gradient(180deg, #ef4444 0%, #dc2626 50%, #b91c1c 100%) !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border: 1px solid #991b1b !important;
+  border-top-color: rgb(255 255 255 / 0.42) !important;
+  border-radius: var(--gemini-btn-radius) !important;
+  box-shadow: var(--gemini-vista-sheen) !important;
+}
+
+/* ── Batch 2 Fix: CRM Sales Reps, Customer Accounts, Audit Log & Active Sessions Vista 3D (SS #6–9) ── */
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #crm-management-page details:has(> summary),
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #crm-management-page [data-theme-active-sessions],
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #crm-management-page [data-theme-active-sessions] + div > div,
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #crm-management-page [data-theme-active-sessions] + div + div,
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #crm-management-page > div.space-y-4 > details + div:has(> table),
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #crm-management-page > div.space-y-4 > div:has(input[placeholder*="Search customer"]) + div:has(> table),
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #crm-management-page > div.space-y-4 > [data-audit-log-filters] + div:has(> table) {
+  border-radius: calc(var(--gemini-radius-card) + 2px) !important;
+  border-top: 1px solid var(--gemini-closed-bevel-top) !important;
+  border-bottom: 1px solid var(--gemini-closed-bevel-bottom) !important;
+  border-left: var(--gemini-accent-rail) solid var(--theme-accent) !important;
+  border-right: var(--gemini-accent-rail) solid var(--theme-accent) !important;
+  background-image: var(--gemini-vista-card-grad) !important;
+  box-shadow: var(--gemini-vista-card-shadow) !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #crm-management-page [data-theme-active-sessions] + div > div > span:nth-child(2) {
+  font-variant-numeric: tabular-nums !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #crm-management-page table thead tr {
+  background-image: var(--gemini-vista-card-grad) !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--theme-accent) 40%, var(--gemini-hairline)) !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #crm-management-page table tbody tr:hover {
+  background-color: var(--gemini-soft-tint) !important;
+}
+
+/* Status pills stay compact oval Vista chips everywhere */
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(button, span).record-status-badge {
+  border-radius: 999px !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.20), 0 1px 3px rgb(0 0 0 / 0.22) !important;
+  height: auto !important;
+  min-height: 1.5rem !important;
+  max-height: none !important;
+  padding: 0.18rem 0.62rem !important;
+}
+
+/* Customer Accounts Reassign & Delete Vista 3D buttons */
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #crm-management-page table td button[title="Reassign to another Sales Representative"] {
+  background-color: #1e293b !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border-color: #0f172a !important;
+  border-radius: var(--gemini-btn-radius) !important;
+  box-shadow: var(--gemini-vista-sheen) !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #crm-management-page table td button[title="Delete Customer Account"] {
+  background-color: #dc2626 !important;
+  background-image: linear-gradient(180deg, #ef4444 0%, #dc2626 50%, #b91c1c 100%) !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border-color: #991b1b !important;
+  border-radius: var(--gemini-btn-radius) !important;
+  box-shadow: var(--gemini-vista-sheen) !important;
+}
+
+/* SS #8 Fix: Uniform Blue Vista 3D for ALL Modify Items buttons (both locked & unlocked orders) */
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #crm-management-page [data-order-card-action="modify"],
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #crm-management-page [data-order-card-action="timeline"] {
+  background-color: #2563eb !important;
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.16) 0%, transparent 50%, rgb(0 0 0 / 0.18) 100%) !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border: 1px solid #1d4ed8 !important;
+  border-top-color: rgb(255 255 255 / 0.42) !important;
+  border-radius: var(--gemini-btn-radius) !important;
+  box-shadow: var(--gemini-vista-sheen) !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #crm-management-page [data-order-card-action="cancel"] {
+  background-color: #dc2626 !important;
+  background-image: linear-gradient(180deg, #ef4444 0%, #dc2626 50%, #b91c1c 100%) !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border: 1px solid #991b1b !important;
+  border-top-color: rgb(255 255 255 / 0.42) !important;
+  border-radius: var(--gemini-btn-radius) !important;
+  box-shadow: var(--gemini-vista-sheen) !important;
+}
+
+/* CRM modal Close / Cancel / Close Pipeline -> Red Vista 3D */
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #crm-management-page div.fixed.inset-0 form > div:last-child > button[type="button"],
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #crm-management-page [data-theme-reassign-panel] div.flex.justify-end > button:first-child,
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #crm-management-page [data-order-edit-actions="true"] > button[data-theme-button="secondary"],
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #crm-management-page [data-theme-surface-level="1"] > div[data-theme-surface-level="2"]:last-child > button[data-theme-button="primary"],
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #crm-management-page button[title="Close"] {
+  background-color: #dc2626 !important;
+  background-image: linear-gradient(180deg, #ef4444 0%, #dc2626 50%, #b91c1c 100%) !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border: 1px solid #991b1b !important;
+  border-top-color: rgb(255 255 255 / 0.42) !important;
+  border-radius: var(--gemini-btn-radius) !important;
+  box-shadow: var(--gemini-vista-sheen) !important;
+}
+
+/* ── Batch 2 Fix: Product Catalogue Manager Caption Contrast & Vista 3D (SS #15) ── */
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-theme-product-catalogue-tabs] > [data-theme-product-tab] {
+  border-radius: var(--gemini-tab-radius) !important;
+  box-shadow: var(--gemini-vista-sheen) !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-theme-product-catalogue-tabs] > [data-theme-product-tab][aria-pressed="true"] {
+  background-color: var(--theme-button, #d4a652) !important;
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.22) 0%, transparent 50%, rgb(0 0 0 / 0.14) 100%) !important;
+  color: var(--theme-button-text, #111827) !important;
+  -webkit-text-fill-color: var(--theme-button-text, #111827) !important;
+  border: 1px solid var(--theme-accent) !important;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.36),
+    inset 0 -3px 0 var(--theme-accent),
+    0 4px 12px -5px var(--gemini-ambient-shadow) !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-theme-product-catalogue-tabs] > [data-theme-product-tab][aria-pressed="true"] svg {
+  color: currentColor !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-theme-product-catalogue-tabs] > [data-theme-product-tab][aria-pressed="false"] {
+  background-color: var(--theme-surface-3, #1e293b) !important;
+  background-image: var(--gemini-vista-card-grad) !important;
+  color: var(--theme-surface-text-3, #e2e8f0) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-3, #e2e8f0) !important;
+  border: 1px solid var(--gemini-hairline) !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-theme-product-division-tab] {
+  border-radius: var(--gemini-btn-radius) !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #admin-products-page > div:has(> [data-admin-product-catalogue-scroll]) {
+  border-radius: calc(var(--gemini-radius-card) + 2px) !important;
+  border-top: 1px solid var(--gemini-closed-bevel-top) !important;
+  border-bottom: 1px solid var(--gemini-closed-bevel-bottom) !important;
+  border-left: var(--gemini-accent-rail) solid var(--theme-accent) !important;
+  border-right: var(--gemini-accent-rail) solid var(--theme-accent) !important;
+  background-image: var(--gemini-vista-card-grad) !important;
+  box-shadow: var(--gemini-vista-card-shadow) !important;
+  overflow: hidden !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #admin-products-page table td button[title="Edit Product"] {
+  background-color: #2563eb !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border-color: #1d4ed8 !important;
+  border-radius: var(--gemini-btn-radius) !important;
+  box-shadow: var(--gemini-vista-sheen) !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #admin-products-page table td button[title="Duplicate Product"] {
+  background-color: #334155 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border-color: #1e293b !important;
+  border-radius: var(--gemini-btn-radius) !important;
+  box-shadow: var(--gemini-vista-sheen) !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #admin-products-page table td button[data-theme-danger-action="true"] {
+  background-color: #dc2626 !important;
+  background-image: linear-gradient(180deg, #ef4444 0%, #dc2626 50%, #b91c1c 100%) !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border-color: #991b1b !important;
+  border-radius: var(--gemini-btn-radius) !important;
+  box-shadow: var(--gemini-vista-sheen) !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #admin-products-page div.fixed.inset-0 form > div:last-child > button[type="button"] {
+  background-color: #dc2626 !important;
+  background-image: linear-gradient(180deg, #ef4444 0%, #dc2626 50%, #b91c1c 100%) !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border: 1px solid #991b1b !important;
+  border-top-color: rgb(255 255 255 / 0.42) !important;
+  border-radius: var(--gemini-btn-radius) !important;
+  box-shadow: var(--gemini-vista-sheen) !important;
+}
+
+/* ── Batch 2 Fix: HOC Lighting Simulator Vista 3D + Pearl ON/OFF Toggle Switch (SS #19) ── */
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #admin-lighting-simulator :is(
+  > header[data-theme-surface-level="2"],
+  > section[data-theme-surface-level="2"],
+  aside.simulator-list-panel,
+  main[data-theme-surface-level="2"]
+) {
+  border-radius: calc(var(--gemini-radius-card) + 2px) !important;
+  border-top: 1px solid var(--gemini-closed-bevel-top) !important;
+  border-bottom: 1px solid var(--gemini-closed-bevel-bottom) !important;
+  border-left: var(--gemini-accent-rail) solid var(--theme-accent) !important;
+  border-right: var(--gemini-accent-rail) solid var(--theme-accent) !important;
+  background-image: var(--gemini-vista-card-grad) !important;
+  box-shadow: var(--gemini-vista-card-shadow) !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #admin-lighting-simulator [data-simulator-list-item] {
+  border-radius: var(--gemini-tab-radius) !important;
+  background-image: var(--gemini-vista-card-grad) !important;
+  box-shadow: var(--gemini-vista-card-shadow) !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #admin-lighting-simulator [data-simulator-list-item][data-selected="true"] {
+  border-color: var(--theme-accent) !important;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.34),
+    inset 0 -3px 0 var(--theme-accent),
+    0 5px 14px -5px var(--gemini-ambient-shadow) !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #admin-lighting-simulator button[role="switch"][aria-label*="Show or hide"] {
+  position: relative !important;
+  display: inline-block !important;
+  width: 6.25rem !important;
+  min-width: 6.25rem !important;
+  height: 2.75rem !important;
+  min-height: 2.75rem !important;
+  max-height: 2.75rem !important;
+  padding: 0 !important;
+  border-radius: 999px !important;
+  border: 1px solid rgb(0 0 0 / 0.40) !important;
+  border-top-color: rgb(0 0 0 / 0.55) !important;
+  border-bottom-color: rgb(255 255 255 / 0.28) !important;
+  box-shadow:
+    inset 0 3px 8px rgb(0 0 0 / 0.42),
+    inset 0 -1px 0 rgb(255 255 255 / 0.22),
+    0 2px 5px -2px rgb(0 0 0 / 0.32) !important;
+  cursor: pointer !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #admin-lighting-simulator button[role="switch"][aria-label*="Show or hide"][aria-checked="true"] {
+  background-color: #16a34a !important;
+  background-image: linear-gradient(180deg, #15803d 0%, #16a34a 55%, #22c55e 100%) !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #admin-lighting-simulator button[role="switch"][aria-label*="Show or hide"][aria-checked="false"] {
+  background-color: #475569 !important;
+  background-image: linear-gradient(180deg, #334155 0%, #475569 60%, #64748b 100%) !important;
+}
+
+/* Pearl-white raised 3D Vista toggle knob (fixes dark-theme inverted black circle) */
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #admin-lighting-simulator button[role="switch"][aria-label*="Show or hide"] > span:first-child {
+  top: 4px !important;
+  left: 4px !important;
+  width: 34px !important;
+  height: 34px !important;
+  border-radius: 999px !important;
+  background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 55%, #cbd5e1 100%) !important;
+  border: 1px solid rgb(0 0 0 / 0.24) !important;
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    inset 0 -2px 3px rgb(0 0 0 / 0.14),
+    0 2px 6px rgb(0 0 0 / 0.42) !important;
+  transition: transform 180ms ease !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #admin-lighting-simulator button[role="switch"][aria-label*="Show or hide"][aria-checked="true"] > span:first-child {
+  transform: translateX(56px) !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #admin-lighting-simulator button[role="switch"][aria-label*="Show or hide"][aria-checked="false"] > span:first-child {
+  transform: translateX(0) !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #admin-lighting-simulator button[role="switch"][aria-label*="Show or hide"] > span:last-child {
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  font-size: 0.72rem !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.06em !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.45) !important;
+}
+
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root #admin-lighting-simulator section button[role="switch"] {
+  border-radius: var(--gemini-btn-radius) !important;
+  box-shadow: var(--gemini-vista-sheen) !important;
 }
 
 /* ── Batch 1 Fix: MobileEnquiryCard Clean 2-Line Layout (Fixes SS #17 & #18 Overlap) ── */
@@ -1020,7 +1449,6 @@ html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-inline
   white-space: nowrap !important;
 }
 
-/* Matrix container & Recorded Instructions share exact same width & side clearance */
 html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
   [data-clean-detail-panel],
   [data-accounting-card-details]
@@ -1467,8 +1895,8 @@ html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
   box-shadow: var(--gemini-vista-sheen-active) !important;
 }
 
-/* Standalone toolbar / load-more / timeline / admin action buttons */
-html[data-ui-view="gemini"][data-theme-preset] body #root#root#root main button:not([role="tab"]):not([data-theme-stage-tab]):not([data-theme-accounting-tab]):not([data-theme-crm-stat]):not([data-pipeline-stage-card]):not([data-clean-pipeline-toggle]):not(.order-expand-button):not([data-desktop-enquiry-heading]):not([data-enquiry-heading]):not([data-order-heading-meta] button):not([data-theme-recorded-instructions] button):not([data-theme-order-item-matrix] button):not([data-theme-inline-link]):not([data-theme-surface-level]):not([aria-expanded][class*="w-full"]):not([aria-haspopup="dialog"][class*="w-full"]):not(.cs-icon-btn):not(.cs-page-visibility):not(.cs-command-list button):not(.cs-direction-pad button):not(.cs-compact-adjust button):not(:has(> img)):not(:has(picture)):not([class*="fixed"]):not([style*="fixed"]):not([aria-label*="notification" i]):not([aria-label*="alert" i]):not([aria-label*="bell" i]):not([aria-label*="copy" i]):not([aria-label*="sort" i]) {
+/* Standalone toolbar / load-more / timeline / admin action buttons (excludes toggles, role cards & media tiles) */
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root main button:not([role="tab"]):not([role="switch"]):not(.record-status-badge):not([data-theme-stage-tab]):not([data-theme-accounting-tab]):not([data-theme-crm-stat]):not([data-pipeline-stage-card]):not([data-theme-member-role-counts] > button):not([data-simulator-list-item]):not(#admin-lighting-simulator article > button):not([data-clean-pipeline-toggle]):not(.order-expand-button):not([data-desktop-enquiry-heading]):not([data-enquiry-heading]):not([data-order-heading-meta] button):not([data-theme-recorded-instructions] button):not([data-theme-order-item-matrix] button):not([data-theme-inline-link]):not([data-theme-surface-level]):not([aria-expanded][class*="w-full"]):not([aria-haspopup="dialog"][class*="w-full"]):not(.cs-icon-btn):not(.cs-page-visibility):not(.cs-command-list button):not(.cs-direction-pad button):not(.cs-compact-adjust button):not(:has(> img)):not(:has(picture)):not([class*="fixed"]):not([style*="fixed"]):not([aria-label*="notification" i]):not([aria-label*="alert" i]):not([aria-label*="bell" i]):not([aria-label*="copy" i]):not([aria-label*="sort" i]) {
   border-radius: var(--gemini-btn-radius) !important;
   border-top-color: rgb(255 255 255 / 0.28);
   box-shadow: var(--gemini-vista-sheen);
@@ -1543,6 +1971,8 @@ html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-order-
   button[aria-label*="edit" i],
   button[title*="edit" i],
   [data-action="edit"],
+  [data-order-card-action="modify"],
+  [data-order-card-action="timeline"],
   button[aria-label*="modify" i],
   button[title*="modify" i],
   [data-action*="modify" i],
@@ -1742,7 +2172,7 @@ html[data-ui-view="gemini"] [data-material-issue-matrix] :is(th, td) {
     button[aria-label*="edit" i],
     button[title*="edit" i],
     [data-action="edit"]
-  ):not([data-operational-department-action]):not([data-clean-timeline]):not([data-operational-reject]) > svg {
+  ):not([data-operational-department-action]):not([data-clean-timeline]):not([data-order-card-action="modify"]):not([data-order-card-action="timeline"]):not([data-operational-reject]) > svg {
     width: 28px !important;
     height: 28px !important;
     min-width: 28px !important;
@@ -1750,7 +2180,6 @@ html[data-ui-view="gemini"] [data-material-issue-matrix] :is(th, td) {
     stroke-width: 2.1;
   }
 
-  /* Slightly larger Timeline caption & icon on mobile (SS #2) */
   html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-order-heading-controls] button[data-clean-timeline] {
     font-size: 0.85rem !important;
     padding-inline: 0.46rem !important;
@@ -1767,9 +2196,11 @@ html[data-ui-view="gemini"] [data-material-issue-matrix] :is(th, td) {
   html[data-ui-view="gemini"][data-theme-preset] body #root#root#root :is(
     [data-theme-stage-tab],
     [data-theme-accounting-tab],
+    [data-theme-crm-stat],
+    [data-theme-member-role-counts] > button,
     button[aria-pressed],
     button[aria-selected]
-  ) :is(.pipeline-stage-tab-count, [data-theme-tab-count]) {
+  ) :is(.pipeline-stage-tab-count, [data-theme-tab-count], [data-theme-crm-stat-count], [data-theme-member-role-count]) {
     min-width: 1.5rem !important;
     padding: 0.08rem 0.48rem !important;
     font-size: 0.74rem !important;
@@ -1880,7 +2311,6 @@ html[data-ui-view="gemini"] [data-material-issue-matrix] :is(th, td) {
     white-space: nowrap;
   }
 
-  /* 22px icons (~70% of 32px desktop button height) for Edit, WhatsApp & Call */
   html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-order-heading-controls] :is(
     a[href*="wa.me"],
     button[aria-label*="whatsapp" i],
@@ -1897,7 +2327,7 @@ html[data-ui-view="gemini"] [data-material-issue-matrix] :is(th, td) {
     button[aria-label*="edit" i],
     button[title*="edit" i],
     [data-action="edit"]
-  ):not([data-operational-department-action]):not([data-clean-timeline]):not([data-operational-reject]) > svg {
+  ):not([data-operational-department-action]):not([data-clean-timeline]):not([data-order-card-action="modify"]):not([data-order-card-action="timeline"]):not([data-operational-reject]) > svg {
     width: 22px !important;
     height: 22px !important;
     min-width: 22px !important;
