@@ -48,6 +48,9 @@ import * as oldSafeStorage from '../src-legacy/utils/safeStorage';
 import * as sharedSecureFetch from '../shared/security/secureFetchInterceptor';
 import * as newSecureFetch from '../src/security/secureFetchInterceptor';
 import * as oldSecureFetch from '../src-legacy/security/secureFetchInterceptor';
+import * as sharedSalesPending from '../shared/erp/salesPendingActions';
+import * as newSalesPending from '../src/utils/salesPendingActions';
+import * as oldSalesPending from '../src-legacy/utils/salesPendingActions';
 
 for (const [name, fn] of Object.entries(sharedItems)) {
   assert.equal(newItems[name as keyof typeof newItems], fn, `New/Gemini order-item export ${name} must use shared implementation`);
@@ -187,6 +190,16 @@ for (const [label, source] of [['Old', legacyMetricMatrix], ['New/Gemini', moder
   assert.match(source, /formatQuantityUnit\(isRej \? 0 : readyQty, it\.unit/,
     `${label} ready quantity cells must display the source line's unit`);
 }
+
+for (const [name, fn] of Object.entries(sharedSalesPending)) {
+  assert.equal(newSalesPending[name as keyof typeof newSalesPending], fn, `New/Gemini pending-action export ${name} must use shared implementation`);
+  assert.equal(oldSalesPending[name as keyof typeof oldSalesPending], fn, `Old pending-action export ${name} must use shared implementation`);
+}
+assert.equal(sharedSalesPending.shouldShowPendingActionCount('SALES_REPRESENTATIVE'), true);
+assert.equal(sharedSalesPending.shouldShowPendingActionCount('SALES_HEAD'), true);
+assert.equal(sharedSalesPending.shouldShowPendingActionCount('ACCOUNTING'), true);
+assert.equal(sharedSalesPending.shouldShowPendingActionCount('FACTORY_MANAGER'), false);
+assert.equal(sharedSalesPending.shouldShowPendingActionCount('STORE_KEEPER'), false);
 
 // Keep distinct configuration words such as Finish and Driver in either order,
 // while removing only repeated display fragments.
