@@ -81,6 +81,8 @@ assert.match(geminiOrderStyles, /\[data-order-heading-meta\] time \{\s*font-size
   'Gemini order timestamps must keep a fixed font size when the card expands');
 assert.match(geminiOrderStyles, /\[data-order-heading-controls\] :is\(button, a\)[\s\S]*?height: var\(--gemini-btn-h-mobile\) !important;[\s\S]*?font-size: 0\.76rem !important;/,
   'Gemini mobile order action buttons must keep fixed dimensions and caption size');
+assert.match(geminiOrderStyles, /\[data-order-heading-actions\] > :is\(button, a\) \{\s*font-size: 1\.1rem !important;[\s\S]*?transform: none !important;/,
+  'Gemini expand/history toggle must retain the same typography in collapsed and expanded states');
 
 
 import { OrderItemMatrixTable } from '../src/components/dashboard/OrderItemMatrixTable';
