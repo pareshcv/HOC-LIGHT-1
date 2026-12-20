@@ -135,6 +135,8 @@ Known intentional differences:
 - The order/inquiry/Accounting/admin components listed in the parity sections above remain structurally different because their UI is intentionally not being overwritten; their reviewed business/data behavior has been aligned where covered by the new shared helpers and tests.
 
 Still requiring explicit workflow review (not yet declared complete): the role-specific dashboard page data-loading paths, Accounting dashboard tab/queue transitions, production/stock handoffs, customer portal actions, and the remaining admin/CRM mutation flows. The final audit must validate the behavior contract for each role, not just compare file hashes.
+- Sales Rep and Sales Head New/Gemini dashboards render `orderPendingActions` / `inquiryPendingActions` through the newer card action surface; the Legacy dashboards do not yet expose the same actionable pending-action list. This remains a cross-view parity item. Factory Head, Production Line Manager, and Storekeeper must continue to have no Sales Pending Action panel.
+
 
 ## Remaining inventory and classification
 
