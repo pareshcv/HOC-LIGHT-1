@@ -120,6 +120,11 @@ Additional Phase 3 parity work:
 - Legacy PI generator and Accounting page now match New/Gemini draft invalidation, reference ID propagation, server receipt metadata, and accounting tax-calculation mode.
 - Legacy external PI upload UI is hidden unless the member's explicit `canUploadExternalPi` permission is enabled; member creation defaults this permission off and the admin create/edit forms expose it.
 
+Additional Phase 5 operational dashboard parity:
+- Legacy Factory Head, Production Manager and Storekeeper initial queue reads now use the same 20-order limit as New/Gemini while retaining Legacy's existing load-more behavior.
+- Legacy Production Manager and Storekeeper now display the shared parent billing-clearance state for operational Mixed Line/SKD rows.
+- Legacy Sales Rep / Sales Head now expose pending actions for order PI, inquiry contact/PI/follow-up, and durable notification notices; the existing status update, PI review, reminder and notification workflows are reused. Role regression tests ensure Factory Head, Production Line Manager and Storekeeper do not get this Sales Pending Action panel.
+
 Additional Phase 4 work:
 - Approved PI provenance is now a shared module; both applications use the same rule that a pending/unverified revision cannot replace the approved PI or its payment terms.
 - Legacy matrix scroll containers now expose the same accessible matrix region semantics and gesture behavior as New/Gemini; the order, inquiry, and metric matrix call sites opt into that mode.
