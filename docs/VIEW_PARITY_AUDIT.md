@@ -122,7 +122,7 @@ Additional Phase 4 work:
 - Approved PI provenance is now a shared module; both applications use the same rule that a pending/unverified revision cannot replace the approved PI or its payment terms.
 - Legacy matrix scroll containers now expose the same accessible matrix region semantics and gesture behavior as New/Gemini; the order, inquiry, and metric matrix call sites opt into that mode.
 - Legacy inquiry conversion and custom-order flows use shared inquiry line mapping, exact stored supply-type recognition, and normalized customer matching.
-- External PI upload permission is represented in the Legacy member editor and Accounting UI; server-side enforcement remains a separate open security review because the general upload route is shared with unrelated uploads.
+- External PI upload permission is represented in the Legacy member editor and Accounting UI. Server-side enforcement is already present in both inquiry and order PI submission routes through `canSubmitExternalAccountingPi`: Accounting members require `canUploadExternalPi === true`, unless the attachment carries a verified system-generated PI receipt.
 
 ## Current source-difference snapshot
 
