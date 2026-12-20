@@ -1,6 +1,8 @@
 # Old / New / Gemini View Parity Audit — Phase 1
 
 ## Architecture observed
+See [`SHARED_ERP_CORE_RULES.md`](./SHARED_ERP_CORE_RULES.md) for the required future change workflow and layer boundaries.
+
 - Old View is built from `src-legacy/`.
 - New View and Gemini View share the `src/` application; Gemini presentation is selected by the view setting and scoped styles.
 - Both application trees contain matching relative paths, but matching paths are not necessarily the same implementation.
