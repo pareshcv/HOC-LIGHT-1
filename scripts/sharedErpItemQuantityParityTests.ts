@@ -5,6 +5,9 @@ import * as oldItems from '../src-legacy/utils/universalOrderItemUtils';
 import * as sharedQuantities from '../shared/erp/orderQuantityUtils';
 import * as newQuantities from '../src/utils/orderQuantityUtils';
 import * as oldQuantities from '../src-legacy/utils/orderQuantityUtils';
+import * as sharedRevision from '../shared/erp/orderQuantityRevision';
+import * as newRevision from '../src/utils/orderQuantityRevision';
+import * as oldRevision from '../src-legacy/utils/orderQuantityRevision';
 
 for (const [name, fn] of Object.entries(sharedItems)) {
   assert.equal(newItems[name as keyof typeof newItems], fn, `New/Gemini order-item export ${name} must use shared implementation`);
@@ -14,6 +17,15 @@ for (const [name, fn] of Object.entries(sharedQuantities)) {
   assert.equal(newQuantities[name as keyof typeof newQuantities], fn, `New/Gemini quantity export ${name} must use shared implementation`);
   assert.equal(oldQuantities[name as keyof typeof oldQuantities], fn, `Old quantity export ${name} must use shared implementation`);
 }
+
+for (const [name, fn] of Object.entries(sharedRevision)) {
+  assert.equal(newRevision[name as keyof typeof newRevision], fn, `New/Gemini revision export ${name} must use shared implementation`);
+  assert.equal(oldRevision[name as keyof typeof oldRevision], fn, `Old revision export ${name} must use shared implementation`);
+}
+assert.deepEqual(sharedRevision.revisionIssueQuantities(
+  { lines: [{ id: 'line-a' }, { id: 'line-b' }] } as any,
+  { 'line-a': '3', 'line-b': '0', 'unrelated-line': '99' }
+), { 'line-a': 3, 'line-b': 0 }, 'Revision issue submissions must be limited to the selected batch line IDs');
 
 // Keep distinct configuration words such as Finish and Driver in either order,
 // while removing only repeated display fragments.
