@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom';
 import { Bell, Check, Clock3, X, Volume2, Monitor, ChevronDown, ChevronRight, AlertCircle, ShieldCheck, Paintbrush } from 'lucide-react';
 import { useCustomerAuth } from '../../context/CustomerAuthContext';
 import { useCatalogue } from '../../context/CatalogueContext';
+import { publishSalesCardNotices } from '../../utils/salesPendingActions';
 import { buildNotificationUrl, getNotificationCategory, openNotificationTarget } from '../../utils/notificationNavigation';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../../utils/appDataRefresh';
 import { getOrderEditEditor, getOrderEditFallbackChanges, normalizeOrderReviewSpecification, type OrderEditReviewRow } from '../../utils/orderEditReview';
@@ -94,6 +95,7 @@ export const NotificationCenter: React.FC = () => {
   const [unreadCount, setUnreadCount] = useState(0);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const hasLoadedInitialPageRef = useRef(false);
+  const loadedNoticeIdentityRef = useRef('');
   const alertLoadSequenceRef = useRef(0);
   const locallyAcknowledgedEventIdsRef = useRef(new Set<string>());
 
@@ -285,6 +287,13 @@ export const NotificationCenter: React.FC = () => {
     ]);
     if (loadSequence !== alertLoadSequenceRef.current) return;
 
+    const noticeIdentity = identity.role + ':' + identity.id;
+    const sameNoticeIdentity = loadedNoticeIdentityRef.current === noticeIdentity;
+    loadedNoticeIdentityRef.current = noticeIdentity;
+    if (!sameNoticeIdentity) {
+      setNotifications([]);
+      setBlockingAlerts([]);
+    }
     let notificationRows: DashboardNotification[] | null = null;
     if (notificationResult.status === 'fulfilled') {
       const response = notificationResult.value;
@@ -303,7 +312,7 @@ export const NotificationCenter: React.FC = () => {
             return Number.isFinite(timestamp) && timestamp >= retentionCutoff;
           };
           setNotifications(previous => {
-            const merged = [...data, ...previous].filter(recent);
+            const merged = [...data, ...(sameNoticeIdentity ? previous : [])].filter(recent);
             const seenKeys = new Set<string>();
             return merged.filter((item: DashboardNotification) => {
               const titleKey = String(item.title || '').trim().toLowerCase();
@@ -700,6 +709,14 @@ export const NotificationCenter: React.FC = () => {
       if (context) void context.close().catch(() => {});
     };
   }, [pendingAlert?.id]);
+  useEffect(() => {
+    const role = String(identity?.role || '').toUpperCase();
+    if (!['SALES_REPRESENTATIVE', 'SALES_REP', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(role)) return;
+    if (loadedNoticeIdentityRef.current !== identity?.role + ':' + identity?.id) return;
+    publishSalesCardNotices([...blockingAlerts.map(alert => ({ ...alert, requiresAcknowledgement: true })), ...notifications]);
+    return () => publishSalesCardNotices([]);
+  }, [identity?.role, identity?.id, blockingAlerts, notifications]);
+
   const pending = pendingAlert || notifications.find(n => n.requiresAcknowledgement && !n.acknowledged);
   // Review polling is intentionally silent; only durable recipient alerts block work.
   const blockingPending = pendingAlert;
