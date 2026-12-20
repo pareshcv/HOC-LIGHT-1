@@ -194,6 +194,14 @@ for (const [label, source] of [['Old', legacyOrderMatrix], ['New/Gemini', modern
   assert.match(source, /formatGroupedOrderQuantities/,
     `${label} order matrix must not combine quantities with different units`);
 }
+const legacyMatrixScroll = readFileSync(new URL('../src-legacy/components/common/MatrixScrollContainer.tsx', import.meta.url), 'utf8');
+const modernMatrixScroll = readFileSync(new URL('../src/components/common/MatrixScrollContainer.tsx', import.meta.url), 'utf8');
+for (const [label, source] of [['Old', legacyMatrixScroll], ['New/Gemini', modernMatrixScroll]] as const) {
+  assert.match(source, /data-universal-item-matrix-scroll/,
+    `${label} matrix scroller must expose accessible matrix semantics`);
+  assert.match(source, /itemMatrix\) return/,
+    `${label} matrix scroller must avoid stealing shift-wheel gestures from item matrices`);
+}
 const legacyMetricMatrix = readFileSync(new URL('../src-legacy/components/dashboard/OrderItemMatrixTable.tsx', import.meta.url), 'utf8');
 const modernMetricMatrix = readFileSync(new URL('../src/components/dashboard/OrderItemMatrixTable.tsx', import.meta.url), 'utf8');
 for (const [label, source] of [['Old', legacyMetricMatrix], ['New/Gemini', modernMetricMatrix]] as const) {
