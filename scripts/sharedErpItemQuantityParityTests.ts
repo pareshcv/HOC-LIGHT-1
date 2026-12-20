@@ -17,6 +17,9 @@ import * as oldMixedWorkflow from '../src-legacy/utils/mixedOrderWorkflow';
 import * as sharedCrmStatus from '../shared/erp/crmOrderStatusUtils';
 import * as newCrmStatus from '../src/utils/crmOrderStatusUtils';
 import * as oldCrmStatus from '../src-legacy/utils/crmOrderStatusUtils';
+import * as sharedOrderEditReview from '../shared/erp/orderEditReview';
+import * as newOrderEditReview from '../src/utils/orderEditReview';
+import * as oldOrderEditReview from '../src-legacy/utils/orderEditReview';
 
 for (const [name, fn] of Object.entries(sharedItems)) {
   assert.equal(newItems[name as keyof typeof newItems], fn, `New/Gemini order-item export ${name} must use shared implementation`);
@@ -57,6 +60,11 @@ assert.match(sharedCrmStatus.getOrderStatusPresentation(dispatchedWithFinalBill)
 assert.equal(sharedCrmStatus.classifyFactoryOrderTab(dispatchedWithFinalBill), 'completed');
 const dispatchedWithoutBill = { ...dispatchedWithFinalBill, invoiceNumber: '', finalInvoiceAmount: 0 };
 assert.match(sharedCrmStatus.getOrderStatusPresentation(dispatchedWithoutBill).label, /BILLING PENDING/);
+
+for (const [name, fn] of Object.entries(sharedOrderEditReview)) {
+  assert.equal(newOrderEditReview[name as keyof typeof newOrderEditReview], fn, `New/Gemini order-edit review export ${name} must use shared implementation`);
+  assert.equal(oldOrderEditReview[name as keyof typeof oldOrderEditReview], fn, `Old order-edit review export ${name} must use shared implementation`);
+}
 
 // Keep distinct configuration words such as Finish and Driver in either order,
 // while removing only repeated display fragments.
