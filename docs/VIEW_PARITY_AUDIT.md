@@ -118,6 +118,12 @@ Additional Phase 3 parity work:
 - Legacy PI generator and Accounting page now match New/Gemini draft invalidation, reference ID propagation, server receipt metadata, and accounting tax-calculation mode.
 - Legacy external PI upload UI is hidden unless the member's explicit `canUploadExternalPi` permission is enabled; member creation defaults this permission off and the admin create/edit forms expose it.
 
+Additional Phase 4 work:
+- Approved PI provenance is now a shared module; both applications use the same rule that a pending/unverified revision cannot replace the approved PI or its payment terms.
+- Legacy matrix scroll containers now expose the same accessible matrix region semantics and gesture behavior as New/Gemini; the order, inquiry, and metric matrix call sites opt into that mode.
+- Legacy inquiry conversion and custom-order flows use shared inquiry line mapping, exact stored supply-type recognition, and normalized customer matching.
+- External PI upload permission is represented in the Legacy member editor and Accounting UI; server-side enforcement remains a separate open security review because the general upload route is shared with unrelated uploads.
+
 ## Remaining inventory and classification
 
 The other divergent files remain intentionally under review. Many are view composition or presentation components and must not be wholesale copied. The next audit should prioritize:
