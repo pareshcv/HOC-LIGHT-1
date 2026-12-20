@@ -2,7 +2,7 @@ import { onAppDataRefresh, registerBackgroundRefresh } from '../../utils/appData
 import React, { useState, useEffect } from 'react';
 import { useDashboardSnapshotState } from '../../utils/dashboardSnapshotState';
 import { OrderRecord, OrderRequestRecord, OrderApprovalRequest } from '../../types';
-import { isOrderCancelled, isOrderRejected } from '../../utils/universalOrderItemUtils';
+import { isOrderCancelled } from '../../utils/universalOrderItemUtils';
 import { fetchReadWithRetry } from '../../utils/mobileReadRetry';
 import { highlightNotificationTarget, useNotificationTargetListener } from '../../utils/notificationNavigation';
 import { 
@@ -169,10 +169,10 @@ export const AdminOrderRequestsTab: React.FC = () => {
     if (statusFilter !== 'ALL' && r.status !== statusFilter) return false;
     const q = searchQuery.toLowerCase();
     return (
-      r.id.toLowerCase().includes(q) ||
-      r.masterOrderId.toLowerCase().includes(q) ||
-      r.requesterName.toLowerCase().includes(q) ||
-      r.reason.toLowerCase().includes(q)
+      String(r.id || '').toLowerCase().includes(q) ||
+      String(r.masterOrderId || '').toLowerCase().includes(q) ||
+      String(r.requesterName || '').toLowerCase().includes(q) ||
+      String(r.reason || '').toLowerCase().includes(q)
     );
   });
 
@@ -181,11 +181,11 @@ export const AdminOrderRequestsTab: React.FC = () => {
     if (statusFilter !== 'ALL' && s !== statusFilter) return false;
     const q = searchQuery.toLowerCase();
     return (
-      a.id.toLowerCase().includes(q) ||
-      a.orderId.toLowerCase().includes(q) ||
-      (a.masterOrderId && a.masterOrderId.toLowerCase().includes(q)) ||
-      a.requestedBy.toLowerCase().includes(q) ||
-      a.reason.toLowerCase().includes(q)
+      String(a.id || '').toLowerCase().includes(q) ||
+      String(a.orderId || '').toLowerCase().includes(q) ||
+      String(a.masterOrderId || '').toLowerCase().includes(q) ||
+      String(a.requestedBy || '').toLowerCase().includes(q) ||
+      String(a.reason || '').toLowerCase().includes(q)
     );
   });
 
@@ -195,6 +195,9 @@ export const AdminOrderRequestsTab: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      {loadError && <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-800">
+        <span>{loadError}</span><button type="button" onClick={() => { void loadData(); }} className="font-bold underline">Retry</button>
+      </div>}
       {/* Top Banner */}
       <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
