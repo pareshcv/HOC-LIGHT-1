@@ -145,6 +145,55 @@ Still requiring explicit workflow review (not yet declared complete): the role-s
 - Sales Rep and Sales Head now expose the same order PI, inquiry contact/PI/follow-up, and notification pending actions in Legacy as New/Gemini. Legacy reuses the existing inquiry stage, PI review, reminder, and notification-shade workflows rather than introducing alternate business transitions. Factory Head, Production Line Manager, and Storekeeper remain excluded from the Sales Pending Action panel; regression checks enforce this role boundary.
 
 
+## Current remaining source-difference inventory
+
+These 44 relative source paths still differ between `src/` and `src-legacy/`. This list is a review queue, **not** an instruction to copy one view over the other. Many are intentionally view-specific; each needs a behavior-vs-presentation classification.
+
+- `App.tsx`
+- `components/ConvertInquiryModal.tsx`
+- `components/CustomOrderFloatingModal.tsx`
+- `components/Header.tsx`
+- `components/SidebarMenuDrawer.tsx`
+- `components/admin/AdminMemberManagementTab.tsx`
+- `components/admin/AdminOrderRequestsTab.tsx`
+- `components/admin/CatalogueStudio.css`
+- `components/admin/CrmManagementTab.tsx`
+- `components/common/OrderItemSuggestionInput.tsx`
+- `components/common/RichWhatsAppPasteBox.tsx`
+- `components/common/SelectPopupHandler.tsx`
+- `components/crm/SalesCrmMasterHub.tsx`
+- `components/dashboard/CompanyRunningOrdersTab.tsx`
+- `components/dashboard/EnquiryItemTable.tsx`
+- `components/dashboard/InternalProformaInvoiceGenerator.tsx`
+- `components/dashboard/MountingPcbLedgerExplorer.tsx`
+- `components/dashboard/MountingPcbTab.tsx`
+- `components/dashboard/NotificationCenter.tsx`
+- `components/dashboard/OrderCardItemMatrix.tsx`
+- `components/dashboard/OrderItemMatrixTable.tsx`
+- `components/dashboard/OrderQuantityRevisionPanel.tsx`
+- `components/dashboard/OrderStagePhotosGrid.tsx`
+- `components/dashboard/PhotoUploadModal.tsx`
+- `components/dashboard/UrgentStamp.tsx`
+- `context/CustomerAuthContext.tsx`
+- `index.css`
+- `main.tsx`
+- `pages/AccountingDashboardPage.tsx`
+- `pages/CustomerDashboardPage.tsx`
+- `pages/FactoryManagerDashboardPage.tsx`
+- `pages/MountingPcbPartyDashboardPage.tsx`
+- `pages/OrderDetailHistoryPage.tsx`
+- `pages/ProductionManagerDashboardPage.tsx`
+- `pages/SalesHeadTeamOverview.tsx`
+- `pages/SalesRepDashboardPage.tsx`
+- `pages/StoreKeeperDashboardPage.tsx`
+- `pages/UniversalOrderSearchPage.tsx`
+- `pages/admin/AdminDashboardPage.tsx`
+- `pages/admin/AdminEnquiriesPage.tsx`
+- `pages/admin/AdminLayout.tsx`
+- `pages/admin/AdminProductsPage.tsx`
+- `pages/admin/ThemeController.tsx`
+- `theme-ui-fixes.css`
+
 ## Remaining inventory and classification
 
 The other divergent files remain intentionally under review. Many are view composition or presentation components and must not be wholesale copied. The next audit should prioritize:
