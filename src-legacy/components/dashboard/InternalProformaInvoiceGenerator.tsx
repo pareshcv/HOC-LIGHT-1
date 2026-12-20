@@ -4,6 +4,7 @@ import { parseSignedMoneyDraft, sanitizeSignedMoneyDraft } from '../../utils/sig
 import { sanitizePiRateDraft } from '../../utils/piRateInput';
 import { getDefaultItemTaxPercentage, parseItemTaxPercentage, type ItemTaxPercentage } from '../../utils/orderItemTax';
 import { compressImageDataUrlForUpload } from '../../utils/imageCompression';
+import { formatOrderItemLine } from '../../utils/universalOrderItemUtils';
 
 type BankDetails = {
   accountHolder: string;
@@ -23,6 +24,7 @@ type Props = {
   customerCity?: string;
   items: any[];
   initialSnapshot?: Record<string, any> | null;
+  accountingCalculations?: boolean;
   onDraftChange?: () => void;
   onGenerated: (image: string, filename: string, paymentBreakdown?: Record<string, number | string>, photo?: File) => void;
 };
@@ -30,19 +32,19 @@ type Props = {
 const asMoney = (n: number) => '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const isRejectedPiItem = (item: any) => Boolean(item?.isRejected || item?.status === 'rejected' || item?.rejected);
 
-const initialLines = (items: any[]): PiLineInput[] => items
+const initialLines = (items: any[], accounting = false): PiLineInput[] => items
   .filter(i => !isRejectedPiItem(i))
   .map((item, index) => ({
     id: String(item.id || index),
-    description: String(item.productName || item.itemName || item.description || item.modelNumber || 'Item'),
+    description: accounting && (item.modelNumber || item.orderLine || item.supplyType || item.itemType) ? formatOrderItemLine(item, { includeSupplyType: false }) : String(item.productName || item.itemName || item.description || item.modelNumber || 'Item'),
     quantity: Number(item.quantity || 0),
     unitRate: Number(item.quotedPrice ?? item.rate ?? item.unitRate ?? item.price ?? 0) || 0,
     gstRate: parseItemTaxPercentage(item.taxPercentage ?? item.gstRate ?? item.taxPercent) ?? getDefaultItemTaxPercentage(item.productName || item.modelNumber || item.description),
     taxMode: item.taxMode === 'inclusive' ? 'inclusive' : 'exclusive',
   }));
 
-const initialPiLines = (items: any[], snapshot?: Record<string, any> | null): PiLineInput[] => {
-  if (!Array.isArray(snapshot?.lines)) return initialLines(items);
+const initialPiLines = (items: any[], snapshot?: Record<string, any> | null, accounting = false): PiLineInput[] => {
+  if (!Array.isArray(snapshot?.lines)) return initialLines(items, accounting);
 
   const rejected = items.filter(isRejectedPiItem);
   const rejectedIds = new Set(rejected.flatMap((item: any) => item?.id ? [String(item.id)] : []));
@@ -76,8 +78,8 @@ const GUJARAT_CITY_NAMES = ['Ahmedabad','Surat','Vadodara','Baroda','Rajkot','Bh
 const isGujaratParty = (state: string, city: string) =>
   /\bgujarat\b/i.test(state) || GUJARAT_CITY_NAMES.some(name => new RegExp(`\\b${name}\\b`, 'i').test(city));
 
-export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId, party, mobile, customerState = '', customerCity = '', items, initialSnapshot, onGenerated, onDraftChange }) => {
-  const [lines, setLines] = useState<PiLineInput[]>(() => initialPiLines(items, initialSnapshot));
+export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId, party, mobile, customerState = '', customerCity = '', items, initialSnapshot, onGenerated, onDraftChange, accountingCalculations = false }) => {
+  const [lines, setLines] = useState<PiLineInput[]>(() => initialPiLines(items, initialSnapshot, accountingCalculations));
   // Keep the editable text separately from numeric calculation values so a
   // trailing decimal (for example, "6.") survives React rerenders as typed.
   const [rateDrafts, setRateDrafts] = useState<string[]>(() => lines.map(line => line.unitRate ? String(line.unitRate) : ''));
@@ -118,7 +120,7 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
 
   const roundOffAmount = parseSignedMoneyDraft(roundOff);
   const bankRoundOffAmount = parseSignedMoneyDraft(bankRoundOff);
-  const calculationLines = useMemo(() => paymentMode === 'bank' ? lines : lines.map(line => ({ ...line, taxMode: 'exclusive' as const })), [lines, paymentMode]);
+  const calculationLines = useMemo(() => accountingCalculations || paymentMode === 'bank' ? lines : lines.map(line => ({ ...line, taxMode: 'exclusive' as const })), [lines, paymentMode, accountingCalculations]);
   const draftSignature = JSON.stringify([lines, paymentMode, forceGenerate, bankPercent, transportation, roundOff, oldBankAmount, oldCashAmount, bankRoundOff, cashRoundOff]);
   const latestDraftSignature = useRef(draftSignature);
   latestDraftSignature.current = draftSignature;
