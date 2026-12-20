@@ -362,6 +362,16 @@ for (const [label, source] of [['Old', legacySalesRepPage], ['New/Gemini', moder
   assert.match(source, /orderPendingActions\(/,
     `${label} Sales Rep order cards must derive their pending action list`);
 }
+assert.match(legacySalesRepPage, /updateInquiryStatus\(entry\.inquiry\.id, 'contacted'\)/,
+  'Legacy pending contact actions must reuse the existing inquiry stage transition');
+assert.match(legacySalesRepPage, /setViewingPiOrder\(entry\.order\)/,
+  'Legacy order PI actions must open the existing PI review flow');
+assert.match(legacySalesRepPage, /setViewingPiInquiry\(entry\.inquiry\)/,
+  'Legacy inquiry PI actions must open the existing PI review flow');
+assert.match(legacySalesRepPage, /setReminderInquiry\(entry\.inquiry\)/,
+  'Legacy follow-up actions must open the existing reminder workflow');
+assert.match(legacySalesRepPage, /hoc-open-notification-shade/,
+  'Legacy notification actions must open the existing notification shade');
 for (const page of ['FactoryManagerDashboardPage.tsx', 'ProductionManagerDashboardPage.tsx', 'StoreKeeperDashboardPage.tsx']) {
   for (const root of ['src/pages/', 'src-legacy/pages/']) {
     const source = readFileSync(new URL('../' + root + page, import.meta.url), 'utf8');
