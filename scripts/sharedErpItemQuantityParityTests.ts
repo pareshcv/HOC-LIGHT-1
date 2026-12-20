@@ -249,6 +249,16 @@ assert.equal(sharedPartySearch.matchesPartySearch('not-found', 'SHREE MANI ELECT
 const legacyRunningOrdersSource = readFileSync(new URL('../src-legacy/components/dashboard/CompanyRunningOrdersTab.tsx', import.meta.url), 'utf8');
 assert.match(legacyRunningOrdersSource, /matchesPartySearch\(query, value\)/,
   'Legacy running orders must use the same normalized party search as New/Gemini');
+const legacyOrderApproval = readFileSync(new URL('../src-legacy/components/admin/AdminOrderRequestsTab.tsx', import.meta.url), 'utf8');
+const modernOrderApproval = readFileSync(new URL('../src/components/admin/AdminOrderRequestsTab.tsx', import.meta.url), 'utf8');
+for (const [label, source] of [['Old', legacyOrderApproval], ['New/Gemini', modernOrderApproval]] as const) {
+  assert.match(source, /\/api\/admin\/order-approval-center/,
+    `${label} order approvals must use the dedicated approval-center read API`);
+  assert.match(source, /fetchReadWithRetry/,
+    `${label} order approvals must retry transient read failures consistently`);
+  assert.match(source, /loadController\.current\?\.abort\(\)/,
+    `${label} order approvals must cancel stale reads when the dashboard unmounts`);
+}
 const legacyMemberManagement = readFileSync(new URL('../src-legacy/components/admin/AdminMemberManagementTab.tsx', import.meta.url), 'utf8');
 const modernMemberManagement = readFileSync(new URL('../src/components/admin/AdminMemberManagementTab.tsx', import.meta.url), 'utf8');
 for (const [label, source] of [['Old', legacyMemberManagement], ['New/Gemini', modernMemberManagement]] as const) {
