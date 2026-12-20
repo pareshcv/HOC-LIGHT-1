@@ -249,6 +249,16 @@ assert.equal(sharedPartySearch.matchesPartySearch('not-found', 'SHREE MANI ELECT
 const legacyRunningOrdersSource = readFileSync(new URL('../src-legacy/components/dashboard/CompanyRunningOrdersTab.tsx', import.meta.url), 'utf8');
 assert.match(legacyRunningOrdersSource, /matchesPartySearch\(query, value\)/,
   'Legacy running orders must use the same normalized party search as New/Gemini');
+const legacyMemberManagement = readFileSync(new URL('../src-legacy/components/admin/AdminMemberManagementTab.tsx', import.meta.url), 'utf8');
+const modernMemberManagement = readFileSync(new URL('../src/components/admin/AdminMemberManagementTab.tsx', import.meta.url), 'utf8');
+for (const [label, source] of [['Old', legacyMemberManagement], ['New/Gemini', modernMemberManagement]] as const) {
+  assert.match(source, /canUploadExternalPi: false/,
+    `${label} member creation must default external PI upload permission to disabled`);
+  assert.match(source, /canUploadExternalPi: formData\.role === 'ACCOUNTING' && formData\.canUploadExternalPi/,
+    `${label} member save must restrict external PI upload permission to Accounting role`);
+  assert.equal((source.match(/Allow external PI upload and paste/g) || []).length, 2,
+    `${label} member management must expose the external PI permission in create and edit forms`);
+}
 const legacyPiGenerator = readFileSync(new URL('../src-legacy/components/dashboard/InternalProformaInvoiceGenerator.tsx', import.meta.url), 'utf8');
 const modernPiGenerator = readFileSync(new URL('../src/components/dashboard/InternalProformaInvoiceGenerator.tsx', import.meta.url), 'utf8');
 for (const [label, source] of [['Old', legacyPiGenerator], ['New/Gemini', modernPiGenerator]] as const) {
