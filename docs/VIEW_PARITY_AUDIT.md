@@ -133,7 +133,7 @@ Additional Phase 4 work:
 
 ## Current source-difference snapshot
 
-At the latest tree comparison, **45 of the original 60 relative source-file pairs still have different source hashes**. This is not a count of 45 unresolved bugs: several components were deliberately updated only in their behavior/data sections while keeping their Old View markup and styling distinct.
+At the latest tree comparison, **198 of 242 matching source-file pairs are byte-identical, while 44 remain different**. The original 60-file divergence set has therefore reduced by 16 pairs. This is not a count of 45 unresolved bugs: several components were deliberately updated only in their behavior/data sections while keeping their Old View markup and styling distinct.
 
 Known intentional differences:
 - `CustomerAuthContext.tsx` has identical authentication/session logic; only the Old View's hash-based role destinations differ.
