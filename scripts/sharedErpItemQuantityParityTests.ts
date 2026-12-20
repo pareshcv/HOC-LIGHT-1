@@ -249,6 +249,16 @@ assert.equal(sharedPartySearch.matchesPartySearch('not-found', 'SHREE MANI ELECT
 const legacyRunningOrdersSource = readFileSync(new URL('../src-legacy/components/dashboard/CompanyRunningOrdersTab.tsx', import.meta.url), 'utf8');
 assert.match(legacyRunningOrdersSource, /matchesPartySearch\(query, value\)/,
   'Legacy running orders must use the same normalized party search as New/Gemini');
+const legacyPiGenerator = readFileSync(new URL('../src-legacy/components/dashboard/InternalProformaInvoiceGenerator.tsx', import.meta.url), 'utf8');
+const modernPiGenerator = readFileSync(new URL('../src/components/dashboard/InternalProformaInvoiceGenerator.tsx', import.meta.url), 'utf8');
+for (const [label, source] of [['Old', legacyPiGenerator], ['New/Gemini', modernPiGenerator]] as const) {
+  assert.match(source, /referenceId\s*\}\)/,
+    `${label} PI upload must retain its order/inquiry reference ID`);
+  assert.match(source, /latestDraftSignature\.current !== draftSignature/,
+    `${label} PI generator must not attach an image after the draft changes during rendering/upload`);
+  assert.match(source, /generatedPiReceipt/,
+    `${label} PI generator must preserve the server-generated receipt metadata`);
+}
 
 // Keep distinct configuration words such as Finish and Driver in either order,
 // while removing only repeated display fragments.
