@@ -279,6 +279,16 @@ for (const [name, fn] of Object.entries(sharedPartySearch)) {
 assert.equal(sharedPartySearch.matchesPartySearch('9714748496', ' +91 97147-48496 '), true);
 assert.equal(sharedPartySearch.matchesPartySearch('Shree-Mani', 'SHREE MANI ELECTRICALS'), true);
 assert.equal(sharedPartySearch.matchesPartySearch('not-found', 'SHREE MANI ELECTRICALS'), false);
+const legacyMonthSelect = readFileSync(new URL('../src-legacy/components/dashboard/MonthSelect.tsx', import.meta.url), 'utf8');
+const modernMonthSelect = readFileSync(new URL('../src/components/dashboard/MonthSelect.tsx', import.meta.url), 'utf8');
+for (const [label, source] of [['Old', legacyMonthSelect], ['New/Gemini', modernMonthSelect]] as const) {
+  assert.match(source, /announceDropdownOpen\(button\)/,
+    `${label} month selector must notify other open dropdowns`);
+  assert.match(source, /DROPDOWN_OPEN_EVENT/,
+    `${label} month selector must close when another dropdown opens`);
+  assert.match(source, /event\.key === 'Escape'/,
+    `${label} month selector must support Escape dismissal`);
+}
 const legacySelectPopup = readFileSync(new URL('../src-legacy/components/common/SelectPopupHandler.tsx', import.meta.url), 'utf8');
 const modernSelectPopup = readFileSync(new URL('../src/components/common/SelectPopupHandler.tsx', import.meta.url), 'utf8');
 for (const [label, source] of [['Old', legacySelectPopup], ['New/Gemini', modernSelectPopup]] as const) {
