@@ -362,6 +362,16 @@ for (const [label, source] of [['Old', legacyOrderApproval], ['New/Gemini', mode
   assert.match(source, /loadController\.current\?\.abort\(\)/,
     `${label} order approvals must cancel stale reads when the dashboard unmounts`);
 }
+const legacyOrderHistoryPage = readFileSync(new URL('../src-legacy/pages/OrderDetailHistoryPage.tsx', import.meta.url), 'utf8');
+const modernOrderHistoryPage = readFileSync(new URL('../src/pages/OrderDetailHistoryPage.tsx', import.meta.url), 'utf8');
+for (const [label, source] of [['Old', legacyOrderHistoryPage], ['New/Gemini', modernOrderHistoryPage]] as const) {
+  assert.match(source, /collectOrderAuditEvents/,
+    `${label} order history must use the canonical mixed-part audit collector`);
+  assert.match(source, /getDisplayOrderInstructions/,
+    `${label} order history must include the canonical full instruction history`);
+  assert.match(source, /isAccountingBillingCompletedOrder/,
+    `${label} order history must use the canonical billing completion rule`);
+}
 const legacyAccountingPage = readFileSync(new URL('../src-legacy/pages/AccountingDashboardPage.tsx', import.meta.url), 'utf8');
 const modernAccountingPage = readFileSync(new URL('../src/pages/AccountingDashboardPage.tsx', import.meta.url), 'utf8');
 for (const [label, source] of [['Old', legacyAccountingPage], ['New/Gemini', modernAccountingPage]] as const) {
