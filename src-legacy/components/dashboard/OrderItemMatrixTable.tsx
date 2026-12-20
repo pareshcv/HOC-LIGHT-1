@@ -209,7 +209,7 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
                             REJECTED (0)
                           </span>
                         ) : (
-                          `${deliverableQty} pcs`
+                          formatQuantityUnit(deliverableQty, it.unit, ' ')
                         )}
                       </td>
                     </tr>
