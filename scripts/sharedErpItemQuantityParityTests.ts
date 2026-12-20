@@ -340,6 +340,10 @@ for (const [label, source] of [['Old', legacyAccountingPage], ['New/Gemini', mod
   assert.match(source, /<RichWhatsAppPasteBox[\s\S]{0,120}compact/,
     `${label} Accounting dashboard must support compact Excel PI upload when authorized`);
 }
+assert.match(legacyAccountingPage, /fetchOrdersWithRetry = \(url: string, signal\?: AbortSignal\): Promise<Response> =>\s*fetchReadWithRetry/,
+  'Legacy Accounting must use the shared transient read retry implementation');
+assert.match(modernAccountingPage, /fetchOrdersWithRetry = \(url: string, signal\?: AbortSignal\): Promise<Response> =>\s*fetchReadWithRetry/,
+  'New/Gemini Accounting must use the shared transient read retry implementation');
 const legacyMemberManagement = readFileSync(new URL('../src-legacy/components/admin/AdminMemberManagementTab.tsx', import.meta.url), 'utf8');
 const modernMemberManagement = readFileSync(new URL('../src/components/admin/AdminMemberManagementTab.tsx', import.meta.url), 'utf8');
 for (const [label, source] of [['Old', legacyMemberManagement], ['New/Gemini', modernMemberManagement]] as const) {
