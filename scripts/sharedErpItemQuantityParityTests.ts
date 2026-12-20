@@ -246,6 +246,16 @@ for (const [name, fn] of Object.entries(sharedPartySearch)) {
 assert.equal(sharedPartySearch.matchesPartySearch('9714748496', ' +91 97147-48496 '), true);
 assert.equal(sharedPartySearch.matchesPartySearch('Shree-Mani', 'SHREE MANI ELECTRICALS'), true);
 assert.equal(sharedPartySearch.matchesPartySearch('not-found', 'SHREE MANI ELECTRICALS'), false);
+const legacySuggestionInput = readFileSync(new URL('../src-legacy/components/common/OrderItemSuggestionInput.tsx', import.meta.url), 'utf8');
+const modernSuggestionInput = readFileSync(new URL('../src/components/common/OrderItemSuggestionInput.tsx', import.meta.url), 'utf8');
+for (const [label, source] of [['Old', legacySuggestionInput], ['New/Gemini', modernSuggestionInput]] as const) {
+  assert.match(source, /DROPDOWN_OPEN_EVENT/,
+    `${label} order item suggestion must coordinate open dropdown ownership`);
+  assert.match(source, /announceDropdownOpen\(containerRef\.current\)/,
+    `${label} order item suggestion must notify other open dropdowns`);
+  assert.match(source, /setUnitMenuOpen\(false\); setTaxMenuOpen/,
+    `${label} order item suggestion must close the other auxiliary menu before opening one`);
+}
 const legacyUniversalSearch = readFileSync(new URL('../src-legacy/pages/UniversalOrderSearchPage.tsx', import.meta.url), 'utf8');
 const modernUniversalSearch = readFileSync(new URL('../src/pages/UniversalOrderSearchPage.tsx', import.meta.url), 'utf8');
 for (const [label, source] of [['Old', legacyUniversalSearch], ['New/Gemini', modernUniversalSearch]] as const) {
