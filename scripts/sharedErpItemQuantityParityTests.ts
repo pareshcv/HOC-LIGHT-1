@@ -163,6 +163,22 @@ for (const [label, source] of [['Old', legacyNotificationSource], ['New/Gemini',
   assert.match(source, /sameNoticeIdentity \? previous : \[\]/, `${label} notifications must not carry a prior user's notices into a new session`);
   assert.match(source, /publishSalesCardNotices\(\[\.\.\.blockingAlerts\.map/, `${label} must feed durable blocking alerts into dashboard pending-action cards`);
 }
+const legacyOrderEditor = readFileSync(new URL('../src-legacy/components/dashboard/OrderEditItemsEditor.tsx', import.meta.url), 'utf8');
+const modernOrderEditor = readFileSync(new URL('../src/components/dashboard/OrderEditItemsEditor.tsx', import.meta.url), 'utf8');
+for (const [label, source] of [['Old', legacyOrderEditor], ['New/Gemini', modernOrderEditor]] as const) {
+  assert.match(source, /const stored = \[item\.supplyType, item\.supply_type, item\.supplyPrefix, item\.itemType\]/,
+    `${label} order editor must preserve explicitly stored supply labels`);
+  assert.match(source, /existing line/,
+    `${label} order editor must retain existing custom supply types in the editor options`);
+}
+const legacyOrderMatrix = readFileSync(new URL('../src-legacy/components/dashboard/OrderCardItemMatrix.tsx', import.meta.url), 'utf8');
+const modernOrderMatrix = readFileSync(new URL('../src/components/dashboard/OrderCardItemMatrix.tsx', import.meta.url), 'utf8');
+for (const [label, source] of [['Old', legacyOrderMatrix], ['New/Gemini', modernOrderMatrix]] as const) {
+  assert.match(source, /getOrderItemSupplyLabel/,
+    `${label} order matrix must preserve the stored supply label`);
+  assert.match(source, /formatGroupedOrderQuantities/,
+    `${label} order matrix must not combine quantities with different units`);
+}
 
 // Keep distinct configuration words such as Finish and Driver in either order,
 // while removing only repeated display fragments.
