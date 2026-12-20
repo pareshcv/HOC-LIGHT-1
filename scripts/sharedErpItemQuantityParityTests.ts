@@ -299,6 +299,14 @@ for (const [label, source] of [['Old', legacyOrderApproval], ['New/Gemini', mode
   assert.match(source, /loadController\.current\?\.abort\(\)/,
     `${label} order approvals must cancel stale reads when the dashboard unmounts`);
 }
+const legacyAccountingPage = readFileSync(new URL('../src-legacy/pages/AccountingDashboardPage.tsx', import.meta.url), 'utf8');
+const modernAccountingPage = readFileSync(new URL('../src/pages/AccountingDashboardPage.tsx', import.meta.url), 'utf8');
+for (const [label, source] of [['Old', legacyAccountingPage], ['New/Gemini', modernAccountingPage]] as const) {
+  assert.equal((source.match(/memberUser\?\.canUploadExternalPi === true/g) || []).length, 2,
+    `${label} Accounting dashboard must gate both inquiry and order external PI uploads by the explicit member permission`);
+  assert.match(source, /<RichWhatsAppPasteBox[\s\S]{0,120}compact/,
+    `${label} Accounting dashboard must support compact Excel PI upload when authorized`);
+}
 const legacyMemberManagement = readFileSync(new URL('../src-legacy/components/admin/AdminMemberManagementTab.tsx', import.meta.url), 'utf8');
 const modernMemberManagement = readFileSync(new URL('../src/components/admin/AdminMemberManagementTab.tsx', import.meta.url), 'utf8');
 for (const [label, source] of [['Old', legacyMemberManagement], ['New/Gemini', modernMemberManagement]] as const) {
