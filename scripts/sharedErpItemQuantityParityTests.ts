@@ -224,7 +224,7 @@ assert.ok(allOrderPhotos.some(photo => photo.url === '/media/qc-audit.webp' && p
 assert.ok(allOrderPhotos.some(photo => photo.url === '/media/packing-preview.webp' && photo.thumbnailUrl === '/media/thumb.webp'),
   'Photo extraction must include paginated stage photo previews and thumbnails');
 const mixedTimelinePhotos = sharedOrderPhotos.extractTimelineOrderPhotos(photoHistoryOrder);
-assert.equal(mixedTimelinePhotos.length, 2, 'Mixed timeline must deduplicate the same image copied onto the master and child');
+assert.equal(mixedTimelinePhotos.length, 4, 'Mixed timeline must retain unique child, audit and preview images while deduplicating the master copy');
 assert.ok(mixedTimelinePhotos.some(photo => photo.partCode === 'A'));
 assert.ok(mixedTimelinePhotos.some(photo => photo.partCode === 'B'));
 
