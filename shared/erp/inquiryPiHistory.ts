@@ -1,10 +1,22 @@
 type EnquiryRecord = Record<string, any>;
-type InquiryPiHistoryRecord = Record<string, any> & {
+type InquiryPiHistoryRecord = {
   id: string;
   fileUrl: string;
   fileName: string;
+  notes?: string;
   issuedAt: string;
-  status: string;
+  issuedBy?: string;
+  status: 'GENERATED' | 'VERIFIED' | 'ACCEPTED' | 'REJECTED';
+  verifiedAt?: string;
+  verifiedBy?: string;
+  rejectedAt?: string;
+  rejectedBy?: string;
+  rejectionReason?: string;
+  previousRevisionId?: string;
+  createdById?: string;
+  createdByRole?: string;
+  snapshot?: Record<string, any>;
+  paymentBreakdown?: Record<string, any>;
 };
 
 /** Returns saved Inquiry Estimate PI revisions, or a single best-effort legacy revision. */
