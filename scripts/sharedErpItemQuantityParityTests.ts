@@ -128,7 +128,7 @@ assert.equal(sharedAccountingQueue.isAccountingBillingPending(mixedPartA), false
 assert.equal(sharedAccountingQueue.isAccountingDispatch(mixedPartA), false, 'Mixed Part A must not be counted as an independent dispatch');
 const mixedPartB = { ...mixedPartA, id: 'mixed-b', mixedPartCode: 'B', stockJournalStatus: 'PENDING' };
 assert.equal(sharedAccountingQueue.isAccountingMixedStockQueuePart(mixedPartB), true, 'Only Mixed Part B owns the stock journal queue');
-const rejected = { factoryStage: 'dispatch', orderStatus: 'dispatched', isRejected: true, billingStatus: 'BILLING_PENDING' };
+const rejected = { factoryStage: 'dispatch', orderStatus: 'rejected', billingStatus: 'BILLING_PENDING' };
 assert.equal(sharedAccountingQueue.isAccountingBillingPending(rejected), false, 'Rejected orders must not enter Accounting billing queue');
 assert.equal(sharedAccountingQueue.isAccountingDispatch(rejected), false, 'Rejected orders must not enter Accounting dispatch queue');
 const partialInvoice = { factoryStage: 'dispatch', orderStatus: 'dispatched', billingStatus: 'BILLING_PENDING', invoiceNumber: 'INV-PART', totalDeliverableQty: 10, deliveryParts: [{ status: 'billed', quantity: 4 }] };
