@@ -8,9 +8,6 @@ import { EnquiryRecord, OrderItem } from '../types';
 import {
   getCleanOrderInstructions,
   SupplyType,
-  ORDER_SUPPLY_TYPES,
-  normalizeSupplyType,
-  tryNormalizeSupplyType,
   normalizeShortUnit,
   sanitizeIntegerQuantityInput,
   blockNonIntegerQuantityKeys
