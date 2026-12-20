@@ -1,3 +1,4 @@
+import { fetchReadWithRetry } from '../utils/mobileReadRetry';
 import { OrderQuantityRevisionPanel } from '../components/dashboard/OrderQuantityRevisionPanel';
 import { isQuantityRevisionBillable } from '../utils/orderQuantityRevision';
 import { hasInquiryPiInMonth, hasOrderPiInMonth } from '../utils/accountingHistoryMonth';
@@ -492,22 +493,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     return { response, payload };
   };
 
-  const fetchOrdersWithRetry = async (url: string, signal?: AbortSignal): Promise<Response> => {
-    let lastError: unknown = null;
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      try {
-        signal?.throwIfAborted();
-        const response = await fetch(url, { cache: 'no-store', signal });
-        if (response.status < 500 || attempt === 2) return response;
-        lastError = new Error(`Orders request failed (HTTP ${response.status}).`);
-      } catch (error) {
-        lastError = error;
-        if (signal?.aborted || attempt === 2) throw error;
-      }
-      await new Promise(resolve => window.setTimeout(resolve, 300 * (attempt + 1)));
-    }
-    throw lastError instanceof Error ? lastError : new Error('Orders request failed.');
-  };
+  const fetchOrdersWithRetry = (url: string, signal?: AbortSignal): Promise<Response> =>
+    fetchReadWithRetry(url, { signal });
 
   const loadData = async (isSilent = false) => {
     const requestSequence = ++ordersRequestSequenceRef.current;
