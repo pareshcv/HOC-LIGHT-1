@@ -352,6 +352,23 @@ for (const [label, source] of [['Old', legacyAdminEnquiries], ['New/Gemini', mod
   assert.match(source, /pageError/,
     `${label} admin inquiries must surface failed page loads`);
 }
+const legacySalesRepPage = readFileSync(new URL('../src-legacy/pages/SalesRepDashboardPage.tsx', import.meta.url), 'utf8');
+const modernSalesRepPage = readFileSync(new URL('../src/pages/SalesRepDashboardPage.tsx', import.meta.url), 'utf8');
+for (const [label, source] of [['Old', legacySalesRepPage], ['New/Gemini', modernSalesRepPage]] as const) {
+  assert.match(source, /orderPendingActions/,
+    `${label} Sales Rep dashboard must show order PI and notice pending actions`);
+  assert.match(source, /inquiryPendingActions/,
+    `${label} Sales Rep dashboard must show inquiry contact, PI, and follow-up actions`);
+  assert.match(source, /Pending Action/,
+    `${label} Sales Rep dashboard must expose a pending-action surface`);
+}
+for (const page of ['FactoryManagerDashboardPage.tsx', 'ProductionManagerDashboardPage.tsx', 'StoreKeeperDashboardPage.tsx']) {
+  for (const root of ['src/pages/', 'src-legacy/pages/']) {
+    const source = readFileSync(new URL('../' + root + page, import.meta.url), 'utf8');
+    assert.doesNotMatch(source, /orderPendingActions|inquiryPendingActions|Pending Action/,
+      `${root}${page} must not show the Sales Pending Action panel`);
+  }
+}
 const legacyOrderApproval = readFileSync(new URL('../src-legacy/components/admin/AdminOrderRequestsTab.tsx', import.meta.url), 'utf8');
 const modernOrderApproval = readFileSync(new URL('../src/components/admin/AdminOrderRequestsTab.tsx', import.meta.url), 'utf8');
 for (const [label, source] of [['Old', legacyOrderApproval], ['New/Gemini', modernOrderApproval]] as const) {
