@@ -1,4 +1,13 @@
-import { InstructionHistoryEntry, OrderRecord } from '../types';
+type InstructionHistoryEntry = {
+  id: string;
+  stage: string;
+  instruction: string;
+  createdBy?: string;
+  createdRole?: string;
+  createdAt: string;
+  [key: string]: any;
+};
+type OrderRecord = Record<string, any>;
 
 export type InstructionHistoryTarget = {
   id?: string;
