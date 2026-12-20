@@ -20,6 +20,9 @@ import * as oldCrmStatus from '../src-legacy/utils/crmOrderStatusUtils';
 import * as sharedOrderEditReview from '../shared/erp/orderEditReview';
 import * as newOrderEditReview from '../src/utils/orderEditReview';
 import * as oldOrderEditReview from '../src-legacy/utils/orderEditReview';
+import * as sharedInquiryPi from '../shared/erp/inquiryPiHistory';
+import * as newInquiryPi from '../src/utils/inquiryPiHistory';
+import * as oldInquiryPi from '../src-legacy/utils/inquiryPiHistory';
 
 for (const [name, fn] of Object.entries(sharedItems)) {
   assert.equal(newItems[name as keyof typeof newItems], fn, `New/Gemini order-item export ${name} must use shared implementation`);
@@ -65,6 +68,17 @@ for (const [name, fn] of Object.entries(sharedOrderEditReview)) {
   assert.equal(newOrderEditReview[name as keyof typeof newOrderEditReview], fn, `New/Gemini order-edit review export ${name} must use shared implementation`);
   assert.equal(oldOrderEditReview[name as keyof typeof oldOrderEditReview], fn, `Old order-edit review export ${name} must use shared implementation`);
 }
+
+for (const [name, fn] of Object.entries(sharedInquiryPi)) {
+  assert.equal(newInquiryPi[name as keyof typeof newInquiryPi], fn, `New/Gemini inquiry PI export ${name} must use shared implementation`);
+  assert.equal(oldInquiryPi[name as keyof typeof oldInquiryPi], fn, `Old inquiry PI export ${name} must use shared implementation`);
+}
+const approvedPi = sharedInquiryPi.getLatestApprovedInquiryPi([
+  { id: 'old', fileUrl: '/old.pdf', fileName: 'Old', issuedAt: '2026-12-01', status: 'VERIFIED' },
+  { id: 'newer-pending', fileUrl: '/pending.pdf', fileName: 'Pending', issuedAt: '2026-12-19', status: 'GENERATED' },
+  { id: 'latest-approved', fileUrl: '/approved.pdf', fileName: 'Approved', issuedAt: '2026-12-10', verifiedAt: '2026-12-20', status: 'ACCEPTED' }
+] as any);
+assert.equal(approvedPi?.id, 'latest-approved', 'Only the latest approved inquiry PI may be carried into the timeline');
 
 // Keep distinct configuration words such as Finish and Driver in either order,
 // while removing only repeated display fragments.
