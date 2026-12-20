@@ -71,8 +71,8 @@ assert.match(geminiOrderStyles, /html\[data-ui-view="gemini"\]\[data-theme-prese
   'All Gemini dashboards must use one fixed party-name size and clip overflow instead of resizing on expansion');
 assert.match(geminiOrderStyles, /html\[data-ui-view="gemini"\]\[data-theme-preset\] body #root#root#root \[data-order-heading-identity\] > \[data-order-heading-city\] \{[^}]*font-size: 0\.75rem !important;/s,
   'All Gemini dashboards must use one fixed city label size');
-assert.match(geminiOrderStyles, /html\[data-ui-view="gemini"\]\[data-theme-preset\] body #root#root#root \[data-theme-universal-order-list\] \[data-theme-order-item-matrix\] \{[^}]*margin-inline: 0\.75rem !important;/s,
-  'Gemini Universal Search Recorded Instructions must use the Item Matrix inset');
+assert.match(geminiOrderStyles, /html\[data-ui-view="gemini"\]\[data-theme-preset\] body #root#root#root \[data-theme-universal-order-list\] \[data-theme-recorded-instructions\] \{[^}]*margin-inline: 0\.75rem !important;/s,
+  'Gemini Universal Search Recorded Instructions surface must use the Item Matrix inset, not the matrix itself');
 
 import { OrderItemMatrixTable } from '../src/components/dashboard/OrderItemMatrixTable';
 const sharedMatrix = renderToStaticMarkup(<OrderItemMatrixTable items={[{ quantity: 5, modelNumber: '210' }]} />);
