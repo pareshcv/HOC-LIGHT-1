@@ -2432,10 +2432,13 @@ html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-order-
   text-overflow: ellipsis !important;
 }
 
-/* Match the Recorded Instructions inset to the Universal Search Item Matrix frame. */
-html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-theme-universal-order-list] [data-theme-order-item-matrix] {
+/* Match Recorded Instructions to the Item Matrix's inner left/right edges.
+   The matrix wrapper already has its own inset; target the actual instructions
+   surface so it no longer stretches edge-to-edge across the card. */
+html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-theme-universal-order-list] [data-theme-recorded-instructions] {
   box-sizing: border-box !important;
   width: auto !important;
   max-width: 100% !important;
+  min-width: 0 !important;
   margin-inline: 0.75rem !important;
 }
