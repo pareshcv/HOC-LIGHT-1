@@ -246,6 +246,14 @@ for (const [name, fn] of Object.entries(sharedPartySearch)) {
 assert.equal(sharedPartySearch.matchesPartySearch('9714748496', ' +91 97147-48496 '), true);
 assert.equal(sharedPartySearch.matchesPartySearch('Shree-Mani', 'SHREE MANI ELECTRICALS'), true);
 assert.equal(sharedPartySearch.matchesPartySearch('not-found', 'SHREE MANI ELECTRICALS'), false);
+const legacyUniversalSearch = readFileSync(new URL('../src-legacy/pages/UniversalOrderSearchPage.tsx', import.meta.url), 'utf8');
+const modernUniversalSearch = readFileSync(new URL('../src/pages/UniversalOrderSearchPage.tsx', import.meta.url), 'utf8');
+for (const [label, source] of [['Old', legacyUniversalSearch], ['New/Gemini', modernUniversalSearch]] as const) {
+  assert.match(source, /matchesPartySearch\(/,
+    `${label} Universal Order Search must use the canonical normalized party/order search`);
+  assert.match(source, /customerEmail|customerPhone/,
+    `${label} Universal Order Search must include customer contact details in search`);
+}
 const legacyRunningOrdersSource = readFileSync(new URL('../src-legacy/components/dashboard/CompanyRunningOrdersTab.tsx', import.meta.url), 'utf8');
 assert.match(legacyRunningOrdersSource, /matchesPartySearch\(query, value\)/,
   'Legacy running orders must use the same normalized party search as New/Gemini');
