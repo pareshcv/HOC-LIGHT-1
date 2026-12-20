@@ -204,6 +204,28 @@ for (const [label, source] of [['Old', legacyRouteBadges], ['New/Gemini', modern
   assert.match(source, /'Finish', 'Housing', 'SKD', 'Strip'/,
     `${label} supply badge ordering must retain SKD as its own supply type`);
 }
+const legacyConvertInquiry = readFileSync(new URL('../src-legacy/components/ConvertInquiryModal.tsx', import.meta.url), 'utf8');
+const modernConvertInquiry = readFileSync(new URL('../src/components/ConvertInquiryModal.tsx', import.meta.url), 'utf8');
+for (const [label, source] of [['Old', legacyConvertInquiry], ['New/Gemini', modernConvertInquiry]] as const) {
+  assert.match(source, /getInquiryConversionLines/,
+    `${label} inquiry conversion must use canonical structured source selection`);
+  assert.match(source, /getStoredInquirySupplyType/,
+    `${label} inquiry conversion must preserve stored supply types`);
+}
+const legacyCustomOrder = readFileSync(new URL('../src-legacy/components/CustomOrderFloatingModal.tsx', import.meta.url), 'utf8');
+const modernCustomOrder = readFileSync(new URL('../src/components/CustomOrderFloatingModal.tsx', import.meta.url), 'utf8');
+for (const [label, source] of [['Old', legacyCustomOrder], ['New/Gemini', modernCustomOrder]] as const) {
+  assert.match(source, /matchesCustomerSearch/,
+    `${label} custom order customer selection must use canonical search matching`);
+  assert.match(source, /makeCustomOrderLine/,
+    `${label} custom order submissions must use canonical line normalization`);
+}
+for (const path of ['ShareBrochureModal.tsx', 'ShareProductModal.tsx']) {
+  const legacySource = readFileSync(new URL('../src-legacy/components/' + path, import.meta.url), 'utf8');
+  const modernSource = readFileSync(new URL('../src/components/' + path, import.meta.url), 'utf8');
+  assert.match(legacySource, /matchesCustomerSearch/ , `Legacy ${path} must use shared customer search`);
+  assert.match(modernSource, /matchesCustomerSearch/ , `New/Gemini ${path} must use shared customer search`);
+}
 const legacyEnquiryItems = readFileSync(new URL('../src-legacy/components/dashboard/EnquiryItemTable.tsx', import.meta.url), 'utf8');
 const modernEnquiryItems = readFileSync(new URL('../src/components/dashboard/EnquiryItemTable.tsx', import.meta.url), 'utf8');
 for (const [label, source] of [['Old', legacyEnquiryItems], ['New/Gemini', modernEnquiryItems]] as const) {
