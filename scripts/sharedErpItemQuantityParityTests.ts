@@ -372,6 +372,10 @@ for (const [label, source] of [['Old', legacyOrderHistoryPage], ['New/Gemini', m
   assert.match(source, /isAccountingBillingCompletedOrder/,
     `${label} order history must use the canonical billing completion rule`);
 }
+assert.match(legacyOrderHistoryPage, /matrixPartFilter/,
+  'Legacy order history must allow filtering the mixed-line item matrix by Part A or Part B');
+assert.match(legacyOrderHistoryPage, /visibleMatrixRows\.map/,
+  'Legacy order history must render only the selected mixed-line part rows');
 const legacyAccountingPage = readFileSync(new URL('../src-legacy/pages/AccountingDashboardPage.tsx', import.meta.url), 'utf8');
 const modernAccountingPage = readFileSync(new URL('../src/pages/AccountingDashboardPage.tsx', import.meta.url), 'utf8');
 for (const [label, source] of [['Old', legacyAccountingPage], ['New/Gemini', modernAccountingPage]] as const) {
