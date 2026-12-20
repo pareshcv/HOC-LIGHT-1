@@ -63,6 +63,15 @@ import * as oldPartySearch from '../src-legacy/utils/partySearch';
 import * as sharedInquiryLines from '../shared/erp/inquiryOrderLines';
 import * as newInquiryLines from '../src/utils/inquiryOrderLines';
 import * as oldInquiryLines from '../src-legacy/utils/inquiryOrderLines';
+import * as sharedOrderHistory from '../shared/erp/orderHistoryTimeline';
+import * as newOrderHistory from '../src/utils/orderHistoryTimeline';
+import * as oldOrderHistory from '../src-legacy/utils/orderHistoryTimeline';
+import * as sharedInstructionDisplay from '../shared/erp/orderInstructionDisplay';
+import * as newInstructionDisplay from '../src/utils/orderInstructionDisplay';
+import * as oldInstructionDisplay from '../src-legacy/utils/orderInstructionDisplay';
+import * as sharedDisplayStatus from '../shared/erp/displayStatus';
+import * as newDisplayStatus from '../src/utils/displayStatus';
+import * as oldDisplayStatus from '../src-legacy/utils/displayStatus';
 
 for (const [name, fn] of Object.entries(sharedItems)) {
   assert.equal(newItems[name as keyof typeof newItems], fn, `New/Gemini order-item export ${name} must use shared implementation`);
@@ -429,6 +438,38 @@ assert.equal(sharedPiProvenance.getApprovedPi(approvedPiOrder)?.id, 'approved-1'
   'A pending PI revision must never replace the currently approved revision');
 assert.equal(sharedPiProvenance.getApprovedPiPaymentBreakdown(approvedPiOrder)?.billingComparableTotal, 100,
   'Accounting payment terms must be read from the approved PI revision only');
+
+for (const [name, fn] of Object.entries(sharedOrderHistory)) {
+  assert.equal(newOrderHistory[name as keyof typeof newOrderHistory], fn, `New/Gemini order-history export ${name} must use shared implementation`);
+  assert.equal(oldOrderHistory[name as keyof typeof oldOrderHistory], fn, `Old order-history export ${name} must use shared implementation`);
+}
+for (const [name, fn] of Object.entries(sharedInstructionDisplay)) {
+  assert.equal(newInstructionDisplay[name as keyof typeof newInstructionDisplay], fn, `New/Gemini instruction-display export ${name} must use shared implementation`);
+  assert.equal(oldInstructionDisplay[name as keyof typeof oldInstructionDisplay], fn, `Old instruction-display export ${name} must use shared implementation`);
+}
+for (const [name, fn] of Object.entries(sharedDisplayStatus)) {
+  assert.equal(newDisplayStatus[name as keyof typeof newDisplayStatus], fn, `New/Gemini display-status export ${name} must use shared implementation`);
+  assert.equal(oldDisplayStatus[name as keyof typeof oldDisplayStatus], fn, `Old display-status export ${name} must use shared implementation`);
+}
+const mixedHistory = sharedOrderHistory.collectOrderAuditEvents({
+  orderAuditTrail: [{ id: 'placed-1', stage: 'ORDER_PLACED', title: 'Direct factory order placed', timestamp: '2026-12-20T10:00:00Z' }],
+  mixedChildren: [
+    { mixedPartCode: 'A', orderAuditTrail: [
+      { id: 'placed-copy-a', stage: 'ORDER_PLACED', title: 'Direct factory order placed', timestamp: '2026-12-20T10:00:00Z' },
+      { id: 'part-a-prod', stage: 'PRODUCTION_STARTED', title: 'Production started', timestamp: '2026-12-20T11:00:00Z' }
+    ] },
+    { mixedPartCode: 'B', orderAuditTrail: [
+      { id: 'placed-copy-b', stage: 'ORDER_PLACED', title: 'Direct factory order placed', timestamp: '2026-12-20T10:00:00Z' },
+      { id: 'part-b-qc', stage: 'QC_PASSED', title: 'QC passed', timestamp: '2026-12-20T12:00:00Z' }
+    ] }
+  ]
+} as any);
+assert.equal(mixedHistory.length, 3, 'Mixed order timeline must deduplicate inherited parent placement events');
+assert.equal(sharedOrderHistory.filterOrderHistoryTimeline(mixedHistory, 'A').length, 2,
+  'Part A history must include shared master events and Part A events only');
+assert.equal(sharedOrderHistory.filterOrderHistoryTimeline(mixedHistory, 'B').length, 2,
+  'Part B history must include shared master events and Part B events only');
+assert.equal(sharedDisplayStatus.displayStatus('BILLING_PENDING'), 'Billing pending');
 
 // Keep distinct configuration words such as Finish and Driver in either order,
 // while removing only repeated display fragments.
