@@ -2918,7 +2918,9 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   items={inquiryPiItems}
                   onGenerated={(image, filename, breakdown) => { setInquiryPiFile(image); setInquiryPiFileName(filename); setInquiryPiPaymentBreakdown(breakdown || null); }}
                 />
+                {memberUser?.canUploadExternalPi === true && <>
                 <RichWhatsAppPasteBox
+                  compact
                   label="Upload Estimate PI Document (PDF / Scan / Excel Paste)"
                   required={true}
                   accentColor="amber"
@@ -2933,6 +2935,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                 />
                 {inquiryPiFile && !inquiryPiPaymentBreakdown?.generatorSnapshot &&
                   <ManualPiPaymentFields value={inquiryPiPaymentBreakdown} onChange={setInquiryPiPaymentBreakdown} />}
+                </>}
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Commercial Notes / Terms</label>
@@ -3030,7 +3033,9 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   items={selectedOrderForPi.items || []}
                   onGenerated={(image, filename, breakdown) => { setPiFileUrl(image); setPiFileName(filename); setPiPaymentBreakdown(breakdown || null); }}
                 />
+                {memberUser?.canUploadExternalPi === true && <>
                 <RichWhatsAppPasteBox
+                  compact
                   label="Upload Order Proforma Invoice (PDF / Scan / Excel Paste)"
                   required={true}
                   accentColor="orange"
@@ -3045,6 +3050,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                 />
                 {piFileUrl && !piPaymentBreakdown?.generatorSnapshot &&
                   <ManualPiPaymentFields value={piPaymentBreakdown} onChange={setPiPaymentBreakdown} />}
+                </>}
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Commercial Payment Terms & Message (Optional)</label>
