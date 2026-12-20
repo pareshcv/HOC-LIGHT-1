@@ -389,6 +389,14 @@ for (const [label, source] of [['Old', legacyOrderApproval], ['New/Gemini', mode
   assert.match(source, /loadController\.current\?\.abort\(\)/,
     `${label} order approvals must cancel stale reads when the dashboard unmounts`);
 }
+const legacyOrderPhotoGrid = readFileSync(new URL('../src-legacy/components/dashboard/OrderStagePhotosGrid.tsx', import.meta.url), 'utf8');
+const modernOrderPhotoGrid = readFileSync(new URL('../src/components/dashboard/OrderStagePhotosGrid.tsx', import.meta.url), 'utf8');
+for (const [label, source] of [['Old', legacyOrderPhotoGrid], ['New/Gemini', modernOrderPhotoGrid]] as const) {
+  assert.match(source, /extractTimelineOrderPhotos/,
+    `${label} order photo gallery must support the shared Mixed Line photo timeline`);
+  assert.match(source, /includeMixedParts/,
+    `${label} order photo gallery must allow combined Mixed Line photo history`);
+}
 const legacyOrderHistoryPage = readFileSync(new URL('../src-legacy/pages/OrderDetailHistoryPage.tsx', import.meta.url), 'utf8');
 const modernOrderHistoryPage = readFileSync(new URL('../src/pages/OrderDetailHistoryPage.tsx', import.meta.url), 'utf8');
 for (const [label, source] of [['Old', legacyOrderHistoryPage], ['New/Gemini', modernOrderHistoryPage]] as const) {
