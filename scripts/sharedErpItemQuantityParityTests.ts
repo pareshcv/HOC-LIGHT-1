@@ -193,6 +193,14 @@ for (const [label, source] of [['Old', legacyMetricMatrix], ['New/Gemini', moder
   assert.match(source, /formatQuantityUnit\(isRej \? 0 : readyQty, it\.unit/,
     `${label} ready quantity cells must display the source line's unit`);
 }
+const legacyEnquiryItems = readFileSync(new URL('../src-legacy/components/dashboard/EnquiryItemTable.tsx', import.meta.url), 'utf8');
+const modernEnquiryItems = readFileSync(new URL('../src/components/dashboard/EnquiryItemTable.tsx', import.meta.url), 'utf8');
+for (const [label, source] of [['Old', legacyEnquiryItems], ['New/Gemini', modernEnquiryItems]] as const) {
+  assert.match(source, /formatOrderItemLine/,
+    `${label} inquiry item table must use the canonical item specification formatter`);
+  assert.match(source, /deduplicateItemDisplayText/,
+    `${label} inquiry item table must avoid repeated supply/specification fragments`);
+}
 
 for (const [name, fn] of Object.entries(sharedSalesPending)) {
   assert.equal(newSalesPending[name as keyof typeof newSalesPending], fn, `New/Gemini pending-action export ${name} must use shared implementation`);
