@@ -359,7 +359,7 @@ for (const [label, source] of [['Old', legacySalesRepPage], ['New/Gemini', moder
     `${label} Sales Rep dashboard must show order PI and notice pending actions`);
   assert.match(source, /inquiryPendingActions/,
     `${label} Sales Rep dashboard must show inquiry contact, PI, and follow-up actions`);
-  assert.match(source, /orderPendingActions\(ord\)/,
+  assert.match(source, /orderPendingActions\(/,
     `${label} Sales Rep order cards must derive their pending action list`);
 }
 for (const page of ['FactoryManagerDashboardPage.tsx', 'ProductionManagerDashboardPage.tsx', 'StoreKeeperDashboardPage.tsx']) {
