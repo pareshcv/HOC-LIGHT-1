@@ -14,6 +14,9 @@ import * as oldMixedEdits from '../src-legacy/utils/mixedOrderEdits';
 import * as sharedMixedWorkflow from '../shared/erp/mixedOrderWorkflow';
 import * as newMixedWorkflow from '../src/utils/mixedOrderWorkflow';
 import * as oldMixedWorkflow from '../src-legacy/utils/mixedOrderWorkflow';
+import * as sharedCrmStatus from '../shared/erp/crmOrderStatusUtils';
+import * as newCrmStatus from '../src/utils/crmOrderStatusUtils';
+import * as oldCrmStatus from '../src-legacy/utils/crmOrderStatusUtils';
 
 for (const [name, fn] of Object.entries(sharedItems)) {
   assert.equal(newItems[name as keyof typeof newItems], fn, `New/Gemini order-item export ${name} must use shared implementation`);
@@ -41,6 +44,19 @@ for (const [name, fn] of Object.entries(sharedMixedWorkflow)) {
   assert.equal(newMixedWorkflow[name as keyof typeof newMixedWorkflow], fn, `New/Gemini mixed-workflow export ${name} must use shared implementation`);
   assert.equal(oldMixedWorkflow[name as keyof typeof oldMixedWorkflow], fn, `Old mixed-workflow export ${name} must use shared implementation`);
 }
+
+for (const [name, fn] of Object.entries(sharedCrmStatus)) {
+  assert.equal(newCrmStatus[name as keyof typeof newCrmStatus], fn, `New/Gemini CRM status export ${name} must use shared implementation`);
+  assert.equal(oldCrmStatus[name as keyof typeof oldCrmStatus], fn, `Old CRM status export ${name} must use shared implementation`);
+}
+const dispatchedWithFinalBill = {
+  orderStatus: 'pending', factoryStage: 'dispatch', dispatchSubmittedAt: '2026-12-20',
+  invoiceNumber: 'INV-2001', finalInvoiceAmount: 2500, billingStatus: 'BILLING_PENDING'
+};
+assert.match(sharedCrmStatus.getOrderStatusPresentation(dispatchedWithFinalBill).label, /ACCOUNTING CLEAR/);
+assert.equal(sharedCrmStatus.classifyFactoryOrderTab(dispatchedWithFinalBill), 'completed');
+const dispatchedWithoutBill = { ...dispatchedWithFinalBill, invoiceNumber: '', finalInvoiceAmount: 0 };
+assert.match(sharedCrmStatus.getOrderStatusPresentation(dispatchedWithoutBill).label, /BILLING PENDING/);
 
 // Keep distinct configuration words such as Finish and Driver in either order,
 // while removing only repeated display fragments.
