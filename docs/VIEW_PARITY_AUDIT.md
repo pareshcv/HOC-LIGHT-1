@@ -124,6 +124,18 @@ Additional Phase 4 work:
 - Legacy inquiry conversion and custom-order flows use shared inquiry line mapping, exact stored supply-type recognition, and normalized customer matching.
 - External PI upload permission is represented in the Legacy member editor and Accounting UI; server-side enforcement remains a separate open security review because the general upload route is shared with unrelated uploads.
 
+## Current source-difference snapshot
+
+At the latest tree comparison, **45 of the original 60 relative source-file pairs still have different source hashes**. This is not a count of 45 unresolved bugs: several components were deliberately updated only in their behavior/data sections while keeping their Old View markup and styling distinct.
+
+Known intentional differences:
+- `CustomerAuthContext.tsx` has identical authentication/session logic; only the Old View's hash-based role destinations differ.
+- `App.tsx`, headers, sidebar, admin shell, theme controller, CSS, and dashboard page composition are view-specific.
+- CRM master hub, mounting-PCB screens, photo upload presentation, and urgent/status badges retain their separate layouts.
+- The order/inquiry/Accounting/admin components listed in the parity sections above remain structurally different because their UI is intentionally not being overwritten; their reviewed business/data behavior has been aligned where covered by the new shared helpers and tests.
+
+Still requiring explicit workflow review (not yet declared complete): the role-specific dashboard page data-loading paths, Accounting dashboard tab/queue transitions, production/stock handoffs, customer portal actions, and the remaining admin/CRM mutation flows. The final audit must validate the behavior contract for each role, not just compare file hashes.
+
 ## Remaining inventory and classification
 
 The other divergent files remain intentionally under review. Many are view composition or presentation components and must not be wholesale copied. The next audit should prioritize:
