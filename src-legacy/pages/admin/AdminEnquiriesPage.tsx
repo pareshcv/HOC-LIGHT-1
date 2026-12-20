@@ -169,6 +169,11 @@ export const AdminEnquiriesPage: React.FC = () => {
         </button>
       </div>
 
+      {pageError && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2.5 text-xs font-semibold text-rose-800">
+        <span>{pageError}</span>
+        <button type="button" onClick={() => { void loadEnquiryPage(false); }} disabled={loadingPage} className="font-bold underline disabled:opacity-50">Retry</button>
+      </div>}
+
       {/* Success Notification Banner */}
       {toastMessage && (
         <div className="p-3.5 bg-emerald-50 border border-emerald-300 text-emerald-800 rounded-2xl flex items-center gap-2.5 text-xs font-bold animate-in fade-in">
