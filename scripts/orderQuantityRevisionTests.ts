@@ -366,6 +366,32 @@ function revise(before: ReturnType<typeof fixture>, quantity: number) {
     'An order increase must reopen a previously closed material shortage.');
   assert.equal(getRevisionSummary(reopenedShortage).additional, 50,
     'After increasing required manufacturing from 90 to 110 with 60 already issued, request the 50-piece net balance again.');
+  const multiShortageBefore = fixture('material_requested', 0);
+  multiShortageBefore.items[0].quantity = 99;
+  multiShortageBefore.items[0].readyStockQty = 10;
+  multiShortageBefore.items.push({ ...multiShortageBefore.items[0], id: 'row-2', modelNumber: '206', productName: 'Second line' });
+  const multiShortageAfter = structuredClone(multiShortageBefore);
+  multiShortageAfter.items.forEach(item => { item.quantity = 100; });
+  const multiShortageRevision = reconcileOrderQuantity(multiShortageAfter, multiShortageBefore, at)!;
+  const multiShortageBatch = createRevisionBatch(multiShortageRevision, 'multi-store-shortage', 'Production', at)!;
+  assert.equal(issueRevisionBatch(multiShortageRevision, multiShortageBatch.id,
+    { 'row-1': 60, 'row-2': 60 }, 'Store', at, false, ['photo'], true,
+    'Only 60 pieces per line are physically available.'), undefined);
+  multiShortageAfter.items.forEach(item => { item.issuedQuantity = 60; item.producedQuantity = 60; });
+  multiShortageAfter.quantityRevision = multiShortageRevision;
+  const increaseOneLine = structuredClone(multiShortageAfter);
+  increaseOneLine.items[0].quantity = 120;
+  const lineSpecificReopen = reconcileOrderQuantity(increaseOneLine, multiShortageAfter, at)!;
+  const lineSpecificBatch = lineSpecificReopen.batches.find(batch => batch.id === multiShortageBatch.id)!;
+  assert.equal(lineSpecificBatch.lines.find(line => line.id === 'row-1')?.shortageConfirmed, 0);
+  assert.equal(lineSpecificBatch.lines.find(line => line.id === 'row-2')?.shortageConfirmed, 30,
+    'Increasing one order line must not reopen a different line\'s previously confirmed shortage.');
+  assert.equal(getRevisionSummary(lineSpecificReopen).shortage, 30);
+  assert.equal(getRevisionSummary(lineSpecificReopen).additional, 50);
+  const lineSpecificRequest = createRevisionBatch(lineSpecificReopen, 'line-specific-request', 'Production', at)!;
+  assert.deepEqual(lineSpecificRequest.lines.map(line => [line.id, line.quantity]), [['row-1', 50]],
+    'A later request must include only the increased line and preserve the other line\'s confirmed shortage.');
+
 
 
   const qcIncrease = fixture('qc_inspection', 50);
