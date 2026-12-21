@@ -11896,7 +11896,8 @@ identifier, password } = req.body;
     // the order transition so stale queue data cannot make the JV reappear.
     for (const queueRow of (db.stockGeneral || []) as any[]) {
       if ((queueRow.masterOrderId === (order.masterOrderId || order.id) || queueRow.orderId === order.id) &&
-          (!queueRow.recordType || queueRow.recordType === 'MATERIAL_ISSUE')) {
+          (!queueRow.recordType || queueRow.recordType === 'MATERIAL_ISSUE') &&
+          String(queueRow.status || '').toUpperCase() === 'PENDING') {
         queueRow.status = 'POSTED';
         queueRow.stockJournalStatus = 'POSTED';
         queueRow.jvNumber = jvRef;
@@ -17315,6 +17316,27 @@ identifier, password } = req.body;
           else if (order.factoryStage !== 'in_production') order.factoryStage = 'material_issued';
           order.materialStatus = 'FULL_ISSUED';
         } else if (batch.step === 'ISSUE') order.materialStatus = 'PARTIAL_ISSUED';
+
+        // If Accounting has already posted a Stock General JV, a later
+        // Storekeeper issue changes the cumulative manufacturing quantity.
+        // Require a revised cumulative JV for this same order; retain and
+        // supersede the previous voucher rather than silently treating the
+        // additional issue as already accounted for.
+        if (!skd) {
+          const identity = new Set([String(order.id), String(order.masterOrderId || order.id)]);
+          const postedIssueJvs = (db.stockJvRecords || []).filter((record: any) =>
+            (identity.has(String(record.orderId || '')) || identity.has(String(record.masterOrderId || ''))) &&
+            record.recordType === 'MATERIAL_ISSUE' &&
+            !['REVERSED', 'CANCELLED'].includes(String(record.status || '').toUpperCase())
+          );
+          if (postedIssueJvs.length) {
+            order.stockJournalReviewRequired = true;
+            order.stockJournalReviewRequiredBy = actor;
+            order.stockJournalReviewRequiredAt = at;
+            order.stockJournalReviewReason = 'Additional material issued after the previous Stock Journal. Verify the revised cumulative issued quantity.';
+            for (const record of postedIssueJvs) record.orderRevisionReviewRequired = true;
+          }
+        }
       }
     }
     if (action === 'post-finished-receipt' || action === 'post-return-correction') {
@@ -17337,6 +17359,10 @@ identifier, password } = req.body;
           productName: rev.lines.find(l => l.id === id)?.label || id, quantity: receipt ? n : -n, issuedQuantity: receipt ? n : -n, unit: rev.lines.find(l => l.id === id)?.unit })) };
       (db.stockJvRecords ||= []).unshift(record);
       (order.stockJvRecords ||= []).unshift(record);
+      if (!receipt && correction) {
+        correction.postedAt = at;
+        correction.reference = reference;
+      }
       db.stockGeneral.unshift({ ...record, id: crypto.randomUUID(), quantity: receipt ? total : -total,
         status: 'POSTED', createdAt: at, quantities } as any);
     }
