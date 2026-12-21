@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { reconcileOrderQuantity, createRevisionBatch, issueRevisionBatch, advanceRevisionBatch,
-  revisionBillingBlocked, getRevisionSummary, isQuantityRevisionBillable, returnableMaterial, pendingFinishedReceipt, confirmFinishedReceipt, confirmCustomerDispatch } from '../src/utils/orderQuantityRevision';
+  revisionBillingBlocked, getRevisionSummary, isQuantityRevisionBillable, returnableMaterial, pendingFinishedReceipt, confirmFinishedReceipt, confirmCustomerDispatch, refreshRevisionPhysicalFacts, applyMaterialReturnToRevision } from '../src/utils/orderQuantityRevision';
 import { calculateItemQuantities, calculatePipelineItemQuantities } from '../src/utils/orderQuantityUtils';
 import { canPerformQuantityRevisionAction, getQuantityRevisionVisibility } from '../shared/erp/orderQuantityRevisionAccess';
 
@@ -206,6 +206,54 @@ function revise(before: ReturnType<typeof fixture>, quantity: number) {
     'Mixed Line shared dispatch handoff belongs to Storekeeper.');
   assert.equal(canPerformQuantityRevisionAction('PRODUCTION_TEAM', 'advance', false, 'DISPATCH', 'A'), false);
   assert.equal(canPerformQuantityRevisionAction('ACCOUNTING', 'issue', false), false);
+}
+
+{
+  // A partial raw-material return during a revision batch's Production stage must
+  // reduce only the unproduced batch balance. Returned units must never be counted
+  // as finished output when the Production stage is later completed.
+  const first = revise(fixture('dispatch', 100), 150);
+  const batch = createRevisionBatch(first.revision, 'production-return', 'Production', at)!;
+  assert.equal(batch.lines[0].quantity, 50);
+  assert.equal(issueRevisionBatch(first.revision, batch.id, { 'row-1': 50 }, 'Store', at, false, ['photo']), undefined);
+  assert.equal(batch.step, 'PRODUCTION');
+  first.after.quantityRevision = first.revision;
+  first.after.items[0].issuedQuantity = 150;
+  first.after.items[0].producedQuantity = 120;
+  refreshRevisionPhysicalFacts(first.after, 'PRODUCTION');
+  assert.equal(first.revision.lines[0].produced, 120);
+  assert.equal(batch.lines[0].produced, 20);
+
+  const reduced = structuredClone(first.after);
+  reduced.items[0].quantity = 140;
+  const revised = reconcileOrderQuantity(reduced, first.after, at)!;
+  assert.equal(returnableMaterial(revised.lines[0]), 10);
+  assert.equal(applyMaterialReturnToRevision(revised, { 'row-1': 10 }, 'Production', at, 'Order quantity reduced'), undefined);
+  const revisedBatch = revised.batches.find(candidate => candidate.id === batch.id)!;
+  assert.equal(revised.lines[0].issued, 140);
+  assert.equal(revisedBatch.lines[0].issued, 40);
+  assert.equal(revisedBatch.lines[0].produced, 20);
+  assert.equal(revisedBatch.events.at(-1)?.step, 'MATERIAL_RETURNED');
+  assert.equal(advanceRevisionBatch(revised, batch.id, 'PRODUCTION', 'Production', at, false, []), undefined);
+  assert.equal(revised.lines[0].produced, 140,
+    'Only the remaining 20 units may be added after 10 unproduced units were returned.');
+  assert.equal(revisedBatch.lines[0].produced, 40);
+}
+{
+  // Production/QC stage quantity increases request only the delta not already
+  // covered by issued or physically produced material.
+  for (const stage of ['in_production', 'qc_inspection']) {
+    const before = fixture(stage, 100);
+    before.items[0].producedQuantity = 60;
+    const { revision } = revise(before, 150);
+    assert.equal(revision.needsRequest, true);
+    assert.equal(revision.lines[0].produced, 60);
+    assert.equal(getRevisionSummary(revision).additional, 50);
+    const batch = createRevisionBatch(revision, 'delta-' + stage, 'Production', at)!;
+    assert.equal(batch.lines[0].quantity, 50);
+    assert.equal(issueRevisionBatch(revision, batch.id, { 'row-1': 50 }, 'Store', at, false, ['photo']), undefined);
+    assert.equal(revision.lines[0].issued, 150);
+  }
 }
 
 console.log('Order quantity revision tests passed.');
