@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useMobileViewport } from '../../hooks/useMobileViewport';
 import { OrderRecord } from '../../types';
 import { getRevisionSummary, RevisionStep, revisionBillingBlocked, revisionIssueQuantities, findInvalidRevisionIssueLine, returnableMaterial, pendingFinishedReceipt, type MaterialReturnLine } from '../../utils/orderQuantityRevision';
 import { canActOnQuantityRevisionBatch, getQuantityRevisionVisibility } from '../../utils/orderQuantityRevisionAccess';
@@ -9,7 +8,6 @@ import { StagePhotoPicker } from './StagePhotoPicker';
 import { MobileRevisionIssueMatrix } from './RevisionIssueMatrix';
 import { Send, X } from 'lucide-react';
 import { MaterialActionButton } from './MaterialActionButton';
-import { OrderActionIcon } from '../common/OrderActionPresentation';
 
 type Audience = 'production' | 'store' | 'factory' | 'accounting';
 type Action = { kind: 'request' | 'issue' | 'return' | 'propose-return' | 'verify-surplus' | 'advance' | 'post-finished-receipt' | 'post-return-correction'; batchId?: string; step?: RevisionStep };
