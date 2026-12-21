@@ -9,7 +9,7 @@ import { pageStockRecords } from './stockRecordPage';
 import { sortOrdersUniversally } from '../src/utils/orderSortingUtils';
 import { createRevisionJsonCache } from './revisionJsonCache';
 import { copyMixedOrderHeader, reconcileMixedOrderEdits } from '../src/utils/mixedOrderEdits';
-import { reconcileOrderQuantity, getRevisionSummary, createRevisionBatch, issueRevisionBatch, advanceRevisionBatch, revisionBillingBlocked, isQuantityRevisionBillable, isDirectSkdRevision, materialTarget, returnableMaterial, pendingFinishedReceipt, refreshRevisionPhysicalFacts, confirmFinishedReceipt, applyMaterialReturnToRevision, customerAllocationTotal, confirmCustomerDispatch, unverifiedSurplus, type OrderQuantityRevision, type MaterialReturnLine, type RevisionStep } from '../src/utils/orderQuantityRevision';
+import { reconcileOrderQuantity, getRevisionSummary, createRevisionBatch, issueRevisionBatch, advanceRevisionBatch, revisionBillingBlocked, isQuantityRevisionBillable, isDirectSkdRevision, materialTarget, returnableMaterial, pendingFinishedReceipt, refreshRevisionPhysicalFacts, confirmFinishedReceipt, applyMaterialReturnToRevision, getQuantityChangeBlockReason, customerAllocationTotal, confirmCustomerDispatch, unverifiedSurplus, type OrderQuantityRevision, type MaterialReturnLine, type RevisionStep } from '../src/utils/orderQuantityRevision';
 import { canPerformQuantityRevisionAction } from '../src/utils/orderQuantityRevisionAccess';
 import { accountingHistoryMonth, hasInquiryPiInMonth, hasOrderPiInMonth } from '../src/utils/accountingHistoryMonth';
 import { encodeVisitThumbnail } from './operationalThumbnail';
@@ -535,6 +535,10 @@ export function applyOrderEditsAndAudit(
   editorRole: string
 ) {
   const quantityBefore = Array.isArray(updates.items) && !isMixedLineParent(order) ? structuredClone(order) : null;
+  if (quantityBefore) {
+    const blocked = getQuantityChangeBlockReason(quantityBefore, updates.items!);
+    if (blocked) return { error: blocked };
+  }
   // 1. Party Name Correction - specific order only
   if (updates.customerShopName !== undefined) {
     const newShopName = updates.customerShopName ? String(updates.customerShopName).trim() : '';
@@ -636,6 +640,7 @@ export function applyOrderEditsAndAudit(
       attachOrderQuantityRevision(order, quantityBefore);
     }
   }
+  return {};
 }
 
 export function normalizeRole(role: unknown): string {
@@ -8753,7 +8758,12 @@ identifier, password } = req.body;
     if (factoryInstructions !== undefined) order.factoryInstructions = factoryInstructions;
     if (notes !== undefined) order.notes = notes;
 
-    applyOrderEditsAndAudit(order, { customerShopName, items }, 'Main Admin', 'MAIN_ADMIN');
+    const editResult = applyOrderEditsAndAudit(order, { customerShopName, items }, 'Main Admin', 'MAIN_ADMIN');
+    if (editResult?.error) {
+      for (const key of Object.keys(order)) delete (order as any)[key];
+      Object.assign(order, orderBefore);
+      return res.status(409).json({ error: editResult.error });
+    }
     order.isModifiedByAdmin = true;
     order.isModifiedBySalesRep = false;
     order.modifiedAt = new Date().toISOString();
@@ -8776,7 +8786,16 @@ identifier, password } = req.body;
       const changedIds = [String(order.id)];
       for (const part of result.children) {
         const prior = mixedParts.find(candidate => candidate.id === part.id);
-        if (prior) attachOrderQuantityRevision(part, { ...prior, invoiceNumber: order.invoiceNumber, billingStatus: order.billingStatus });
+        if (prior) {
+          const blocked = getQuantityChangeBlockReason(prior, part.items || []);
+          if (blocked) {
+            for (const key of Object.keys(order)) delete (order as any)[key];
+            Object.assign(order, orderBefore);
+            db.orders = originalOrders;
+            return res.status(409).json({ error: blocked });
+          }
+          attachOrderQuantityRevision(part, { ...prior, invoiceNumber: order.invoiceNumber, billingStatus: order.billingStatus });
+        }
         copyMixedOrderHeader(order, part);
         const previous = mixedParts.find(candidate => candidate.id === part.id);
         if (JSON.stringify(previous) === JSON.stringify(part)) continue;
@@ -9524,7 +9543,11 @@ identifier, password } = req.body;
     const selectedShopName = selectedCustomer ? String(selectedCustomer.shopName || selectedCustomer.fullName || '').trim() : customerShopName;
     const previousItemSnapshot = JSON.stringify(order.items || []);
     const previousOrderRevisionSnapshot = createAccountingOrderRevisionSnapshot(order);
-    applyOrderEditsAndAudit(order, { customerShopName: selectedShopName, items }, editorName, actorRole);
+    const editResult = applyOrderEditsAndAudit(order, { customerShopName: selectedShopName, items }, editorName, actorRole);
+    if (editResult?.error) {
+      rollbackEdit();
+      return res.status(409).json({ error: editResult.error });
+    }
     order.isModifiedBySalesRep = true;
     order.isModifiedByAdmin = false;
     order.modifiedAt = new Date().toISOString();
@@ -17720,16 +17743,26 @@ identifier, password } = req.body;
     const selectedShopName = selectedCustomer ? String(selectedCustomer.shopName || selectedCustomer.fullName || '').trim() : customerShopName;
     const previousItemSnapshot = JSON.stringify(order.items || []);
     const previousOrderRevisionSnapshot = createAccountingOrderRevisionSnapshot(order);
-    applyOrderEditsAndAudit(order, { customerShopName: selectedShopName, items }, editorName, editorRole);
+    const editResult = applyOrderEditsAndAudit(order, { customerShopName: selectedShopName, items }, editorName, editorRole);
+    if (editResult?.error) {
+      rollbackEdit();
+      return res.status(409).json({ error: editResult.error });
+    }
     if (mixedEditParts.length) {
       const reconciled = reconcileMixedOrderEdits(order, mixedEditParts, beforeOrderSnapshot);
       if (reconciled.error) {
         rollbackEdit();
         return res.status(409).json({ error: 'MIXED_LINE_EDIT_CONFLICT', message: reconciled.error });
       }
-      reconciled.children.forEach((part, index) => {
-        attachOrderQuantityRevision(part, { ...mixedEditParts[index], invoiceNumber: order.invoiceNumber, billingStatus: order.billingStatus });
-      });
+      for (const [index, part] of reconciled.children.entries()) {
+        const prior = mixedEditParts[index];
+        const blocked = getQuantityChangeBlockReason(prior, part.items || []);
+        if (blocked) {
+          rollbackEdit();
+          return res.status(409).json({ error: blocked });
+        }
+        attachOrderQuantityRevision(part, { ...prior, invoiceNumber: order.invoiceNumber, billingStatus: order.billingStatus });
+      }
       const changedParts = reconciled.children.filter((part, index) => JSON.stringify(part) !== JSON.stringify(mixedEditParts[index]));
       for (const part of changedParts) {
         part.version = (Number(part.version) || 1) + 1;
