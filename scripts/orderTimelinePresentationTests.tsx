@@ -67,4 +67,19 @@ for (const source of [legacyHistorySource, newHistorySource]) {
 assert.doesNotMatch(legacyHistorySource, /<table data-theme-order-matrix/,
   'Old view must not keep a divergent inline item matrix');
 
+const legacyUniversalSearch = readFileSync(new URL('../src-legacy/pages/UniversalOrderSearchPage.tsx', import.meta.url), 'utf8');
+const newUniversalSearch = readFileSync(new URL('../src/pages/UniversalOrderSearchPage.tsx', import.meta.url), 'utf8');
+for (const source of [legacyUniversalSearch, newUniversalSearch]) {
+  assert.match(source, /OrderHistoryItemMatrix/,
+    'Universal Order Search must use the canonical order-history item matrix in every view');
+  assert.match(source, /getOrderHistoryMatrixRows\(ord\)/,
+    'Universal Order Search must use the shared mixed-line row mapping');
+  assert.match(source, /MatrixScrollContainer itemMatrix/,
+    'Universal Order Search item matrices must use the same horizontal scroll contract');
+  assert.match(source, /canViewQuotedPrice=\{\[['"]MAIN_ADMIN['"], ['"]ADMIN['"], ['"]SALES_HEAD['"], ['"]SALES_REPRESENTATIVE['"], ['"]ACCOUNTING['"]\]/,
+    'Quoted prices must retain the same role visibility in every view');
+}
+assert.doesNotMatch(legacyUniversalSearch, /Items Breakdown:/,
+  'Old Universal Order Search must not retain the reduced chip-only item preview');
+
 console.log('Order timeline photo, approved estimate, mixed pipeline and cross-view matrix checks passed.');
