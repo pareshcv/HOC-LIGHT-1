@@ -10,6 +10,7 @@ import { sortOrdersUniversally } from '../src/utils/orderSortingUtils';
 import { createRevisionJsonCache } from './revisionJsonCache';
 import { copyMixedOrderHeader, reconcileMixedOrderEdits } from '../src/utils/mixedOrderEdits';
 import { reconcileOrderQuantity, getRevisionSummary, createRevisionBatch, issueRevisionBatch, advanceRevisionBatch, revisionBillingBlocked, isQuantityRevisionBillable, isDirectSkdRevision, materialTarget, returnableMaterial, pendingFinishedReceipt, refreshRevisionPhysicalFacts, confirmFinishedReceipt, customerAllocationTotal, confirmCustomerDispatch, unverifiedSurplus, type OrderQuantityRevision, type MaterialReturnLine, type RevisionStep } from '../src/utils/orderQuantityRevision';
+import { canPerformQuantityRevisionAction } from '../src/utils/orderQuantityRevisionAccess';
 import { accountingHistoryMonth, hasInquiryPiInMonth, hasOrderPiInMonth } from '../src/utils/accountingHistoryMonth';
 import { encodeVisitThumbnail } from './operationalThumbnail';
 import { classifyFactoryOrderTab } from '../src/utils/crmOrderStatusUtils';
@@ -17029,25 +17030,16 @@ identifier, password } = req.body;
     const current = loaded.order;
     if (!current) return res.status(404).json({ error: 'Order not found.' });
     if (isTerminalCancelledOrder(current) || ['PENDING', 'PENDING_CANCELLATION'].includes(String(current.approvalPendingStatus || current.cancellationStatus || '').toUpperCase()) || isMixedLineParent(current)) return res.status(409).json({ error: 'Use the active operational order line.' });
-    const initializeLegacy = !current.quantityRevision && req.body.action === 'request' &&
-      ['material_requested', 'material_skd'].includes(String(current.factoryStage || '').toLowerCase());
-    const revision = current.quantityRevision || (initializeLegacy ? reconcileOrderQuantity(current, current, new Date().toISOString(), true) : undefined);
-    if (!revision) return res.status(409).json({ error: 'No quantity revision is pending.' });
+    const revision = current.quantityRevision;
+    if (!revision) return res.status(409).json({ error: 'No quantity revision is pending. Edit the order quantity first, then reconcile its material request.' });
     const user: any = (req as any).user;
     const role = normalizeRole(user?.role);
     const skd = isDirectSkdRevision(current);
     const assigned = resolveMemberForAuthenticatedUser(db, user);
-    const permitted = role === 'MAIN_ADMIN' || role === 'FACTORY_MANAGER' ||
-      (skd ? role === 'STORE_KEEPER_WAREHOUSE' : role === 'PRODUCTION_TEAM');
-    const accountingAction = ['post-finished-receipt', 'post-return-correction'].includes(req.body.action);
-    const storeAction = req.body.action === 'issue' || req.body.action === 'return';
-    const stageAction = req.body.action === 'advance';
+    const action = String(req.body.action || '');
     const step = String(req.body.step || '') as RevisionStep;
-    const stepRole = step === 'DISPATCH' && current.mixedPartCode ? 'STORE_KEEPER_WAREHOUSE' :
-      step === 'PRODUCTION' || step === 'QC' ? 'PRODUCTION_TEAM' :
-      skd ? 'STORE_KEEPER_WAREHOUSE' : 'PRODUCTION_TEAM';
-    if (!user || (accountingAction ? role !== 'ACCOUNTING' && role !== 'MAIN_ADMIN' : storeAction ? !['MAIN_ADMIN', 'FACTORY_MANAGER', 'STORE_KEEPER_WAREHOUSE'].includes(role) :
-        stageAction ? !['MAIN_ADMIN', 'FACTORY_MANAGER', stepRole].includes(role) : !permitted)) {
+    const storeAction = action === 'issue' || action === 'return';
+    if (!user || !canPerformQuantityRevisionAction(role, action, skd, step, current.mixedPartCode)) {
       return res.status(403).json({ error: 'This quantity action is restricted to the responsible team.' });
     }
     const assignment = storeAction ? current.materialStoreKeeperId :
@@ -17059,12 +17051,10 @@ identifier, password } = req.body;
     if (isOrdersSqlCutoverRequested() && !sqlRequests) return res.status(503).json({ error: 'Material requests could not be verified.' });
     if (sqlRequests) db.materialRequests = mergeSqlRowsOverSnapshot(sqlRequests, db.materialRequests || []);
     const order = structuredClone(current);
-    if (initializeLegacy) attachOrderQuantityRevision(order, current, true);
     const rev: OrderQuantityRevision = order.quantityRevision!;
     const actor = String(user.name || user.userId || role);
     const at = new Date().toISOString();
     const photos = Array.isArray(req.body.photos) ? req.body.photos.filter((p: unknown) => typeof p === 'string' && p.length > 0) : [];
-    const action = String(req.body.action || '');
     let batchId = String(req.body.batchId || '');
     let error: string | undefined;
     const relatedUpdates: any[] = [];
@@ -17074,8 +17064,6 @@ identifier, password } = req.body;
         !r.orderId && String(r.masterOrderId) === String(order.masterOrderId || order.id));
     const pendingRequests = (db.materialRequests || []).filter((r: any) => matchesRequest(r) &&
       !r.supersededAt && ['PENDING', 'REQUESTED', 'PARTIAL_ISSUED', 'PARTIALLY_ISSUED', 'SHORTAGE'].includes(String(r.status).toUpperCase()));
-    if (initializeLegacy && !pendingRequests.length)
-      return res.status(409).json({ error: 'No active original material request was found. Refresh the order before continuing.' });
     if (action === 'request') {
       const legacyReview = rev.legacyRequestReview || (rev.legacyRequestReview === undefined &&
         (!rev.batches.length || pendingRequests.some((r: any) => !r.revisionBatchId)));
