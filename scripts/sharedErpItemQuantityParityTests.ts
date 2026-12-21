@@ -643,6 +643,10 @@ assert.doesNotMatch(serverRevisionSource, /initializeLegacy/,
   'The server must not synthesize a quantity revision for an untouched legacy order.');
 assert.match(serverRevisionSource, /applyMaterialReturnToRevision\(rev, proposal\.quantities, actor, at, proposal\.reason\)/,
   'Confirmed returns must update the shared revision-batch production balance before persistence.');
+assert.match(serverRevisionSource, /getQuantityChangeBlockReason\(quantityBefore, updates\.items!\)/,
+  'Single-order edit APIs must reject quantity changes after full production and below the produced floor.');
+assert.match(serverRevisionSource, /getQuantityChangeBlockReason\(prior, part\.items \|\| \[\]\)/,
+  'Mixed Line child edits must enforce the same produced-quantity lock.');
 const sharedRevisionSource = readFileSync(new URL('../shared/erp/orderQuantityRevision.ts', import.meta.url), 'utf8');
 assert.match(sharedRevisionSource, /line\.issued - Number\(line\.produced \|\| 0\)/,
   'Production completion must add only the remaining unproduced batch quantity.');
