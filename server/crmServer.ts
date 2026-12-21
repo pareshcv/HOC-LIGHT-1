@@ -10750,8 +10750,15 @@ identifier, password } = req.body;
         // remainder was supplied. Keep the Store Keeper's actual issue data.
         const issuedQty = Math.max(0, Number(mReq.issuedQuantity) || 0);
         const requestedQty = Math.max(0, Number(mReq.requestedQuantity) || 0);
-        mReq.balanceQuantity = Math.max(0, requestedQty - issuedQty);
-        mReq.status = mReq.balanceQuantity === 0 ? 'FULL_ISSUED' : (issuedQty > 0 ? 'PARTIAL_ISSUED' : 'PENDING');
+        if (String(mReq.status).toUpperCase() === 'SHORTAGE' && Number(mReq.shortageQuantity) > 0) {
+          // Production acceptance confirms receipt of the issued portion; it
+          // must not reopen a Storekeeper-confirmed unavailable balance.
+          mReq.balanceQuantity = 0;
+          mReq.status = 'SHORTAGE';
+        } else {
+          mReq.balanceQuantity = Math.max(0, requestedQty - issuedQty);
+          mReq.status = mReq.balanceQuantity === 0 ? 'FULL_ISSUED' : (issuedQty > 0 ? 'PARTIAL_ISSUED' : 'PENDING');
+        }
       }
     }
 
