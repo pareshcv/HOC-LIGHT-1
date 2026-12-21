@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildOrderApprovalCenter } from '../server/orderApprovalCenter';
+import { fetchAdminOrderApprovalCenter } from '../shared/erp/adminOrderApprovalCenter';
 import { findApprovalRelatedOrder } from '../shared/erp/orderApprovalMatching';
 import { mergeNotificationReadState } from '../server/notificationParity';
 import { createCrmEnquiryDraftMiddleware } from '../server/crmEnquiryHandlers';
@@ -49,6 +50,12 @@ for (const sourcePath of [
   '../src-legacy/components/admin/AdminOrderRequestsTab.tsx'
 ]) {
   const source = readFileSync(new URL(sourcePath, import.meta.url), 'utf8');
+  assert.match(source, /from ['"]\.\.\/\.\.\/utils\/adminOrderApprovalCenter['"]/,
+    'Old and New Admin approval tabs must import the canonical approval-center loader');
+  assert.match(source, /fetchAdminOrderApprovalCenter<OrderRecord, OrderRequestRecord, OrderApprovalRequest>\(controller\.signal\)/,
+    'Old and New Admin approval tabs must load and validate the same API payload');
+  assert.doesNotMatch(source, /fetchReadWithRetry\(['"]\/api\/admin\/order-approval-center/,
+    'Views must not fork the approval-center API read path');
   assert.match(source, /findApprovalRelatedOrder\(orders, app\)/,
     'All views must use the shared order-to-approval resolver');
   assert.match(source, /findApprovalRelatedOrder\(orders, req\)/,
@@ -66,6 +73,10 @@ for (const sourcePath of [
     'Notification date labels must render the date without a currency symbol');
   assert.doesNotMatch(source, /Yesterday \(\$\{yesterdayIstStr\}\)/,
     'Notification date labels must not prefix dates with a dollar sign');
+  assert.match(source, /Today \(\{todayIstStr\}\)/,
+    'Today notification date labels must render the date without a currency symbol');
+  assert.doesNotMatch(source, /Today \(\$\{todayIstStr\}\)/,
+    'Today notification date labels must not prefix dates with a dollar sign');
 }
 
 assert.deepEqual(mergeNotificationReadState(
@@ -96,4 +107,40 @@ assert.equal(calls.length, 1, 'Only the requested inquiry page is read');
 assert.equal(calls[0].slim, false, 'Item details remain available for the expanded row');
 assert.equal(page.records[0].inquiryItems[0].productName, 'Test');
 assert.equal(page.nextCursor, 'cursor-token');
+
+
+// The Admin approval loader is one shared read contract for all three views.
+const originalFetch = globalThis.fetch;
+let approvalCenterUrl = '';
+globalThis.fetch = (async (input: RequestInfo | URL) => {
+  approvalCenterUrl = String(input);
+  return new Response(JSON.stringify({
+    orders: [{ id: 'order-1' }],
+    requests: [
+      { id: 'later-approved', status: 'APPROVED', createdAt: '2026-12-20T10:00:00Z' },
+      { id: 'pending-newer', status: 'PENDING', createdAt: '2026-12-21T10:00:00Z' },
+      { id: 'pending-older', status: 'PENDING', createdAt: '2026-12-19T10:00:00Z' }
+    ],
+    approvals: [
+      { id: 'approved', status: 'APPROVED', requestedAt: '2026-12-18T10:00:00Z' },
+      { id: 'pending', status: 'PENDING', requestedAt: '2026-12-20T10:00:00Z' }
+    ]
+  }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+}) as typeof fetch;
+try {
+  const loaded = await fetchAdminOrderApprovalCenter<
+    { id: string },
+    { id: string; status: string; createdAt: string },
+    { id: string; status: string; requestedAt: string }
+  >();
+  assert.equal(approvalCenterUrl, '/api/admin/order-approval-center');
+  assert.deepEqual(loaded.orders.map(row => row.id), ['order-1']);
+  assert.deepEqual(loaded.requests.map(row => row.id), ['pending-older', 'pending-newer', 'later-approved'],
+    'Pending modification requests must appear first and remain oldest-first within status');
+  assert.deepEqual(loaded.approvals.map(row => row.id), ['pending', 'approved'],
+    'Pending approval gates must appear before resolved gates');
+} finally {
+  globalThis.fetch = originalFetch;
+}
+
 console.log('Order loading and notification parity regressions passed.');
