@@ -650,6 +650,7 @@ for (const [label, source] of [['Old', legacyRevisionPanel], ['New/Gemini', mode
 
 
 const serverRevisionSource = readFileSync(new URL('../server/crmServer.ts', import.meta.url), 'utf8');
+const sharedRevisionSource = readFileSync(new URL('../shared/erp/orderQuantityRevision.ts', import.meta.url), 'utf8');
 assert.match(serverRevisionSource, /canPerformQuantityRevisionAction\(role, action, skd, step, current\.mixedPartCode\)/,
   'The server quantity-revision endpoint must enforce the same canonical role/action rules.');
 assert.match(serverRevisionSource, /const assignment = role === 'STORE_KEEPER_WAREHOUSE'[\s\S]{0,180}current\.materialStoreKeeperId/,
@@ -677,7 +678,6 @@ assert.match(sharedRevisionSource, /batch\.shortageConfirmed = true[\s\S]{0,700}
 assert.match(sharedRevisionSource, /current\.required > previous\.required/,
   'A later order increase must reopen a previously closed material shortage.');
 
-const sharedRevisionSource = readFileSync(new URL('../shared/erp/orderQuantityRevision.ts', import.meta.url), 'utf8');
 assert.match(sharedRevisionSource, /line\.issued - Number\(line\.produced \|\| 0\)/,
   'Production completion must add only the remaining unproduced batch quantity.');
 assert.match(sharedRevisionSource, /entry\.issued - Number\(entry\.produced \|\| 0\)/,
