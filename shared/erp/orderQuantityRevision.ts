@@ -335,7 +335,10 @@ export function isQuantityRevisionBillable(order: any): boolean {
 }
 
 export function confirmCustomerDispatch(rev: OrderQuantityRevision) {
-  for (const line of rev.lines) line.dispatched = Math.min(line.ordered, line.ready + Math.min(line.issued, line.required));
+  for (const line of rev.lines) {
+    const fulfilled = line.production ? Number(line.produced || 0) : Number(line.issued || 0);
+    line.dispatched = Math.min(line.ordered, line.ready + Math.min(fulfilled, line.required));
+  }
 }
 
 /** Refresh only physical facts confirmed by the normal production/QC workflow. */
@@ -401,5 +404,10 @@ export function confirmFinishedReceipt(rev: OrderQuantityRevision, quantities: R
 }
 
 export function customerAllocationTotal(rev: OrderQuantityRevision): number {
-  return rev.lines.reduce((n, l) => n + Math.min(l.ordered, l.ready + Math.min(l.issued, l.required)), 0);
+  return rev.lines.reduce((n, l) => {
+    // Finish manufacturing is billable only after the actual produced output
+    // is confirmed. Direct SKD and ready-material routes use confirmed issue.
+    const fulfilled = l.production ? Number(l.produced || 0) : Number(l.issued || 0);
+    return n + Math.min(l.ordered, l.ready + Math.min(fulfilled, l.required));
+  }, 0);
 }
