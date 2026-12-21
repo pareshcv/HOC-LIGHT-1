@@ -13,7 +13,7 @@ export interface RevisionLine {
 export interface RevisionBatch {
   id: string; createdAt: string; createdBy: string; step: RevisionStep;
   managedByPipeline: boolean; shortageConfirmed?: boolean; shortageQuantity?: number; shortageNotes?: string;
-  lines: { id: string; quantity: number; issued: number; produced?: number; producedBaseline?: number; qcPassed?: number; qcPassedBaseline?: number }[];
+  lines: { id: string; quantity: number; issued: number; produced?: number; producedBaseline?: number; qcPassed?: number; qcPassedBaseline?: number; shortageConfirmed?: number }[];
   events: { step: string; at: string; actor: string; photos?: string[]; notes?: string; biltyPhoto?: string; localDelivery?: boolean }[];
 }
 export interface MaterialReturnLine {
@@ -102,15 +102,20 @@ export function reconcileOrderQuantity(order: any, before: any, now: string, rev
   // closed shortage balance. The old shortage event remains in history, but
   // it cannot suppress a new request for newly required material.
   for (const batch of batches.filter(candidate => candidate.shortageConfirmed)) {
-    const requirementIncreased = batch.lines.some(entry => {
+    let reopened = false;
+    for (const entry of batch.lines) {
       const current = lines.find(line => line.id === entry.id);
       const previous = prior?.lines.find(line => line.id === entry.id);
-      return Boolean(current && previous && current.required > previous.required);
-    });
-    if (requirementIncreased) {
-      batch.shortageConfirmed = false;
+      if (current && previous && current.required > previous.required && Number(entry.shortageConfirmed || 0) > 0) {
+        entry.shortageConfirmed = 0;
+        reopened = true;
+      }
+    }
+    if (reopened) {
+      batch.shortageQuantity = batch.lines.reduce((n, line) => n + Math.max(0, Number(line.shortageConfirmed || 0)), 0);
+      batch.shortageConfirmed = batch.shortageQuantity > 0;
       batch.events.push({ step: 'SHORTAGE_REOPENED', at: now, actor: 'System',
-        notes: 'Order requirement increased; previously unavailable material is requested again.' });
+        notes: 'Order requirement increased; previously unavailable material is requested again for the affected item lines.' });
     }
   }
   // Original pipeline requests predate revision batches. They must be explicitly
@@ -120,12 +125,14 @@ export function reconcileOrderQuantity(order: any, before: any, now: string, rev
       ['REQUESTED', 'PENDING', 'PARTIAL_ISSUED', 'PARTIALLY_ISSUED'].includes(String(before.materialStatus || '').toUpperCase()))));
   const pending = (id: string) => batches.filter(b => b.step === 'ISSUE').reduce((sum, b) =>
     sum + b.lines.filter(l => l.id === id).reduce((n, l) => n + l.quantity - l.issued, 0), 0);
+  const shortage = (id: string) => batches.reduce((sum, b) => sum + b.lines.filter(l => l.id === id)
+    .reduce((n, l) => n + Math.max(0, Number(l.shortageConfirmed ?? (b.shortageConfirmed ? l.quantity - l.issued : 0)) || 0), 0), 0);
   return { revision: (prior?.revision || 0) + 1, updatedAt: now, originalStage: stage,
     originalOrderStatus: before.orderStatus, skd,
     lines, batches, manualReview, dispositions: structuredClone(prior?.dispositions || []),
     surplusConfirmed: false, returnProposal: undefined, journalCorrections: structuredClone(prior?.journalCorrections || []),
     legacyRequestReview,
-    needsRequest: legacyRequestReview || lines.some(l => Math.max(0, materialTarget(l) - l.issued) !== pending(l.id)),
+    needsRequest: legacyRequestReview || lines.some(l => Math.max(0, materialTarget(l) - l.issued - shortage(l.id)) !== pending(l.id)),
     returnRequired: lines.some(l => l.issued > materialTarget(l)) };
 }
 
@@ -176,8 +183,9 @@ export function getRevisionSummary(revision?: OrderQuantityRevision) {
   if (!revision) return { required: 0, issued: 0, pending: 0, shortage: 0, additional: 0, returns: 0, unfinished: 0 };
   const pendingFor = (id: string) => revision.batches.filter(b => b.step === 'ISSUE')
     .reduce((n, b) => n + b.lines.filter(l => l.id === id).reduce((v, l) => v + l.quantity - l.issued, 0), 0);
-  const shortageFor = (id: string) => revision.batches.filter(b => b.shortageConfirmed)
-    .reduce((n, b) => n + b.lines.filter(l => l.id === id).reduce((v, l) => v + Math.max(0, l.quantity - l.issued), 0), 0);
+  const shortageFor = (id: string) => revision.batches
+    .reduce((n, b) => n + b.lines.filter(l => l.id === id).reduce((v, l) =>
+      v + Math.max(0, Number(l.shortageConfirmed ?? (b.shortageConfirmed ? l.quantity - l.issued : 0)) || 0), 0), 0);
   return revision.lines.reduce((s, l) => {
     const pending = pendingFor(l.id);
     const shortage = shortageFor(l.id);
@@ -201,8 +209,10 @@ export function createRevisionBatch(revision: OrderQuantityRevision, id: string,
     batch.events.push({ step: 'BALANCE_SUPERSEDED', at, actor });
   }
   revision.legacyRequestReview = false;
-  const lines = revision.lines.filter(l => materialTarget(l) > l.issued)
-    .map(l => ({ id: l.id, quantity: materialTarget(l) - l.issued, issued: 0,
+  const shortageFor = (id: string) => revision.batches.reduce((n, b) => n + b.lines.filter(line => line.id === id)
+    .reduce((sum, line) => sum + Math.max(0, Number(line.shortageConfirmed ?? (b.shortageConfirmed ? line.quantity - line.issued : 0)) || 0), 0), 0);
+  const lines = revision.lines.filter(l => materialTarget(l) > l.issued + shortageFor(l.id))
+    .map(l => ({ id: l.id, quantity: Math.max(0, materialTarget(l) - l.issued - shortageFor(l.id)), issued: 0,
       produced: 0, producedBaseline: l.produced || 0, qcPassed: 0, qcPassedBaseline: l.qcPassed || 0 }));
   if (!lines.length) { revision.needsRequest = false; return undefined; }
   const batch: RevisionBatch = { id, createdAt: at, createdBy: actor, step: 'ISSUE',
@@ -235,8 +245,9 @@ export function issueRevisionBatch(revision: OrderQuantityRevision, batchId: str
   batch.events.push({ step: 'ISSUED', at, actor, photos });
   const hasBalance = batch.lines.some(line => line.issued < line.quantity);
   if (closeShortage) {
-    batch.shortageConfirmed = true;
-    batch.shortageQuantity = batch.lines.reduce((n, line) => n + Math.max(0, line.quantity - line.issued), 0);
+    for (const line of batch.lines) line.shortageConfirmed = Math.max(0, line.quantity - line.issued);
+    batch.shortageQuantity = batch.lines.reduce((n, line) => n + Math.max(0, Number(line.shortageConfirmed || 0)), 0);
+    batch.shortageConfirmed = batch.shortageQuantity > 0;
     batch.shortageNotes = shortageNotes.trim();
     batch.events.push({ step: 'SHORTAGE_CONFIRMED', at, actor, notes: batch.shortageNotes });
     batch.step = batch.managedByPipeline ? 'DONE' : skd ? 'PACKING' :
