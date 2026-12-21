@@ -136,9 +136,10 @@ export function calculatePipelineItemQuantities(
 }
 
 /**
- * Calculates overall order deliverable quantity consistently:
- * Total Deliverable Qty = Total Ready Stock + Total Actual Issued Material
- * And Accepted Quantity = Total Deliverable Quantity
+ * Calculates the customer-billable/dispatchable order quantity consistently:
+ * Finish production uses ready stock + confirmed actual produced output.
+ * Direct SKD and ready-material supply use confirmed Storekeeper issue.
+ * Requested or issued-but-not-produced Finish material is not billable.
  */
 /** Display deliverable quantities without combining unlike units. */
 export function formatOrderDeliverableQuantities(order: OrderRecordQuantitySource): string {
