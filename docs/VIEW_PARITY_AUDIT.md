@@ -217,3 +217,21 @@ Do not mark all remaining files as defects merely because their source differs. 
 - Remaining divergent files are not bulk-copied. Continue by reviewing one cohesive domain at a time, extracting pure shared logic first, and adding parity tests before migrating callers.
 - UI differences remain intentional unless separately requested; this audit does not unify view-specific CSS or layout.
 - The expanded/collapsed Gemini order-heading typography issue remains a separate presentation fix and still requires mobile + desktop verification.
+## Follow-up role workflow audit — 2026-12-21
+
+### Storekeeper QR / barcode order navigation
+- Reviewed the Old and New/Gemini Storekeeper scan-to-order path.
+- Fixed both views to map a matched order to the supported queue stage IDs (new, issued, packing, dispatch, completed, or all) and to update the active navigation tab and active stage together.
+- Removed the retired new_requests, issued_requests, and all_orders tab IDs from this scan path. Those values were not present in the Storekeeper navigation model and could leave the user on an unrecognized tab / wrong queue after scanning.
+- Added regression assertions in scripts/operationalUiRegressionTests.ts for both view implementations.
+- This is a navigation-only correction: it does not change order status, workflow transitions, permissions, persistence, or dashboard layout.
+
+### Static workflow checks completed
+- Rechecked the role dashboard API endpoint patterns for Accounting, Factory Head, Production Manager, Storekeeper, Customer Portal, Sales Rep, and Sales Head; no new Old/New endpoint mismatch was confirmed in the reviewed paths.
+- Rechecked the Accounting history selected-tab query and pagination behavior. Legacy initial and older-page history requests now carry accountingHistoryTab for PI Revisions, Billing History, and Delivery With Bill History.
+- Rechecked stage-photo upload parity: Old and New/Gemini use the same StagePhotoPicker implementation; the client encodes the fixed 1920 × 2560 stage-photo frame under the 400 KiB cap and the server validates the stage-photo contract before saving.
+- These checks are static source/API contract reviews, not substitutes for authenticated live workflow verification.
+
+### Remaining external verification
+- Authenticated mobile and desktop preview verification is still required for each critical role and for Gemini expanded/collapsed order headers and Recorded Instructions inset spacing. Do not treat source tests or a successful bundle as visual sign-off.
+- Final merge remains blocked until the latest PR-head CI is green and the owner has checked the live preview on mobile and desktop.
