@@ -9,7 +9,7 @@ import { pageStockRecords } from './stockRecordPage';
 import { sortOrdersUniversally } from '../src/utils/orderSortingUtils';
 import { createRevisionJsonCache } from './revisionJsonCache';
 import { copyMixedOrderHeader, reconcileMixedOrderEdits } from '../src/utils/mixedOrderEdits';
-import { reconcileOrderQuantity, getRevisionSummary, createRevisionBatch, issueRevisionBatch, advanceRevisionBatch, revisionBillingBlocked, isQuantityRevisionBillable, isDirectSkdRevision, materialTarget, returnableMaterial, pendingFinishedReceipt, refreshRevisionPhysicalFacts, confirmFinishedReceipt, customerAllocationTotal, confirmCustomerDispatch, unverifiedSurplus, type OrderQuantityRevision, type MaterialReturnLine, type RevisionStep } from '../src/utils/orderQuantityRevision';
+import { reconcileOrderQuantity, getRevisionSummary, createRevisionBatch, issueRevisionBatch, advanceRevisionBatch, revisionBillingBlocked, isQuantityRevisionBillable, isDirectSkdRevision, materialTarget, returnableMaterial, pendingFinishedReceipt, refreshRevisionPhysicalFacts, confirmFinishedReceipt, applyMaterialReturnToRevision, customerAllocationTotal, confirmCustomerDispatch, unverifiedSurplus, type OrderQuantityRevision, type MaterialReturnLine, type RevisionStep } from '../src/utils/orderQuantityRevision';
 import { canPerformQuantityRevisionAction } from '../src/utils/orderQuantityRevisionAccess';
 import { accountingHistoryMonth, hasInquiryPiInMonth, hasOrderPiInMonth } from '../src/utils/accountingHistoryMonth';
 import { encodeVisitThumbnail } from './operationalThumbnail';
@@ -17150,12 +17150,8 @@ identifier, password } = req.body;
         !rev.lines.some(l => l.id === id && n > 0 && n <= returnableMaterial(l))))
         error = 'The returnable quantity changed. Submit a new proposal.';
       else {
-        for (const [id, n] of Object.entries(proposal.quantities)) rev.lines.find(l => l.id === id)!.issued -= n;
-        rev.returnRequired = rev.lines.some(l => returnableMaterial(l) > 0);
-        rev.needsRequest = rev.lines.some(l => Math.max(0, materialTarget(l) - l.issued) !==
-          rev.batches.filter(b => b.step === 'ISSUE').reduce((n, b) => n +
-            b.lines.filter(x => x.id === l.id).reduce((sum, x) => sum + x.quantity - x.issued, 0), 0));
-        (rev.dispositions ||= []).push({ id: proposal.id, kind: 'MATERIAL_RETURN', quantities: proposal.quantities, materials: proposal.materials, at, by: actor });
+        error = applyMaterialReturnToRevision(rev, proposal.quantities, actor, at, proposal.reason);
+        if (!error) (rev.dispositions ||= []).push({ id: proposal.id, kind: 'MATERIAL_RETURN', quantities: proposal.quantities, materials: proposal.materials, at, by: actor });
       }
     } else if (action === 'verify-surplus') {
       if (!['MAIN_ADMIN', 'FACTORY_MANAGER', 'PRODUCTION_TEAM'].includes(role) ||
