@@ -474,7 +474,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
                       <span data-approval-summary-line><strong>#{app.masterOrderId || app.orderId}</strong><small>Gate: {app.type.replace('_', ' ')}</small></span>
                     </summary>
                     <div data-approval-card-body>
-                      <a href={`#order-detail/${app.orderId}`} data-order-action-button data-order-action-kind="history"><OrderActionSymbol kind="history" /> Timeline</a>
+                      <a href={`#order-detail/${findApprovalRelatedOrder(orders, app)?.id || app.orderId || app.masterOrderId || ''}`} data-order-action-button data-order-action-kind="history"><OrderActionSymbol kind="history" /> Timeline</a>
                       {fullCard}
                     </div>
                   </details>;
@@ -495,7 +495,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
 
               <PipelineSplitPane>
                 {filteredRequests.map(req => {
-                  const matchedOrder = orders.find(o => o.id === req.masterOrderId || o.masterOrderId === req.masterOrderId);
+                  const matchedOrder = findApprovalRelatedOrder(orders, req);
 
                   return (
                     <div key={req.id} data-order-id={req.masterOrderId} data-theme-order-card="true">
