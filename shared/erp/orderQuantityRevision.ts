@@ -113,6 +113,39 @@ export function reconcileOrderQuantity(order: any, before: any, now: string, rev
     returnRequired: lines.some(l => l.issued > materialTarget(l)) };
 }
 
+/** Prevent quantity edits from changing work that is already fully produced.
+ * A partial production run may still be revised, but its new quantity cannot fall
+ * below the physically produced floor; only the unproduced balance is adjustable.
+ */
+export function getQuantityChangeBlockReason(before: any, proposedItems: any[]): string | undefined {
+  if (!Array.isArray(proposedItems)) return undefined;
+  const oldItems = (before.items || []).filter(active);
+  const oldById = new Map(oldItems.map((item: any) => [String(item.id || ''), item]));
+  const stage = String(before.factoryStage || '').toLowerCase();
+  for (let index = 0; index < oldItems.length; index++) {
+    const old: any = oldItems[index];
+    const proposed: any = (old.id && proposedItems.find(item => String(item.id || '') === String(old.id))) || proposedItems[index];
+    if (!proposed || qty(proposed.quantity) === qty(old.quantity)) continue;
+    const production = !isDirectSkdRevision(before) && Boolean(old.requiresProduction ?? isProductionLineManufacturedItem(old));
+    if (!production) continue;
+    const prior = before.quantityRevision?.lines?.find((line: RevisionLine) => line.id === String(old.id || ''));
+    const ready = qty(prior?.ready ?? old.readyStockQty);
+    const previousRequired = Math.max(0, qty(old.quantity) - ready);
+    if (!previousRequired) continue;
+    const issued = qty(old.issuedQuantity ?? old.actualIssuedQty);
+    const produced = Math.max(Number(prior?.processedFloor || 0), Number(prior?.produced || 0),
+      qty(old.producedQuantity), late.includes(stage) && old.producedQuantity == null ? issued : 0);
+    const label = String(old.modelNumber || old.productName || old.id || 'Order item');
+    if (produced >= previousRequired) {
+      return label + ': quantity cannot be changed because the full required production (' + previousRequired + ') is already completed.';
+    }
+    if (qty(proposed.quantity) < produced) {
+      return label + ': quantity cannot be reduced below the ' + produced + ' units already produced.';
+    }
+  }
+  return undefined;
+}
+
 export function getRevisionSummary(revision?: OrderQuantityRevision) {
   if (!revision) return { required: 0, issued: 0, pending: 0, additional: 0, returns: 0, unfinished: 0 };
   const pendingFor = (id: string) => revision.batches.filter(b => b.step === 'ISSUE')
