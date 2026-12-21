@@ -319,8 +319,18 @@ function revise(before: ReturnType<typeof fixture>, quantity: number) {
   assert.equal(partialIssueRevision.lines[0].required, 90);
   assert.equal(partialIssueRevision.lines[0].issued, 60);
   assert.equal(partialIssueRevision.lines[0].ready, 10);
-  assert.equal(customerAllocationTotal(partialIssueRevision), 70,
-    'A 90-unit request with only 60 actually issued and 10 ready units allocates only 70 units to billing; the unissued 30 stays pending.');
+  assert.equal(customerAllocationTotal(partialIssueRevision), 10,
+    'Before production output is confirmed, only the 10 ready units are billable; the 60 issued units are not automatically treated as manufactured.');
+  const partialOutputRevision = structuredClone(partialIssueRevision);
+  partialOutputRevision.lines[0].produced = 40;
+  assert.equal(customerAllocationTotal(partialOutputRevision), 50,
+    'After 40 of the 60 issued units are actually manufactured, billing allocation is 10 ready plus 40 produced.');
+  partialOutputRevision.lines[0].produced = 60;
+  assert.equal(customerAllocationTotal(partialOutputRevision), 70,
+    'After all 60 issued units are manufactured, billing allocation is 10 ready plus 60 produced; the unissued 30 stays pending.');
+  confirmCustomerDispatch(partialOutputRevision);
+  assert.equal(partialOutputRevision.lines[0].dispatched, 70,
+    'Dispatch quantity must use actual production output plus ready stock.');
   assert.equal(getRevisionSummary(partialIssueRevision).additional, 30,
     'Only the 30-unit unissued balance remains to request/issue; it is not counted as manufactured or billable.');
 
