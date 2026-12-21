@@ -9,6 +9,9 @@ import * as oldQuantities from '../src-legacy/utils/orderQuantityUtils';
 import * as sharedRevision from '../shared/erp/orderQuantityRevision';
 import * as newRevision from '../src/utils/orderQuantityRevision';
 import * as oldRevision from '../src-legacy/utils/orderQuantityRevision';
+import * as sharedRevisionAccess from '../shared/erp/orderQuantityRevisionAccess';
+import * as newRevisionAccess from '../src/utils/orderQuantityRevisionAccess';
+import * as oldRevisionAccess from '../src-legacy/utils/orderQuantityRevisionAccess';
 import * as sharedMixedEdits from '../shared/erp/mixedOrderEdits';
 import * as newMixedEdits from '../src/utils/mixedOrderEdits';
 import * as oldMixedEdits from '../src-legacy/utils/mixedOrderEdits';
@@ -82,6 +85,12 @@ for (const [name, fn] of Object.entries(sharedQuantities)) {
   assert.equal(oldQuantities[name as keyof typeof oldQuantities], fn, `Old quantity export ${name} must use shared implementation`);
 }
 
+for (const [name, fn] of Object.entries(sharedRevisionAccess)) {
+  assert.equal(newRevisionAccess[name as keyof typeof newRevisionAccess], fn,
+    `New/Gemini quantity-revision access export ${name} must use shared implementation`);
+  assert.equal(oldRevisionAccess[name as keyof typeof oldRevisionAccess], fn,
+    `Old quantity-revision access export ${name} must use shared implementation`);
+}
 for (const [name, fn] of Object.entries(sharedRevision)) {
   assert.equal(newRevision[name as keyof typeof newRevision], fn, `New/Gemini revision export ${name} must use shared implementation`);
   assert.equal(oldRevision[name as keyof typeof oldRevision], fn, `Old revision export ${name} must use shared implementation`);
@@ -611,5 +620,17 @@ const grouped = sharedQuantities.formatGroupedOrderQuantities(
 );
 assert.match(grouped, /5\s*Pcs/i);
 assert.match(grouped, /4\s*Set/i);
+
+
+const legacyRevisionPanel = readFileSync(new URL('../src-legacy/components/dashboard/OrderQuantityRevisionPanel.tsx', import.meta.url), 'utf8');
+const modernRevisionPanel = readFileSync(new URL('../src/components/dashboard/OrderQuantityRevisionPanel.tsx', import.meta.url), 'utf8');
+for (const [label, source] of [['Old', legacyRevisionPanel], ['New/Gemini', modernRevisionPanel]] as const) {
+  assert.match(source, /getQuantityRevisionVisibility\\(revision, audience\\)/,
+    `${label} revision panel must use canonical action visibility rules`);
+  assert.match(source, /canActOnQuantityRevisionBatch\\(revision, b, audience, order\\.mixedPartCode\\)/,
+    `${label} revision panel must use canonical stage-action permissions`);
+  assert.doesNotMatch(source, /function LegacyRequestReview\\(/,
+    `${label} must not expose a revision-update button for an untouched legacy order`);
+}
 
 console.log('Shared ERP order-item and quantity parity checks passed for Old, New and Gemini views.');
