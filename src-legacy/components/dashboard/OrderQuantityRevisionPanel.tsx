@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { OrderRecord } from '../../types';
-import { getRevisionSummary, RevisionStep, revisionBillingBlocked, revisionIssueQuantities, findInvalidRevisionIssueLine, returnableMaterial, pendingFinishedReceipt, unverifiedSurplus, type MaterialReturnLine } from '../../utils/orderQuantityRevision';
+import { getRevisionSummary, RevisionStep, revisionBillingBlocked, revisionIssueQuantities, findInvalidRevisionIssueLine, returnableMaterial, pendingFinishedReceipt, type MaterialReturnLine } from '../../utils/orderQuantityRevision';
+import { canActOnQuantityRevisionBatch, getQuantityRevisionVisibility } from '../../utils/orderQuantityRevisionAccess';
 import { fetchOrderWrite } from '../../utils/orderWriteIdempotency';
 import { StagePhotoPicker } from './StagePhotoPicker';
 
@@ -10,58 +11,6 @@ const labels: Record<RevisionStep, string> = {
   ISSUE: 'Material issue', PRODUCTION: 'Production completion', QC: 'Quality check',
   PACKING: 'Packing', DISPATCH: 'Dispatch', DONE: 'Complete'
 };
-
-function LegacyRequestReview({ order, audience, onChanged }: {
-  order: OrderRecord; audience: Audience; onChanged: () => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [keeperId, setKeeperId] = useState(order.materialStoreKeeperId || '');
-  const [keepers, setKeepers] = useState<Array<{ id: string; name: string }>>([]);
-  const skd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD';
-  const allowed = audience === 'factory' || (skd ? audience === 'store' : audience === 'production');
-  if (!allowed || ['cancelled', 'canceled', 'completed'].includes(String(order.orderStatus).toLowerCase()) ||
-      !['material_requested', 'material_skd'].includes(String(order.factoryStage).toLowerCase())) return null;
-  async function show() {
-    setOpen(true); setError('');
-    if (!keeperId && audience !== 'store') {
-      try {
-        const response = await fetchOrderWrite('/api/orders/assignable-members');
-        const members = await response.json();
-        const list = Array.isArray(members) ? members.filter(m => m.role === 'STORE_KEEPER_WAREHOUSE') : [];
-        setKeepers(list);
-        if (list.length === 1) setKeeperId(String(list[0].id));
-      } catch { setError('Unable to load active Storekeepers.'); }
-    }
-  }
-  async function confirm() {
-    setBusy(true); setError('');
-    try {
-      const response = await fetchOrderWrite('/api/orders/' + encodeURIComponent(order.id) + '/quantity-revision', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ version: Number(order.version) || 1, action: 'request', storeKeeperId: keeperId })
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.message || data.error || 'Unable to update request.');
-      setOpen(false); onChanged();
-    } catch (e) { setError(e instanceof Error ? e.message : 'Unable to update request.'); }
-    finally { setBusy(false); }
-  }
-  const btn = 'rounded-lg border border-blue-300 bg-blue-100 px-3 py-2 text-xs font-bold text-blue-950';
-  return <div className="my-2 rounded-xl border border-blue-300 bg-blue-50 p-3 text-slate-950">
-    <button type="button" className={btn} onClick={() => void show()}>Review / update material request</button>
-    {open && <div className="mt-2 space-y-2">
-      <p className="text-xs">Recalculate the outstanding request from current order quantities and preserve previously issued material.</p>
-      {!order.materialStoreKeeperId && audience !== 'store' && <select value={keeperId} onChange={e => setKeeperId(e.target.value)} className="rounded-lg border bg-white p-2 text-sm">
-        <option value="">Select Storekeeper</option>{keepers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
-      </select>}
-      <div className="flex gap-2"><button className={btn} disabled={busy} onClick={() => void confirm()}>Confirm update</button>
-        <button className={btn} disabled={busy} onClick={() => setOpen(false)}>Cancel</button></div>
-      {error && <p role="alert" className="text-xs text-red-900">{error}</p>}
-    </div>}
-  </div>;
-}
 
 export function OrderQuantityRevisionPanel({ order, audience, onChanged }: {
   order: OrderRecord; audience: Audience; onChanged: () => void;
@@ -80,11 +29,9 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged }: {
   const [error, setError] = useState('');
   const [keepers, setKeepers] = useState<Array<{ id: string; name: string }>>([]);
   const [keeperId, setKeeperId] = useState('');
-  if (!revision) return <LegacyRequestReview order={order} audience={audience} onChanged={onChanged} />;
-  if (!revisionBillingBlocked(revision)) return null;
+  const visibility = getQuantityRevisionVisibility(revision, audience);
+  if (!revision || !visibility.visible) return null;
   const summary = getRevisionSummary(revision);
-  const requester = audience === 'factory' || (revision.skd ? audience === 'store' : audience === 'production');
-  const store = audience === 'store' || audience === 'factory';
   function open(next: Action) {
     const batch = revision!.batches.find(b => b.id === next.batchId);
     const values: Record<string, string> = {};
@@ -170,27 +117,23 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged }: {
       </div>}
     {revision.manualReview && <p role="alert" className="mt-2 rounded-lg bg-amber-100 p-2 text-xs font-semibold">{revision.manualReview}</p>}
     <div className="mt-2 flex flex-wrap gap-2">
-      {!revision.manualReview && (revision.needsRequest || revision.legacyRequestReview ||
-        (revision.legacyRequestReview === undefined && !revision.batches.length)) && !revision.returnRequired && requester &&
+      {visibility.showRequestButton &&
         <button className={button} onClick={() => open({kind: 'request'})}>
           {revision.lines.every(l => Math.max(l.required, l.produced || 0) <= l.issued) ? 'Cancel / update pending request' : 'Request / update material'}
         </button>}
-      {revision.needsRequest && !requester && <p className="text-xs font-semibold">Waiting for the responsible team to update the material request.</p>}
-      {!revision.manualReview && revision.returnRequired && requester &&
+      {visibility.showWaitingMessage && <p className="text-xs font-semibold">Waiting for the responsible team to update the material request.</p>}
+      {visibility.showProposeReturn &&
         <button className={button} onClick={() => open({kind: 'propose-return'})}>Propose material return</button>}
-      {!revision.manualReview && revision.returnProposal && store &&
+      {visibility.showVerifyReturn &&
         <button className={button} onClick={() => open({kind: 'return'})}>Verify &amp; accept material return</button>}
-      {!revision.manualReview && ['production', 'factory'].includes(audience) && !revision.surplusConfirmed &&
-        revision.lines.some(l => pendingFinishedReceipt(l) > 0) && !revision.lines.some(l => unverifiedSurplus(l) > 0) &&
+      {visibility.showVerifySurplus &&
         <button className={button} onClick={() => open({kind: 'verify-surplus'})}>Confirm QC surplus segregation</button>}
-      {audience === 'accounting' && revision.surplusConfirmed && revision.lines.some(l => pendingFinishedReceipt(l) > 0) &&
+      {visibility.showFinishedReceipt &&
         <button className={button} onClick={() => open({kind: 'post-finished-receipt'})}>Post finished stock receipt</button>}
-      {audience === 'accounting' && revision.journalCorrections?.filter(c => !c.postedAt).map(c =>
+      {visibility.showReturnCorrections && revision.journalCorrections?.filter(c => !c.postedAt).map(c =>
         <button key={c.id} className={button} onClick={() => open({kind: 'post-return-correction', batchId: c.id})}>Correct JV {c.originalJv}</button>)}
       {revision.batches.filter(b => b.step !== 'DONE').map(b => {
-        const canAct = audience === 'accounting' ? false : b.step === 'ISSUE' ? store && !revision.needsRequest :
-          ['PRODUCTION', 'QC'].includes(b.step) ? audience !== 'store' :
-          b.step === 'DISPATCH' && order.mixedPartCode ? store : revision.skd ? store : audience !== 'store';
+        const canAct = canActOnQuantityRevisionBatch(revision, b, audience, order.mixedPartCode);
         return <div key={b.id} className="flex items-center gap-2">
           <span className="text-xs font-semibold">{labels[b.step]}</span>
           {canAct && !revision.manualReview && <button className={button} onClick={() => open({
