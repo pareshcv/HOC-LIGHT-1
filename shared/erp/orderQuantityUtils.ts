@@ -1,4 +1,4 @@
-import { formatQuantityUnit, normalizeShortUnit } from './universalOrderItemUtils';
+import { formatQuantityUnit, normalizeShortUnit, isProductionLineManufacturedItem } from './universalOrderItemUtils';
 
 /** Keep totals with different units separate. */
 export function formatGroupedOrderQuantities<T>(rows: T[], quantity: (row: T) => number, unit: (row: T) => string | undefined): string {
@@ -21,6 +21,7 @@ export interface OrderItemQuantitySource {
   toManufactureQty?: number;
   materialRequestedQty?: number;
   qcPassedQuantity?: number;
+  requiresProduction?: boolean;
   actualQuantity?: number;
   isRejected?: boolean;
   status?: string;
@@ -76,7 +77,15 @@ export function calculateItemQuantities(it: OrderItemQuantitySource, isSkd: bool
   const actual = Number(it.issuedQuantity ?? it.actualIssuedQty ?? it.producedQuantity ?? 0);
   const issuedQty = Number.isFinite(actual) ? Math.max(0, actual) : 0;
 
-  const physicalQty = isSkd ? issuedQty : (readyQty + issuedQty);
+  const productionLineItem = !isSkd && Boolean(it.requiresProduction ?? isProductionLineManufacturedItem(it));
+  // For manufactured Finish/Driver lines, raw-material issue is only an input
+  // constraint. Billing/dispatch must use confirmed actual output when present.
+  // Legacy rows without a producedQuantity field retain their historical issue
+  // fallback; an explicit zero is authoritative and must not be replaced.
+  const fulfilledQty = productionLineItem && it.producedQuantity !== undefined && it.producedQuantity !== null
+    ? Math.max(0, Number(it.producedQuantity) || 0)
+    : issuedQty;
+  const physicalQty = isSkd ? issuedQty : (readyQty + (productionLineItem ? fulfilledQty : issuedQty));
   const deliverableQty = it.customerAllocatedQuantity == null ? physicalQty :
     Math.min(physicalQty, Math.max(0, Number(it.customerAllocatedQuantity) || 0));
 
