@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { extractTimelineOrderPhotos } from '../src/utils/orderStagePhotos';
@@ -52,4 +53,18 @@ assert.match(markup, /Part A · SKD/);
 assert.match(markup, /Part B · Production Line/);
 assert.match(markup, /data-mixed-lane-caption="B"/);
 assert.ok(markup.indexOf('data-mixed-stage-key="a-material"') < markup.indexOf('Part A · SKD'));
-console.log('Order timeline photo, approved estimate and mixed pipeline presentation checks passed.');
+
+const legacyHistorySource = readFileSync(new URL('../src-legacy/pages/OrderDetailHistoryPage.tsx', import.meta.url), 'utf8');
+const newHistorySource = readFileSync(new URL('../src/pages/OrderDetailHistoryPage.tsx', import.meta.url), 'utf8');
+for (const source of [legacyHistorySource, newHistorySource]) {
+  assert.match(source, /<OrderHistoryItemMatrix\b/,
+    'Old, New and Gemini order history must use the shared item matrix renderer');
+  assert.match(source, /<MatrixScrollContainer itemMatrix/,
+    'Order history item matrices must use the shared horizontal scroll behavior');
+  assert.match(source, /data-history-item-matrix-frame/,
+    'Order history matrix frame must expose the shared presentation hook');
+}
+assert.doesNotMatch(legacyHistorySource, /<table data-theme-order-matrix/,
+  'Old view must not keep a divergent inline item matrix');
+
+console.log('Order timeline photo, approved estimate, mixed pipeline and cross-view matrix checks passed.');
