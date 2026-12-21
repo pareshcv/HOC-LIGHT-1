@@ -17038,12 +17038,12 @@ identifier, password } = req.body;
     const assigned = resolveMemberForAuthenticatedUser(db, user);
     const action = String(req.body.action || '');
     const step = String(req.body.step || '') as RevisionStep;
-    const storeAction = action === 'issue' || action === 'return';
     if (!user || !canPerformQuantityRevisionAction(role, action, skd, step, current.mixedPartCode)) {
       return res.status(403).json({ error: 'This quantity action is restricted to the responsible team.' });
     }
-    const assignment = storeAction ? current.materialStoreKeeperId :
-      role === 'PRODUCTION_TEAM' ? current.responsibleMemberId : '';
+    const assignment = role === 'STORE_KEEPER_WAREHOUSE'
+      ? (current.materialStoreKeeperId || (skd ? current.responsibleMemberId : ''))
+      : role === 'PRODUCTION_TEAM' ? current.responsibleMemberId : '';
     if (assignment && !['MAIN_ADMIN', 'FACTORY_MANAGER'].includes(role) && !matchesOrderAssignee(assignment, assigned, user))
       return res.status(403).json({ error: 'This order is assigned to another staff member.' });
     if (revision.manualReview) return res.status(409).json({ error: revision.manualReview });
