@@ -1,5 +1,6 @@
 import { onAppDataRefresh, registerBackgroundRefresh } from '../../utils/appDataRefresh';
 import React, { useState, useEffect } from 'react';
+import { findApprovalRelatedOrder } from '../../shared/erp/orderApprovalMatching';
 import { useDashboardSnapshotState } from '../../utils/dashboardSnapshotState';
 import { OrderRecord, OrderRequestRecord, OrderApprovalRequest } from '../../types';
 import { isOrderCancelled } from '../../utils/universalOrderItemUtils';
@@ -330,7 +331,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
 
               <div className="space-y-3.5">
                 {filteredApprovals.map(app => {
-                  const matchedOrder = orders.find(o => o.id === app.orderId || o.masterOrderId === app.masterOrderId);
+                  const matchedOrder = findApprovalRelatedOrder(orders, app);
                   const isPending = app.status === 'PENDING';
 
                   return (
@@ -384,7 +385,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
                           </span>
 
                           <a
-                            href={`#order-detail/${app.orderId}`}
+                            href={`#order-detail/${findApprovalRelatedOrder(orders, app)?.id || app.orderId || app.masterOrderId || ''}`}
                             className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl border border-slate-300 flex items-center gap-1"
                             title="Inspect Master Order Timeline & Specs"
                           >
