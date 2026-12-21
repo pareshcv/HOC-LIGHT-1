@@ -17124,7 +17124,7 @@ identifier, password } = req.body;
       const quantities = req.body.quantities || {};
       const entries = Object.entries(quantities).filter(([, n]) => Number(n) !== 0) as [string, number][];
       const reason = String(req.body.notes || '').trim();
-      if (!permitted || !entries.length || reason.length < 5 || entries.some(([id, n]) =>
+      if (!entries.length || reason.length < 5 || entries.some(([id, n]) =>
         !Number.isFinite(n) || n <= 0 || !rev.lines.some(l => l.id === id && n <= returnableMaterial(l))))
         error = 'Enter verified returnable quantities and a reason.';
       else {
