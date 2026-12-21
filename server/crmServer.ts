@@ -10750,8 +10750,7 @@ identifier, password } = req.body;
         // remainder was supplied. Keep the Store Keeper's actual issue data.
         const issuedQty = Math.max(0, Number(mReq.issuedQuantity) || 0);
         const requestedQty = Math.max(0, Number(mReq.requestedQuantity) || 0);
-        if (String(mReq.status).toUpperCase() === 'SHORTAGE' &&
-            (Number(mReq.shortageQuantity) > 0 || String(mReq.shortageNotes || '').trim())) {
+        if (String(mReq.status).toUpperCase() === 'SHORTAGE') {
           // Production acceptance confirms receipt of the issued portion; it
           // must not reopen a Storekeeper-confirmed unavailable balance.
           mReq.balanceQuantity = 0;
