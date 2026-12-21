@@ -17107,7 +17107,8 @@ identifier, password } = req.body;
         }
       }
     } else if (action === 'issue') {
-      error = issueRevisionBatch(rev, batchId, req.body.quantities || {}, actor, at, skd, photos);
+      error = issueRevisionBatch(rev, batchId, req.body.quantities || {}, actor, at, skd, photos,
+        Boolean(req.body.closeShortage), String(req.body.notes || ''));
     } else if (action === 'advance') {
       if (step === 'DISPATCH' && (!req.body.localDelivery && !req.body.biltyPhoto))
         return res.status(400).json({ error: 'Attach a bilty photo or confirm local delivery.' });
@@ -17307,15 +17308,18 @@ identifier, password } = req.body;
         const request: any = (db.materialRequests || []).find(r => r.id === batchId);
         if (request) {
           request.issuedQuantity = batch.lines.reduce((n, l) => n + l.issued, 0);
-          request.balanceQuantity = Math.max(0, request.requestedQuantity - request.issuedQuantity);
-          request.status = request.balanceQuantity ? 'PARTIAL_ISSUED' : 'ISSUED';
+          request.shortageQuantity = batch.shortageConfirmed ? batch.shortageQuantity : undefined;
+          request.shortageNotes = batch.shortageConfirmed ? batch.shortageNotes : undefined;
+          request.balanceQuantity = batch.shortageConfirmed ? 0 : Math.max(0, request.requestedQuantity - request.issuedQuantity);
+          request.status = batch.shortageConfirmed ? 'SHORTAGE' : request.balanceQuantity ? 'PARTIAL_ISSUED' : 'ISSUED';
           request.issuedAt = at; request.issuedBy = actor;
         }
         if (batch.managedByPipeline && batch.step === 'DONE') {
           if (skd) order.factoryStage = 'packing';
           else if (order.factoryStage !== 'in_production') order.factoryStage = 'material_issued';
-          order.materialStatus = 'FULL_ISSUED';
-        } else if (batch.step === 'ISSUE') order.materialStatus = 'PARTIAL_ISSUED';
+          order.materialStatus = batch.shortageConfirmed ? 'SHORTAGE' : 'FULL_ISSUED';
+        } else if (batch.shortageConfirmed) order.materialStatus = 'SHORTAGE';
+        else if (batch.step === 'ISSUE') order.materialStatus = 'PARTIAL_ISSUED';
 
         // If Accounting has already posted a Stock General JV, a later
         // Storekeeper issue changes the cumulative manufacturing quantity.
