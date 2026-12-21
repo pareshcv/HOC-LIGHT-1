@@ -369,6 +369,7 @@ function revise(before: ReturnType<typeof fixture>, quantity: number) {
 
 
   const qcIncrease = fixture('qc_inspection', 50);
+  qcIncrease.items[0].quantity = 50;
   qcIncrease.items[0].producedQuantity = 50;
   const increasedAfterQc = structuredClone(qcIncrease);
   increasedAfterQc.items[0].quantity = 100;
