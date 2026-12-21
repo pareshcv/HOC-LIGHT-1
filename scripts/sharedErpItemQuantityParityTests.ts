@@ -633,4 +633,11 @@ for (const [label, source] of [['Old', legacyRevisionPanel], ['New/Gemini', mode
     `${label} must not expose a revision-update button for an untouched legacy order`);
 }
 
+
+const serverRevisionSource = readFileSync(new URL('../server/crmServer.ts', import.meta.url), 'utf8');
+assert.match(serverRevisionSource, /canPerformQuantityRevisionAction\\(role, action, skd, step, current\\.mixedPartCode\\)/,
+  'The server quantity-revision endpoint must enforce the same canonical role/action rules.');
+assert.doesNotMatch(serverRevisionSource, /initializeLegacy/,
+  'The server must not synthesize a quantity revision for an untouched legacy order.');
+
 console.log('Shared ERP order-item and quantity parity checks passed for Old, New and Gemini views.');
