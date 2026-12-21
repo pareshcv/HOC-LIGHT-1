@@ -19,8 +19,8 @@ import { isOrderCancelled, parseToUniversalItem } from '../utils/universalOrderI
 import { formatInstructionByline } from '../utils/instructionHistoryUtils';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
-import { MatrixScrollContainer } from '../components/common/MatrixScrollContainer';
-import { OrderHistoryItemMatrix } from '../components/dashboard/OrderHistoryItemMatrix';
+import { MatrixScrollContainer } from '../../src/components/common/MatrixScrollContainer';
+import { OrderHistoryItemMatrix } from '../../src/components/dashboard/OrderHistoryItemMatrix';
 import { OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
 import { ReplaceDispatchPhotosModal } from '../components/dashboard/ReplaceDispatchPhotosModal';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
