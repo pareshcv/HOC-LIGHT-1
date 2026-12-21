@@ -10753,6 +10753,8 @@ identifier, password } = req.body;
         if (String(mReq.status).toUpperCase() === 'SHORTAGE') {
           // Production acceptance confirms receipt of the issued portion; it
           // must not reopen a Storekeeper-confirmed unavailable balance.
+          mReq.shortageQuantity = Number(mReq.shortageQuantity) > 0
+            ? Number(mReq.shortageQuantity) : Math.max(0, requestedQty - issuedQty);
           mReq.balanceQuantity = 0;
           mReq.status = 'SHORTAGE';
         } else {
