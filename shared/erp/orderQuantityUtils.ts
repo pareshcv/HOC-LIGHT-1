@@ -77,15 +77,7 @@ export function calculateItemQuantities(it: OrderItemQuantitySource, isSkd: bool
   const actual = Number(it.issuedQuantity ?? it.actualIssuedQty ?? it.producedQuantity ?? 0);
   const issuedQty = Number.isFinite(actual) ? Math.max(0, actual) : 0;
 
-  const productionLineItem = !isSkd && Boolean(it.requiresProduction ?? isProductionLineManufacturedItem(it));
-  // For manufactured Finish/Driver lines, raw-material issue is only an input
-  // constraint. Billing/dispatch must use confirmed actual output when present.
-  // Legacy rows without a producedQuantity field retain their historical issue
-  // fallback; an explicit zero is authoritative and must not be replaced.
-  const fulfilledQty = productionLineItem && it.producedQuantity !== undefined && it.producedQuantity !== null
-    ? Math.max(0, Number(it.producedQuantity) || 0)
-    : issuedQty;
-  const physicalQty = isSkd ? issuedQty : (readyQty + (productionLineItem ? fulfilledQty : issuedQty));
+  const physicalQty = isSkd ? issuedQty : (readyQty + issuedQty);
   const deliverableQty = it.customerAllocatedQuantity == null ? physicalQty :
     Math.min(physicalQty, Math.max(0, Number(it.customerAllocatedQuantity) || 0));
 
@@ -98,6 +90,21 @@ export function calculateItemQuantities(it: OrderItemQuantitySource, isSkd: bool
     deliverableQty,
     isRej: false
   };
+}
+
+/** Final billing/dispatch quantity: ready stock plus actual manufactured output.
+ * Direct SKD and ready-material supply continue to use confirmed Storekeeper issue.
+ */
+export function calculateItemBillingDeliverableQty(it: OrderItemQuantitySource, isSkd: boolean = false): number {
+  const facts = calculateItemQuantities(it, isSkd);
+  if (facts.isRej) return 0;
+  const productionLineItem = !isSkd && Boolean(it.requiresProduction ?? isProductionLineManufacturedItem(it));
+  const fulfilled = productionLineItem && it.producedQuantity !== undefined && it.producedQuantity !== null
+    ? Math.max(0, Number(it.producedQuantity) || 0)
+    : facts.issuedQty;
+  const physical = isSkd ? facts.issuedQty : facts.readyQty + (productionLineItem ? fulfilled : facts.issuedQty);
+  return it.customerAllocatedQuantity == null ? physical :
+    Math.min(physical, Math.max(0, Number(it.customerAllocatedQuantity) || 0));
 }
 
 /**
@@ -139,7 +146,7 @@ export function formatOrderDeliverableQuantities(order: OrderRecordQuantitySourc
   if (!items.length) return formatQuantityUnit(calculateOrderDeliverableQty(order), undefined, ' ');
   const isSkd = order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL' ||
     (order.factoryDivision !== 'PRODUCTION_LINE' && order.orderType === 'SKD');
-  return formatGroupedOrderQuantities(items, item => calculateItemQuantities(item, isSkd).deliverableQty, item => item.unit);
+  return formatGroupedOrderQuantities(items, item => calculateItemBillingDeliverableQty(item, isSkd), item => item.unit);
 }
 
 export function calculateOrderDeliverableQty(order: OrderRecordQuantitySource): number {
@@ -147,12 +154,12 @@ export function calculateOrderDeliverableQty(order: OrderRecordQuantitySource): 
   const activeItems = (order.items || []).filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected);
 
   if (order.items && order.items.length > 0) {
-    return activeItems.reduce((acc, it) => acc + calculateItemQuantities(it, isSkd).deliverableQty, 0);
+    return activeItems.reduce((acc, it) => acc + calculateItemBillingDeliverableQty(it, isSkd), 0);
   }
 
   // Fallback if order has no itemized array:
   const ready = isSkd ? 0 : (Number(order.readyStockQty) || 0);
-  const actual = Number(order.materialIssuedQty ?? order.producedQty ?? 0);
+  const actual = Number(isSkd ? (order.materialIssuedQty ?? order.producedQty ?? 0) : (order.producedQty ?? order.materialIssuedQty ?? 0));
   const issued = Number.isFinite(actual) ? Math.max(0, actual) : 0;
 
   return isSkd ? issued : (ready + issued);
