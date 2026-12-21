@@ -9,6 +9,9 @@ import * as oldQuantities from '../src-legacy/utils/orderQuantityUtils';
 import * as sharedRevision from '../shared/erp/orderQuantityRevision';
 import * as newRevision from '../src/utils/orderQuantityRevision';
 import * as oldRevision from '../src-legacy/utils/orderQuantityRevision';
+import * as sharedRevisionAccess from '../shared/erp/orderQuantityRevisionAccess';
+import * as newRevisionAccess from '../src/utils/orderQuantityRevisionAccess';
+import * as oldRevisionAccess from '../src-legacy/utils/orderQuantityRevisionAccess';
 import * as sharedMixedEdits from '../shared/erp/mixedOrderEdits';
 import * as newMixedEdits from '../src/utils/mixedOrderEdits';
 import * as oldMixedEdits from '../src-legacy/utils/mixedOrderEdits';
@@ -82,6 +85,12 @@ for (const [name, fn] of Object.entries(sharedQuantities)) {
   assert.equal(oldQuantities[name as keyof typeof oldQuantities], fn, `Old quantity export ${name} must use shared implementation`);
 }
 
+for (const [name, fn] of Object.entries(sharedRevisionAccess)) {
+  assert.equal(newRevisionAccess[name as keyof typeof newRevisionAccess], fn,
+    `New/Gemini quantity-revision access export ${name} must use shared implementation`);
+  assert.equal(oldRevisionAccess[name as keyof typeof oldRevisionAccess], fn,
+    `Old quantity-revision access export ${name} must use shared implementation`);
+}
 for (const [name, fn] of Object.entries(sharedRevision)) {
   assert.equal(newRevision[name as keyof typeof newRevision], fn, `New/Gemini revision export ${name} must use shared implementation`);
   assert.equal(oldRevision[name as keyof typeof oldRevision], fn, `Old revision export ${name} must use shared implementation`);
@@ -578,6 +587,40 @@ const actualFacts = sharedQuantities.calculateItemQuantities({
 assert.equal(actualFacts.readyQty, 3);
 assert.equal(actualFacts.issuedQty, 2);
 assert.equal(actualFacts.deliverableQty, 5);
+const producedFinish = sharedQuantities.calculateItemBillingDeliverableQty({
+  quantity: 100, readyStockQty: 10, issuedQuantity: 60, producedQuantity: 40, requiresProduction: true
+});
+assert.equal(producedFinish, 50,
+  'Finish billing quantity must be 10 ready plus 40 actually produced, not 10 ready plus 60 raw-material issued.');
+const fullyProducedFinish = sharedQuantities.calculateItemBillingDeliverableQty({
+  quantity: 100, readyStockQty: 10, issuedQuantity: 60, producedQuantity: 60, requiresProduction: true
+});
+assert.equal(fullyProducedFinish, 70,
+  'Only confirmed produced output plus ready stock is billable; an unissued request balance is excluded.');
+const notYetProducedFinish = sharedQuantities.calculateItemBillingDeliverableQty({
+  quantity: 100, readyStockQty: 10, issuedQuantity: 60, producedQuantity: 0, requiresProduction: true
+});
+assert.equal(notYetProducedFinish, 10,
+  'An explicit zero production quantity must not be replaced with the issued raw-material quantity.');
+const stockIssueFacts = sharedQuantities.calculateItemQuantities({
+  quantity: 100, readyStockQty: 10, issuedQuantity: 60, producedQuantity: 40, requiresProduction: true
+});
+assert.equal(stockIssueFacts.deliverableQty, 70,
+  'Stock Journal and material-issue views must continue to show 10 ready plus 60 actually issued; billing uses the separate actual-output helper.');
+assert.equal(sharedQuantities.calculateOrderDeliverableQty({ items: [{
+  quantity: 100, readyStockQty: 10, issuedQuantity: 60, producedQuantity: 40, requiresProduction: true
+}] }), 50, 'Accounting billing queue must use 10 ready plus 40 actually manufactured.');
+assert.equal(sharedQuantities.calculateOrderDeliverableQty({ items: [{
+  quantity: 100, readyStockQty: 10, issuedQuantity: 60, producedQuantity: 40, requiresProduction: false
+}] }), 70, 'Ready-material supply continues to use 10 ready plus 60 confirmed Storekeeper issue.');
+assert.equal(sharedQuantities.calculateOrderDeliverableQty({ factoryDivision: 'RAW_MATERIAL', items: [{
+  quantity: 100, issuedQuantity: 60, producedQuantity: 40, requiresProduction: true
+}] }), 60, 'Direct SKD uses confirmed issue quantity and is not treated as Finish production.');
+const accountingBillingSource = readFileSync(new URL('../src/pages/AccountingDashboardPage.tsx', import.meta.url), 'utf8');
+assert.match(accountingBillingSource, /quantityResolver=\{item => \(\{[\s\S]{0,220}calculateItemBillingDeliverableQty\(item, isSkd\)/,
+  'Accounting billing matrix must display the same actual-produced Finish quantity as the billing total.');
+assert.match(accountingBillingSource, /item\.producedQuantity \?\? item\.issuedQuantity \?\? item\.actualIssuedQty/,
+  'Accounting production summary must display produced output before raw material issued.');
 const explicitZero = sharedQuantities.calculateItemQuantities({
   quantity: 10, issuedQuantity: 0, producedQuantity: 8, toManufactureQty: 10
 });
@@ -611,5 +654,58 @@ const grouped = sharedQuantities.formatGroupedOrderQuantities(
 );
 assert.match(grouped, /5\s*Pcs/i);
 assert.match(grouped, /4\s*Set/i);
+
+
+const legacyRevisionPanel = readFileSync(new URL('../src-legacy/components/dashboard/OrderQuantityRevisionPanel.tsx', import.meta.url), 'utf8');
+const modernRevisionPanel = readFileSync(new URL('../src/components/dashboard/OrderQuantityRevisionPanel.tsx', import.meta.url), 'utf8');
+for (const [label, source] of [['Old', legacyRevisionPanel], ['New/Gemini', modernRevisionPanel]] as const) {
+  assert.match(source, /getQuantityRevisionVisibility\(revision, audience\)/,
+    `${label} revision panel must use canonical action visibility rules`);
+  assert.match(source, /canActOnQuantityRevisionBatch\(revision, b, audience, order\.mixedPartCode\)/,
+    `${label} revision panel must use canonical stage-action permissions`);
+  assert.doesNotMatch(source, /function LegacyRequestReview\(/,
+    `${label} must not expose a revision-update button for an untouched legacy order`);
+  assert.match(source, /closeShortage/,
+    `${label} Storekeeper issue panel must support an explicit shortage closure`);
+  assert.match(source, /Close the remaining unissued balance as unavailable stock/,
+    `${label} must explain that unissued shortage is not manufactured or billable`);
+}
+
+
+const serverRevisionSource = readFileSync(new URL('../server/crmServer.ts', import.meta.url), 'utf8');
+const sharedRevisionSource = readFileSync(new URL('../shared/erp/orderQuantityRevision.ts', import.meta.url), 'utf8');
+assert.match(serverRevisionSource, /canPerformQuantityRevisionAction\(role, action, skd, step, current\.mixedPartCode\)/,
+  'The server quantity-revision endpoint must enforce the same canonical role/action rules.');
+assert.match(serverRevisionSource, /const assignment = role === 'STORE_KEEPER_WAREHOUSE'[\s\S]{0,180}current\.materialStoreKeeperId/,
+  'Assigned Storekeeper ownership must be checked for request, issue, return and SKD stage actions.');
+assert.doesNotMatch(serverRevisionSource, /initializeLegacy/,
+  'The server must not synthesize a quantity revision for an untouched legacy order.');
+assert.match(serverRevisionSource, /applyMaterialReturnToRevision\(rev, proposal\.quantities, actor, at, proposal\.reason\)/,
+  'Confirmed returns must update the shared revision-batch production balance before persistence.');
+assert.match(serverRevisionSource, /getQuantityChangeBlockReason\(quantityBefore, updates\.items!\)/,
+  'Single-order edit APIs must reject quantity changes after full production and below the produced floor.');
+assert.match(serverRevisionSource, /getQuantityChangeBlockReason\(prior, part\.items \|\| \[\]\)/,
+  'Mixed Line child edits must enforce the same produced-quantity lock.');
+assert.match(serverRevisionSource, /order\.stockJournalReviewRequired = true[\s\S]{0,700}record\.orderRevisionReviewRequired = true/,
+  'Additional Storekeeper issues after an Accounting JV must trigger a cumulative Stock Journal revision and supersede the prior voucher.');
+assert.match(serverRevisionSource, /String\(queueRow\.status \|\| ''\)\.toUpperCase\(\) === 'PENDING'/,
+  'Posting a revised Stock Journal must not re-mark historical superseded Stock General queue rows as current.');
+assert.match(serverRevisionSource, /correction\.postedAt = at/,
+  'A posted material-return correction must be closed in revision history and must not remain pending forever.');
+assert.match(serverRevisionSource, /Boolean\(req\.body\.closeShortage\)[\s\S]{0,120}String\(req\.body\.notes \|\| ''\)/,
+  'The server must receive the explicit Storekeeper shortage decision and its reason.');
+assert.match(serverRevisionSource, /request\.status = batch\.shortageConfirmed \? 'SHORTAGE'/,
+  'A confirmed unavailable balance must close the request as SHORTAGE, not remain in the pending issue queue.');
+assert.match(serverRevisionSource, /mReq\.status\)\.toUpperCase\(\) === 'SHORTAGE'[\s\S]{0,500}mReq\.balanceQuantity = 0/,
+  'Production acceptance must preserve a confirmed shortage instead of reopening its unissued request balance.');
+assert.match(sharedRevisionSource, /line\.shortageConfirmed = Math\.max\(0, line\.quantity - line\.issued\)[\s\S]{0,1200}revision\.needsRequest = false/,
+  'Closing a shortage must release only the unissued request balance while preserving the issued quantity.');
+assert.match(sharedRevisionSource, /current\.required > previous\.required/,
+  'A later order increase must reopen a previously closed material shortage.');
+
+assert.match(sharedRevisionSource, /line\.issued - Number\(line\.produced \|\| 0\)/,
+  'Production completion must add only the remaining unproduced batch quantity.');
+assert.match(sharedRevisionSource, /entry\.issued - Number\(entry\.produced \|\| 0\)/,
+  'A return must be limited to the active batch unproduced balance.');
 
 console.log('Shared ERP order-item and quantity parity checks passed for Old, New and Gemini views.');

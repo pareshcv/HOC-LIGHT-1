@@ -38,9 +38,9 @@ import { getAppNavigationSnapshotValue, isAppNavigationState, replaceAppNavigati
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { playIncomingChime } from '../utils/incomingChime';
 import { OrderRecord, PIRevision, DeliveryPart, StockJvRecord, EnquiryRecord } from '../types';
-import { formatOrderDeliverableQuantities, calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
+import { formatOrderDeliverableQuantities, calculateItemQuantities, calculateItemBillingDeliverableQty, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
 import { getYearMonth, sortByOldestFirst, sortByNewestFirst } from '../utils/pipelineDateUtils';
-import { formatOrderItemLine, getCleanOrderInstructionEntries, getAlternatingOrderCardClass, isOrderCancelled, getOrderCardStateAttributes } from '../utils/universalOrderItemUtils';
+import { formatOrderItemLine, getCleanOrderInstructionEntries, getAlternatingOrderCardClass, isOrderCancelled, getOrderCardStateAttributes, isProductionLineManufacturedItem } from '../utils/universalOrderItemUtils';
 import {
   FileText,
   Receipt,
@@ -2107,7 +2107,14 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                       const deliverableQty = calculateOrderDeliverableQty(order);
                       const itemReadyStockQty = activeItems.reduce((sum, item) => sum + (Number(item.readyStockQty) || 0), 0);
                       const readyStockDisplayQty = itemReadyStockQty || Number(order.readyStockQty) || 0;
-                      const itemProducedQty = activeItems.reduce((sum, item) => sum + (Number(item.issuedQuantity ?? item.actualIssuedQty ?? item.producedQuantity) || 0), 0);
+                      const itemProducedQty = activeItems.reduce((sum, item) => {
+                        const productionLineItem = order.orderSource !== 'DIRECT_SKD' && order.factoryDivision !== 'RAW_MATERIAL' &&
+                          Boolean(item.requiresProduction ?? isProductionLineManufacturedItem(item));
+                        const actualQty = productionLineItem
+                          ? (item.producedQuantity ?? item.issuedQuantity ?? item.actualIssuedQty)
+                          : (item.issuedQuantity ?? item.actualIssuedQty ?? item.producedQuantity);
+                        return sum + (Number(actualQty) || 0);
+                      }, 0);
                       const producedDisplayQty = itemProducedQty || Number(order.producedQty ?? order.materialIssuedQty ?? order.stockJournalQuantity) || 0;
                       const reportedProducedQty = order.productionReportedQty == null ? undefined : Number(order.productionReportedQty);
                       const approvedPayment = getApprovedPiPaymentBreakdown(order);
@@ -2919,7 +2926,11 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   </div>
 
                   {/* Production Items Matrix View with Unified Scroll-Fix */}
-                  <OrderItemMatrixTable items={billingItems} isSkdOrder={isSkd} factoryDivision={selectedOrderForBilling.factoryDivision} showQuotedPrice showTitleHeader={false} />
+                  <OrderItemMatrixTable items={billingItems} isSkdOrder={isSkd} factoryDivision={selectedOrderForBilling.factoryDivision} showQuotedPrice showTitleHeader={false}
+                    quantityResolver={item => ({
+                      ...calculateItemQuantities(item, isSkd),
+                      deliverableQty: calculateItemBillingDeliverableQty(item, isSkd)
+                    })} />
 
                 </div>
 

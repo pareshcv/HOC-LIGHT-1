@@ -1137,6 +1137,10 @@ export interface FinishedStockChangeRequest {
 
 export interface StockJvRecord {
   recordType?: 'MATERIAL_ISSUE' | 'FINISHED_STOCK_CHANGE' | 'FINISHED_STOCK_RECEIPT' | 'MATERIAL_RETURN_CORRECTION' | 'PCB_MOUNTING_USAGE';
+  status?: string;
+  orderRevisionReviewRequired?: boolean;
+  orderRevisionReviewResolvedAt?: string;
+  originalJv?: string;
   finishedStockChangeNotes?: string;
   finishedStockChangeNoteBy?: string;
   productionRequisitionNoteBy?: string;
@@ -1210,6 +1214,7 @@ export interface MaterialRequest {
   productionRequisitionNotes?: string;
   productionRequisitionNoteBy?: string;
   shortageNotes?: string;
+  shortageQuantity?: number;
   createdAt: string;
 }
 

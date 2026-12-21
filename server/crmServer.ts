@@ -9,7 +9,8 @@ import { pageStockRecords } from './stockRecordPage';
 import { sortOrdersUniversally } from '../src/utils/orderSortingUtils';
 import { createRevisionJsonCache } from './revisionJsonCache';
 import { copyMixedOrderHeader, reconcileMixedOrderEdits } from '../src/utils/mixedOrderEdits';
-import { reconcileOrderQuantity, getRevisionSummary, createRevisionBatch, issueRevisionBatch, advanceRevisionBatch, revisionBillingBlocked, isQuantityRevisionBillable, isDirectSkdRevision, materialTarget, returnableMaterial, pendingFinishedReceipt, refreshRevisionPhysicalFacts, confirmFinishedReceipt, customerAllocationTotal, confirmCustomerDispatch, unverifiedSurplus, type OrderQuantityRevision, type MaterialReturnLine, type RevisionStep } from '../src/utils/orderQuantityRevision';
+import { reconcileOrderQuantity, getRevisionSummary, createRevisionBatch, issueRevisionBatch, advanceRevisionBatch, revisionBillingBlocked, isQuantityRevisionBillable, isDirectSkdRevision, materialTarget, returnableMaterial, pendingFinishedReceipt, refreshRevisionPhysicalFacts, confirmFinishedReceipt, applyMaterialReturnToRevision, getQuantityChangeBlockReason, customerAllocationTotal, confirmCustomerDispatch, unverifiedSurplus, type OrderQuantityRevision, type MaterialReturnLine, type RevisionStep } from '../src/utils/orderQuantityRevision';
+import { canPerformQuantityRevisionAction } from '../src/utils/orderQuantityRevisionAccess';
 import { accountingHistoryMonth, hasInquiryPiInMonth, hasOrderPiInMonth } from '../src/utils/accountingHistoryMonth';
 import { encodeVisitThumbnail } from './operationalThumbnail';
 import { classifyFactoryOrderTab } from '../src/utils/crmOrderStatusUtils';
@@ -532,8 +533,12 @@ export function applyOrderEditsAndAudit(
   },
   editorName: string,
   editorRole: string
-) {
+): { error?: string } {
   const quantityBefore = Array.isArray(updates.items) && !isMixedLineParent(order) ? structuredClone(order) : null;
+  if (quantityBefore) {
+    const blocked = getQuantityChangeBlockReason(quantityBefore, updates.items!);
+    if (blocked) return { error: blocked };
+  }
   // 1. Party Name Correction - specific order only
   if (updates.customerShopName !== undefined) {
     const newShopName = updates.customerShopName ? String(updates.customerShopName).trim() : '';
@@ -635,6 +640,7 @@ export function applyOrderEditsAndAudit(
       attachOrderQuantityRevision(order, quantityBefore);
     }
   }
+  return {};
 }
 
 export function normalizeRole(role: unknown): string {
@@ -8752,7 +8758,12 @@ identifier, password } = req.body;
     if (factoryInstructions !== undefined) order.factoryInstructions = factoryInstructions;
     if (notes !== undefined) order.notes = notes;
 
-    applyOrderEditsAndAudit(order, { customerShopName, items }, 'Main Admin', 'MAIN_ADMIN');
+    const editResult = applyOrderEditsAndAudit(order, { customerShopName, items }, 'Main Admin', 'MAIN_ADMIN');
+    if (editResult?.error) {
+      for (const key of Object.keys(order)) delete (order as any)[key];
+      Object.assign(order, orderBefore);
+      return res.status(409).json({ error: editResult.error });
+    }
     order.isModifiedByAdmin = true;
     order.isModifiedBySalesRep = false;
     order.modifiedAt = new Date().toISOString();
@@ -8775,7 +8786,16 @@ identifier, password } = req.body;
       const changedIds = [String(order.id)];
       for (const part of result.children) {
         const prior = mixedParts.find(candidate => candidate.id === part.id);
-        if (prior) attachOrderQuantityRevision(part, { ...prior, invoiceNumber: order.invoiceNumber, billingStatus: order.billingStatus });
+        if (prior) {
+          const blocked = getQuantityChangeBlockReason(prior, part.items || []);
+          if (blocked) {
+            for (const key of Object.keys(order)) delete (order as any)[key];
+            Object.assign(order, orderBefore);
+            db.orders = originalOrders;
+            return res.status(409).json({ error: blocked });
+          }
+          attachOrderQuantityRevision(part, { ...prior, invoiceNumber: order.invoiceNumber, billingStatus: order.billingStatus });
+        }
         copyMixedOrderHeader(order, part);
         const previous = mixedParts.find(candidate => candidate.id === part.id);
         if (JSON.stringify(previous) === JSON.stringify(part)) continue;
@@ -9523,7 +9543,11 @@ identifier, password } = req.body;
     const selectedShopName = selectedCustomer ? String(selectedCustomer.shopName || selectedCustomer.fullName || '').trim() : customerShopName;
     const previousItemSnapshot = JSON.stringify(order.items || []);
     const previousOrderRevisionSnapshot = createAccountingOrderRevisionSnapshot(order);
-    applyOrderEditsAndAudit(order, { customerShopName: selectedShopName, items }, editorName, actorRole);
+    const editResult = applyOrderEditsAndAudit(order, { customerShopName: selectedShopName, items }, editorName, actorRole);
+    if (editResult?.error) {
+      rollbackEdit();
+      return res.status(409).json({ error: editResult.error });
+    }
     order.isModifiedBySalesRep = true;
     order.isModifiedByAdmin = false;
     order.modifiedAt = new Date().toISOString();
@@ -10726,8 +10750,17 @@ identifier, password } = req.body;
         // remainder was supplied. Keep the Store Keeper's actual issue data.
         const issuedQty = Math.max(0, Number(mReq.issuedQuantity) || 0);
         const requestedQty = Math.max(0, Number(mReq.requestedQuantity) || 0);
-        mReq.balanceQuantity = Math.max(0, requestedQty - issuedQty);
-        mReq.status = mReq.balanceQuantity === 0 ? 'FULL_ISSUED' : (issuedQty > 0 ? 'PARTIAL_ISSUED' : 'PENDING');
+        if (String(mReq.status).toUpperCase() === 'SHORTAGE') {
+          // Production acceptance confirms receipt of the issued portion; it
+          // must not reopen a Storekeeper-confirmed unavailable balance.
+          mReq.shortageQuantity = Number(mReq.shortageQuantity) > 0
+            ? Number(mReq.shortageQuantity) : Math.max(0, requestedQty - issuedQty);
+          mReq.balanceQuantity = 0;
+          mReq.status = 'SHORTAGE';
+        } else {
+          mReq.balanceQuantity = Math.max(0, requestedQty - issuedQty);
+          mReq.status = mReq.balanceQuantity === 0 ? 'FULL_ISSUED' : (issuedQty > 0 ? 'PARTIAL_ISSUED' : 'PENDING');
+        }
       }
     }
 
@@ -11872,7 +11905,8 @@ identifier, password } = req.body;
     // the order transition so stale queue data cannot make the JV reappear.
     for (const queueRow of (db.stockGeneral || []) as any[]) {
       if ((queueRow.masterOrderId === (order.masterOrderId || order.id) || queueRow.orderId === order.id) &&
-          (!queueRow.recordType || queueRow.recordType === 'MATERIAL_ISSUE')) {
+          (!queueRow.recordType || queueRow.recordType === 'MATERIAL_ISSUE') &&
+          String(queueRow.status || '').toUpperCase() === 'PENDING') {
         queueRow.status = 'POSTED';
         queueRow.stockJournalStatus = 'POSTED';
         queueRow.jvNumber = jvRef;
@@ -17029,29 +17063,20 @@ identifier, password } = req.body;
     const current = loaded.order;
     if (!current) return res.status(404).json({ error: 'Order not found.' });
     if (isTerminalCancelledOrder(current) || ['PENDING', 'PENDING_CANCELLATION'].includes(String(current.approvalPendingStatus || current.cancellationStatus || '').toUpperCase()) || isMixedLineParent(current)) return res.status(409).json({ error: 'Use the active operational order line.' });
-    const initializeLegacy = !current.quantityRevision && req.body.action === 'request' &&
-      ['material_requested', 'material_skd'].includes(String(current.factoryStage || '').toLowerCase());
-    const revision = current.quantityRevision || (initializeLegacy ? reconcileOrderQuantity(current, current, new Date().toISOString(), true) : undefined);
-    if (!revision) return res.status(409).json({ error: 'No quantity revision is pending.' });
+    const revision = current.quantityRevision;
+    if (!revision) return res.status(409).json({ error: 'No quantity revision is pending. Edit the order quantity first, then reconcile its material request.' });
     const user: any = (req as any).user;
     const role = normalizeRole(user?.role);
     const skd = isDirectSkdRevision(current);
     const assigned = resolveMemberForAuthenticatedUser(db, user);
-    const permitted = role === 'MAIN_ADMIN' || role === 'FACTORY_MANAGER' ||
-      (skd ? role === 'STORE_KEEPER_WAREHOUSE' : role === 'PRODUCTION_TEAM');
-    const accountingAction = ['post-finished-receipt', 'post-return-correction'].includes(req.body.action);
-    const storeAction = req.body.action === 'issue' || req.body.action === 'return';
-    const stageAction = req.body.action === 'advance';
+    const action = String(req.body.action || '');
     const step = String(req.body.step || '') as RevisionStep;
-    const stepRole = step === 'DISPATCH' && current.mixedPartCode ? 'STORE_KEEPER_WAREHOUSE' :
-      step === 'PRODUCTION' || step === 'QC' ? 'PRODUCTION_TEAM' :
-      skd ? 'STORE_KEEPER_WAREHOUSE' : 'PRODUCTION_TEAM';
-    if (!user || (accountingAction ? role !== 'ACCOUNTING' && role !== 'MAIN_ADMIN' : storeAction ? !['MAIN_ADMIN', 'FACTORY_MANAGER', 'STORE_KEEPER_WAREHOUSE'].includes(role) :
-        stageAction ? !['MAIN_ADMIN', 'FACTORY_MANAGER', stepRole].includes(role) : !permitted)) {
+    if (!user || !canPerformQuantityRevisionAction(role, action, skd, step, current.mixedPartCode)) {
       return res.status(403).json({ error: 'This quantity action is restricted to the responsible team.' });
     }
-    const assignment = storeAction ? current.materialStoreKeeperId :
-      role === 'PRODUCTION_TEAM' ? current.responsibleMemberId : '';
+    const assignment = role === 'STORE_KEEPER_WAREHOUSE'
+      ? (current.materialStoreKeeperId || (skd ? current.responsibleMemberId : ''))
+      : role === 'PRODUCTION_TEAM' ? current.responsibleMemberId : '';
     if (assignment && !['MAIN_ADMIN', 'FACTORY_MANAGER'].includes(role) && !matchesOrderAssignee(assignment, assigned, user))
       return res.status(403).json({ error: 'This order is assigned to another staff member.' });
     if (revision.manualReview) return res.status(409).json({ error: revision.manualReview });
@@ -17059,12 +17084,10 @@ identifier, password } = req.body;
     if (isOrdersSqlCutoverRequested() && !sqlRequests) return res.status(503).json({ error: 'Material requests could not be verified.' });
     if (sqlRequests) db.materialRequests = mergeSqlRowsOverSnapshot(sqlRequests, db.materialRequests || []);
     const order = structuredClone(current);
-    if (initializeLegacy) attachOrderQuantityRevision(order, current, true);
     const rev: OrderQuantityRevision = order.quantityRevision!;
     const actor = String(user.name || user.userId || role);
     const at = new Date().toISOString();
     const photos = Array.isArray(req.body.photos) ? req.body.photos.filter((p: unknown) => typeof p === 'string' && p.length > 0) : [];
-    const action = String(req.body.action || '');
     let batchId = String(req.body.batchId || '');
     let error: string | undefined;
     const relatedUpdates: any[] = [];
@@ -17074,8 +17097,6 @@ identifier, password } = req.body;
         !r.orderId && String(r.masterOrderId) === String(order.masterOrderId || order.id));
     const pendingRequests = (db.materialRequests || []).filter((r: any) => matchesRequest(r) &&
       !r.supersededAt && ['PENDING', 'REQUESTED', 'PARTIAL_ISSUED', 'PARTIALLY_ISSUED', 'SHORTAGE'].includes(String(r.status).toUpperCase()));
-    if (initializeLegacy && !pendingRequests.length)
-      return res.status(409).json({ error: 'No active original material request was found. Refresh the order before continuing.' });
     if (action === 'request') {
       const legacyReview = rev.legacyRequestReview || (rev.legacyRequestReview === undefined &&
         (!rev.batches.length || pendingRequests.some((r: any) => !r.revisionBatchId)));
@@ -17095,7 +17116,8 @@ identifier, password } = req.body;
         }
       }
     } else if (action === 'issue') {
-      error = issueRevisionBatch(rev, batchId, req.body.quantities || {}, actor, at, skd, photos);
+      error = issueRevisionBatch(rev, batchId, req.body.quantities || {}, actor, at, skd, photos,
+        Boolean(req.body.closeShortage), String(req.body.notes || ''));
     } else if (action === 'advance') {
       if (step === 'DISPATCH' && (!req.body.localDelivery && !req.body.biltyPhoto))
         return res.status(400).json({ error: 'Attach a bilty photo or confirm local delivery.' });
@@ -17136,7 +17158,7 @@ identifier, password } = req.body;
       const quantities = req.body.quantities || {};
       const entries = Object.entries(quantities).filter(([, n]) => Number(n) !== 0) as [string, number][];
       const reason = String(req.body.notes || '').trim();
-      if (!permitted || !entries.length || reason.length < 5 || entries.some(([id, n]) =>
+      if (!entries.length || reason.length < 5 || entries.some(([id, n]) =>
         !Number.isFinite(n) || n <= 0 || !rev.lines.some(l => l.id === id && n <= returnableMaterial(l))))
         error = 'Enter verified returnable quantities and a reason.';
       else {
@@ -17162,12 +17184,8 @@ identifier, password } = req.body;
         !rev.lines.some(l => l.id === id && n > 0 && n <= returnableMaterial(l))))
         error = 'The returnable quantity changed. Submit a new proposal.';
       else {
-        for (const [id, n] of Object.entries(proposal.quantities)) rev.lines.find(l => l.id === id)!.issued -= n;
-        rev.returnRequired = rev.lines.some(l => returnableMaterial(l) > 0);
-        rev.needsRequest = rev.lines.some(l => Math.max(0, materialTarget(l) - l.issued) !==
-          rev.batches.filter(b => b.step === 'ISSUE').reduce((n, b) => n +
-            b.lines.filter(x => x.id === l.id).reduce((sum, x) => sum + x.quantity - x.issued, 0), 0));
-        (rev.dispositions ||= []).push({ id: proposal.id, kind: 'MATERIAL_RETURN', quantities: proposal.quantities, materials: proposal.materials, at, by: actor });
+        error = applyMaterialReturnToRevision(rev, proposal.quantities, actor, at, proposal.reason);
+        if (!error) (rev.dispositions ||= []).push({ id: proposal.id, kind: 'MATERIAL_RETURN', quantities: proposal.quantities, materials: proposal.materials, at, by: actor });
       }
     } else if (action === 'verify-surplus') {
       if (!['MAIN_ADMIN', 'FACTORY_MANAGER', 'PRODUCTION_TEAM'].includes(role) ||
@@ -17299,15 +17317,50 @@ identifier, password } = req.body;
         const request: any = (db.materialRequests || []).find(r => r.id === batchId);
         if (request) {
           request.issuedQuantity = batch.lines.reduce((n, l) => n + l.issued, 0);
-          request.balanceQuantity = Math.max(0, request.requestedQuantity - request.issuedQuantity);
-          request.status = request.balanceQuantity ? 'PARTIAL_ISSUED' : 'ISSUED';
+          request.shortageQuantity = batch.shortageConfirmed ? batch.shortageQuantity : undefined;
+          request.shortageNotes = batch.shortageConfirmed ? batch.shortageNotes : undefined;
+          request.balanceQuantity = batch.shortageConfirmed ? 0 : Math.max(0, request.requestedQuantity - request.issuedQuantity);
+          request.status = batch.shortageConfirmed ? 'SHORTAGE' : request.balanceQuantity ? 'PARTIAL_ISSUED' : 'ISSUED';
           request.issuedAt = at; request.issuedBy = actor;
         }
         if (batch.managedByPipeline && batch.step === 'DONE') {
           if (skd) order.factoryStage = 'packing';
           else if (order.factoryStage !== 'in_production') order.factoryStage = 'material_issued';
-          order.materialStatus = 'FULL_ISSUED';
-        } else if (batch.step === 'ISSUE') order.materialStatus = 'PARTIAL_ISSUED';
+          order.materialStatus = batch.shortageConfirmed ? 'SHORTAGE' : 'FULL_ISSUED';
+        } else if (batch.shortageConfirmed) order.materialStatus = 'SHORTAGE';
+        else if (batch.step === 'ISSUE') order.materialStatus = 'PARTIAL_ISSUED';
+
+        // If Accounting has already posted a Stock General JV, a later
+        // Storekeeper issue changes the cumulative manufacturing quantity.
+        // Require a revised cumulative JV for this same order; retain and
+        // supersede the previous voucher rather than silently treating the
+        // additional issue as already accounted for.
+        if (!skd) {
+          const identity = new Set([String(order.id), String(order.masterOrderId || order.id)]);
+          const postedIssueJvs = (db.stockJvRecords || []).filter((record: any) =>
+            (identity.has(String(record.orderId || '')) || identity.has(String(record.masterOrderId || ''))) &&
+            record.recordType === 'MATERIAL_ISSUE' &&
+            !['REVERSED', 'CANCELLED'].includes(String(record.status || '').toUpperCase())
+          );
+          if (postedIssueJvs.length) {
+            order.stockJournalReviewRequired = true;
+            order.stockJournalReviewRequiredBy = actor;
+            order.stockJournalReviewRequiredAt = at;
+            order.stockJournalReviewReason = 'Additional material issued after the previous Stock Journal. Verify the revised cumulative issued quantity.';
+            const priorJvNumbers = new Set(postedIssueJvs.map((record: any) => String(record.jvNumber || '')));
+            for (const record of postedIssueJvs) record.orderRevisionReviewRequired = true;
+            for (const queueRow of (db.stockGeneral || []) as any[]) {
+              if ((identity.has(String(queueRow.orderId || '')) || identity.has(String(queueRow.masterOrderId || ''))) &&
+                  queueRow.recordType === 'MATERIAL_ISSUE' &&
+                  String(queueRow.status || '').toUpperCase() === 'POSTED' &&
+                  priorJvNumbers.has(String(queueRow.jvNumber || ''))) {
+                queueRow.status = 'SUPERSEDED';
+                queueRow.supersededAt = at;
+                queueRow.supersededBy = 'Cumulative Stock Journal revision';
+              }
+            }
+          }
+        }
       }
     }
     if (action === 'post-finished-receipt' || action === 'post-return-correction') {
@@ -17330,6 +17383,10 @@ identifier, password } = req.body;
           productName: rev.lines.find(l => l.id === id)?.label || id, quantity: receipt ? n : -n, issuedQuantity: receipt ? n : -n, unit: rev.lines.find(l => l.id === id)?.unit })) };
       (db.stockJvRecords ||= []).unshift(record);
       (order.stockJvRecords ||= []).unshift(record);
+      if (!receipt && correction) {
+        correction.postedAt = at;
+        correction.reference = reference;
+      }
       db.stockGeneral.unshift({ ...record, id: crypto.randomUUID(), quantity: receipt ? total : -total,
         status: 'POSTED', createdAt: at, quantities } as any);
     }
@@ -17736,16 +17793,26 @@ identifier, password } = req.body;
     const selectedShopName = selectedCustomer ? String(selectedCustomer.shopName || selectedCustomer.fullName || '').trim() : customerShopName;
     const previousItemSnapshot = JSON.stringify(order.items || []);
     const previousOrderRevisionSnapshot = createAccountingOrderRevisionSnapshot(order);
-    applyOrderEditsAndAudit(order, { customerShopName: selectedShopName, items }, editorName, editorRole);
+    const editResult = applyOrderEditsAndAudit(order, { customerShopName: selectedShopName, items }, editorName, editorRole);
+    if (editResult?.error) {
+      rollbackEdit();
+      return res.status(409).json({ error: editResult.error });
+    }
     if (mixedEditParts.length) {
       const reconciled = reconcileMixedOrderEdits(order, mixedEditParts, beforeOrderSnapshot);
       if (reconciled.error) {
         rollbackEdit();
         return res.status(409).json({ error: 'MIXED_LINE_EDIT_CONFLICT', message: reconciled.error });
       }
-      reconciled.children.forEach((part, index) => {
-        attachOrderQuantityRevision(part, { ...mixedEditParts[index], invoiceNumber: order.invoiceNumber, billingStatus: order.billingStatus });
-      });
+      for (const [index, part] of reconciled.children.entries()) {
+        const prior = mixedEditParts[index];
+        const blocked = getQuantityChangeBlockReason(prior, part.items || []);
+        if (blocked) {
+          rollbackEdit();
+          return res.status(409).json({ error: blocked });
+        }
+        attachOrderQuantityRevision(part, { ...prior, invoiceNumber: order.invoiceNumber, billingStatus: order.billingStatus });
+      }
       const changedParts = reconciled.children.filter((part, index) => JSON.stringify(part) !== JSON.stringify(mixedEditParts[index]));
       for (const part of changedParts) {
         part.version = (Number(part.version) || 1) + 1;
