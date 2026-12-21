@@ -607,6 +607,15 @@ const stockIssueFacts = sharedQuantities.calculateItemQuantities({
 });
 assert.equal(stockIssueFacts.deliverableQty, 70,
   'Stock Journal and material-issue views must continue to show 10 ready plus 60 actually issued; billing uses the separate actual-output helper.');
+assert.equal(sharedQuantities.calculateOrderDeliverableQty({ items: [{
+  quantity: 100, readyStockQty: 10, issuedQuantity: 60, producedQuantity: 40, requiresProduction: true
+}] }), 50, 'Accounting billing queue must use 10 ready plus 40 actually manufactured.');
+assert.equal(sharedQuantities.calculateOrderDeliverableQty({ items: [{
+  quantity: 100, readyStockQty: 10, issuedQuantity: 60, producedQuantity: 40, requiresProduction: false
+}] }), 70, 'Ready-material supply continues to use 10 ready plus 60 confirmed Storekeeper issue.');
+assert.equal(sharedQuantities.calculateOrderDeliverableQty({ factoryDivision: 'RAW_MATERIAL', items: [{
+  quantity: 100, issuedQuantity: 60, producedQuantity: 40, requiresProduction: true
+}] }), 60, 'Direct SKD uses confirmed issue quantity and is not treated as Finish production.');
 const explicitZero = sharedQuantities.calculateItemQuantities({
   quantity: 10, issuedQuantity: 0, producedQuantity: 8, toManufactureQty: 10
 });
