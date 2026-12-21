@@ -120,7 +120,6 @@ export function reconcileOrderQuantity(order: any, before: any, now: string, rev
 export function getQuantityChangeBlockReason(before: any, proposedItems: any[]): string | undefined {
   if (!Array.isArray(proposedItems)) return undefined;
   const oldItems = (before.items || []).filter(active);
-  const oldById = new Map(oldItems.map((item: any) => [String(item.id || ''), item]));
   const stage = String(before.factoryStage || '').toLowerCase();
   for (let index = 0; index < oldItems.length; index++) {
     const old: any = oldItems[index];
