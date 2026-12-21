@@ -38,7 +38,7 @@ import { getAppNavigationSnapshotValue, isAppNavigationState, replaceAppNavigati
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { playIncomingChime } from '../utils/incomingChime';
 import { OrderRecord, PIRevision, DeliveryPart, StockJvRecord, EnquiryRecord } from '../types';
-import { formatOrderDeliverableQuantities, calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
+import { formatOrderDeliverableQuantities, calculateItemQuantities, calculateItemBillingDeliverableQty, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
 import { getYearMonth, sortByOldestFirst, sortByNewestFirst } from '../utils/pipelineDateUtils';
 import { formatOrderItemLine, getCleanOrderInstructionEntries, getAlternatingOrderCardClass, isOrderCancelled, getOrderCardStateAttributes, isProductionLineManufacturedItem } from '../utils/universalOrderItemUtils';
 import {
@@ -2926,7 +2926,11 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   </div>
 
                   {/* Production Items Matrix View with Unified Scroll-Fix */}
-                  <OrderItemMatrixTable items={billingItems} isSkdOrder={isSkd} factoryDivision={selectedOrderForBilling.factoryDivision} showQuotedPrice showTitleHeader={false} />
+                  <OrderItemMatrixTable items={billingItems} isSkdOrder={isSkd} factoryDivision={selectedOrderForBilling.factoryDivision} showQuotedPrice showTitleHeader={false}
+                    quantityResolver={item => ({
+                      ...calculateItemQuantities(item, isSkd),
+                      deliverableQty: calculateItemBillingDeliverableQty(item, isSkd)
+                    })} />
 
                 </div>
 
