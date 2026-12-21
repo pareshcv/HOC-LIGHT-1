@@ -646,6 +646,10 @@ for (const [label, source] of [['Old', legacyRevisionPanel], ['New/Gemini', mode
     `${label} revision panel must use canonical stage-action permissions`);
   assert.doesNotMatch(source, /function LegacyRequestReview\(/,
     `${label} must not expose a revision-update button for an untouched legacy order`);
+  assert.match(source, /closeShortage/,
+    `${label} Storekeeper issue panel must support an explicit shortage closure`);
+  assert.match(source, /Close the remaining unissued balance as unavailable stock/,
+    `${label} must explain that unissued shortage is not manufactured or billable`);
 }
 
 
