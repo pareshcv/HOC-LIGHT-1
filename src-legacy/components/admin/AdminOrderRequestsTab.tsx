@@ -297,9 +297,6 @@ export const AdminOrderRequestsTab: React.FC = () => {
         </div>
       </div>
 
-      {loadError && <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-red-300 p-3 text-sm">
-        <span>{loadError}</span><button type="button" onClick={() => { void loadData(); }} className="order-expand-button">Retry</button>
-      </div>}
       {/* Main Content Area */}
       {loadError && orders.length === 0 && requests.length === 0 && approvalRequests.length === 0 ? null : loading && orders.length === 0 && requests.length === 0 && approvalRequests.length === 0 ? (
         <div className="text-center py-16">
