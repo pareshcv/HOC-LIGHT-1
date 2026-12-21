@@ -74,6 +74,22 @@ for (const sourcePath of [
     'Old and New Admin approval cards must expose the shared header presentation hook');
 }
 
+const legacyHeaderSource = readFileSync(new URL('../src-legacy/components/Header.tsx', import.meta.url), 'utf8');
+assert.match(legacyHeaderSource, /from ['"]\.\.\/utils\/dropdownCoordination['"]/,
+  'Old public header must use the shared dropdown coordination contract');
+assert.match(legacyHeaderSource, /window\.addEventListener\(DROPDOWN_OPEN_EVENT, other\)/,
+  'Opening another shared dropdown must close the Old header search suggestions');
+assert.match(legacyHeaderSource, /document\.addEventListener\('pointerdown', handleClickOutside, true\)/,
+  'Old header search must close on pointer interactions consistently across mouse and touch');
+assert.match(legacyHeaderSource, /document\.addEventListener\('keydown', escape\)/,
+  'Escape must close Old header search suggestions');
+assert.match(legacyHeaderSource, /data-header-search data-theme-surface-level="2"/,
+  'Old mobile sticky search must be recognized as the active header dropdown owner');
+assert.match(legacyHeaderSource, /onFocus=\{event => \{ announceDropdownOpen\(event\.currentTarget\); setIsSearchFocused\(true\); \}\}/,
+  'Old desktop and mobile search focus must announce dropdown ownership');
+assert.match(legacyHeaderSource, /announceDropdownOpen\(null\); setIsSearchFocused\(false\); setIsMenuDrawerOpen\(true\)/,
+  'Opening the Old header menu must dismiss competing dropdowns');
+
 for (const sourcePath of [
   '../src/components/dashboard/NotificationCenter.tsx',
   '../src-legacy/components/dashboard/NotificationCenter.tsx'
