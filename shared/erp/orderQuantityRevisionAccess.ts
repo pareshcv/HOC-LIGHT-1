@@ -19,7 +19,7 @@ const audienceRole: Record<QuantityRevisionAudience, string> = {
 };
 
 function canonicalRole(value: unknown): string {
-  const role = String(value || '').trim().toUpperCase().replace(/[\\s-]+/g, '_');
+  const role = String(value || '').trim().toUpperCase().replace(/[\s-]+/g, '_');
   if (['ADMIN', 'MAIN_ADMIN', 'SUPER_ADMIN'].includes(role)) return 'MAIN_ADMIN';
   if (['FACTORY_MANAGER', 'FACTORY_HEAD'].includes(role)) return 'FACTORY_MANAGER';
   if (['PRODUCTION_TEAM', 'PRODUCTION_SUPERVISOR'].includes(role)) return 'PRODUCTION_TEAM';
