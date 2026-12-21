@@ -19,6 +19,7 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged }: {
   const [action, setAction] = useState<Action | null>(null);
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [notes, setNotes] = useState('');
+  const [closeShortage, setCloseShortage] = useState(false);
   const [reference, setReference] = useState('');
   const [materials, setMaterials] = useState<MaterialReturnLine[]>([]);
   const [photos, setPhotos] = useState<string[]>([]);
@@ -45,7 +46,7 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged }: {
     }
     setMaterials(next.kind === 'propose-return' ? revision!.lines.filter(l => l.production && returnableMaterial(l) > 0)
       .map(l => ({ orderLineId: l.id, material: '', quantity: 0, unit: '', issueReference: '' })) : []);
-    setAmounts(values); setNotes(''); setReference(''); setPhotos([]); setBiltyPhoto(''); setLocalDelivery(false);
+    setAmounts(values); setNotes(''); setCloseShortage(false); setReference(''); setPhotos([]); setBiltyPhoto(''); setLocalDelivery(false);
     setError(''); setAction(next);
     if (next.kind === 'request') {
       setKeeperId(order.materialStoreKeeperId || '');
@@ -67,6 +68,9 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged }: {
     if (action.step === 'DISPATCH' && !localDelivery && !biltyPhoto) {
       setError('Attach a bilty photo or select local delivery.'); return;
     }
+    if (closeShortage && notes.trim().length < 5) {
+      setError('Enter a shortage reason of at least 5 characters.'); return;
+    }
     const batch = revision?.batches.find(b => b.id === action.batchId);
     if (action.kind === 'issue') {
       const invalid = findInvalidRevisionIssueLine(batch, amounts);
@@ -83,7 +87,7 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged }: {
       const response = await fetchOrderWrite('/api/orders/' + encodeURIComponent(order.id) + '/quantity-revision', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ version: Number(order.version) || 1, action: action.kind, batchId: action.batchId,
-          step: action.step, quantities: submittedAmounts,
+          step: action.step, quantities: submittedAmounts, closeShortage,
           notes, photos, biltyPhoto, localDelivery, reference, storeKeeperId: keeperId,
           materials: materials.filter(m => Number(amounts[m.orderLineId]) > 0), correctionId: action.batchId, proposalId: revision?.returnProposal?.id })
       });
@@ -101,11 +105,12 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged }: {
     : action?.kind === 'return' ? Boolean(revision.returnProposal?.quantities[l.id]) :
       action?.kind === 'propose-return' ? returnableMaterial(l) > 0 :
       action?.kind === 'post-finished-receipt' ? pendingFinishedReceipt(l) > 0 : true);
+  const hasShortageBalance = action?.kind === 'issue' && (currentBatch?.lines || []).some(line => Number(amounts[line.id] || 0) < line.quantity - line.issued);
   const button = 'rounded-lg border border-blue-300 bg-blue-100 px-3 py-2 text-xs font-bold text-blue-950 hover:bg-blue-200';
   return <section className="my-2 rounded-xl border border-blue-300 bg-blue-50 p-3 text-slate-950" aria-label="Quantity revision">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div><p className="text-sm font-bold">Quantity revision · {revision.revision}</p>
-      <p className="text-xs">Required {summary.required} · Issued {summary.issued} · Requested balance {summary.pending}</p></div>
+      <p className="text-xs">Required {summary.required} · Issued {summary.issued} · Requested balance {summary.pending}{summary.shortage ? ` · Shortage closed ${summary.shortage}` : ''}</p></div>
       <span className="rounded-full bg-blue-200 px-2 py-1 text-xs font-bold">In progress</span>
     </div>
     {(revision.needsRequest || revision.legacyRequestReview || (revision.legacyRequestReview === undefined && !revision.batches.length)) &&
@@ -161,6 +166,10 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged }: {
                 {keepers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
               </select>
             </label>}
+          {action.kind === 'issue' && <label className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-950">
+            <input type="checkbox" checked={closeShortage} disabled={!hasShortageBalance} onChange={e => setCloseShortage(e.target.checked)} />
+            <span>Close the remaining unissued balance as unavailable stock. This ends the pending request and allows production/billing for the quantity actually issued and manufactured. A reason is required.</span>
+          </label>}
           {relevantLines.map(l => <div key={l.id} className="rounded-lg border border-slate-200 p-3">
             <p className="break-words text-sm font-bold">{l.label}</p>
             <p className="text-xs text-slate-600">Ordered {l.ordered} · Required {l.required} · Issued {l.issued} {l.unit}</p>
@@ -185,7 +194,7 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged }: {
           {action.kind === 'return' && revision.returnProposal?.materials?.map((m, i) =>
             <p key={i} className="text-xs">{m.material} · {m.quantity} {m.unit} · {m.issueReference}</p>)}
           {action.kind === 'return' && <p className="text-sm">Confirm the physical return of the proposed quantities. {revision.returnProposal?.reason}</p>}
-          {['issue', 'propose-return', 'verify-surplus', 'advance'].includes(action.kind) && <label className="block text-xs font-semibold">Notes
+          {['issue', 'propose-return', 'verify-surplus', 'advance'].includes(action.kind) && <label className="block text-xs font-semibold">{closeShortage ? 'Shortage reason (required)' : 'Notes'}
             <textarea value={notes} onChange={e => setNotes(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white p-2 text-sm" /></label>}
           {(action.kind === 'issue' || ['PACKING', 'DISPATCH'].includes(action.step || '')) && <div>
             <p className="mb-2 text-xs font-semibold">Photos attached {photos.length}</p>
