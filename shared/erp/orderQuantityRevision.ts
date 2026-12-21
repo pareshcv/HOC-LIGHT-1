@@ -364,10 +364,11 @@ export function revisionBillingBlocked(revision?: OrderQuantityRevision): boolea
 export function isQuantityRevisionBillable(order: any): boolean {
   if (!order?.quantityRevision) return true;
   const rev: OrderQuantityRevision = order.quantityRevision;
-  return !revisionBillingBlocked(rev) && rev.lines.every(l => {
+  const billableTotal = customerAllocationTotal(rev);
+  return billableTotal > 0 && !revisionBillingBlocked(rev) && rev.lines.every(l => {
     const fulfilled = l.production ? Number(l.produced || 0) : Number(l.issued || 0);
     const billable = Math.min(l.ordered, l.ready + Math.min(fulfilled, l.required));
-    return billable > 0 && (l.dispatched || 0) >= billable;
+    return (l.dispatched || 0) >= billable;
   });
 }
 
