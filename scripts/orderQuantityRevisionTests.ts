@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { reconcileOrderQuantity, createRevisionBatch, issueRevisionBatch, advanceRevisionBatch,
-  revisionBillingBlocked, getRevisionSummary, isQuantityRevisionBillable, returnableMaterial, pendingFinishedReceipt, confirmFinishedReceipt, confirmCustomerDispatch, refreshRevisionPhysicalFacts, applyMaterialReturnToRevision } from '../src/utils/orderQuantityRevision';
+  revisionBillingBlocked, getRevisionSummary, isQuantityRevisionBillable, returnableMaterial, pendingFinishedReceipt, confirmFinishedReceipt, confirmCustomerDispatch, refreshRevisionPhysicalFacts, applyMaterialReturnToRevision, getQuantityChangeBlockReason } from '../src/utils/orderQuantityRevision';
 import { calculateItemQuantities, calculatePipelineItemQuantities } from '../src/utils/orderQuantityUtils';
 import { canPerformQuantityRevisionAction, getQuantityRevisionVisibility } from '../shared/erp/orderQuantityRevisionAccess';
 
@@ -274,6 +274,37 @@ function revise(before: ReturnType<typeof fixture>, quantity: number) {
   assert.equal(getRevisionSummary(housingRevision).additional, 50);
   const batch = createRevisionBatch(housingRevision, 'housing-delta', 'Production', at)!;
   assert.equal(batch.lines[0].quantity, 50);
+}
+
+{
+  const fullyProduced = fixture('in_production', 100);
+  fullyProduced.items[0].producedQuantity = 100;
+  assert.match(getQuantityChangeBlockReason(fullyProduced, [{ ...fullyProduced.items[0], quantity: 150 }]) || '',
+    /full required production.*already completed/i,
+    'A fully produced Finish order must reject both quantity increases and decreases.');
+  assert.match(getQuantityChangeBlockReason(fullyProduced, [{ ...fullyProduced.items[0], quantity: 80 }]) || '',
+    /full required production.*already completed/i);
+
+  const partial = fixture('in_production', 100);
+  partial.items[0].producedQuantity = 60;
+  assert.equal(getQuantityChangeBlockReason(partial, [{ ...partial.items[0], quantity: 80 }]), undefined,
+    'A partial production run may reduce only the unproduced balance.');
+  assert.equal(getQuantityChangeBlockReason(partial, [{ ...partial.items[0], quantity: 150 }]), undefined,
+    'A partial production run may request material for an increased balance.');
+  assert.match(getQuantityChangeBlockReason(partial, [{ ...partial.items[0], quantity: 50 }]) || '',
+    /cannot be reduced below the 60 units already produced/i);
+
+  const qcComplete = fixture('qc_inspection', 100);
+  assert.match(getQuantityChangeBlockReason(qcComplete, [{ ...qcComplete.items[0], quantity: 120 }]) || '',
+    /full required production.*already completed/i,
+    'QC stage without a separate produced counter is treated as completed production, not unproduced raw stock.');
+
+  const housing = fixture('in_production', 100);
+  housing.items[0].requiresProduction = false;
+  housing.items[0].supplyType = 'Housing';
+  housing.items[0].producedQuantity = 100;
+  assert.equal(getQuantityChangeBlockReason(housing, [{ ...housing.items[0], quantity: 80 }]), undefined,
+    'Ready-material Housing lines do not inherit Finish production locks.');
 }
 
 console.log('Order quantity revision tests passed.');
