@@ -82,4 +82,12 @@ for (const source of [legacyUniversalSearch, newUniversalSearch]) {
 assert.doesNotMatch(legacyUniversalSearch, /Items Breakdown:/,
   'Old Universal Order Search must not retain the reduced chip-only item preview');
 
+const legacyThemeFixes = readFileSync(new URL('../src-legacy/theme-ui-fixes.css', import.meta.url), 'utf8');
+assert.match(legacyThemeFixes, /\[data-universal-item-matrix-scroll="true"\] table \{[\s\S]*?table-layout: auto !important;[\s\S]*?width: max-content !important;/,
+  'Old view must use the same matrix table sizing and horizontal scroll contract');
+assert.match(legacyThemeFixes, /\[data-theme-order-matrix\] \{[\s\S]*?width: max-content;[\s\S]*?min-width: 100%;[\s\S]*?table-layout: auto;/,
+  'Old view matrix columns must remain aligned without wrapping metric headers');
+assert.match(legacyThemeFixes, /\[data-history-item-matrix-frame\] > \[data-universal-item-matrix-scroll="true"\]/,
+  'Old order history frame must use the shared responsive matrix inset');
+
 console.log('Order timeline photo, approved estimate, mixed pipeline and cross-view matrix checks passed.');
