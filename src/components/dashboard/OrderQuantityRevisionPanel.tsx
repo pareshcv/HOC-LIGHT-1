@@ -77,7 +77,7 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged, compact
     }
     setMaterials(next.kind === 'propose-return' ? revision!.lines.filter(l => l.production && returnableMaterial(l) > 0)
       .map(l => ({ orderLineId: l.id, material: '', quantity: 0, unit: '', issueReference: '' })) : []);
-    setAmounts(values); setIssueMode('FULL'); setNotes(''); setReference(''); setPhotos([]); setBiltyPhoto(''); setLocalDelivery(false);
+    setAmounts(values); setIssueMode('FULL'); setNotes(''); setCloseShortage(false); setReference(''); setPhotos([]); setBiltyPhoto(''); setLocalDelivery(false);
     setError(''); setAction(next);
     if (next.kind === 'request') {
       setKeeperId(order.materialStoreKeeperId || '');
