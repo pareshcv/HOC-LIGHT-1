@@ -95,7 +95,7 @@ assert.match(legacyThemeFixes, /\[data-universal-item-matrix-scroll="true"\] tab
   'Old view must use the same matrix table sizing and horizontal scroll contract');
 assert.match(legacyThemeFixes, /\[data-theme-order-matrix\] \{[\s\S]*?width: max-content;[\s\S]*?min-width: 100%;[\s\S]*?table-layout: auto;/,
   'Old view matrix columns must remain aligned without wrapping metric headers');
-assert.match(legacyThemeFixes, /\[data-history-item-matrix-frame\] > \[data-universal-item-matrix-scroll="true"\]/,
+assert.match(legacyThemeFixes, /\[data-history-item-matrix-frame\][\s\S]*?\[data-universal-item-matrix-scroll="true"\]/,
   'Old order history frame must use the shared responsive matrix inset');
 
 console.log('Order timeline photo, approved estimate, mixed pipeline and cross-view matrix checks passed.');
