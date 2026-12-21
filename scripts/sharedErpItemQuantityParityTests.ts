@@ -625,11 +625,11 @@ assert.match(grouped, /4\s*Set/i);
 const legacyRevisionPanel = readFileSync(new URL('../src-legacy/components/dashboard/OrderQuantityRevisionPanel.tsx', import.meta.url), 'utf8');
 const modernRevisionPanel = readFileSync(new URL('../src/components/dashboard/OrderQuantityRevisionPanel.tsx', import.meta.url), 'utf8');
 for (const [label, source] of [['Old', legacyRevisionPanel], ['New/Gemini', modernRevisionPanel]] as const) {
-  assert.match(source, /getQuantityRevisionVisibility\\(revision, audience\\)/,
+  assert.match(source, /getQuantityRevisionVisibility\(revision, audience\)/,
     `${label} revision panel must use canonical action visibility rules`);
-  assert.match(source, /canActOnQuantityRevisionBatch\\(revision, b, audience, order\\.mixedPartCode\\)/,
+  assert.match(source, /canActOnQuantityRevisionBatch\(revision, b, audience, order\.mixedPartCode\)/,
     `${label} revision panel must use canonical stage-action permissions`);
-  assert.doesNotMatch(source, /function LegacyRequestReview\\(/,
+  assert.doesNotMatch(source, /function LegacyRequestReview\(/,
     `${label} must not expose a revision-update button for an untouched legacy order`);
 }
 
