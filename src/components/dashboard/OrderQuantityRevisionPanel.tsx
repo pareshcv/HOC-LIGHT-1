@@ -99,10 +99,12 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged, compact
     if (action.step === 'DISPATCH' && !localDelivery && !biltyPhoto) {
       setError('Attach a bilty photo or select local delivery.'); return;
     }
-    if (closeShortage && notes.trim().length < 5) {
+    const batch = revision?.batches.find(b => b.id === action.batchId);
+    const shouldCloseShortage = action.kind === 'issue' && closeShortage &&
+      (batch?.lines || []).some(line => Number(amounts[line.id] || 0) < line.quantity - line.issued);
+    if (shouldCloseShortage && notes.trim().length < 5) {
       setError('Enter a shortage reason of at least 5 characters.'); return;
     }
-    const batch = revision?.batches.find(b => b.id === action.batchId);
     if (action.kind === 'issue') {
       const invalid = findInvalidRevisionIssueLine(batch, amounts);
       if (invalid) {
@@ -119,7 +121,7 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged, compact
       const response = await fetchOrderWrite('/api/orders/' + encodeURIComponent(order.id) + '/quantity-revision', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ version: Number(order.version) || 1, action: action.kind, batchId: action.batchId,
-          step: action.step, quantities: submittedAmounts, closeShortage,
+          step: action.step, quantities: submittedAmounts, closeShortage: shouldCloseShortage,
           notes, photos, biltyPhoto, localDelivery, reference, storeKeeperId: keeperId,
           materials: materials.filter(m => Number(amounts[m.orderLineId]) > 0), correctionId: action.batchId, proposalId: revision?.returnProposal?.id })
       });
