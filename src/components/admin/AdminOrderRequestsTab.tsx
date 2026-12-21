@@ -5,7 +5,7 @@ import { fetchReadWithRetry } from '../../utils/mobileReadRetry';
 import { OrderActionSymbol } from '../common/OrderActionPresentation';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../../utils/appDataRefresh';
 import React, { useState, useEffect } from 'react';
-import { findApprovalRelatedOrder } from '../../shared/erp/orderApprovalMatching';
+import { findApprovalRelatedOrder } from '../../../shared/erp/orderApprovalMatching';
 import { useDashboardSnapshotState } from '../../utils/dashboardSnapshotState';
 import { OrderRecord, OrderRequestRecord, OrderApprovalRequest } from '../../types';
 import { isOrderCancelled, isOrderRejected } from '../../utils/universalOrderItemUtils';
