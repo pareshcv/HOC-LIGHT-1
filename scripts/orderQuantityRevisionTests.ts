@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { reconcileOrderQuantity, createRevisionBatch, issueRevisionBatch, advanceRevisionBatch,
-  revisionBillingBlocked, getRevisionSummary, isQuantityRevisionBillable, returnableMaterial, pendingFinishedReceipt, confirmFinishedReceipt, confirmCustomerDispatch, refreshRevisionPhysicalFacts, applyMaterialReturnToRevision, getQuantityChangeBlockReason } from '../src/utils/orderQuantityRevision';
+  revisionBillingBlocked, getRevisionSummary, isQuantityRevisionBillable, returnableMaterial, pendingFinishedReceipt, confirmFinishedReceipt, confirmCustomerDispatch, refreshRevisionPhysicalFacts, applyMaterialReturnToRevision, getQuantityChangeBlockReason, customerAllocationTotal } from '../src/utils/orderQuantityRevision';
 import { calculateItemQuantities, calculatePipelineItemQuantities } from '../src/utils/orderQuantityUtils';
 import { canPerformQuantityRevisionAction, getQuantityRevisionVisibility } from '../shared/erp/orderQuantityRevisionAccess';
 
@@ -307,10 +307,22 @@ function revise(before: ReturnType<typeof fixture>, quantity: number) {
   const surplusRevision = reconcileOrderQuantity(reducedSurplus, completedSurplus, at)!;
   assert.equal(surplusRevision.lines[0].required, 30);
   assert.equal(surplusRevision.lines[0].produced, 80);
-  assert.equal(pendingFinishedReceipt({ ...surplusRevision, lines: [{ ...surplusRevision.lines[0], qcPassed: 80 }] }), 50,
+  assert.equal(pendingFinishedReceipt({ ...surplusRevision.lines[0], qcPassed: 80 }), 50,
     '80 produced less 30 required leaves 50 QC-passed finished units for Finished Stock.');
   assert.equal(customerAllocationTotal(surplusRevision), 50,
     'Only the revised customer quantity is allocated to billing/dispatch; surplus remains warehouse stock.');
+  const partialIssue = fixture('material_requested', 60);
+  partialIssue.items[0].readyStockQty = 10;
+  const partialIssueBefore = structuredClone(partialIssue);
+  partialIssueBefore.items[0].quantity = 99;
+  const partialIssueRevision = reconcileOrderQuantity(partialIssue, partialIssueBefore, at)!;
+  assert.equal(partialIssueRevision.lines[0].required, 90);
+  assert.equal(partialIssueRevision.lines[0].issued, 60);
+  assert.equal(partialIssueRevision.lines[0].ready, 10);
+  assert.equal(customerAllocationTotal(partialIssueRevision), 70,
+    'A 90-unit request with only 60 actually issued and 10 ready units allocates only 70 units to billing; the unissued 30 stays pending.');
+  assert.equal(getRevisionSummary(partialIssueRevision).additional, 30,
+    'Only the 30-unit unissued balance remains to request/issue; it is not counted as manufactured or billable.');
 
   const qcIncrease = fixture('qc_inspection', 50);
   qcIncrease.items[0].producedQuantity = 50;
