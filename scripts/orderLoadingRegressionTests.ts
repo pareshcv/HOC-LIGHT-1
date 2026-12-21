@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { buildOrderApprovalCenter } from '../server/orderApprovalCenter';
+import { findApprovalRelatedOrder } from '../shared/erp/orderApprovalMatching';
 import { mergeNotificationReadState } from '../server/notificationParity';
 import { createCrmEnquiryDraftMiddleware } from '../server/crmEnquiryHandlers';
 
@@ -21,6 +23,38 @@ assert.equal(pending.status, 'PENDING', 'Reading history must not mutate the sou
 assert.equal(center.requests.length, 1);
 assert.deepEqual(center.orders.map(order => order.id), ['order-1']);
 assert.deepEqual(buildOrderApprovalCenter([], [modification], []).requests, [modification]);
+
+const masterOnlyOrder = { id: 'master-only', shopName: 'Master shop' };
+assert.equal(findApprovalRelatedOrder([masterOnlyOrder], { masterOrderId: 'master-only' }), masterOnlyOrder,
+  'Approval lookup must match a master reference against the returned order ID');
+const childOrder = { id: 'child-1', masterOrderId: 'master-1', shopName: 'Child shop' };
+assert.equal(findApprovalRelatedOrder([childOrder], { orderId: 'master-1' }), childOrder,
+  'Approval lookup must match an order reference against its master ID');
+assert.equal(findApprovalRelatedOrder([childOrder], { orderId: 'child-1', masterOrderId: 'master-1' }), childOrder,
+  'Exact order ID takes precedence while retaining master fallback');
+
+for (const sourcePath of [
+  '../src/components/admin/AdminOrderRequestsTab.tsx',
+  '../src-legacy/components/admin/AdminOrderRequestsTab.tsx'
+]) {
+  const source = readFileSync(new URL(sourcePath, import.meta.url), 'utf8');
+  assert.match(source, /findApprovalRelatedOrder\(orders, app\)/,
+    'All views must use the shared order-to-approval resolver');
+  assert.match(source, /findApprovalRelatedOrder\(orders, app\)\?\.id \|\| app\.orderId \|\| app\.masterOrderId/,
+    'Approval timeline links must resolve an available order ID');
+}
+
+for (const sourcePath of [
+  '../src/components/dashboard/NotificationCenter.tsx',
+  '../src-legacy/components/dashboard/NotificationCenter.tsx'
+]) {
+  const source = readFileSync(new URL(sourcePath, import.meta.url), 'utf8');
+  assert.match(source, /Yesterday \(\{yesterdayIstStr\}\)/,
+    'Notification date labels must render the date without a currency symbol');
+  assert.doesNotMatch(source, /Yesterday \(\$\{yesterdayIstStr\}\)/,
+    'Notification date labels must not prefix dates with a dollar sign');
+}
+
 assert.deepEqual(mergeNotificationReadState(
   { id: 'n', readBy: ['a'], title: 'Notice' },
   { id: 'n', readBy: ['b', 'a'], acknowledgedBy: ['b'], read: true }
