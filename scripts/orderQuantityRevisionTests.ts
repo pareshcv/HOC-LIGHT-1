@@ -295,9 +295,33 @@ function revise(before: ReturnType<typeof fixture>, quantity: number) {
     /cannot be reduced below the 60 units already produced/i);
 
   const qcComplete = fixture('qc_inspection', 100);
-  assert.match(getQuantityChangeBlockReason(qcComplete, [{ ...qcComplete.items[0], quantity: 120 }]) || '',
-    /full required production.*already completed/i,
-    'QC stage without a separate produced counter is treated as completed production, not unproduced raw stock.');
+  assert.equal(getQuantityChangeBlockReason(qcComplete, [{ ...qcComplete.items[0], quantity: 120 }]), undefined,
+    'A QC-stage order may increase after the first production batch; only the additional shortage is requested.');
+  assert.equal(getQuantityChangeBlockReason(qcComplete, [{ ...qcComplete.items[0], quantity: 50 }]), undefined,
+    'A fully produced order may be reduced at QC; excess finished units go through QC surplus and Finished Stock receipt, not raw-material return.');
+
+  const completedSurplus = fixture('qc_inspection', 100);
+  completedSurplus.items[0].readyStockQty = 20;
+  completedSurplus.items[0].producedQuantity = 80;
+  const reducedSurplus = structuredClone(completedSurplus);
+  reducedSurplus.items[0].quantity = 50;
+  const surplusRevision = reconcileOrderQuantity(reducedSurplus, completedSurplus, at)!;
+  assert.equal(surplusRevision.lines[0].required, 30);
+  assert.equal(surplusRevision.lines[0].produced, 80);
+  assert.equal(pendingFinishedReceipt({ ...surplusRevision, lines: [{ ...surplusRevision.lines[0], qcPassed: 80 }] }), 50,
+    '80 produced less 30 required leaves 50 QC-passed finished units for Finished Stock.');
+  assert.equal(customerAllocationTotal(surplusRevision), 50,
+    'Only the revised customer quantity is allocated to billing/dispatch; surplus remains warehouse stock.');
+
+  const qcIncrease = fixture('qc_inspection', 50);
+  qcIncrease.items[0].producedQuantity = 50;
+  const increasedAfterQc = structuredClone(qcIncrease);
+  increasedAfterQc.items[0].quantity = 100;
+  const increaseRevision = reconcileOrderQuantity(increasedAfterQc, qcIncrease, at)!;
+  assert.equal(increaseRevision.lines[0].required, 100);
+  assert.equal(increaseRevision.lines[0].produced, 50);
+  assert.equal(getRevisionSummary(increaseRevision).additional, 50,
+    'After QC, a 50 to 100 order increase requests only 50 additional units.');
 
   const housing = fixture('in_production', 100);
   housing.items[0].requiresProduction = false;
