@@ -2107,7 +2107,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                       const deliverableQty = calculateOrderDeliverableQty(order);
                       const itemReadyStockQty = activeItems.reduce((sum, item) => sum + (Number(item.readyStockQty) || 0), 0);
                       const readyStockDisplayQty = itemReadyStockQty || Number(order.readyStockQty) || 0;
-                      const itemProducedQty = activeItems.reduce((sum, item) => sum + (Number(item.issuedQuantity ?? item.actualIssuedQty ?? item.producedQuantity) || 0), 0);
+                      const itemProducedQty = activeItems.reduce((sum, item) => sum + (Number(item.producedQuantity ?? item.issuedQuantity ?? item.actualIssuedQty) || 0), 0);
                       const producedDisplayQty = itemProducedQty || Number(order.producedQty ?? order.materialIssuedQty ?? order.stockJournalQuantity) || 0;
                       const reportedProducedQty = order.productionReportedQty == null ? undefined : Number(order.productionReportedQty);
                       const approvedPayment = getApprovedPiPaymentBreakdown(order);
