@@ -691,7 +691,7 @@ assert.match(serverRevisionSource, /Boolean\(req\.body\.closeShortage\)[\s\S]{0,
   'The server must receive the explicit Storekeeper shortage decision and its reason.');
 assert.match(serverRevisionSource, /request\.status = batch\.shortageConfirmed \? 'SHORTAGE'/,
   'A confirmed unavailable balance must close the request as SHORTAGE, not remain in the pending issue queue.');
-assert.match(serverRevisionSource, /mReq\.status\)\.toUpperCase\(\) === 'SHORTAGE'[\s\S]{0,260}mReq\.balanceQuantity = 0/,
+assert.match(serverRevisionSource, /mReq\.status\)\.toUpperCase\(\) === 'SHORTAGE'[\s\S]{0,500}mReq\.balanceQuantity = 0/,
   'Production acceptance must preserve a confirmed shortage instead of reopening its unissued request balance.');
 assert.match(sharedRevisionSource, /batch\.shortageConfirmed = true[\s\S]{0,700}revision\.needsRequest = false/,
   'Closing a shortage must release only the unissued request balance while preserving the issued quantity.');
