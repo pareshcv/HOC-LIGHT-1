@@ -364,8 +364,11 @@ export function revisionBillingBlocked(revision?: OrderQuantityRevision): boolea
 export function isQuantityRevisionBillable(order: any): boolean {
   if (!order?.quantityRevision) return true;
   const rev: OrderQuantityRevision = order.quantityRevision;
-  const billableTotal = customerAllocationTotal(rev);
-  return billableTotal > 0 && !revisionBillingBlocked(rev) && rev.lines.every(l => {
+  const actualBillableTotal = rev.lines.reduce((n, l) => {
+    const fulfilled = l.production ? Number(l.produced || 0) : Number(l.issued || 0);
+    return n + Math.min(l.ordered, l.ready + Math.min(fulfilled, l.required));
+  }, 0);
+  return actualBillableTotal > 0 && !revisionBillingBlocked(rev) && rev.lines.every(l => {
     const fulfilled = l.production ? Number(l.produced || 0) : Number(l.issued || 0);
     const billable = Math.min(l.ordered, l.ready + Math.min(fulfilled, l.required));
     return (l.dispatched || 0) >= billable;
@@ -442,10 +445,8 @@ export function confirmFinishedReceipt(rev: OrderQuantityRevision, quantities: R
 }
 
 export function customerAllocationTotal(rev: OrderQuantityRevision): number {
-  return rev.lines.reduce((n, l) => {
-    // Finish manufacturing is billable only after the actual produced output
-    // is confirmed. Direct SKD and ready-material routes use confirmed issue.
-    const fulfilled = l.production ? Number(l.produced || 0) : Number(l.issued || 0);
-    return n + Math.min(l.ordered, l.ready + Math.min(fulfilled, l.required));
-  }, 0);
+  // This is the current material-backed customer allocation/capacity used by
+  // order summaries. Final billing uses calculateItemQuantities and the
+  // actual-produced check in isQuantityRevisionBillable.
+  return rev.lines.reduce((n, l) => n + Math.min(l.ordered, l.ready + Math.min(l.issued, l.required)), 0);
 }
