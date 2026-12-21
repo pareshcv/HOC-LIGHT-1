@@ -1214,6 +1214,7 @@ export interface MaterialRequest {
   productionRequisitionNotes?: string;
   productionRequisitionNoteBy?: string;
   shortageNotes?: string;
+  shortageQuantity?: number;
   createdAt: string;
 }
 
