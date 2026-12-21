@@ -277,3 +277,31 @@ Do not mark all remaining files as defects merely because their source differs. 
 
 ### Verification boundary
 - These changes are source-level parity corrections. Final authenticated preview checks are still required for Admin approvals and Universal Order Search on mobile and desktop; latest CI must pass on the final PR head before merge.
+
+
+## Final static review of the 44-path divergence inventory — 2026-12-21
+
+This section supersedes the earlier statement that the 44-path inventory had not yet received a final static review. The inventory was reviewed against the Old (src-legacy/) and New/Gemini (src/) implementations without attempting to make their presentation files identical.
+
+### Review classification
+
+- **View shell and presentation:** App.tsx, Header.tsx, SidebarMenuDrawer.tsx, index.css, main.tsx, theme-ui-fixes.css, CatalogueStudio.css, AdminLayout.tsx, and ThemeController.tsx. Differences here include view selection, route destinations, branding, CSS, responsive layout, and theme composition. These are intentionally view-specific; no bulk copy is appropriate.
+- **Role dashboards and navigation:** Accounting, Customer, Factory Head, Production Manager, Storekeeper, Sales Rep, Sales Head, Mounting PCB Party, Admin Dashboard, and Universal Order Search pages. Their API endpoint families and the shared server contract were checked side-by-side. No additional Old-only or New-only operational endpoint was found in the reviewed role paths. The New Accounting pipeline-count endpoint is an additional aggregate-count optimization; Old obtains its navigation counts from the existing order response payload and keeps its own presentation.
+- **Admin, CRM, inquiry and customer flows:** Admin member management, Admin order approvals, Admin enquiries, Admin products, CRM management, Sales CRM master hub, inquiry conversion, custom-order creation, customer authentication, product/brochure sharing and running-order surfaces. Authentication request paths and payload patterns were compared; the customer auth provider retains view-specific route destinations. Admin approval reads now use the shared loader and matching resolver. The reviewed Old/New API route families match; differences in card markup and page composition remain intentional.
+- **Order, quantity, PI, stock and media surfaces:** Enquiry item table, internal PI generator, order card/item matrices, order quantity revision panel, order history, stage-photo grid, photo upload modal, mounting-PCB ledger/tab, and urgent stamp. Shared canonical logic and the regression suites cover the common quantity/unit mapping, mixed-line history, PI provenance, revision validation, photo extraction, and matrix display contracts. Their remaining markup and styling differences are not treated as defects by source-hash comparison.
+- **Shared interaction primitives:** Order item suggestion input, Rich WhatsApp paste box and select popup handler retain their own view markup while using the shared dropdown coordination protocol where applicable.
+
+### Defect found and corrected during this review
+
+- The Old public Header.tsx search dropdown was not participating in the shared dropdown ownership protocol. Unlike New/Gemini, it only listened for mouse-down outside the desktop search container; it did not announce ownership when search received focus, close when another shared dropdown opened, or close on Escape. Its mobile sticky search was also outside the desktop search ref.
+- Updated Old Header to use the existing src-legacy/utils/dropdownCoordination.ts re-export, mark both desktop and mobile search surfaces as header dropdown owners, coordinate focus/menu actions, and use pointer, Escape and shared-dropdown dismissal listeners.
+- This preserves Old layout and styling; it changes only dropdown interaction behavior.
+- Added regression assertions in scripts/orderLoadingRegressionTests.ts for the Old header's shared ownership, pointer dismissal, Escape handling, mobile marker, focus announcement and menu dismissal.
+
+### Static-review conclusion and verification boundary
+
+- The 44 paths are a mix of intentionally view-specific presentation and behavior-bearing components; they are not 44 outstanding bugs.
+- The API path comparison found no additional role-specific Old/New endpoint mismatch beyond the Accounting aggregate-count implementation described above. Customer authentication endpoints are aligned; route destinations remain intentionally view-specific.
+- No other concrete code defect was confirmed in this static pass. Shared workflow logic remains centralized under shared/erp/ and covered by the existing regression suite.
+- This is a static source/API contract review, not an authenticated live-data test. Accounting queue transitions, production/stock handoffs, Customer Portal actions, Admin/CRM mutations, and mobile/desktop visual behavior still require owner verification on the preview.
+- No production SQL DDL, database schema change, data migration, production deployment, or live-site edit was performed.
