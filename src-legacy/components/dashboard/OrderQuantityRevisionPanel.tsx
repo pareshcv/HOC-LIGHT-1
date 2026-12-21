@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { OrderRecord } from '../../types';
-import { getRevisionSummary, RevisionStep, revisionBillingBlocked, revisionIssueQuantities, findInvalidRevisionIssueLine, returnableMaterial, pendingFinishedReceipt, type MaterialReturnLine } from '../../utils/orderQuantityRevision';
+import { getRevisionSummary, RevisionStep, revisionIssueQuantities, findInvalidRevisionIssueLine, returnableMaterial, pendingFinishedReceipt, type MaterialReturnLine } from '../../utils/orderQuantityRevision';
 import { canActOnQuantityRevisionBatch, getQuantityRevisionVisibility } from '../../utils/orderQuantityRevisionAccess';
 import { fetchOrderWrite } from '../../utils/orderWriteIdempotency';
 import { StagePhotoPicker } from './StagePhotoPicker';
