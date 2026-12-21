@@ -17334,7 +17334,18 @@ identifier, password } = req.body;
             order.stockJournalReviewRequiredBy = actor;
             order.stockJournalReviewRequiredAt = at;
             order.stockJournalReviewReason = 'Additional material issued after the previous Stock Journal. Verify the revised cumulative issued quantity.';
+            const priorJvNumbers = new Set(postedIssueJvs.map((record: any) => String(record.jvNumber || '')));
             for (const record of postedIssueJvs) record.orderRevisionReviewRequired = true;
+            for (const queueRow of (db.stockGeneral || []) as any[]) {
+              if ((identity.has(String(queueRow.orderId || '')) || identity.has(String(queueRow.masterOrderId || ''))) &&
+                  queueRow.recordType === 'MATERIAL_ISSUE' &&
+                  String(queueRow.status || '').toUpperCase() === 'POSTED' &&
+                  priorJvNumbers.has(String(queueRow.jvNumber || ''))) {
+                queueRow.status = 'SUPERSEDED';
+                queueRow.supersededAt = at;
+                queueRow.supersededBy = 'Cumulative Stock Journal revision';
+              }
+            }
           }
         }
       }
