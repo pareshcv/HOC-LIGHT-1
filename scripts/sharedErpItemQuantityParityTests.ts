@@ -641,5 +641,12 @@ assert.match(serverRevisionSource, /const assignment = role === 'STORE_KEEPER_WA
   'Assigned Storekeeper ownership must be checked for request, issue, return and SKD stage actions.');
 assert.doesNotMatch(serverRevisionSource, /initializeLegacy/,
   'The server must not synthesize a quantity revision for an untouched legacy order.');
+assert.match(serverRevisionSource, /applyMaterialReturnToRevision\(rev, proposal\.quantities, actor, at, proposal\.reason\)/,
+  'Confirmed returns must update the shared revision-batch production balance before persistence.');
+const sharedRevisionSource = readFileSync(new URL('../shared/erp/orderQuantityRevision.ts', import.meta.url), 'utf8');
+assert.match(sharedRevisionSource, /line\.issued - Number\(line\.produced \|\| 0\)/,
+  'Production completion must add only the remaining unproduced batch quantity.');
+assert.match(sharedRevisionSource, /entry\.issued - Number\(entry\.produced \|\| 0\)/,
+  'A return must be limited to the active batch unproduced balance.');
 
 console.log('Shared ERP order-item and quantity parity checks passed for Old, New and Gemini views.');
