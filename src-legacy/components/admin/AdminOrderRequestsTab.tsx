@@ -470,7 +470,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
 
               <div className="space-y-4">
                 {filteredRequests.map(req => {
-                  const matchedOrder = orders.find(o => o.id === req.masterOrderId || o.masterOrderId === req.masterOrderId);
+                  const matchedOrder = findApprovalRelatedOrder(orders, req);
 
                   return (
                     <div 
