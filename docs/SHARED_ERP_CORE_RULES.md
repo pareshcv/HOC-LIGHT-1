@@ -46,3 +46,12 @@ Authentication, permissions, API contracts, persistence and workflow transitions
 - No bulk overwrite of an entire view to make source files identical.
 - No workflow, data, role permission, API or database behavior changes without tests and explicit scope.
 - File hash equality is not the goal. Behavior parity is the goal; presentation may intentionally differ.
+
+## Quantity revision and material request parity
+
+- Canonical role/action rules live in `shared/erp/orderQuantityRevisionAccess.ts`; Old, New and Gemini import the same implementation through their utility entry points.
+- The server quantity-revision endpoint calls the same role/action predicate. It still performs authenticated member assignment checks independently; client visibility is never treated as authorization.
+- Revision actions are available only after a quantity edit has produced a persisted `quantityRevision`. An untouched legacy order at `material_requested` / `material_skd` must not show an `Update Material Request` revision action.
+- Legacy requests remain in the original material-request workflow until a quantity-changing order edit creates a revision. The revision endpoint does not synthesize a revision from an untouched order or replace its request ledger just because the order is in a material-request stage.
+- New request, issue, return, production/QC/packing/dispatch, finished-stock receipt and return-correction visibility must be derived from the shared access helper. Preserve each view's presentation markup, but do not duplicate the role/action decision logic.
+- Regression coverage includes untouched orders, changed Production Line quantities, changed SKD quantities, material return, QC surplus, Accounting receipt, Mixed Line dispatch and Old/New/Gemini shared-export identity.
