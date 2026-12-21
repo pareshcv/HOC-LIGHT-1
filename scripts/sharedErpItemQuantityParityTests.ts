@@ -637,6 +637,8 @@ for (const [label, source] of [['Old', legacyRevisionPanel], ['New/Gemini', mode
 const serverRevisionSource = readFileSync(new URL('../server/crmServer.ts', import.meta.url), 'utf8');
 assert.match(serverRevisionSource, /canPerformQuantityRevisionAction\(role, action, skd, step, current\.mixedPartCode\)/,
   'The server quantity-revision endpoint must enforce the same canonical role/action rules.');
+assert.match(serverRevisionSource, /const assignment = role === 'STORE_KEEPER_WAREHOUSE'[\s\S]{0,180}current\.materialStoreKeeperId/,
+  'Assigned Storekeeper ownership must be checked for request, issue, return and SKD stage actions.');
 assert.doesNotMatch(serverRevisionSource, /initializeLegacy/,
   'The server must not synthesize a quantity revision for an untouched legacy order.');
 
