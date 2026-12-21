@@ -544,7 +544,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
         }).catch(error => {
           if (isCurrent()) console.warn('Inquiry PI pending fetch warning in accounting:', error);
         });
-    const ordersResultPromise = settle(fetchOrdersWithRetry(`/api/orders?window=initial&queueScope=accounting&limit=20&pendingFirst=1&piHistoryMonth=${month}&month=${month}&orderMonth=${month}&q=${query}`, signal)).then(async ordersResult => {
+    const historyTab = ['pi_revisions', 'billing_history', 'delivery_with_bill'].includes(tab) ? `&accountingHistoryTab=${tab}` : '';
+    const ordersResultPromise = settle(fetchOrdersWithRetry(`/api/orders?window=initial&queueScope=accounting&limit=20&pendingFirst=1&piHistoryMonth=${month}&month=${month}&orderMonth=${month}&q=${query}${historyTab}`, signal)).then(async ordersResult => {
       if (!isCurrent()) return;
       if (ordersResult.status === 'fulfilled' && ordersResult.value.ok) {
         try {
@@ -834,6 +835,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     setLoadingOlderOrders(true);
     try {
       const params = new URLSearchParams({ window: 'older', queueScope: 'accounting', limit: '20', pendingFirst: '1', piHistoryMonth: orderMonth, month: orderMonth, orderMonth, q: searchQuery.trim() });
+      if (['pi_revisions', 'billing_history', 'delivery_with_bill'].includes(activeNavTab)) params.set('accountingHistoryTab', activeNavTab);
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
       const res = await fetchOrdersWithRetry(`/api/orders?${params.toString()}`);
       if (!res.ok) {
