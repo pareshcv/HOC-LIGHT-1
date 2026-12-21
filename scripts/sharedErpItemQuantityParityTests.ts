@@ -647,6 +647,12 @@ assert.match(serverRevisionSource, /getQuantityChangeBlockReason\(quantityBefore
   'Single-order edit APIs must reject quantity changes after full production and below the produced floor.');
 assert.match(serverRevisionSource, /getQuantityChangeBlockReason\(prior, part\.items \|\| \[\]\)/,
   'Mixed Line child edits must enforce the same produced-quantity lock.');
+assert.match(serverRevisionSource, /order\.stockJournalReviewRequired = true[\s\S]{0,700}record\.orderRevisionReviewRequired = true/,
+  'Additional Storekeeper issues after an Accounting JV must trigger a cumulative Stock Journal revision and supersede the prior voucher.');
+assert.match(serverRevisionSource, /String\(queueRow\.status \|\| ''\)\.toUpperCase\(\) === 'PENDING'/,
+  'Posting a revised Stock Journal must not re-mark historical superseded Stock General queue rows as current.');
+assert.match(serverRevisionSource, /correction\.postedAt = at/,
+  'A posted material-return correction must be closed in revision history and must not remain pending forever.');
 const sharedRevisionSource = readFileSync(new URL('../shared/erp/orderQuantityRevision.ts', import.meta.url), 'utf8');
 assert.match(sharedRevisionSource, /line\.issued - Number\(line\.produced \|\| 0\)/,
   'Production completion must add only the remaining unproduced batch quantity.');
