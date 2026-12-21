@@ -235,3 +235,27 @@ Do not mark all remaining files as defects merely because their source differs. 
 ### Remaining external verification
 - Authenticated mobile and desktop preview verification is still required for each critical role and for Gemini expanded/collapsed order headers and Recorded Instructions inset spacing. Do not treat source tests or a successful bundle as visual sign-off.
 - Final merge remains blocked until the latest PR-head CI is green and the owner has checked the live preview on mobile and desktop.
+
+## Cross-view order, history matrix and notification parity — 2026-12-21
+
+### Admin — Order Approval & Requests
+- Added shared/erp/orderApprovalMatching.ts and switched both Old and New/Gemini AdminOrderRequestsTab components to the same order-reference resolver for division approval gates and modification requests.
+- The resolver matches by exact order ID, master order ID, or a returned order's masterOrderId. This closes the Old-view gap where a returned master order whose id equaled the approval's masterOrderId (but whose own masterOrderId was empty) could not be attached to the approval card, even though the API had returned it.
+- Approval Timeline links now resolve an available order ID rather than relying only on app.orderId.
+- The shared helper has direct regression cases for master-only and child/master references; the test also asserts both views use the same resolver.
+
+### Order History / Universal Order Search Timeline
+- New/Gemini already used the canonical src/components/dashboard/OrderHistoryItemMatrix and OrderHistoryMetricColumns.
+- Migrated the Old OrderDetailHistoryPage to use those same canonical components and MatrixScrollContainer instead of its separate inline table.
+- Old now shares the same ordered quantity, quoted-price, ready/finished stock, Storekeeper-issued, and acceptable/billed quantity columns and the same grouped total-row calculation.
+- Added regression assertions that Old and New/Gemini both render the shared matrix and shared horizontal-scroll frame. This is a presentation/data-display reuse only; order quantities and persisted order data are not changed.
+
+### Notification Center date label
+- Corrected the Old view's Yesterday heading from the literal dollar-prefixed date expression to the same date interpolation already used by New/Gemini.
+- Added cross-view regression assertions preventing a currency symbol from appearing before the date.
+
+### Scope and verification
+- Gemini and New are the same redesigned application tree selected by the website-level view setting; therefore changes to src/ apply to both New and Gemini. Old loads src-legacy/.
+- The shared approval resolver and matrix components are explicitly imported by both application trees where required. The notification date label is now identical in both.
+- These fixes do not change database schema, persisted order data, permissions, or business workflow transitions.
+- Authenticated live verification is still required to confirm Admin Order Approval cards and Timeline navigation against the actual production-like dataset, and to visually inspect the Old matrix on mobile and desktop.
