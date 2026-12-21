@@ -144,21 +144,15 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     );
 
     if (matched) {
-      if (typeof isStoreNew === 'function' && isStoreNew(matched)) {
-        setActiveNavTab('new_requests');
-      } else if (typeof isStoreIssued === 'function' && isStoreIssued(matched)) {
-        setActiveNavTab('issued_requests');
-      } else if (typeof isStorePacking === 'function' && isStorePacking(matched)) {
-        setActiveNavTab('packing');
-      } else if (typeof isStoreDispatch === 'function' && isStoreDispatch(matched)) {
-        setActiveNavTab('dispatch');
-      } else if (typeof isStoreCompleted === 'function' && isStoreCompleted(matched)) {
-        setActiveNavTab('completed');
-      } else {
-        setActiveNavTab('all_orders');
-      }
-
-      setActiveStage('all');
+      // Keep the navigation tab and active queue stage on the same supported ID.
+      // Using retired IDs here left the scan result on an unrecognized tab.
+      const targetStage = isStoreNew(matched) ? 'new'
+        : isStoreIssued(matched) ? 'issued'
+          : isStorePacking(matched) ? 'packing'
+            : isStoreDispatch(matched) ? 'dispatch'
+              : isStoreCompleted(matched) ? 'completed' : 'all';
+      setActiveNavTab(targetStage);
+      setActiveStage(targetStage);
       setSearchQuery(matched.masterOrderId || matched.id);
       setCopyToast(`Order #${matched.masterOrderId || matched.id} located on dashboard`);
       setTimeout(() => setCopyToast(''), 4000);
