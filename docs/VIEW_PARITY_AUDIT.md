@@ -263,7 +263,7 @@ Do not mark all remaining files as defects merely because their source differs. 
 
 ### Admin Order Approvals & Requests
 - Confirmed both applications call the same protected endpoint: /api/admin/order-approval-center. The server projects only related orders and their approval / modification ledgers; the shared resolver handles child and master order references.
-- Found a concrete Old-view diagnostic gap: the Legacy tab stored loadError but did not render it. A failed read therefore looked like a successful empty queue. Added a visible alert and Retry action, and prevented the empty-state message from masking a failed initial load.
+- Found a concrete Old-view state-presentation gap: after a failed initial read, Legacy could show the empty-queue state alongside its existing loadError alert. Updated the loading branch so a failed empty read is not presented as a successful empty queue; the existing visible alert and Retry action remain.
 - Centralized the endpoint read, response-shape validation and pending-first ordering in shared/erp/adminOrderApprovalCenter.ts. Both Old and New/Gemini now use the same loader through their utility entry points.
 - Added regression coverage for API URL, response validation, queue ordering, Old/New shared-loader use, and visible load-error handling. The server endpoint and role authorization were not changed.
 
