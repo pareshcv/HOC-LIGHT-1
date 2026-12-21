@@ -12,7 +12,8 @@ export interface RevisionLine {
 }
 export interface RevisionBatch {
   id: string; createdAt: string; createdBy: string; step: RevisionStep;
-  managedByPipeline: boolean; lines: { id: string; quantity: number; issued: number; produced?: number; producedBaseline?: number; qcPassed?: number; qcPassedBaseline?: number }[];
+  managedByPipeline: boolean; shortageConfirmed?: boolean; shortageQuantity?: number; shortageNotes?: string;
+  lines: { id: string; quantity: number; issued: number; produced?: number; producedBaseline?: number; qcPassed?: number; qcPassedBaseline?: number }[];
   events: { step: string; at: string; actor: string; photos?: string[]; notes?: string; biltyPhoto?: string; localDelivery?: boolean }[];
 }
 export interface MaterialReturnLine {
@@ -160,15 +161,18 @@ export function getRevisionSummary(revision?: OrderQuantityRevision) {
   if (!revision) return { required: 0, issued: 0, pending: 0, additional: 0, returns: 0, unfinished: 0 };
   const pendingFor = (id: string) => revision.batches.filter(b => b.step === 'ISSUE')
     .reduce((n, b) => n + b.lines.filter(l => l.id === id).reduce((v, l) => v + l.quantity - l.issued, 0), 0);
+  const shortageFor = (id: string) => revision.batches.filter(b => b.shortageConfirmed)
+    .reduce((n, b) => n + b.lines.filter(l => l.id === id).reduce((v, l) => v + Math.max(0, l.quantity - l.issued), 0), 0);
   return revision.lines.reduce((s, l) => {
     const pending = pendingFor(l.id);
-    s.required += l.required; s.issued += l.issued; s.pending += pending;
-    s.additional += Math.max(0, materialTarget(l) - l.issued - pending);
+    const shortage = shortageFor(l.id);
+    s.required += l.required; s.issued += l.issued; s.pending += pending; s.shortage += shortage;
+    s.additional += Math.max(0, materialTarget(l) - l.issued - pending - shortage);
     s.returns += returnableMaterial(l);
     s.unfinished += revision.batches.filter(b => !b.managedByPipeline && b.step !== 'DONE' && b.step !== 'ISSUE')
       .reduce((n, b) => n + b.lines.filter(x => x.id === l.id).reduce((v, x) => v + x.issued, 0), 0);
     return s;
-  }, { required: 0, issued: 0, pending: 0, additional: 0, returns: 0, unfinished: 0 });
+  }, { required: 0, issued: 0, pending: 0, shortage: 0, additional: 0, returns: 0, unfinished: 0 });
 }
 
 export function createRevisionBatch(revision: OrderQuantityRevision, id: string, actor: string, at: string): RevisionBatch | undefined {
@@ -192,7 +196,7 @@ export function createRevisionBatch(revision: OrderQuantityRevision, id: string,
 }
 
 export function issueRevisionBatch(revision: OrderQuantityRevision, batchId: string, quantities: Record<string, number>,
-  actor: string, at: string, skd: boolean, photos: string[]): string | undefined {
+  actor: string, at: string, skd: boolean, photos: string[], closeShortage = false, shortageNotes = ''): string | undefined {
   const batch = revision.batches.find(b => b.id === batchId && b.step === 'ISSUE');
   if (!batch || revision.needsRequest || revision.manualReview) return 'Refresh the material request before issuing.';
   const entries = batch.lines.filter(l => Number(quantities[l.id]) > 0);
@@ -211,8 +215,20 @@ export function issueRevisionBatch(revision: OrderQuantityRevision, batchId: str
     target.issued += n;
   }
   batch.events.push({ step: 'ISSUED', at, actor, photos });
-  if (batch.lines.every(l => l.issued === l.quantity)) batch.step = batch.managedByPipeline ? 'DONE' : skd ? 'PACKING' :
-    batch.lines.some(l => revision.lines.find(x => x.id === l.id)?.production) ? 'PRODUCTION' : 'QC';
+  const hasBalance = batch.lines.some(line => line.issued < line.quantity);
+  if (closeShortage) {
+    if (!hasBalance || shortageNotes.trim().length < 5) return 'Enter a reason of at least 5 characters to close the unissued balance as a shortage.';
+    batch.shortageConfirmed = true;
+    batch.shortageQuantity = batch.lines.reduce((n, line) => n + Math.max(0, line.quantity - line.issued), 0);
+    batch.shortageNotes = shortageNotes.trim();
+    batch.events.push({ step: 'SHORTAGE_CONFIRMED', at, actor, notes: batch.shortageNotes });
+    batch.step = batch.managedByPipeline ? 'DONE' : skd ? 'PACKING' :
+      batch.lines.some(l => revision.lines.find(x => x.id === l.id)?.production) ? 'PRODUCTION' : 'QC';
+    revision.needsRequest = false;
+  } else if (!hasBalance) {
+    batch.step = batch.managedByPipeline ? 'DONE' : skd ? 'PACKING' :
+      batch.lines.some(l => revision.lines.find(x => x.id === l.id)?.production) ? 'PRODUCTION' : 'QC';
+  }
   return undefined;
 }
 
@@ -331,7 +347,11 @@ export function revisionBillingBlocked(revision?: OrderQuantityRevision): boolea
 export function isQuantityRevisionBillable(order: any): boolean {
   if (!order?.quantityRevision) return true;
   const rev: OrderQuantityRevision = order.quantityRevision;
-  return !revisionBillingBlocked(rev) && rev.lines.every(l => (l.dispatched || 0) >= l.ordered);
+  return !revisionBillingBlocked(rev) && rev.lines.every(l => {
+    const fulfilled = l.production ? Number(l.produced || 0) : Number(l.issued || 0);
+    const billable = Math.min(l.ordered, l.ready + Math.min(fulfilled, l.required));
+    return billable > 0 && (l.dispatched || 0) >= billable;
+  });
 }
 
 export function confirmCustomerDispatch(rev: OrderQuantityRevision) {
