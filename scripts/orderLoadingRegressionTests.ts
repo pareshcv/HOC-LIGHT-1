@@ -56,6 +56,10 @@ for (const sourcePath of [
     'Old and New Admin approval tabs must load and validate the same API payload');
   assert.doesNotMatch(source, /fetchReadWithRetry\(['"]\/api\/admin\/order-approval-center/,
     'Views must not fork the approval-center API read path');
+  assert.match(source, /loadError && <div role="alert"/,
+    'Both Admin views must show a visible error and retry action when approval data cannot load');
+  assert.match(source, /loadError && orders\.length === 0 && requests\.length === 0 && approvalRequests\.length === 0 \? null : loading/,
+    'An approval API failure must not be presented as a successful empty result');
   assert.match(source, /findApprovalRelatedOrder\(orders, app\)/,
     'All views must use the shared order-to-approval resolver');
   assert.match(source, /findApprovalRelatedOrder\(orders, req\)/,
