@@ -57,7 +57,7 @@ Authentication, permissions, API contracts, persistence and workflow transitions
 - Regression coverage includes untouched orders, changed Production Line quantities, changed SKD quantities, material return, QC surplus, Accounting receipt, Mixed Line dispatch and Old/New/Gemini shared-export identity.
 - Revision batches track per-line production and QC progress separately from aggregate order quantities. A confirmed raw-material return during an active Production batch reduces only that batch's unproduced issued balance; the original request/issue events remain in history, and returned units must never be counted as produced when the stage is completed.
 - Physical production/QC updates are allocated to active revision batches in creation order. If an older in-progress batch lacks enough per-batch progress data to identify its unproduced balance safely, the return must stop for manual review rather than guessing.
-- Production/QC quantity increases request only the remaining delta after issued and produced quantities; decreases can return only the raw material balance above the required and already-produced floor. Produced material is never treated as raw material for Storekeeper return.
+- Production/QC quantity increases request only the remaining delta after issued and produced quantities; decreases can return only the raw material balance above the required and already-produced floor. Produced material is never treated as raw material for Storekeeper return. If the full required production is already completed, reject further order-quantity edits; during partial production, reject any new quantity below the already-produced floor.
 
 ### Quantity-change decision matrix
 
