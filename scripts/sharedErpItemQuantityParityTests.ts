@@ -398,13 +398,16 @@ for (const page of ['FactoryManagerDashboardPage.tsx', 'ProductionManagerDashboa
 const legacyOrderApproval = readFileSync(new URL('../src-legacy/components/admin/AdminOrderRequestsTab.tsx', import.meta.url), 'utf8');
 const modernOrderApproval = readFileSync(new URL('../src/components/admin/AdminOrderRequestsTab.tsx', import.meta.url), 'utf8');
 for (const [label, source] of [['Old', legacyOrderApproval], ['New/Gemini', modernOrderApproval]] as const) {
-  assert.match(source, /\/api\/admin\/order-approval-center/,
-    `${label} order approvals must use the dedicated approval-center read API`);
-  assert.match(source, /fetchReadWithRetry/,
-    `${label} order approvals must retry transient read failures consistently`);
+  assert.match(source, /fetchAdminOrderApprovalCenter<OrderRecord, OrderRequestRecord, OrderApprovalRequest>/,
+    `${label} order approvals must use the canonical approval-center loader`);
   assert.match(source, /loadController\.current\?\.abort\(\)/,
     `${label} order approvals must cancel stale reads when the dashboard unmounts`);
 }
+const sharedOrderApprovalLoader = readFileSync(new URL('../shared/erp/adminOrderApprovalCenter.ts', import.meta.url), 'utf8');
+assert.match(sharedOrderApprovalLoader, /\/api\/admin\/order-approval-center/,
+  'The shared loader must call the dedicated approval-center read API');
+assert.match(sharedOrderApprovalLoader, /fetchReadWithRetry/,
+  'The shared loader must retry transient read failures consistently');
 const legacyOrderPhotoGrid = readFileSync(new URL('../src-legacy/components/dashboard/OrderStagePhotosGrid.tsx', import.meta.url), 'utf8');
 const modernOrderPhotoGrid = readFileSync(new URL('../src/components/dashboard/OrderStagePhotosGrid.tsx', import.meta.url), 'utf8');
 for (const [label, source] of [['Old', legacyOrderPhotoGrid], ['New/Gemini', modernOrderPhotoGrid]] as const) {
