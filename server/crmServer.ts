@@ -533,7 +533,7 @@ export function applyOrderEditsAndAudit(
   },
   editorName: string,
   editorRole: string
-) {
+): { error?: string } {
   const quantityBefore = Array.isArray(updates.items) && !isMixedLineParent(order) ? structuredClone(order) : null;
   if (quantityBefore) {
     const blocked = getQuantityChangeBlockReason(quantityBefore, updates.items!);
