@@ -135,11 +135,22 @@ export function getQuantityChangeBlockReason(before: any, proposedItems: any[]):
     const produced = Math.max(Number(prior?.processedFloor || 0), Number(prior?.produced || 0),
       qty(old.producedQuantity), late.includes(stage) && old.producedQuantity == null ? issued : 0);
     const label = String(old.modelNumber || old.productName || old.id || 'Order item');
-    if (produced >= previousRequired) {
-      return label + ': quantity cannot be changed because the full required production (' + previousRequired + ') is already completed.';
+    const nextOrdered = qty(proposed.quantity);
+    const dispatched = Math.max(Number(prior?.dispatched || 0), qty(old.dispatchedQuantity),
+      before.dispatchSubmittedAt || before.dispatchCompletedAt || ['completed', 'dispatched'].includes(stage)
+        ? Math.min(qty(old.quantity), qty(old.readyStockQty) + issued) : 0);
+    const billed = Math.max(Number(prior?.billed || 0), qty(old.billedQuantity),
+      before.invoiceNumber || before.billingStatus === 'BILLING_COMPLETED' ? qty(old.quantity) : 0);
+    if (nextOrdered < Math.max(dispatched, billed)) {
+      return label + ': quantity cannot be reduced below the ' + Math.max(dispatched, billed) + ' units already dispatched or billed.';
     }
-    if (qty(proposed.quantity) < produced) {
-      return label + ': quantity cannot be reduced below the ' + produced + ' units already produced.';
+    // Once the previous manufacturing requirement is fully produced, a later
+    // order reduction is an allocation change, not a raw-material return:
+    // the excess finished units remain pending QC/Finished Stock receipt.
+    // During a genuinely partial run, the order cannot fall below output
+    // already physically produced because those units cannot be returned raw.
+    if (produced < previousRequired && nextOrdered - ready < produced) {
+      return label + ': quantity cannot be reduced below the ' + produced + ' units already produced during the partial run.';
     }
   }
   return undefined;
