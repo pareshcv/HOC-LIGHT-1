@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { findApprovalRelatedOrder } from '../../../shared/erp/orderApprovalMatching';
 import { useDashboardSnapshotState } from '../../utils/dashboardSnapshotState';
 import { OrderRecord, OrderRequestRecord, OrderApprovalRequest } from '../../types';
-import { isOrderCancelled } from '../../utils/universalOrderItemUtils';
+import { isOrderCancelled, isOrderRejected } from '../../utils/universalOrderItemUtils';
 import { fetchAdminOrderApprovalCenter } from '../../utils/adminOrderApprovalCenter';
 import { highlightNotificationTarget, useNotificationTargetListener } from '../../utils/notificationNavigation';
 import { 
@@ -331,9 +331,11 @@ export const AdminOrderRequestsTab: React.FC = () => {
                       key={app.id}
                       data-order-id={app.masterOrderId || app.orderId}
                       data-theme-order-card="true"
+                      data-order-cancelled={((app.type === 'CANCEL' && app.status === 'APPROVED') || isOrderCancelled(matchedOrder)) ? 'true' : undefined}
+                      data-order-rejected={((app.type === 'REJECT' && app.status === 'APPROVED') || isOrderRejected(matchedOrder)) ? 'true' : undefined}
                       className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4 hover:border-slate-300 transition-all"
                     >
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                      <div data-approval-card-header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
                         <div>
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className={`px-2.5 py-0.5 rounded text-[11px] font-black uppercase tracking-wider ${
@@ -380,6 +382,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
                             href={`#order-detail/${findApprovalRelatedOrder(orders, app)?.id || app.orderId || app.masterOrderId || ''}`}
                             className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl border border-slate-300 flex items-center gap-1"
                             title="Inspect Master Order Timeline & Specs"
+                            data-order-action-button data-order-action-kind="history"
                           >
                             <Clock className="w-3 h-3 text-amber-600" />
                             <span>Timeline</span>
