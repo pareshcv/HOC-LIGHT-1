@@ -58,3 +58,29 @@ Authentication, permissions, API contracts, persistence and workflow transitions
 - Revision batches track per-line production and QC progress separately from aggregate order quantities. A confirmed raw-material return during an active Production batch reduces only that batch's unproduced issued balance; the original request/issue events remain in history, and returned units must never be counted as produced when the stage is completed.
 - Physical production/QC updates are allocated to active revision batches in creation order. If an older in-progress batch lacks enough per-batch progress data to identify its unproduced balance safely, the return must stop for manual review rather than guessing.
 - Production/QC quantity increases request only the remaining delta after issued and produced quantities; decreases can return only the raw material balance above the required and already-produced floor. Produced material is never treated as raw material for Storekeeper return.
+
+### Quantity-change decision matrix
+
+| Order state when quantity changes | Required behavior |
+|---|---|
+| New order; no material request exists | Keep the normal order-edit flow. Do not create or display a quantity-revision action. |
+| Material requested; nothing issued | Supersede the old outstanding request balance and create a revised request for the current requirement. A request revision does not post stock. |
+| Material partially issued | Preserve every confirmed issue. For an increase, request only the remaining delta. For a decrease, return only the excess issued raw material; supersede any now-obsolete pending request balance after the return is confirmed. |
+| Material fully issued; Production not completed | Increase: request the additional requirement. Decrease: Production proposes the physical raw-material return and the responsible Storekeeper verifies receipt. Do not erase the original issue record. |
+| In Production | Reconcile against actual produced quantity. Only unproduced excess raw material can be returned; only the remaining shortage can be requested. Never return already-produced units as raw material. |
+| QC | Apply the same issued/produced balance rules. Additional raw material can be requested only for work not yet produced. QC-passed finished surplus follows the separate verification and Accounting finished-stock receipt path. |
+| Packing / Dispatch | Do not bypass the existing stage sequence, photo/bilty requirements, or Mixed Line shared-dispatch gate. Additional revision batches must complete their own required stages. |
+| Completed, dispatched, or billed | Do not automatically reverse dispatched/billed quantities or stock. Require the existing separate allocation, return, credit, or voucher-correction review. |
+
+### Supply routing
+
+- Finish items (and Driver items explicitly specified as Finish) are Production Line manufactured items. Production output is tracked separately from raw-material issue.
+- Direct SKD orders use the SKD/Storekeeper route; they do not enter the Production Line manufacturing calculation.
+- Housing, PCB, Chip & PCB, Other Item, and non-Finish Driver items are treated as ready-material supply unless their existing item classification explicitly routes them through Production. Do not infer manufacturing or BOM conversions from a model name.
+- Mixed Line Part A / Part B keeps its split routing, separate material ownership, shared history, and shared final dispatch rules.
+
+### Role and ledger invariants
+
+- Production Team requests or proposes returns for Production Line work; Storekeeper performs/records issue and verifies physical returns. SKD actions follow the direct SKD assignment.
+- The server must enforce the same canonical role/action rules as all three clients and independently validate authenticated member assignment.
+- Request creation/supersession changes the request ledger only. Confirmed issue and confirmed physical return are separate stock events. Finished-stock surplus is a separate QC-verified Accounting receipt.
