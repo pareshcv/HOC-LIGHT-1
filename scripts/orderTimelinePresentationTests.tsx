@@ -82,6 +82,14 @@ for (const source of [legacyUniversalSearch, newUniversalSearch]) {
 assert.doesNotMatch(legacyUniversalSearch, /Items Breakdown:/,
   'Old Universal Order Search must not retain the reduced chip-only item preview');
 
+const metricColumnsSource = readFileSync(new URL('../src/components/dashboard/OrderHistoryMetricColumns.tsx', import.meta.url), 'utf8');
+for (const key of ["'order'", "'price'", "'ready'", "'issued'", "'total'"]) {
+  assert.ok(metricColumnsSource.includes(`key: ${key}`),
+    `Shared order history matrix must include the ${key} metric column`);
+}
+assert.match(metricColumnsSource, /column\.key !== 'price'/,
+  'Quoted price remains the only role-gated matrix metric');
+
 const legacyThemeFixes = readFileSync(new URL('../src-legacy/theme-ui-fixes.css', import.meta.url), 'utf8');
 assert.match(legacyThemeFixes, /\[data-universal-item-matrix-scroll="true"\] table \{[\s\S]*?table-layout: auto !important;[\s\S]*?width: max-content !important;/,
   'Old view must use the same matrix table sizing and horizontal scroll contract');
