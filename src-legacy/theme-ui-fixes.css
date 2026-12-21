@@ -2300,22 +2300,29 @@ html body #root [data-universal-item-matrix-scroll="true"] :is(th, td) :is(span,
 }
 
 @media (max-width: 767px) {
-  html body #root#root div[data-theme-order-matrix],
-  html body #root#root [data-universal-item-matrix-frame],
-  html body #root#root [data-history-item-matrix-frame],
-  html body #root#root [data-theme-order-item-matrix] {
+  html body #root#root#root :is(
+    [data-universal-item-matrix-frame],
+    [data-history-item-matrix-frame],
+    [data-item-matrix-viewport],
+    [data-universal-item-matrix-scroll="true"]:not([data-universal-item-matrix-frame] *):not([data-history-item-matrix-frame] *)
+  ) {
     box-sizing: border-box;
-    width: 100% !important;
+    width: calc(100% - 2mm) !important;
+    max-width: calc(100% - 2mm) !important;
     min-width: 0 !important;
+    margin-inline: 1mm !important;
+    outline: 1px solid var(--theme-surface-border-4, var(--theme-surface-border-3, #94a3b8));
+    outline-offset: -1px;
+  }
+  html body #root#root#root [data-universal-item-matrix-frame] {
+    padding-inline: 0 !important;
+  }
+  html body #root#root#root :is([data-universal-item-matrix-frame], [data-history-item-matrix-frame]) > [data-universal-item-matrix-scroll="true"] {
+    width: 100% !important;
     max-width: 100% !important;
-  }
-  html body #root#root [data-history-item-matrix-frame] > [data-universal-item-matrix-scroll="true"] {
+    margin-inline: 0 !important;
     margin-bottom: .375rem;
-  }
-  html body #root#root [data-history-item-matrix-frame] > [data-universal-item-matrix-scroll="true"] {
-    overflow-x: auto !important;
-    overscroll-behavior-x: contain !important;
-    touch-action: pan-x pan-y pinch-zoom !important;
+    outline: none;
   }
 }
 
