@@ -693,7 +693,7 @@ assert.match(serverRevisionSource, /request\.status = batch\.shortageConfirmed \
   'A confirmed unavailable balance must close the request as SHORTAGE, not remain in the pending issue queue.');
 assert.match(serverRevisionSource, /mReq\.status\)\.toUpperCase\(\) === 'SHORTAGE'[\s\S]{0,500}mReq\.balanceQuantity = 0/,
   'Production acceptance must preserve a confirmed shortage instead of reopening its unissued request balance.');
-assert.match(sharedRevisionSource, /batch\.shortageConfirmed = true[\s\S]{0,700}revision\.needsRequest = false/,
+assert.match(sharedRevisionSource, /line\.shortageConfirmed = Math\.max\(0, line\.quantity - line\.issued\)[\s\S]{0,1200}revision\.needsRequest = false/,
   'Closing a shortage must release only the unissued request balance while preserving the issued quantity.');
 assert.match(sharedRevisionSource, /current\.required > previous\.required/,
   'A later order increase must reopen a previously closed material shortage.');
