@@ -668,6 +668,15 @@ assert.match(serverRevisionSource, /String\(queueRow\.status \|\| ''\)\.toUpperC
   'Posting a revised Stock Journal must not re-mark historical superseded Stock General queue rows as current.');
 assert.match(serverRevisionSource, /correction\.postedAt = at/,
   'A posted material-return correction must be closed in revision history and must not remain pending forever.');
+assert.match(serverRevisionSource, /Boolean\(req\.body\.closeShortage\)[\s\S]{0,120}String\(req\.body\.notes \|\| ''\)/,
+  'The server must receive the explicit Storekeeper shortage decision and its reason.');
+assert.match(serverRevisionSource, /request\.status = batch\.shortageConfirmed \? 'SHORTAGE'/,
+  'A confirmed unavailable balance must close the request as SHORTAGE, not remain in the pending issue queue.');
+assert.match(sharedRevisionSource, /batch\.shortageConfirmed = true[\s\S]{0,700}revision\.needsRequest = false/,
+  'Closing a shortage must release only the unissued request balance while preserving the issued quantity.');
+assert.match(sharedRevisionSource, /current\.required > previous\.required/,
+  'A later order increase must reopen a previously closed material shortage.');
+
 const sharedRevisionSource = readFileSync(new URL('../shared/erp/orderQuantityRevision.ts', import.meta.url), 'utf8');
 assert.match(sharedRevisionSource, /line\.issued - Number\(line\.produced \|\| 0\)/,
   'Production completion must add only the remaining unproduced batch quantity.');
