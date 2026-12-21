@@ -23,7 +23,7 @@ export interface OrderQuantityRevision {
   batches: RevisionBatch[]; needsRequest: boolean; returnRequired: boolean; manualReview?: string;
   originalOrderStatus?: string;
   legacyRequestReview?: boolean;
-  journalCorrections?: { id: string; quantities: Record<string, number>; originalJv: string; materials?: MaterialReturnLine[]; postedAt?: string; jvNumber?: string }[];
+  journalCorrections?: { id: string; quantities: Record<string, number>; originalJv: string; materials?: MaterialReturnLine[]; postedAt?: string; jvNumber?: string; reference?: string }[];
   surplusConfirmed?: boolean;
   returnProposal?: { id: string; quantities: Record<string, number>; materials?: MaterialReturnLine[]; reason: string; by: string; at: string };
   dispositions?: { id: string; kind: 'MATERIAL_RETURN' | 'FINISHED_RECEIPT'; quantities: Record<string, number>; at: string; by: string; reference?: string; materials?: MaterialReturnLine[] }[];
