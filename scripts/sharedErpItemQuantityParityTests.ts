@@ -616,6 +616,11 @@ assert.equal(sharedQuantities.calculateOrderDeliverableQty({ items: [{
 assert.equal(sharedQuantities.calculateOrderDeliverableQty({ factoryDivision: 'RAW_MATERIAL', items: [{
   quantity: 100, issuedQuantity: 60, producedQuantity: 40, requiresProduction: true
 }] }), 60, 'Direct SKD uses confirmed issue quantity and is not treated as Finish production.');
+const accountingBillingSource = readFileSync(new URL('../src/pages/AccountingDashboardPage.tsx', import.meta.url), 'utf8');
+assert.match(accountingBillingSource, /quantityResolver=\{item => \(\{[\s\S]{0,220}calculateItemBillingDeliverableQty\(item, isSkd\)/,
+  'Accounting billing matrix must display the same actual-produced Finish quantity as the billing total.');
+assert.match(accountingBillingSource, /item\.producedQuantity \?\? item\.issuedQuantity \?\? item\.actualIssuedQty/,
+  'Accounting production summary must display produced output before raw material issued.');
 const explicitZero = sharedQuantities.calculateItemQuantities({
   quantity: 10, issuedQuantity: 0, producedQuantity: 8, toManufactureQty: 10
 });
