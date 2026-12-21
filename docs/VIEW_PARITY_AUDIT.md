@@ -259,3 +259,21 @@ Do not mark all remaining files as defects merely because their source differs. 
 - The shared approval resolver and matrix components are explicitly imported by both application trees where required. The notification date label is now identical in both.
 - These fixes do not change database schema, persisted order data, permissions, or business workflow transitions.
 - Authenticated live verification is still required to confirm Admin Order Approval cards and Timeline navigation against the actual production-like dataset, and to visually inspect the Old matrix on mobile and desktop.
+## Cross-view parity follow-up — Admin approvals, item matrix and notifications (2026-12-21)
+
+### Admin Order Approvals & Requests
+- Confirmed both applications call the same protected endpoint: /api/admin/order-approval-center. The server projects only related orders and their approval / modification ledgers; the shared resolver handles child and master order references.
+- Found a concrete Old-view diagnostic gap: the Legacy tab stored loadError but did not render it. A failed read therefore looked like a successful empty queue. Added a visible alert and Retry action, and prevented the empty-state message from masking a failed initial load.
+- Centralized the endpoint read, response-shape validation and pending-first ordering in shared/erp/adminOrderApprovalCenter.ts. Both Old and New/Gemini now use the same loader through their utility entry points.
+- Added regression coverage for API URL, response validation, queue ordering, Old/New shared-loader use, and visible load-error handling. The server endpoint and role authorization were not changed.
+
+### Universal Order Search / Order History item matrix
+- The dedicated OrderDetailHistoryPage in both applications already uses the same OrderHistoryItemMatrix and OrderHistoryMetricColumns renderer, including order quantity, quoted price (role-gated), ready/physical quantity, issued/produced quantity and total/billed quantity.
+- Found that Old Universal Order Search still showed a reduced chip-only Items Breakdown instead of the shared matrix. Replaced that desktop preview with the canonical matrix renderer and MatrixScrollContainer, using the same mixed-line row mapping and quoted-price role visibility as New/Gemini. The compact Old mobile card remains unchanged; the full matrix remains available from Timeline on smaller screens.
+- Added regression checks that both Universal Order Search implementations use the shared matrix, mixed-line mapping, scroll contract and price visibility rule.
+
+### Notification Center date label
+- New/Gemini already rendered Today with the date correctly. Old still contained a literal dollar sign before the date expression. Removed it and extended regression checks for both Today and Yesterday labels across Old and New/Gemini.
+
+### Verification boundary
+- These changes are source-level parity corrections. Final authenticated preview checks are still required for Admin approvals and Universal Order Search on mobile and desktop; latest CI must pass on the final PR head before merge.
