@@ -587,6 +587,21 @@ const actualFacts = sharedQuantities.calculateItemQuantities({
 assert.equal(actualFacts.readyQty, 3);
 assert.equal(actualFacts.issuedQty, 2);
 assert.equal(actualFacts.deliverableQty, 5);
+const producedFinish = sharedQuantities.calculateItemQuantities({
+  quantity: 100, readyStockQty: 10, issuedQuantity: 60, producedQuantity: 40, requiresProduction: true
+});
+assert.equal(producedFinish.deliverableQty, 50,
+  'Finish billing quantity must be 10 ready plus 40 actually produced, not 10 ready plus 60 raw-material issued.');
+const fullyProducedFinish = sharedQuantities.calculateItemQuantities({
+  quantity: 100, readyStockQty: 10, issuedQuantity: 60, producedQuantity: 60, requiresProduction: true
+});
+assert.equal(fullyProducedFinish.deliverableQty, 70,
+  'Only confirmed produced output plus ready stock is billable; an unissued request balance is excluded.');
+const notYetProducedFinish = sharedQuantities.calculateItemQuantities({
+  quantity: 100, readyStockQty: 10, issuedQuantity: 60, producedQuantity: 0, requiresProduction: true
+});
+assert.equal(notYetProducedFinish.deliverableQty, 10,
+  'An explicit zero production quantity must not be replaced with the issued raw-material quantity.');
 const explicitZero = sharedQuantities.calculateItemQuantities({
   quantity: 10, issuedQuantity: 0, producedQuantity: 8, toManufactureQty: 10
 });
