@@ -4,7 +4,7 @@ import { findApprovalRelatedOrder } from '../../../shared/erp/orderApprovalMatch
 import { useDashboardSnapshotState } from '../../utils/dashboardSnapshotState';
 import { OrderRecord, OrderRequestRecord, OrderApprovalRequest } from '../../types';
 import { isOrderCancelled } from '../../utils/universalOrderItemUtils';
-import { fetchReadWithRetry } from '../../utils/mobileReadRetry';
+import { fetchAdminOrderApprovalCenter } from '../../utils/adminOrderApprovalCenter';
 import { highlightNotificationTarget, useNotificationTargetListener } from '../../utils/notificationNavigation';
 import { 
   ShieldCheck, 
@@ -59,19 +59,11 @@ export const AdminOrderRequestsTab: React.FC = () => {
     loadController.current = controller;
     setLoading(true);
     try {
-      const response = await fetchReadWithRetry('/api/admin/order-approval-center', { signal: controller.signal });
-      if (!response.ok) throw new Error('Order approval history could not be loaded.');
-      const data = await response.json();
+      const data = await fetchAdminOrderApprovalCenter<OrderRecord, OrderRequestRecord, OrderApprovalRequest>(controller.signal);
       if (controller.signal.aborted) return;
-      if (!Array.isArray(data.orders) || !Array.isArray(data.requests) || !Array.isArray(data.approvals))
-        throw new Error('Invalid order approval history response.');
-      const pendingFirst = (a: { status: string }, b: { status: string }) =>
-        Number(b.status === 'PENDING') - Number(a.status === 'PENDING');
       setOrders(data.orders);
-      setRequests(data.requests.sort((a: OrderRequestRecord, b: OrderRequestRecord) =>
-        pendingFirst(a, b) || (Date.parse(a.createdAt) || 0) - (Date.parse(b.createdAt) || 0)));
-      setApprovalRequests(data.approvals.sort((a: OrderApprovalRequest, b: OrderApprovalRequest) =>
-        pendingFirst(a, b) || (Date.parse(a.requestedAt) || 0) - (Date.parse(b.requestedAt) || 0)));
+      setRequests(data.requests);
+      setApprovalRequests(data.approvals);
       setLoadError('');
     } catch {
       if (!controller.signal.aborted) setLoadError('Order approval history could not be loaded. Please retry.');
