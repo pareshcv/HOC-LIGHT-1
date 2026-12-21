@@ -279,11 +279,10 @@ function revise(before: ReturnType<typeof fixture>, quantity: number) {
 {
   const fullyProduced = fixture('in_production', 100);
   fullyProduced.items[0].producedQuantity = 100;
-  assert.match(getQuantityChangeBlockReason(fullyProduced, [{ ...fullyProduced.items[0], quantity: 150 }]) || '',
-    /full required production.*already completed/i,
-    'A fully produced Finish order must reject both quantity increases and decreases.');
-  assert.match(getQuantityChangeBlockReason(fullyProduced, [{ ...fullyProduced.items[0], quantity: 80 }]) || '',
-    /full required production.*already completed/i);
+  assert.equal(getQuantityChangeBlockReason(fullyProduced, [{ ...fullyProduced.items[0], quantity: 150 }]), undefined,
+    'A completed production run may be increased; only the additional material delta is requested.');
+  assert.equal(getQuantityChangeBlockReason(fullyProduced, [{ ...fullyProduced.items[0], quantity: 80 }]), undefined,
+    'A completed production run may be reduced; excess output is routed to QC and Finished Stock, not raw-material return.');
 
   const partial = fixture('in_production', 100);
   partial.items[0].producedQuantity = 60;
