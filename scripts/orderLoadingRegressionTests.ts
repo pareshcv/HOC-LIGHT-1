@@ -40,6 +40,8 @@ for (const sourcePath of [
   const source = readFileSync(new URL(sourcePath, import.meta.url), 'utf8');
   assert.match(source, /findApprovalRelatedOrder\(orders, app\)/,
     'All views must use the shared order-to-approval resolver');
+  assert.match(source, /findApprovalRelatedOrder\(orders, req\)/,
+    'All views must use the shared order-to-modification-request resolver');
   assert.match(source, /findApprovalRelatedOrder\(orders, app\)\?\.id \|\| app\.orderId \|\| app\.masterOrderId/,
     'Approval timeline links must resolve an available order ID');
 }
