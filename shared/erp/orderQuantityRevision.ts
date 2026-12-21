@@ -106,7 +106,7 @@ export function reconcileOrderQuantity(order: any, before: any, now: string, rev
     for (const entry of batch.lines) {
       const current = lines.find(line => line.id === entry.id);
       const previous = prior?.lines.find(line => line.id === entry.id);
-      if (current && previous && current.required > previous.required && Number(entry.shortageConfirmed || 0) > 0) {
+      if (current && previous && current.required > previous.required && Number(entry.shortageConfirmed ?? (batch.shortageConfirmed ? entry.quantity - entry.issued : 0)) > 0) {
         entry.shortageConfirmed = 0;
         reopened = true;
       }
