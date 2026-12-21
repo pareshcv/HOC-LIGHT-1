@@ -333,6 +333,40 @@ function revise(before: ReturnType<typeof fixture>, quantity: number) {
     'Dispatch quantity must use actual production output plus ready stock.');
   assert.equal(getRevisionSummary(partialIssueRevision).additional, 30,
     'Only the 30-unit unissued balance remains to request/issue; it is not counted as manufactured or billable.');
+  const shortageBefore = fixture('material_requested', 0);
+  shortageBefore.items[0].readyStockQty = 10;
+  shortageBefore.items[0].quantity = 99;
+  const shortageAfter = structuredClone(shortageBefore);
+  shortageAfter.items[0].quantity = 100;
+  const shortageRevision = reconcileOrderQuantity(shortageAfter, shortageBefore, at)!;
+  const shortageBatch = createRevisionBatch(shortageRevision, 'store-shortage', 'Production', at)!;
+  assert.equal(shortageBatch.lines[0].quantity, 90);
+  assert.equal(issueRevisionBatch(shortageRevision, shortageBatch.id, { 'row-1': 60 }, 'Store', at, false, ['photo'], true,
+    'Only 60 pieces are physically available in the warehouse.'), undefined);
+  assert.equal(shortageBatch.shortageConfirmed, true);
+  assert.equal(shortageBatch.shortageQuantity, 30);
+  assert.equal(shortageBatch.step, 'DONE',
+    'An explicitly confirmed stock shortage closes the remaining request and allows the pipeline to proceed with actual issue.');
+  assert.equal(getRevisionSummary(shortageRevision).pending, 0);
+  assert.equal(getRevisionSummary(shortageRevision).additional, 0);
+  assert.equal(getRevisionSummary(shortageRevision).shortage, 30);
+  shortageRevision.lines[0].produced = 60;
+  shortageAfter.items[0].issuedQuantity = 60;
+  shortageAfter.items[0].producedQuantity = 60;
+  shortageAfter.quantityRevision = shortageRevision;
+  confirmCustomerDispatch(shortageRevision);
+  assert.equal(shortageRevision.lines[0].dispatched, 70);
+  assert.equal(isQuantityRevisionBillable({ quantityRevision: shortageRevision }), true,
+    'A shortage-closed order can bill the 10 ready plus 60 actually produced pieces, without billing the 30 unavailable units.');
+
+  const reopenedOrder = structuredClone(shortageAfter);
+  reopenedOrder.items[0].quantity = 120;
+  const reopenedShortage = reconcileOrderQuantity(reopenedOrder, shortageAfter, at)!;
+  assert.equal(reopenedShortage.batches.find(batch => batch.id === shortageBatch.id)?.shortageConfirmed, false,
+    'An order increase must reopen a previously closed material shortage.');
+  assert.equal(getRevisionSummary(reopenedShortage).additional, 50,
+    'After increasing required manufacturing from 90 to 110 with 60 already issued, request the 50-piece net balance again.');
+
 
   const qcIncrease = fixture('qc_inspection', 50);
   qcIncrease.items[0].producedQuantity = 50;
