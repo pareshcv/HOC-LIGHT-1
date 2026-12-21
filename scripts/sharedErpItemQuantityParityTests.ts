@@ -425,8 +425,13 @@ for (const [label, source] of [['Old', legacyOrderHistoryPage], ['New/Gemini', m
 }
 assert.match(legacyOrderHistoryPage, /matrixPartFilter/,
   'Legacy order history must allow filtering the mixed-line item matrix by Part A or Part B');
-assert.match(legacyOrderHistoryPage, /visibleMatrixRows\.map/,
-  'Legacy order history must render only the selected mixed-line part rows');
+assert.match(legacyOrderHistoryPage, /const visibleMatrixRows = matrixRows\.map\([\s\S]*?\.filter\(row => matrixPartFilter === 'all' \|\| row\.part\?\.mixedPartCode === matrixPartFilter\)/,
+  'Legacy order history must filter mixed-line rows before passing them to the shared matrix');
+assert.match(legacyOrderHistoryPage, /<OrderHistoryItemMatrix[\s\S]*?visibleMatrixRows=\{visibleMatrixRows\}/,
+  'Legacy order history must pass only the selected mixed-line rows to the canonical matrix');
+const sharedOrderHistoryMatrix = readFileSync(new URL('../src/components/dashboard/OrderHistoryItemMatrix.tsx', import.meta.url), 'utf8');
+assert.match(sharedOrderHistoryMatrix, /visibleMatrixRows\.map/,
+  'The canonical order history matrix must render only the rows selected by its caller');
 const legacyAccountingPage = readFileSync(new URL('../src-legacy/pages/AccountingDashboardPage.tsx', import.meta.url), 'utf8');
 const modernAccountingPage = readFileSync(new URL('../src/pages/AccountingDashboardPage.tsx', import.meta.url), 'utf8');
 for (const [label, source] of [['Old', legacyAccountingPage], ['New/Gemini', modernAccountingPage]] as const) {
