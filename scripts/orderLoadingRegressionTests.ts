@@ -24,6 +24,17 @@ assert.equal(center.requests.length, 1);
 assert.deepEqual(center.orders.map(order => order.id), ['order-1']);
 assert.deepEqual(buildOrderApprovalCenter([], [modification], []).requests, [modification]);
 
+const masterReferenceCenter = buildOrderApprovalCenter(
+  [{ id: 'master-only', shopName: 'Master-only order' }],
+  [],
+  [{ id: 'gate-master-only', masterOrderId: 'master-only', type: 'PARTIAL_ACCEPT', status: 'PENDING' }]
+);
+assert.deepEqual(masterReferenceCenter.orders.map(order => order.id), ['master-only'],
+  'Approval API projection must include an order referenced only by masterOrderId');
+assert.equal(findApprovalRelatedOrder(masterReferenceCenter.orders, masterReferenceCenter.approvals[0])?.shopName,
+  'Master-only order', 'Old and New cards must resolve the order returned for a master-only approval reference');
+
+
 const masterOnlyOrder = { id: 'master-only', shopName: 'Master shop' };
 assert.equal(findApprovalRelatedOrder([masterOnlyOrder], { masterOrderId: 'master-only' }), masterOnlyOrder,
   'Approval lookup must match a master reference against the returned order ID');
