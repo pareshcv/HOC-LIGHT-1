@@ -256,4 +256,24 @@ function revise(before: ReturnType<typeof fixture>, quantity: number) {
   }
 }
 
+{
+  const skdBefore = fixture('material_issued', 100, true);
+  const { revision: skdRevision } = revise(skdBefore, 80);
+  assert.equal(skdRevision.lines[0].production, false);
+  assert.equal(returnableMaterial(skdRevision.lines[0]), 20);
+  assert.equal(getQuantityRevisionVisibility(skdRevision, 'store').showProposeReturn, true,
+    'Direct SKD quantity decreases must use the Storekeeper route.');
+}
+{
+  const housingBefore = fixture('material_issued', 100);
+  housingBefore.items[0].requiresProduction = false;
+  housingBefore.items[0].supplyType = 'Housing';
+  const { revision: housingRevision } = revise(housingBefore, 150);
+  assert.equal(housingRevision.lines[0].production, false,
+    'Housing is ready-material supply, not Production Line manufactured output.');
+  assert.equal(getRevisionSummary(housingRevision).additional, 50);
+  const batch = createRevisionBatch(housingRevision, 'housing-delta', 'Production', at)!;
+  assert.equal(batch.lines[0].quantity, 50);
+}
+
 console.log('Order quantity revision tests passed.');
