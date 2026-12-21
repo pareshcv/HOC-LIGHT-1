@@ -1,3 +1,5 @@
+import { matchesCustomerSearch } from '../utils/partySearch';
+import { makeCustomOrderLine } from '../utils/inquiryOrderLines';
 import React, { useState, useEffect, useRef } from 'react';
 import { IndiaLocationFields } from './common/IndiaLocationFields';
 import type { ItemTaxPercentage } from '../utils/orderItemTax';
@@ -359,8 +361,9 @@ export const CustomOrderFloatingModal: React.FC = () => {
     setOrderRows(prev => prev.map(row => {
       if (row.id !== id) return row;
       if (field === 'supplyType') {
+        const exactType = orderSupplyTypes.find(type => type === value);
         const parsedType = tryNormalizeSupplyType(value);
-        const supplyType: SupplyType | '' = parsedType && orderSupplyTypes.includes(parsedType) ? parsedType : '';
+        const supplyType: SupplyType | '' = exactType || (parsedType && orderSupplyTypes.includes(parsedType) ? parsedType : '');
         // Descriptions and autocomplete entries are specific to the chosen supply type.
         return { ...row, supplyType, unit: getDefaultOrderUnit(supplyType, row.supplyType === supplyType ? row.description : ''), description: row.supplyType === supplyType ? row.description : '' };
       }
@@ -502,12 +505,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
   const selectedCustomer = customerList.find(c => c.id === selectedCustomerId);
 
-  const filteredCustomers = customerList.filter(c => 
-    c.shopName.toLowerCase().includes(customerSearchQuery.toLowerCase()) ||
-    c.fullName.toLowerCase().includes(customerSearchQuery.toLowerCase()) ||
-    c.city.toLowerCase().includes(customerSearchQuery.toLowerCase()) ||
-    c.mobile.includes(customerSearchQuery)
-  );
+  const filteredCustomers = customerList.filter(c => matchesCustomerSearch(customerSearchQuery, c));
 
   // Compile formatted multi-row order string according to Format B (Custom Items):
   // [#]. [Supply Type] [Item Name / Technical Specification] [Quantity][Unit]
@@ -588,19 +586,12 @@ export const CustomOrderFloatingModal: React.FC = () => {
         const unit = normalizeShortUnit(r.unit);
         const supplyType = r.supplyType || 'Finish';
         return {
-          id: `item-${Date.now()}-${idx + 1}`,
-          isCustom: true,
-          itemType: supplyType,
-          supplyType: supplyType,
-          modelNumber: 'Custom',
-          productName: desc,
-          variant: `${supplyType} · ${desc}`,
-          description: desc,
-          quantity: parsedQty,
-          unit: unit,
-          taxPercentage: r.taxPercentage,
-          quotedPrice: showQuotedPrices && r.quotedPrice?.trim() ? r.quotedPrice.trim() : undefined,
-          status: 'active'
+          ...makeCustomOrderLine({
+            description: desc, supplyType, quantity: parsedQty, unit,
+            taxPercentage: r.taxPercentage,
+            quotedPrice: showQuotedPrices ? r.quotedPrice : undefined
+          }),
+          id: `item-${Date.now()}-${idx + 1}`
         };
       });
       const totalOrderQty = structuredItems.reduce((acc, it) => acc + it.quantity, 0);
@@ -773,21 +764,13 @@ export const CustomOrderFloatingModal: React.FC = () => {
         const parsedQty = !isNaN(rawQty) && rawQty > 0 ? rawQty : 1;
         const supplyType = r.supplyType || 'Finish';
         const desc = r.description.trim();
-        return {
-          productName: desc,
-          modelNumber: 'Custom',
-          customName: desc,
-          variant: `${supplyType} · ${desc}`,
+        return makeCustomOrderLine({
           description: desc,
-          supplyType: supplyType,
-          itemType: supplyType,
-          isCustom: true,
+          supplyType,
           quantity: parsedQty,
-          unit: normalizeShortUnit(r.unit),
-          quotedPrice: showQuotedPrices && r.quotedPrice?.trim() ? r.quotedPrice.trim() : undefined,
-          isRejected: false,
-          status: 'active'
-        };
+          unit: r.unit,
+          quotedPrice: showQuotedPrices ? r.quotedPrice : undefined
+        });
       });
 
       const payload = {

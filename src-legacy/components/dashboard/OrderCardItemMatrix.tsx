@@ -3,9 +3,10 @@ import {
   formatOrderItemLine,
   getCleanOrderInstructionEntries,
   getSupplyTypeBadgeKey,
-  tryNormalizeSupplyType
+  getOrderItemSupplyLabel
 } from '../../utils/universalOrderItemUtils';
 import { getInstructionStageShortLabel, getOrderInstructionHistory } from '../../utils/instructionHistoryUtils';
+import { formatGroupedOrderQuantities } from '../../utils/orderQuantityUtils';
 
 export interface OrderCardItemMatrixProps {
   order: any;
@@ -46,15 +47,18 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
       createdRole: 'Recorded'
     }));
   const instructions = [...instructionHistory, ...extraInstructions];
-  const totalQty = Number(order?.totalOrderedQty ?? order?.totalQuantity) ||
-    items.reduce((sum: number, item: any) => sum + (Number(item?.quantity) || 0), 0);
+  const totalQty = formatGroupedOrderQuantities(
+    items.filter((item: any) => !item.isRejected && !item.rejected && item.status !== 'rejected'),
+    (item: any) => Number(item.quantity) || 0,
+    (item: any) => item.unit
+  );
   const firstInstruction = instructions.find((entry: any) => String(entry.instruction || '').trim());
 
   return (
     <section data-theme-order-item-matrix="true" className={`mt-1.5 min-w-0 border-t border-slate-200 ${compact ? 'pt-1' : 'pt-2'}`} aria-label="Itemized order matrix">
       <div className="mb-1 flex items-center justify-between gap-2">
         <h4 className="text-[12px] font-bold uppercase tracking-wide text-slate-500">Itemized Matrix</h4>
-        <span className="shrink-0 text-[12px] font-semibold text-slate-500">{items.length} {items.length === 1 ? 'line' : 'lines'}{showTotalQuantity ? ` · ${totalQty} pcs` : ''}</span>
+        <span className="shrink-0 text-[12px] font-semibold text-slate-500">{items.length} {items.length === 1 ? 'line' : 'lines'}{showTotalQuantity ? ` · ${totalQty}` : ''}</span>
       </div>
       <div
         data-theme-order-item-matrix-body="true"
@@ -79,11 +83,7 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
               </tr>
             ) : items.map((item: any, index: number) => {
               const rejected = Boolean(item?.isRejected || item?.status === 'rejected' || item?.rejected);
-              const supplyType =
-                tryNormalizeSupplyType(item?.supplyType) ||
-                tryNormalizeSupplyType(item?.itemType) ||
-                tryNormalizeSupplyType(item?.modelNumber) ||
-                'Finish';
+              const supplyType = getOrderItemSupplyLabel(item) || 'Finish';
               const itemLine = formatOrderItemLine(item, { includeSupplyType: false }) || item?.productName || item?.description || item?.modelNumber || 'Order item';
               const note = String(item?.notes || item?.instructions || '').trim();
               const fullLine = note ? `${itemLine} · Note: ${note}` : itemLine;

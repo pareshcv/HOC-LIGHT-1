@@ -1,10 +1,11 @@
 import { InlineOrderRow, PipelineSplitPane } from '../dashboard/CleanPipelineCard';
 import { CompactOrderHeading } from '../dashboard/CompactOrderHeading';
 import { useMobileViewport } from '../../hooks/useMobileViewport';
-import { fetchReadWithRetry } from '../../utils/mobileReadRetry';
+import { fetchAdminOrderApprovalCenter } from '../../utils/adminOrderApprovalCenter';
 import { OrderActionSymbol } from '../common/OrderActionPresentation';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../../utils/appDataRefresh';
 import React, { useState, useEffect } from 'react';
+import { findApprovalRelatedOrder } from '../../../shared/erp/orderApprovalMatching';
 import { useDashboardSnapshotState } from '../../utils/dashboardSnapshotState';
 import { OrderRecord, OrderRequestRecord, OrderApprovalRequest } from '../../types';
 import { isOrderCancelled, isOrderRejected } from '../../utils/universalOrderItemUtils';
@@ -63,19 +64,11 @@ export const AdminOrderRequestsTab: React.FC = () => {
     loadController.current = controller;
     setLoading(true);
     try {
-      const response = await fetchReadWithRetry('/api/admin/order-approval-center', { signal: controller.signal });
-      if (!response.ok) throw new Error('Order approval history could not be loaded.');
-      const data = await response.json();
+      const data = await fetchAdminOrderApprovalCenter<OrderRecord, OrderRequestRecord, OrderApprovalRequest>(controller.signal);
       if (controller.signal.aborted) return;
-      if (!Array.isArray(data.orders) || !Array.isArray(data.requests) || !Array.isArray(data.approvals))
-        throw new Error('Invalid order approval history response.');
-      const pendingFirst = (a: { status: string }, b: { status: string }) =>
-        Number(b.status === 'PENDING') - Number(a.status === 'PENDING');
       setOrders(data.orders);
-      setRequests(data.requests.sort((a: OrderRequestRecord, b: OrderRequestRecord) =>
-        pendingFirst(a, b) || (Date.parse(a.createdAt) || 0) - (Date.parse(b.createdAt) || 0)));
-      setApprovalRequests(data.approvals.sort((a: OrderApprovalRequest, b: OrderApprovalRequest) =>
-        pendingFirst(a, b) || (Date.parse(a.requestedAt) || 0) - (Date.parse(b.requestedAt) || 0)));
+      setRequests(data.requests);
+      setApprovalRequests(data.approvals);
       setLoadError('');
     } catch (error) {
       if (!controller.signal.aborted) setLoadError('Order approval history could not be loaded. Please retry.');
@@ -335,8 +328,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
 
               <div className="space-y-3.5">
                 {filteredApprovals.map(app => {
-                  const matchedOrder = orders.find(o => o.id === app.orderId ||
-                    Boolean(app.masterOrderId && (o.id === app.masterOrderId || o.masterOrderId === app.masterOrderId)));
+                  const matchedOrder = findApprovalRelatedOrder(orders, app);
                   const isPending = app.status === 'PENDING';
 
                   const fullCard = (
@@ -392,7 +384,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
                           </span>
 
                           <a
-                            href={`#order-detail/${app.orderId}`}
+                            href={`#order-detail/${findApprovalRelatedOrder(orders, app)?.id || app.orderId || app.masterOrderId || ''}`}
                             className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl border border-slate-300 flex items-center gap-1"
                             title="Inspect Master Order Timeline & Specs"
                             data-order-action-button data-order-action-kind="history"
@@ -474,7 +466,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
                       <span data-approval-summary-line><strong>#{app.masterOrderId || app.orderId}</strong><small>Gate: {app.type.replace('_', ' ')}</small></span>
                     </summary>
                     <div data-approval-card-body>
-                      <a href={`#order-detail/${app.orderId}`} data-order-action-button data-order-action-kind="history"><OrderActionSymbol kind="history" /> Timeline</a>
+                      <a href={`#order-detail/${findApprovalRelatedOrder(orders, app)?.id || app.orderId || app.masterOrderId || ''}`} data-order-action-button data-order-action-kind="history"><OrderActionSymbol kind="history" /> Timeline</a>
                       {fullCard}
                     </div>
                   </details>;
@@ -495,7 +487,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
 
               <PipelineSplitPane>
                 {filteredRequests.map(req => {
-                  const matchedOrder = orders.find(o => o.id === req.masterOrderId || o.masterOrderId === req.masterOrderId);
+                  const matchedOrder = findApprovalRelatedOrder(orders, req);
 
                   return (
                     <div key={req.id} data-order-id={req.masterOrderId} data-theme-order-card="true">

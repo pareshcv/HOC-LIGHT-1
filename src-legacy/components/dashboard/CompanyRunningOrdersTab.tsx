@@ -1,3 +1,4 @@
+import { matchesPartySearch } from '../../utils/partySearch';
 import React, { useState, useEffect, useMemo } from 'react';
 import { Boxes, Search, RefreshCw, Layers, AlertCircle } from 'lucide-react';
 import { getSupplyTypeBadgeKey } from '../../utils/universalOrderItemUtils';
@@ -64,7 +65,7 @@ export const CompanyRunningOrdersTab: React.FC<CompanyRunningOrdersTabProps> = (
   const query = search.trim().toLowerCase();
   const filteredModels = families.filter(family =>
     !query || [family.productName, family.supplyType].some(value => value.toLowerCase().includes(query)) ||
-    family.lines.some(({ order, item, kind }) => [order.masterOrderId, order.id, order.customerShopName, order.salesRepName, kind, item.productName, item.variant, item.cct, item.driverType].some(value => value?.toLowerCase().includes(query)))
+    family.lines.some(({ order, item, kind }) => [order.masterOrderId, order.id, order.customerShopName, order.salesRepName, kind, item.productName, item.variant, item.cct, item.driverType].some(value => matchesPartySearch(query, value)))
   );
 
   const modelCountLabel = `${filteredModels.length} ${filteredModels.length === 1 ? 'model' : 'models'}`;

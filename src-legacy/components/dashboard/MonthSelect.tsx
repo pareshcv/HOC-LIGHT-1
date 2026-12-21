@@ -1,3 +1,4 @@
+import { announceDropdownOpen, DROPDOWN_OPEN_EVENT } from '../../utils/dropdownCoordination';
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown } from 'lucide-react';
@@ -22,6 +23,7 @@ export function MonthSelect({ value, options, onChange, label = 'Select month', 
   const open = () => {
     const button = trigger.current;
     if (!button || !options.length) return;
+    announceDropdownOpen(button);
     setPosition(measureSelectPopup(
       button.getBoundingClientRect(), options.map(option => option.label), getComputedStyle(button).fontFamily, 256
     ));
@@ -36,10 +38,20 @@ export function MonthSelect({ value, options, onChange, label = 'Select month', 
       if (event.type === 'pointerdown' && trigger.current?.contains(event.target)) return;
       close();
     };
+    const otherMenu = (event: Event) => {
+      if ((event as CustomEvent<{ owner: Element }>).detail?.owner !== trigger.current) close();
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { close(); trigger.current?.focus(); }
+    };
+    window.addEventListener(DROPDOWN_OPEN_EVENT, otherMenu);
+    document.addEventListener('keydown', escape, true);
     document.addEventListener('pointerdown', outside, true);
     document.addEventListener('scroll', outside, true);
     window.addEventListener('resize', close);
     return () => {
+      window.removeEventListener(DROPDOWN_OPEN_EVENT, otherMenu);
+      document.removeEventListener('keydown', escape, true);
       document.removeEventListener('pointerdown', outside, true);
       document.removeEventListener('scroll', outside, true);
       window.removeEventListener('resize', close);

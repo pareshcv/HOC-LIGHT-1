@@ -1,3 +1,4 @@
+import { inquiryPendingActions, orderPendingActions, noticesForOrder, subscribeSalesCardNotices, getSalesCardNotices, shouldShowPendingActionCount } from '../utils/salesPendingActions';
 import { MixedPartStatuses, OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
 import { getDefaultItemTaxPercentage, parseItemTaxPercentage, type ItemTaxPercentage } from '../utils/orderItemTax';
 import { fetchOrderWrite } from '../utils/orderWriteIdempotency';
@@ -8,7 +9,7 @@ import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRef
 import { useHorizontalScrollRetention } from '../hooks/useHorizontalScrollRetention';
 import { PiLinePriceTable } from '../components/dashboard/PiLinePriceTable';
 import { formatPiSplitShareMessage } from '../utils/piShareMessage';
-import React, { useState, useEffect, useRef, useMemo, startTransition } from 'react';
+import React, { useState, useEffect, useRef, useMemo, startTransition, useSyncExternalStore } from 'react';
 import { reportBackgroundAction } from '../components/BackgroundActionNotice';
 import OrderItemSuggestionInput from '../components/common/OrderItemSuggestionInput';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
@@ -1798,6 +1799,16 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   }
 
 
+  const salesCardNotices = useSyncExternalStore(subscribeSalesCardNotices, getSalesCardNotices, getSalesCardNotices);
+  const pendingActionNow = new Date();
+  const pendingActionDate = `${pendingActionNow.getFullYear()}-${String(pendingActionNow.getMonth() + 1).padStart(2, '0')}-${String(pendingActionNow.getDate()).padStart(2, '0')}`;
+  const pendingActionItems = [
+    ...orders.flatMap(order => [...orderPendingActions(order), ...noticesForOrder(salesCardNotices, order)]
+      .map(action => ({ kind: 'order' as const, order, action }))),
+    ...inquiries.flatMap(inquiry => inquiryPendingActions(inquiry, pendingActionDate)
+      .map(action => ({ kind: 'inquiry' as const, inquiry, action })))
+  ];
+
   // Targets
   const inquiryTarget = salesRepUser.monthlyInquiryTarget ?? 50;
   const orderTarget = salesRepUser.monthlyOrderTarget ?? 20;
@@ -2119,6 +2130,33 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
           )}
         </div>
 
+        )}
+
+        {shouldShowPendingActionCount(isSalesHead ? 'SALES_HEAD' : 'SALES_REPRESENTATIVE') && pendingActionItems.length > 0 &&
+          !['crm', 'order_search', 'company_running_orders'].includes(activeTab) && (
+          <section aria-label="Pending Actions" className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-3 shadow-sm">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <h3 className="text-sm font-black text-amber-950">Pending Action</h3>
+              <span className="rounded-full bg-amber-200 px-2.5 py-1 text-xs font-black text-amber-950">{pendingActionItems.length}</span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {pendingActionItems.slice(0, 8).map((entry, index) => (
+                <button key={entry.kind === 'order' ? `order-${entry.order.id}-${entry.action.key}-${index}` : `inquiry-${entry.inquiry.id}-${entry.action.key}-${index}`}
+                  type="button"
+                  onClick={() => {
+                    if (entry.action.key === 'order-pi' && entry.kind === 'order') setViewingPiOrder(entry.order);
+                    else if (entry.action.key === 'notification' && entry.kind === 'order') window.dispatchEvent(new CustomEvent('hoc-open-notification-shade', { detail: { noticeId: entry.action.noticeId } }));
+                    else if (entry.action.key === 'inquiry-pi' && entry.kind === 'inquiry') setViewingPiInquiry(entry.inquiry);
+                    else if (entry.action.key === 'contact' && entry.kind === 'inquiry') void updateInquiryStatus(entry.inquiry.id, 'contacted');
+                    else if (entry.action.key === 'followup' && entry.kind === 'inquiry') setReminderInquiry(entry.inquiry);
+                  }}
+                  className="rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs font-bold text-amber-950 hover:bg-amber-100">
+                  {entry.kind === 'order' ? String(entry.order.shopName || entry.order.customerName || entry.order.id) : String(entry.inquiry.customerName || entry.inquiry.shopName || entry.inquiry.id)}
+                  <span className="ml-1.5 font-semibold text-amber-700">· {entry.action.label}</span>
+                </button>
+              ))}
+            </div>
+          </section>
         )}
 
         {/* TAB: SALES CRM MASTER */}

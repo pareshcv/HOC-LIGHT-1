@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useMobileViewport } from '../../hooks/useMobileViewport';
 import { OrderRecord } from '../../types';
-import { getRevisionSummary, RevisionStep, revisionBillingBlocked, revisionIssueQuantities, returnableMaterial, pendingFinishedReceipt, unverifiedSurplus, type MaterialReturnLine } from '../../utils/orderQuantityRevision';
+import { getRevisionSummary, RevisionStep, revisionBillingBlocked, revisionIssueQuantities, findInvalidRevisionIssueLine, returnableMaterial, pendingFinishedReceipt, unverifiedSurplus, type MaterialReturnLine } from '../../utils/orderQuantityRevision';
 import { fetchOrderWrite } from '../../utils/orderWriteIdempotency';
 import { StagePhotoPicker } from './StagePhotoPicker';
 import { MobileRevisionIssueMatrix } from './RevisionIssueMatrix';
@@ -187,10 +187,7 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged, compact
     }
     const batch = revision?.batches.find(b => b.id === action.batchId);
     if (action.kind === 'issue') {
-      const invalid = batch?.lines.find(line => {
-        const amount = Number(amounts[line.id] || 0);
-        return !Number.isFinite(amount) || amount < 0 || amount > line.quantity - line.issued;
-      });
+      const invalid = findInvalidRevisionIssueLine(batch, amounts);
       if (invalid) {
         const label = revision?.lines.find(line => line.id === invalid.id)?.label || invalid.id;
         setError(`${label}: enter a quantity between 0 and ${invalid.quantity - invalid.issued}.`); return;

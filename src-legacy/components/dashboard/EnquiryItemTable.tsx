@@ -1,6 +1,6 @@
 import React from 'react';
 import { MatrixScrollContainer } from '../common/MatrixScrollContainer';
-import { formatUniversalItemLine, formatQuantityUnit } from '../../utils/universalOrderItemUtils';
+import { formatOrderItemLine, deduplicateItemDisplayText, getOrderItemSupplyLabel, formatQuantityUnit } from '../../utils/universalOrderItemUtils';
 
 export function EnquiryItemTable({ items = [] }: { items: any[] }) {
   const money = (value: any) => value !== undefined && value !== null && value !== '' && Number.isFinite(Number(value)) ? `₹${value}` : '—';
@@ -12,9 +12,16 @@ export function EnquiryItemTable({ items = [] }: { items: any[] }) {
       </tr></thead>
       <tbody className="divide-y divide-slate-100">{items.map((item, index) => {
         const rejected = item.isRejected || item.rejected || item.status === 'rejected';
-        const specification = formatUniversalItemLine(item, { includeQuantity: false });
-        const normalizedDetail = (text: any) => String(text).trim().replace(/^(?:Custom|Finish|SKD|Housing)\b[\s·•|:-]*/i, '').toLocaleLowerCase();
-        const details = [...new Set([item.variant, item.specifications, item.description].filter(Boolean))].filter(detail => !normalizedDetail(specification).includes(normalizedDetail(detail)));
+        const specification = formatOrderItemLine(item);
+        const supplyType = getOrderItemSupplyLabel(item);
+        const normalizedDetail = (text: unknown) => deduplicateItemDisplayText(String(text || ''), supplyType).replace(/\s+/g, ' ').trim().toLocaleLowerCase();
+        const seen = new Set<string>([normalizedDetail(specification), normalizedDetail(item.productName), normalizedDetail(item.customName)]);
+        const details = [item.variant, item.specifications, item.description].filter(detail => {
+          const key = normalizedDetail(detail);
+          if (!key || seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        }).map(detail => deduplicateItemDisplayText(String(detail), supplyType));
         return <tr key={item.id || index} className={rejected ? 'text-slate-400 line-through' : 'text-slate-800'}>
           <td className="px-3 py-2">{index + 1}</td>
           <td className="px-3 py-2 font-semibold">{specification}</td>

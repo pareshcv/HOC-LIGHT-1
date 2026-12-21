@@ -1,8 +1,8 @@
 import { getApprovedPiLinePrice } from '../../utils/accountingProvenance';
 import React from 'react';
-import { calculateItemQuantities } from '../../utils/orderQuantityUtils';
+import { calculateItemQuantities, formatGroupedOrderQuantities } from '../../utils/orderQuantityUtils';
 import { MatrixScrollContainer } from '../common/MatrixScrollContainer';
-import { formatOrderItemLine, formatQuantityUnit, getSupplyTypeBadgeKey, parseToUniversalItem } from '../../utils/universalOrderItemUtils';
+import { formatOrderItemLine, formatQuantityUnit, getSupplyTypeBadgeKey, parseToUniversalItem, getOrderItemSupplyLabel } from '../../utils/universalOrderItemUtils';
 
 export interface OrderItemMatrixTableProps {
   items: any[];
@@ -74,10 +74,10 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
   });
 
   const activeItems = processedItems.filter(i => !i.isRej);
-  const totalOrd = processedItems.reduce((acc, i) => acc + (i.isRej ? 0 : i.ordQty), 0);
-  const totalReady = processedItems.reduce((acc, i) => acc + (i.isRej ? 0 : i.readyQty), 0);
-  const totalIssued = processedItems.reduce((acc, i) => acc + (i.isRej ? 0 : i.issuedQty), 0);
-  const totalBill = processedItems.reduce((acc, i) => acc + (i.isRej ? 0 : i.deliverableQty), 0);
+  const totalOrd = formatGroupedOrderQuantities(activeItems, row => row.ordQty, row => row.it.unit);
+  const totalReady = formatGroupedOrderQuantities(activeItems, row => row.readyQty, row => row.it.unit);
+  const totalIssued = formatGroupedOrderQuantities(activeItems, row => row.issuedQty, row => row.it.unit);
+  const totalBill = formatGroupedOrderQuantities(activeItems, row => row.deliverableQty, row => row.it.unit);
 
   const shouldShowTitleText = !hideMatrixTitle && showTitleText && title !== '';
 
@@ -141,7 +141,7 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
                 </tr>
               ) : (
                 processedItems.map(({ it, u, isRej, universalLine, ordQty, readyQty, reqQty, issuedQty, deliverableQty }, idx) => {
-                  const rawSupplyTypeTag = u.supplyType || (isActuallySkd ? 'SKD' : 'Finish');
+                  const rawSupplyTypeTag = getOrderItemSupplyLabel(it) || (isActuallySkd ? 'SKD' : 'Finish');
                   const supplyTypeTag = rawSupplyTypeTag === 'SKD' ? 'Strip' : rawSupplyTypeTag;
                   const isHousing = supplyTypeTag === 'Housing';
                   const isSkd = rawSupplyTypeTag === 'SKD';
@@ -198,10 +198,10 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
                       )}
                       {showApprovedPrices && (() => { const price = getApprovedPiLinePrice(approvedPi, it); return <><td data-theme-metric="pricing" data-theme-foreground="fixed" className="px-3 text-right bg-indigo-50">{price ? `₹${price.unitPrice}` : 'Not recorded / changed item'}</td><td data-theme-metric="pricing" data-theme-foreground="fixed" className="px-3 text-right bg-indigo-50">{price ? `₹${price.amount} / ${price.quantity}` : '—'}</td></>; })()}
                       <td data-theme-metric="physical" data-theme-foreground="fixed" className="py-2 md:py-3.5 px-2 md:px-3 text-right font-mono font-bold md:font-black text-xs md:text-base bg-emerald-50/40">
-                        {isRej ? '0 pcs' : `${readyQty} pcs`}
+                        {formatQuantityUnit(isRej ? 0 : readyQty, it.unit, ' ')}
                       </td>
                       <td data-theme-metric="produced" data-theme-foreground="fixed" className="py-2 md:py-3.5 px-2 md:px-3 text-right font-mono font-bold md:font-black text-xs md:text-base bg-blue-50/40">
-                        {isRej ? '0 pcs' : `${issuedQty} pcs`}
+                        {formatQuantityUnit(isRej ? 0 : issuedQty, it.unit, ' ')}
                       </td>
                       <td data-theme-metric="billed" data-theme-foreground="fixed" className="py-2 md:py-3.5 px-2 md:px-3 text-right font-mono font-black text-xs md:text-base bg-emerald-100/60 border-x border-emerald-200">
                         {isRej ? (
@@ -209,7 +209,7 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
                             REJECTED (0)
                           </span>
                         ) : (
-                          `${deliverableQty} pcs`
+                          formatQuantityUnit(deliverableQty, it.unit, ' ')
                         )}
                       </td>
                     </tr>
@@ -224,18 +224,18 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
                   Total Quantities Summary:
                 </td>
                 <td data-theme-metric="order" data-theme-foreground="fixed" className="py-2.5 md:py-4 px-2 md:px-3 text-right font-mono text-xs md:text-base font-black">
-                  {totalOrd} pcs
+                  {totalOrd}
                 </td>
                 {showQuotedPrice && <td data-theme-metric="orderPrice" data-theme-foreground="fixed" className="py-2.5 md:py-4 px-2 md:px-3 text-right text-[9px] md:text-xs font-semibold text-indigo-800 bg-indigo-50/50">Reference only</td>}
                 {showApprovedPrices && <td colSpan={2} data-theme-foreground="fixed" className="px-3 text-right text-xs">Verified PI snapshot; excludes unrecorded charges</td>}
                 <td data-theme-metric="physical" data-theme-foreground="fixed" className="py-2.5 md:py-4 px-2 md:px-3 text-right font-mono text-xs md:text-base font-black">
-                  {totalReady} pcs
+                  {totalReady}
                 </td>
                 <td data-theme-metric="produced" data-theme-foreground="fixed" className="py-2.5 md:py-4 px-2 md:px-3 text-right font-mono text-xs md:text-base font-black">
-                  {totalIssued} pcs
+                  {totalIssued}
                 </td>
                 <td data-theme-metric="billed" data-theme-foreground="fixed" className="py-2.5 md:py-4 px-2 md:px-3 text-right font-mono text-sm md:text-lg font-black border-x-2">
-                  {totalBill} pcs
+                  {totalBill}
                 </td>
               </tr>
             </tfoot>

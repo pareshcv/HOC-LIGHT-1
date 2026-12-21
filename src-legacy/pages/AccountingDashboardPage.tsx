@@ -1,3 +1,4 @@
+import { fetchReadWithRetry } from '../utils/mobileReadRetry';
 import { OrderQuantityRevisionPanel } from '../components/dashboard/OrderQuantityRevisionPanel';
 import { isQuantityRevisionBillable } from '../utils/orderQuantityRevision';
 import { hasInquiryPiInMonth, hasOrderPiInMonth } from '../utils/accountingHistoryMonth';
@@ -492,22 +493,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     return { response, payload };
   };
 
-  const fetchOrdersWithRetry = async (url: string, signal?: AbortSignal): Promise<Response> => {
-    let lastError: unknown = null;
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      try {
-        signal?.throwIfAborted();
-        const response = await fetch(url, { cache: 'no-store', signal });
-        if (response.status < 500 || attempt === 2) return response;
-        lastError = new Error(`Orders request failed (HTTP ${response.status}).`);
-      } catch (error) {
-        lastError = error;
-        if (signal?.aborted || attempt === 2) throw error;
-      }
-      await new Promise(resolve => window.setTimeout(resolve, 300 * (attempt + 1)));
-    }
-    throw lastError instanceof Error ? lastError : new Error('Orders request failed.');
-  };
+  const fetchOrdersWithRetry = (url: string, signal?: AbortSignal): Promise<Response> =>
+    fetchReadWithRetry(url, { signal });
 
   const loadData = async (isSilent = false) => {
     const requestSequence = ++ordersRequestSequenceRef.current;
@@ -557,7 +544,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
         }).catch(error => {
           if (isCurrent()) console.warn('Inquiry PI pending fetch warning in accounting:', error);
         });
-    const ordersResultPromise = settle(fetchOrdersWithRetry(`/api/orders?window=initial&queueScope=accounting&limit=20&pendingFirst=1&piHistoryMonth=${month}&month=${month}&orderMonth=${month}&q=${query}`, signal)).then(async ordersResult => {
+    const historyTab = ['pi_revisions', 'billing_history', 'delivery_with_bill'].includes(tab) ? `&accountingHistoryTab=${tab}` : '';
+    const ordersResultPromise = settle(fetchOrdersWithRetry(`/api/orders?window=initial&queueScope=accounting&limit=20&pendingFirst=1&piHistoryMonth=${month}&month=${month}&orderMonth=${month}&q=${query}${historyTab}`, signal)).then(async ordersResult => {
       if (!isCurrent()) return;
       if (ordersResult.status === 'fulfilled' && ordersResult.value.ok) {
         try {
@@ -847,6 +835,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     setLoadingOlderOrders(true);
     try {
       const params = new URLSearchParams({ window: 'older', queueScope: 'accounting', limit: '20', pendingFirst: '1', piHistoryMonth: orderMonth, month: orderMonth, orderMonth, q: searchQuery.trim() });
+      if (['pi_revisions', 'billing_history', 'delivery_with_bill'].includes(activeNavTab)) params.set('accountingHistoryTab', activeNavTab);
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
       const res = await fetchOrdersWithRetry(`/api/orders?${params.toString()}`);
       if (!res.ok) {
@@ -2909,6 +2898,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
 
                 <InternalProformaInvoiceGenerator
                   key={`${selectedInquiryForPi.id}-${piInitialSnapshot?.revisionSourceId || 'new'}`}
+                  accountingCalculations
                   referenceId={String(selectedInquiryForPi.id)}
                   initialSnapshot={piInitialSnapshot}
                   party={selectedInquiryForPi.customerShopName || selectedInquiryForPi.companyName || selectedInquiryForPi.customerName || ''}
@@ -2916,9 +2906,12 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   customerState={String((selectedInquiryForPi as any).customerState || (selectedInquiryForPi as any).state || (selectedInquiryForPi as any).address || '')}
                   customerCity={String((selectedInquiryForPi as any).city || '')}
                   items={inquiryPiItems}
+                  onDraftChange={() => { if (inquiryPiPaymentBreakdown?.generatorSnapshot) { setInquiryPiFile(''); setInquiryPiFileName(''); setInquiryPiPaymentBreakdown(null); } }}
                   onGenerated={(image, filename, breakdown) => { setInquiryPiFile(image); setInquiryPiFileName(filename); setInquiryPiPaymentBreakdown(breakdown || null); }}
                 />
+                {memberUser?.canUploadExternalPi === true && <>
                 <RichWhatsAppPasteBox
+                  compact
                   label="Upload Estimate PI Document (PDF / Scan / Excel Paste)"
                   required={true}
                   accentColor="amber"
@@ -2933,6 +2926,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                 />
                 {inquiryPiFile && !inquiryPiPaymentBreakdown?.generatorSnapshot &&
                   <ManualPiPaymentFields value={inquiryPiPaymentBreakdown} onChange={setInquiryPiPaymentBreakdown} />}
+                </>}
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Commercial Notes / Terms</label>
@@ -3021,6 +3015,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
 
                 <InternalProformaInvoiceGenerator
                   key={`${selectedOrderForPi.id}-${piInitialSnapshot?.revisionSourceId || 'new'}`}
+                  accountingCalculations
                   referenceId={selectedOrderForPi.masterOrderId || selectedOrderForPi.id}
                   initialSnapshot={piInitialSnapshot}
                   party={selectedOrderForPi.customerShopName || selectedOrderForPi.shopName || selectedOrderForPi.customerName || ''}
@@ -3028,9 +3023,12 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   customerState={String((selectedOrderForPi as any).customerState || (selectedOrderForPi as any).state || (selectedOrderForPi as any).customerAddress || '')}
                   customerCity={String(selectedOrderForPi.customerCity || selectedOrderForPi.city || '')}
                   items={selectedOrderForPi.items || []}
+                  onDraftChange={() => { if (piPaymentBreakdown?.generatorSnapshot) { setPiFileUrl(''); setPiFileName(''); setPiPaymentBreakdown(null); } }}
                   onGenerated={(image, filename, breakdown) => { setPiFileUrl(image); setPiFileName(filename); setPiPaymentBreakdown(breakdown || null); }}
                 />
+                {memberUser?.canUploadExternalPi === true && <>
                 <RichWhatsAppPasteBox
+                  compact
                   label="Upload Order Proforma Invoice (PDF / Scan / Excel Paste)"
                   required={true}
                   accentColor="orange"
@@ -3045,6 +3043,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                 />
                 {piFileUrl && !piPaymentBreakdown?.generatorSnapshot &&
                   <ManualPiPaymentFields value={piPaymentBreakdown} onChange={setPiPaymentBreakdown} />}
+                </>}
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Commercial Payment Terms & Message (Optional)</label>

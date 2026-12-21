@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { OrderRecord } from '../../types';
-import { getRevisionSummary, RevisionStep, revisionBillingBlocked, returnableMaterial, pendingFinishedReceipt, unverifiedSurplus, type MaterialReturnLine } from '../../utils/orderQuantityRevision';
+import { getRevisionSummary, RevisionStep, revisionBillingBlocked, revisionIssueQuantities, findInvalidRevisionIssueLine, returnableMaterial, pendingFinishedReceipt, unverifiedSurplus, type MaterialReturnLine } from '../../utils/orderQuantityRevision';
 import { fetchOrderWrite } from '../../utils/orderWriteIdempotency';
 import { StagePhotoPicker } from './StagePhotoPicker';
 
@@ -120,12 +120,23 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged }: {
     if (action.step === 'DISPATCH' && !localDelivery && !biltyPhoto) {
       setError('Attach a bilty photo or select local delivery.'); return;
     }
+    const batch = revision?.batches.find(b => b.id === action.batchId);
+    if (action.kind === 'issue') {
+      const invalid = findInvalidRevisionIssueLine(batch, amounts);
+      if (invalid) {
+        const label = revision?.lines.find(line => line.id === invalid.id)?.label || invalid.id;
+        setError(`${label}: enter a quantity between 0 and ${invalid.quantity - invalid.issued}.`); return;
+      }
+    }
+    const submittedAmounts = action.kind === 'issue'
+      ? revisionIssueQuantities(batch, amounts)
+      : Object.fromEntries(Object.entries(amounts).map(([key, value]) => [key, Number(value)]));
     setBusy(true); setError('');
     try {
       const response = await fetchOrderWrite('/api/orders/' + encodeURIComponent(order.id) + '/quantity-revision', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ version: Number(order.version) || 1, action: action.kind, batchId: action.batchId,
-          step: action.step, quantities: Object.fromEntries(Object.entries(amounts).map(([k,v]) => [k, Number(v)])),
+          step: action.step, quantities: submittedAmounts,
           notes, photos, biltyPhoto, localDelivery, reference, storeKeeperId: keeperId,
           materials: materials.filter(m => Number(amounts[m.orderLineId]) > 0), correctionId: action.batchId, proposalId: revision?.returnProposal?.id })
       });

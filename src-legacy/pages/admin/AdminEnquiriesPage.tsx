@@ -1,5 +1,5 @@
 import { OrderCardItemMatrix } from '../../components/dashboard/OrderCardItemMatrix';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { EnquiryRecord } from '../../types';
 import { sortByOldestFirst, sortByNewestFirst } from '../../utils/pipelineDateUtils';
@@ -33,6 +33,8 @@ export const AdminEnquiriesPage: React.FC = () => {
   const [pageCursor, setPageCursor] = useState<string | null>(null);
   const [pageHasMore, setPageHasMore] = useState(false);
   const [pageTotal, setPageTotal] = useState(0);
+  const [pageError, setPageError] = useState('');
+  const pageRequestSequence = useRef(0);
   const [loadingPage, setLoadingPage] = useState(false);
   useNotificationTargetListener(['admin'], target => {
     if (!target.enquiryId) return;
@@ -42,31 +44,53 @@ export const AdminEnquiriesPage: React.FC = () => {
     highlightNotificationTarget(target);
   });
 
-  const loadEnquiryPage = async (append = false): Promise<boolean | null> => {
-    if (loadingPage) return null;
+  const loadEnquiryPage = async (append = false, requestSequence?: number): Promise<boolean | null> => {
+    const currentRequest = requestSequence ?? ++pageRequestSequence.current;
+    const cursor = append ? pageCursor : null;
+    if (append && !cursor) return null;
     setLoadingPage(true);
+    setPageError('');
     try {
       const params = new URLSearchParams({ limit: '50', status: filterStatus });
       if (search.trim()) params.set('q', search.trim());
-      if (append && pageCursor) params.set('cursor', pageCursor);
+      if (cursor) params.set('cursor', cursor);
       const response = await fetch(`/api/crm/enquiries?${params.toString()}`, { cache: 'no-store' });
-      if (!response.ok) return response.status >= 500 ? null : false;
+      if (currentRequest !== pageRequestSequence.current) return null;
+      if (!response.ok) {
+        setPageError(`Enquiries could not be loaded (HTTP ${response.status}). Retry the request.`);
+        return response.status >= 500 ? null : false;
+      }
       const payload = await response.json();
-      const page: EnquiryRecord[] = payload.records || [];
+      if (currentRequest !== pageRequestSequence.current) return null;
+      const page: EnquiryRecord[] = Array.isArray(payload.records) ? payload.records : [];
       setPageEnquiries(current => append ? [...current, ...page.filter(entry => !current.some(row => row.id === entry.id))] : page);
       setPageCursor(payload.nextCursor || null);
       setPageHasMore(Boolean(payload.hasMore));
-      setPageTotal(Number(payload.totalMatches) || 0);
+      const totalMatches = Number(payload.totalMatches);
+      setPageTotal(Number.isFinite(totalMatches) ? Math.max(0, totalMatches) : page.length);
       return Boolean(payload.hasMore);
     } catch (error) {
       console.error('Could not load inquiry page:', error);
+      if (currentRequest === pageRequestSequence.current) setPageError('Enquiries could not be loaded because the network request failed. Retry the request.');
       return null;
-    } finally { setLoadingPage(false); }
+    } finally {
+      if (currentRequest === pageRequestSequence.current) setLoadingPage(false);
+    }
   };
 
   useEffect(() => {
-    const timer = window.setTimeout(() => { void loadEnquiryPage(false); }, search.trim() ? 300 : 0);
-    return () => window.clearTimeout(timer);
+    const requestSequence = ++pageRequestSequence.current;
+    setPageEnquiries([]);
+    setPageCursor(null);
+    setPageHasMore(false);
+    setPageTotal(0);
+    setPageError('');
+    setLoadingPage(true);
+    const timer = window.setTimeout(() => { void loadEnquiryPage(false, requestSequence); }, search.trim() ? 300 : 0);
+    return () => {
+      window.clearTimeout(timer);
+      if (pageRequestSequence.current === requestSequence) pageRequestSequence.current += 1;
+    };
   }, [filterStatus, search]);
 
   const handleDeleteEnquiry = async (id: string) => {
@@ -84,21 +108,9 @@ export const AdminEnquiriesPage: React.FC = () => {
     }, 3000);
   };
 
-  const filteredEnquiries = sortOrdersUniversally(
-    pageEnquiries.filter((e) => {
-      if (filterStatus !== 'all' && e.status !== filterStatus) return false;
-      if (search.trim()) {
-        const q = search.toLowerCase();
-        const inName = e.customerName?.toLowerCase().includes(q);
-        const inPhone = e.customerPhone?.toLowerCase().includes(q);
-        const inModel = e.modelNumber?.toLowerCase().includes(q);
-        const inComp = e.companyName?.toLowerCase().includes(q);
-        if (!inName && !inPhone && !inModel && !inComp) return false;
-      }
-      return true;
-    }),
-    sortOption
-  );
+  // The server owns search/status filtering and totalMatches. Keep visible rows
+  // from that same page response so the count and list cannot silently diverge.
+  const filteredEnquiries = sortOrdersUniversally(pageEnquiries, sortOption);
 
   const handleExportCSV = () => {
     if (enquiries.length === 0) {
@@ -156,6 +168,11 @@ export const AdminEnquiriesPage: React.FC = () => {
           <span>Export CSV for Sales Team</span>
         </button>
       </div>
+
+      {pageError && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2.5 text-xs font-semibold text-rose-800">
+        <span>{pageError}</span>
+        <button type="button" onClick={() => { void loadEnquiryPage(false); }} disabled={loadingPage} className="font-bold underline disabled:opacity-50">Retry</button>
+      </div>}
 
       {/* Success Notification Banner */}
       {toastMessage && (

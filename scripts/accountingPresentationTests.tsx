@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { InternalProformaInvoiceGenerator } from '../src/components/dashboard/InternalProformaInvoiceGenerator';
@@ -42,4 +43,10 @@ const track = renderToStaticMarkup(<MixedPipelineTrack shared={['placed','pi','a
 assert.match(track, /M280 52 H300 L340 20 H780 L820 52/);
 assert.match(track, /M280 52 H300 L340 84/);
 assert.match(track, /data-mixed-stage-key="b-qc"/);
+const legacyAccountingSource = readFileSync(new URL('../src-legacy/pages/AccountingDashboardPage.tsx', import.meta.url), 'utf8');
+assert.match(legacyAccountingSource, /const historyTab = \['pi_revisions', 'billing_history', 'delivery_with_bill'\]\.includes\(tab\) \? `&accountingHistoryTab=\$\{tab\}` : '';/,
+  'Legacy Accounting initial history loads must ask the server for the selected history tab');
+assert.match(legacyAccountingSource, /if \(\['pi_revisions', 'billing_history', 'delivery_with_bill'\]\.includes\(activeNavTab\)\) params\.set\('accountingHistoryTab', activeNavTab\);/,
+  'Legacy Accounting older-history pages must keep the selected history tab while paging');
+
 console.log('Accounting presentation, instruction deduplication and mixed pipeline checks passed.');

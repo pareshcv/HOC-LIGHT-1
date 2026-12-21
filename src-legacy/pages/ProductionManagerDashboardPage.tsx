@@ -1,3 +1,4 @@
+import { isOperationalBillingPendingOrder } from '../utils/accountingBillingQueue';
 import { OrderQuantityRevisionPanel } from '../components/dashboard/OrderQuantityRevisionPanel';
 import { classifyFactoryOrderTab } from '../utils/crmOrderStatusUtils';
 import { currentReportMonth } from '../utils/reportMonth';
@@ -272,7 +273,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       if (!isBackground && orders.length === 0) {
         setLoading(true);
       }
-      const res = await fetchOrderWrite(`/api/orders?window=initial&pendingFirst=1&orderMonth=${currentReportMonth()}&queueScope=production`, {
+      const res = await fetchOrderWrite(`/api/orders?window=initial&limit=20&pendingFirst=1&orderMonth=${currentReportMonth()}&queueScope=production`, {
         headers: getAuthHeaders(),
         credentials: 'same-origin'
       });
@@ -1095,7 +1096,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                           </div>
                         )}
 
-                        {order.productionRequisitionNotes && (
+                        {isOperationalBillingPendingOrder(order) && <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2 py-1 text-[10px] font-black uppercase tracking-wide text-amber-900">Accounting clearance pending</span>}
+              {order.productionRequisitionNotes && (
                           <div className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
                             <strong className="inline text-[10px] uppercase tracking-wide">{order.productionRequisitionNoteBy || getInstructionAuthor(order, order.productionRequisitionNotes, 'PRODUCTION_STOCK_CHECK') || 'Legacy record'} (Stock): </strong>
                             <span className="whitespace-pre-wrap break-words">{order.productionRequisitionNotes}</span>

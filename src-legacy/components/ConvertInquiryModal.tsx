@@ -1,3 +1,4 @@
+import { getInquiryConversionLines, getStoredInquirySupplyType } from '../utils/inquiryOrderLines';
 import React, { useState, useRef } from 'react';
 import { fetchOrderWrite } from '../utils/orderWriteIdempotency';
 import { useOrderSupplyTypes } from '../utils/useOrderSupplyTypes';
@@ -7,9 +8,6 @@ import { EnquiryRecord, OrderItem } from '../types';
 import {
   getCleanOrderInstructions,
   SupplyType,
-  ORDER_SUPPLY_TYPES,
-  normalizeSupplyType,
-  tryNormalizeSupplyType,
   normalizeShortUnit,
   sanitizeIntegerQuantityInput,
   blockNonIntegerQuantityKeys
@@ -69,56 +67,21 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
   // Parse or initialize items with complete supplyType preservation
   const initialItems: EditableInquiryItem[] = React.useMemo(() => {
     if (!enquiry) return [];
-    let sourceItems: any[] = [];
-    if (enquiry.inquiryItems && enquiry.inquiryItems.length > 0) {
-      sourceItems = enquiry.inquiryItems;
+    const sourceItems = getInquiryConversionLines(enquiry);
+    if (sourceItems.length) {
+      return sourceItems.map(it => ({
+        ...it,
+        quotedPrice: it.quotedPrice ?? (enquiry as any).quotedPrice
+      }));
     }
 
-    if (sourceItems && sourceItems.length > 0) {
-      return sourceItems.map((it: any) => {
-        let resolvedSupply: SupplyType = 'Finish';
-        const rawSupply =
-          tryNormalizeSupplyType(it.supplyType) ||
-          tryNormalizeSupplyType(it.supply_type) ||
-          tryNormalizeSupplyType(it.supplyPrefix) ||
-          (it.supplyMode === 'skd' ? 'SKD' : it.supplyMode === 'housing' ? 'Housing' : (it.supplyMode === 'finished' || it.supplyMode === 'finish' ? 'Finish' : undefined)) ||
-          tryNormalizeSupplyType(it.itemType);
-
-        if (rawSupply) {
-          resolvedSupply = rawSupply;
-        } else if (tryNormalizeSupplyType(it.modelNumber)) {
-          resolvedSupply = tryNormalizeSupplyType(it.modelNumber)!;
-        } else {
-          const textToCheck = [it.variant, it.description, it.productName, it.name, it.modelNumber, enquiry.selectedVariant, enquiry.message].filter(Boolean).join(' ');
-          if (/\b(?:Housing)\b/i.test(textToCheck)) {
-            resolvedSupply = 'Housing';
-          } else if (/\b(?:SKD)\b/i.test(textToCheck)) {
-            resolvedSupply = 'SKD';
-          } else {
-            resolvedSupply = 'Finish';
-          }
-        }
-
-        return { 
-          ...it,
-          supplyType: resolvedSupply,
-          itemType: resolvedSupply,
-          unit: normalizeShortUnit(it.unit),
-          quotedPrice: it.quotedPrice || (enquiry as any).quotedPrice,
-          isRejected: Boolean(it.status === 'rejected' || it.rejected || it.isRejected || false)
-        };
-      });
-    }
-
-    const defaultQty = typeof enquiry.quantity === 'number' 
-      ? enquiry.quantity 
+    const defaultQty = typeof enquiry.quantity === 'number'
+      ? enquiry.quantity
       : (parseInt(String(enquiry.quantity), 10) || 50);
-
     const textToCheck = [enquiry.productName, enquiry.productModel, enquiry.modelNumber, enquiry.selectedVariant, enquiry.message].filter(Boolean).join(' ');
     const detectedSupply: SupplyType = /\b(?:Housing)\b/i.test(textToCheck)
       ? 'Housing'
       : (/\b(?:SKD)\b/i.test(textToCheck) ? 'SKD' : 'Finish');
-
     return [{
       productName: enquiry.productName || enquiry.productModel || 'Standard Commercial LED Fitting',
       modelNumber: enquiry.modelNumber || 'HOC-SPEC-01',
@@ -236,7 +199,7 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
     try {
       const payload = {
         items: items.map(it => {
-          const supply = tryNormalizeSupplyType(it.supplyType) || tryNormalizeSupplyType(it.itemType) || tryNormalizeSupplyType(it.modelNumber) || 'Finish';
+          const supply = getStoredInquirySupplyType(it) || 'Finish';
           const parsedQty = parseInt(String(it.quantity ?? ''), 10);
           return {
             ...it,
@@ -395,9 +358,9 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
                       <select
                         aria-label={`Item ${idx + 1} supply type`}
                         disabled={item.isRejected}
-                        value={normalizeSupplyType(item.supplyType || item.itemType || 'Finish')}
+                        value={getStoredInquirySupplyType(item)}
                         onChange={(e) => {
-                          const selectedType = normalizeSupplyType(e.target.value);
+                          const selectedType = e.target.value as SupplyType;
                           handleUpdateItem(idx, 'supplyType', selectedType);
                           handleUpdateItem(idx, 'itemType', selectedType);
                         }}
@@ -406,7 +369,7 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
                         {orderSupplyTypes.map(sType => (
                           <option key={sType} value={sType}>{sType}</option>
                         ))}
-                        {item.supplyType === 'SKD' && <option value="SKD" disabled>SKD (existing line)</option>}
+                        {item.supplyType && !orderSupplyTypes.includes(item.supplyType) && <option value={item.supplyType}>{item.supplyType} (existing line)</option>}
                       </select>
                       {item.quotedPrice && (
                         <span className="px-2 py-0.5 bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-mono font-bold rounded">

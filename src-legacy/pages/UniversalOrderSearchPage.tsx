@@ -1,4 +1,7 @@
+import { matchesPartySearch } from '../utils/partySearch';
 import { MixedPartStatuses, OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
+import { OrderHistoryItemMatrix, getOrderHistoryMatrixRows } from '../../src/components/dashboard/OrderHistoryItemMatrix';
+import { MatrixScrollContainer } from '../../src/components/common/MatrixScrollContainer';
 import { onAppDataRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect, useMemo, useLayoutEffect } from 'react';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
@@ -236,7 +239,6 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
   // Multi-field fuzzy search filter
   const filteredOrders = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const qDigits = q.replace(/\D/g, '');
 
     const matches = orders.filter(ord => {
       if (!ord) return false;
@@ -269,28 +271,9 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
       // Query filter
       if (!q) return true;
 
-      // 1. Order ID & Master Order ID
-      const orderId = String(ord.id || '').toLowerCase();
-      const masterId = String(ord.masterOrderId || '').toLowerCase();
-      if (orderId.includes(q) || masterId.includes(q)) return true;
-
-      // 2. Shop Name & Customer Name
-      const shopName = String(ord.shopName || ord.customerShopName || '').toLowerCase();
-      const customerName = String(ord.customerName || '').toLowerCase();
-      if (shopName.includes(q) || customerName.includes(q)) return true;
-
-      // 3. Customer Mobile Number
-      const mobile = String(ord.customerMobile || (ord as any).mobile || '').replace(/\D/g, '');
-      if (qDigits && mobile.includes(qDigits)) return true;
-
-      // 4. Sales Representative Name / ID
-      const repName = String(ord.salesRepName || '').toLowerCase();
-      const repId = String(ord.salesRepId || '').toLowerCase();
-      if (repName.includes(q) || repId.includes(q)) return true;
-
-      // 5. City
-      const city = String(ord.customerCity || (ord as any).city || '').toLowerCase();
-      if (city.includes(q)) return true;
+      if (matchesPartySearch(q, ord.id, ord.masterOrderId, ord.shopName, ord.customerShopName,
+        ord.customerName, ord.customerMobile, (ord as any).mobile, ord.customerCity, (ord as any).city,
+        ord.salesRepName, ord.salesRepId, (ord as any).customerEmail, (ord as any).customerPhone)) return true;
 
       // 6. Items Model Number / Description
       if (Array.isArray(ord.items)) {
@@ -736,30 +719,19 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
                     </div>
                   </div>
 
-                  {/* Items Preview Matrix (Hidden on Mobile view as requested, accessible via Timeline & Details) */}
+                  {/* Old View uses the same canonical item-matrix columns as New and Gemini.
+                      Keep the compact mobile card unchanged; the full matrix remains available
+                      on the Timeline page for smaller screens. */}
                   {Array.isArray(ord.items) && ord.items.length > 0 && (
-                    <div data-theme-surface-level="3" className="hidden sm:block bg-slate-50 p-3 rounded-xl border border-slate-100">
-                      <div className="flex flex-wrap gap-2 items-center">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                          Items Breakdown:
-                        </span>
-                        {ord.items.map((it: any, idx: number) => (
-                          <div 
-                            key={idx}
-                            data-theme-surface-level="4"
-                            className="bg-white px-2.5 py-1 rounded-lg border border-slate-200 text-[11px] font-bold text-slate-800 flex items-center gap-1.5 shadow-2xs"
-                          >
-                            <span className="text-amber-700">{it.modelNumber || 'ITEM'}</span>
-                            <span className="text-slate-400 font-normal">|</span>
-                            <span className="font-mono text-slate-900">{it.quantity} {it.unit || 'Pcs'}</span>
-                            {it.isCustom && (
-                              <span className="text-[9px] bg-amber-100 text-amber-800 px-1 rounded font-bold">
-                                {it.itemType || 'Custom'}
-                              </span>
-                            )}
-                          </div>
-                        ))}
-                      </div>
+                    <div className="hidden sm:block">
+                      <MatrixScrollContainer itemMatrix label="Order item matrix">
+                        <OrderHistoryItemMatrix
+                          order={ord}
+                          visibleMatrixRows={getOrderHistoryMatrixRows(ord)}
+                          isSkd={ord.factoryDivision === 'RAW_MATERIAL' || ord.orderSource === 'DIRECT_SKD' || ord.orderType === 'SKD'}
+                          canViewQuotedPrice={['MAIN_ADMIN', 'ADMIN', 'SALES_HEAD', 'SALES_REPRESENTATIVE', 'ACCOUNTING'].includes(String(effectiveRole).toUpperCase())}
+                        />
+                      </MatrixScrollContainer>
                     </div>
                   )}
 
