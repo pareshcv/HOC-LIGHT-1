@@ -1,5 +1,6 @@
 import { projectMixedOrderWorkflow } from '../src/utils/mixedOrderWorkflow';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { collectOrderAuditEvents, filterOrderHistoryTimeline } from '../src/utils/orderHistoryTimeline';
 import { getPipelineStageStates, pipelineStroke } from '../src/utils/mixedPipelineProgress';
 import { getBillingDisplayState, isAccountingBillingCompletedOrder, isAccountingBillingPendingOrder, isOperationalBillingPendingOrder } from '../src/utils/accountingBillingQueue';
@@ -104,3 +105,16 @@ assert.equal(getPipelineStageStates([stage('material', false, true)], true, fals
 assert.equal(pipelineStroke('completed'), '#2fb36c');
 assert.equal(pipelineStroke('active'), '#f59e0b');
 console.log('Operational layout, billing and mixed history regression checks passed.');
+
+
+// QR/barcode navigation must select a real Storekeeper tab and its matching queue stage
+// in both applications; stale IDs silently fell through to the all-orders dataset.
+for (const sourcePath of ['../src/pages/StoreKeeperDashboardPage.tsx', '../src-legacy/pages/StoreKeeperDashboardPage.tsx']) {
+  const source = readFileSync(new URL(sourcePath, import.meta.url), 'utf8');
+  assert.match(source, /const targetStage = isStoreNew\(matched\) \? 'new'[\s\S]*?isStoreIssued\(matched\) \? 'issued'[\s\S]*?isStorePacking\(matched\) \? 'packing'[\s\S]*?isStoreDispatch\(matched\) \? 'dispatch'[\s\S]*?isStoreCompleted\(matched\) \? 'completed' : 'all';/,
+    'Storekeeper scan must map matched orders to a supported stage ID');
+  assert.match(source, /setActiveNavTab\(targetStage\);\s*setActiveStage\(targetStage\);/,
+    'Storekeeper scan must synchronize the navigation tab and active queue stage');
+  assert.doesNotMatch(source, /setActiveNavTab\('(new_requests|issued_requests|all_orders)'\)/,
+    'Storekeeper scan must not use retired navigation IDs');
+}
