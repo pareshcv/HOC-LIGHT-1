@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { reconcileOrderQuantity, createRevisionBatch, issueRevisionBatch, advanceRevisionBatch,
   revisionBillingBlocked, getRevisionSummary, isQuantityRevisionBillable, returnableMaterial, pendingFinishedReceipt, confirmFinishedReceipt, confirmCustomerDispatch } from '../src/utils/orderQuantityRevision';
 import { calculateItemQuantities, calculatePipelineItemQuantities } from '../src/utils/orderQuantityUtils';
+import { canPerformQuantityRevisionAction, getQuantityRevisionVisibility } from '../shared/erp/orderQuantityRevisionAccess';
 
 const at = '2026-12-17T00:00:00.000Z';
 {
@@ -134,4 +135,77 @@ function revise(before: ReturnType<typeof fixture>, quantity: number) {
   const { revision: r } = revise(before, 80);
   assert.ok(r.manualReview, 'dispatched goods require a separate return/credit');
 }
+
+{
+  const untouched = { factoryStage: 'material_requested', materialStatus: 'REQUESTED', items: [
+    { id: 'original-line', quantity: 40, readyStockQty: 0, issuedQuantity: 0, requiresProduction: true }
+  ] };
+  assert.equal(reconcileOrderQuantity(untouched, untouched, at), undefined,
+    'An untouched original order must not create a quantity revision.');
+  assert.equal(getQuantityRevisionVisibility(undefined, 'production').visible, false,
+    'An untouched legacy request must not expose Update Material Request.');
+  assert.equal(getQuantityRevisionVisibility(undefined, 'store').showRequestButton, false,
+    'Storekeeper must not see a revision action until an order quantity revision exists.');
+}
+{
+  const before = { factoryStage: 'material_requested', materialStatus: 'REQUESTED', items: [
+    { id: 'line', quantity: 100, readyStockQty: 0, issuedQuantity: 20, requiresProduction: true }
+  ] };
+  const after = structuredClone(before); after.items[0].quantity = 120;
+  const revision = reconcileOrderQuantity(after, before, at)!;
+  const production = getQuantityRevisionVisibility(revision, 'production');
+  const store = getQuantityRevisionVisibility(revision, 'store');
+  assert.equal(production.visible, true);
+  assert.equal(production.showRequestButton, true);
+  assert.equal(store.showRequestButton, false,
+    'Storekeeper must not update a Production Line material request.');
+  assert.equal(store.showWaitingMessage, true);
+  assert.equal(canPerformQuantityRevisionAction('PRODUCTION_TEAM', 'request', false), true);
+  assert.equal(canPerformQuantityRevisionAction('STORE_KEEPER_WAREHOUSE', 'request', false), false);
+}
+{
+  const before = { factoryStage: 'material_skd', factoryDivision: 'RAW_MATERIAL', items: [
+    { id: 'skd-line', quantity: 20, readyStockQty: 0, issuedQuantity: 5, requiresProduction: false }
+  ] };
+  const after = structuredClone(before); after.items[0].quantity = 24;
+  const revision = reconcileOrderQuantity(after, before, at)!;
+  assert.equal(getQuantityRevisionVisibility(revision, 'store').showRequestButton, true);
+  assert.equal(getQuantityRevisionVisibility(revision, 'production').showRequestButton, false);
+  assert.equal(canPerformQuantityRevisionAction('STORE_KEEPER_WAREHOUSE', 'request', true), true);
+  assert.equal(canPerformQuantityRevisionAction('PRODUCTION_TEAM', 'request', true), false);
+  assert.equal(canPerformQuantityRevisionAction('STORE_KEEPER_WAREHOUSE', 'advance', true, 'PACKING'), true);
+  assert.equal(canPerformQuantityRevisionAction('PRODUCTION_TEAM', 'advance', true, 'PACKING'), false);
+}
+{
+  const before = fixture('material_issued', 100);
+  const { revision } = revise(before, 80);
+  assert.equal(getQuantityRevisionVisibility(revision, 'production').showProposeReturn, true);
+  assert.equal(getQuantityRevisionVisibility(revision, 'store').showProposeReturn, false);
+  revision.returnProposal = { id: 'return-1', quantities: { 'row-1': 20 }, materials: [], reason: 'Excess material', by: 'Production', at };
+  assert.equal(getQuantityRevisionVisibility(revision, 'store').showVerifyReturn, true);
+  assert.equal(getQuantityRevisionVisibility(revision, 'accounting').showVerifyReturn, false);
+  assert.equal(canPerformQuantityRevisionAction('STORE_KEEPER_WAREHOUSE', 'return', false), true);
+}
+{
+  const before = fixture('qc_inspection', 100);
+  before.items[0].producedQuantity = 100;
+  const { revision } = revise(before, 80);
+  revision.lines[0].qcPassed = 100;
+  assert.equal(getQuantityRevisionVisibility(revision, 'production').showVerifySurplus, true);
+  assert.equal(getQuantityRevisionVisibility(revision, 'store').showVerifySurplus, false);
+  revision.surplusConfirmed = true;
+  assert.equal(getQuantityRevisionVisibility(revision, 'accounting').showFinishedReceipt, true);
+  assert.equal(getQuantityRevisionVisibility(revision, 'production').showFinishedReceipt, false);
+  assert.equal(canPerformQuantityRevisionAction('ACCOUNTING', 'post-finished-receipt', false), true);
+  assert.equal(canPerformQuantityRevisionAction('STORE_KEEPER_WAREHOUSE', 'post-finished-receipt', false), false);
+}
+{
+  assert.equal(canPerformQuantityRevisionAction('PRODUCTION_TEAM', 'advance', false, 'PRODUCTION'), true);
+  assert.equal(canPerformQuantityRevisionAction('STORE_KEEPER_WAREHOUSE', 'advance', false, 'PRODUCTION'), false);
+  assert.equal(canPerformQuantityRevisionAction('STORE_KEEPER_WAREHOUSE', 'advance', false, 'DISPATCH', 'A'), true,
+    'Mixed Line shared dispatch handoff belongs to Storekeeper.');
+  assert.equal(canPerformQuantityRevisionAction('PRODUCTION_TEAM', 'advance', false, 'DISPATCH', 'A'), false);
+  assert.equal(canPerformQuantityRevisionAction('ACCOUNTING', 'issue', false), false);
+}
+
 console.log('Order quantity revision tests passed.');
