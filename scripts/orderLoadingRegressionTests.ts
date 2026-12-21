@@ -66,6 +66,12 @@ for (const sourcePath of [
     'All views must use the shared order-to-modification-request resolver');
   assert.match(source, /findApprovalRelatedOrder\(orders, app\)\?\.id \|\| app\.orderId \|\| app\.masterOrderId/,
     'Approval timeline links must resolve an available order ID');
+  assert.match(source, /data-order-cancelled=\{/,
+    'Old and New Admin approval cards must expose the shared cancellation status marker');
+  assert.match(source, /data-order-rejected=\{/,
+    'Old and New Admin approval cards must expose the shared rejection status marker');
+  assert.match(source, /data-approval-card-header/,
+    'Old and New Admin approval cards must expose the shared header presentation hook');
 }
 
 for (const sourcePath of [
