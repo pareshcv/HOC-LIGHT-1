@@ -98,6 +98,21 @@ export function reconcileOrderQuantity(order: any, before: any, now: string, rev
     }
   }
   const batches = structuredClone(prior?.batches || []);
+  // A later increase in the manufacturing requirement reopens any previously
+  // closed shortage balance. The old shortage event remains in history, but
+  // it cannot suppress a new request for newly required material.
+  for (const batch of batches.filter(candidate => candidate.shortageConfirmed)) {
+    const requirementIncreased = batch.lines.some(entry => {
+      const current = lines.find(line => line.id === entry.id);
+      const previous = prior?.lines.find(line => line.id === entry.id);
+      return Boolean(current && previous && current.required > previous.required);
+    });
+    if (requirementIncreased) {
+      batch.shortageConfirmed = false;
+      batch.events.push({ step: 'SHORTAGE_REOPENED', at: now, actor: 'System',
+        notes: 'Order requirement increased; previously unavailable material is requested again.' });
+    }
+  }
   // Original pipeline requests predate revision batches. They must be explicitly
   // superseded even when the new requirement is zero or the order total is unchanged.
   const legacyRequestReview = Boolean(reviewLegacyRequest || prior?.legacyRequestReview || (!prior &&
