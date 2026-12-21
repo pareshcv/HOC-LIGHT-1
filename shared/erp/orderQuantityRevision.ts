@@ -201,6 +201,9 @@ export function issueRevisionBatch(revision: OrderQuantityRevision, batchId: str
   if (!batch || revision.needsRequest || revision.manualReview) return 'Refresh the material request before issuing.';
   const entries = batch.lines.filter(l => Number(quantities[l.id]) > 0);
   if (!entries.length || !photos.length) return 'Enter an issue quantity and attach a material photo.';
+  const hasBalanceBeforeIssue = batch.lines.some(line => line.issued < line.quantity);
+  if (closeShortage && (!hasBalanceBeforeIssue || shortageNotes.trim().length < 5))
+    return 'Enter a reason of at least 5 characters to close the unissued balance as a shortage.';
   if (Object.keys(quantities).some(id => !batch.lines.some(l => l.id === id)) ||
       batch.lines.some(l => !Number.isFinite(Number(quantities[l.id] ?? 0)) || Number(quantities[l.id] ?? 0) < 0 ||
         Number(quantities[l.id] ?? 0) > l.quantity - l.issued)) return 'Issue quantity exceeds the outstanding request.';
@@ -217,7 +220,6 @@ export function issueRevisionBatch(revision: OrderQuantityRevision, batchId: str
   batch.events.push({ step: 'ISSUED', at, actor, photos });
   const hasBalance = batch.lines.some(line => line.issued < line.quantity);
   if (closeShortage) {
-    if (!hasBalance || shortageNotes.trim().length < 5) return 'Enter a reason of at least 5 characters to close the unissued balance as a shortage.';
     batch.shortageConfirmed = true;
     batch.shortageQuantity = batch.lines.reduce((n, line) => n + Math.max(0, line.quantity - line.issued), 0);
     batch.shortageNotes = shortageNotes.trim();
