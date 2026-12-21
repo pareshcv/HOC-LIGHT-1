@@ -173,7 +173,7 @@ export function getQuantityChangeBlockReason(before: any, proposedItems: any[]):
 }
 
 export function getRevisionSummary(revision?: OrderQuantityRevision) {
-  if (!revision) return { required: 0, issued: 0, pending: 0, additional: 0, returns: 0, unfinished: 0 };
+  if (!revision) return { required: 0, issued: 0, pending: 0, shortage: 0, additional: 0, returns: 0, unfinished: 0 };
   const pendingFor = (id: string) => revision.batches.filter(b => b.step === 'ISSUE')
     .reduce((n, b) => n + b.lines.filter(l => l.id === id).reduce((v, l) => v + l.quantity - l.issued, 0), 0);
   const shortageFor = (id: string) => revision.batches.filter(b => b.shortageConfirmed)
