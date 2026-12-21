@@ -4,12 +4,9 @@ import {
   unverifiedSurplus,
   type OrderQuantityRevision,
   type RevisionBatch,
-  type RevisionStep
 } from './orderQuantityRevision';
 
 export type QuantityRevisionAudience = 'production' | 'store' | 'factory' | 'accounting';
-type QuantityRevisionAction = 'request' | 'issue' | 'return' | 'propose-return' | 'verify-surplus' |
-  'advance' | 'post-finished-receipt' | 'post-return-correction';
 
 const audienceRole: Record<QuantityRevisionAudience, string> = {
   production: 'PRODUCTION_TEAM',
