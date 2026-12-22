@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { selectAccountingInquiryPis } from '../server/accountingInquiryPiQueue';
 import { matchesAccountingOrderHistory, splitOrderWorkWindow } from '../server/orderWorkWindow';
+import { isAccountingBillingPending } from '../src/utils/accountingOrderQueuePredicates';
 
 const inquiries = [
   ...Array.from({ length: 73 }, (_, i) => ({ id: 'EN-P' + i, inquiryPiRequired: true, inquiryPiStatus: 'PENDING', createdAt: '2025-01-01' })),
@@ -32,6 +33,21 @@ const revised = { id: 'OD1200011226_001', factoryStage: 'in_production', orderSt
   piRequired: true, piRevisions: [{ createdAt: '2026-12-03T10:00:00Z' }] };
 assert.equal(matchesAccountingOrderHistory(revised, 'pi_revisions', '2026-12'), true);
 assert.equal(matchesAccountingOrderHistory(revised, 'pi_revisions', '2026-11'), false);
+const blockedRevision = {
+  revision: 1, updatedAt: '2026-12-22T00:00:00.000Z', originalStage: 'completed',
+  lines: [{ id: 'line-1', label: 'Panel', unit: 'Pcs', required: 12, ready: 0, issued: 0,
+    previousOrdered: 10, ordered: 12, production: false, processedFloor: 0 }],
+  batches: [], needsRequest: true, returnRequired: false, skd: false
+};
+assert.equal(isAccountingBillingPending({
+  id: 'REV-BILL', factoryStage: 'completed', orderStatus: 'completed',
+  billingStatus: 'BILLING_COMPLETED', invoiceNumber: 'INV-REV', quantityRevision: blockedRevision
+}), true, 'A master revision blocker must keep a completed-stage order in Billing Pending');
+assert.equal(isAccountingBillingPending({
+  id: 'MIXED-REV-BILL', factoryStage: 'completed', orderStatus: 'completed',
+  billingStatus: 'BILLING_COMPLETED', invoiceNumber: 'INV-MIX',
+  quantityRevisionParts: [{ id: 'part-A', mixedPartCode: 'A', quantityRevision: blockedRevision }]
+}), true, 'A mixed-line part revision blocker must keep its master order in Billing Pending');
 const billed = { id: 'OD1200011226_002', factoryStage: 'completed', orderStatus: 'completed',
   billingStatus: 'BILLING_COMPLETED', invoiceNumber: 'INV-1' };
 assert.equal(matchesAccountingOrderHistory(billed, 'billing_history', '2026-12'), true);
