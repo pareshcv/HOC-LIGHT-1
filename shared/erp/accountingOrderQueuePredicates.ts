@@ -64,8 +64,19 @@ export const isAccountingFinishedStockChangePending = (order: AccountingOrderQue
         r.journalCorrections?.some((c: any) => !c.postedAt) ||
         r.lines?.some((l: any) => pendingFinishedReceipt(l) > 0))));
 
-export const isAccountingBillingPending = (order: AccountingOrderQueueRecord): boolean =>
-  !isMixedLinePart(order) && !isOrderCancelled(order) && !isOrderRejected(order) && isAccountingBillingPendingOrder(normalizedBillingOrder(order));
+export const isAccountingBillingPending = (order: AccountingOrderQueueRecord): boolean => {
+  if (isMixedLinePart(order) || isOrderCancelled(order) || isOrderRejected(order)) return false;
+  const revisions = [
+    order.quantityRevision,
+    ...(Array.isArray(order.quantityRevisionParts) ? order.quantityRevisionParts.map((part: any) => part?.quantityRevision) : [])
+  ].filter(Boolean);
+  const revisionBlocked = revisions.some((revision: any) => revisionBillingBlocked(revision));
+  const stage = normalizedCode(order.factoryStage).toLowerCase();
+  const status = normalizedCode(order.orderStatus || order.status).toLowerCase();
+  const billingStageReached = ['qc', 'qc_inspection', 'billing', 'packing', 'packed', 'parcel_packed', 'dispatch', 'completed'].includes(stage) ||
+    ['dispatched', 'completed'].includes(status);
+  return (revisionBlocked && billingStageReached) || isAccountingBillingPendingOrder(normalizedBillingOrder(order));
+};
 
 export const isAccountingBillingHistory = (order: AccountingOrderQueueRecord): boolean =>
   !isMixedLinePart(order) && isAccountingBillingCompletedOrder(normalizedBillingOrder(order));
