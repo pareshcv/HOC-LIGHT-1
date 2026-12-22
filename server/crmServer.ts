@@ -1870,6 +1870,7 @@ export function createCrmRouter(
   getReadRevision?: () => number
 ): Router {
   const pendingOrderEditReviewEventIds = new Set<string>();
+  let dashboardNavCountsCache: { revision: number; expiresAt: number; payload: any } | null = null;
   const persistDatabaseSnapshot = saveDatabase;
   saveDatabase = async (database: ExtendedDatabase) => {
     projectMixedOrderWorkflow(database.orders || []);
@@ -6222,6 +6223,12 @@ identifier, password } = req.body;
       return res.status(403).json({ error: 'Admin access required.' });
     }
     try {
+      const cacheRevision = Number(getReadRevision?.() ?? -1);
+      if (dashboardNavCountsCache && dashboardNavCountsCache.revision === cacheRevision &&
+          dashboardNavCountsCache.expiresAt > Date.now()) {
+        res.setHeader('Cache-Control', 'private, no-store');
+        return res.json(dashboardNavCountsCache.payload);
+      }
       const db = ensureCrmDataInitialized(getDatabase());
       const loadedOrders = await (ordersReadAdapter?.loadAllOrders || loadOrdersFromRelational)();
       if (!loadedOrders) return res.status(503).json({ error: 'Dashboard counts are temporarily unavailable.' });
@@ -6258,8 +6265,10 @@ identifier, password } = req.body;
         orderRequests: (db as any).orderRequests || [],
         mountingPcbStockJournals: (db as any).mountingPcbStockJournals || []
       });
+      const payload = { success: true, counts, generatedAt: new Date().toISOString() };
+      dashboardNavCountsCache = { revision: cacheRevision, expiresAt: Date.now() + 15000, payload };
       res.setHeader('Cache-Control', 'private, no-store');
-      return res.json({ success: true, counts, generatedAt: new Date().toISOString() });
+      return res.json(payload);
     } catch (error) {
       console.error('[Dashboard Nav Counts] Read failed:', error);
       return res.status(503).json({ error: 'Dashboard counts are temporarily unavailable.' });
