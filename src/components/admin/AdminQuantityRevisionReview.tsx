@@ -4,7 +4,7 @@ import { fetchOrderWrite } from '../../utils/orderWriteIdempotency';
 export function AdminQuantityRevisionReview({ order, onChanged }: { order: any; onChanged: () => void }) {
   const revision = order?.quantityRevision;
   const needsAdminReview = Boolean(revision?.manualReview || revision?.legacyRequestReview ||
-    (revision?.legacyRequestReview === undefined && (!Array.isArray(revision?.batches) || revision.batches.length === 0)));
+    (revision?.legacyRequestReview === undefined && Array.isArray(revision?.batches) && revision.batches.length === 0));
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
