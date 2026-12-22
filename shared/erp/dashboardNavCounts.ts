@@ -1,9 +1,12 @@
-import { isAccountingOrderPiNewRequest, isAccountingStockJournalPending, isAccountingFinishedStockChangePending, isAccountingBillingPendingOrder } from './accountingOrderQueuePredicates';
-import { isProductionLineOrder } from './orderQueuePredicates';
+import { isAccountingOrderPiNewRequest, isAccountingStockJournalPending, isAccountingFinishedStockChangePending } from './accountingOrderQueuePredicates';
+import { isAccountingBillingPendingOrder } from '../../src/utils/accountingBillingQueue';
+import { isProductionLineOrder } from '../../src/utils/orderQueuePredicates';
 import { classifyFactoryOrderTab } from '../../src/utils/crmOrderStatusUtils';
 import { isMixedLinePart, isMixedPipelineScopeOrder } from '../../src/utils/mixedOrderWorkflow';
-import { isOrderCancelled, isOrderRejected } from './universalOrderItemUtils';
-import { isNewInquiryPiRequest } from '../../server/accountingInquiryPiQueue';
+import { isOrderCancelled, isOrderRejected } from '../../src/utils/universalOrderItemUtils';
+const isNewInquiryPiRequest = (entry: any): boolean => Boolean(entry?.inquiryPiRequired) &&
+  String(entry?.status || '').toLowerCase() !== 'converted' && !entry?.wonOrderId &&
+  ['PENDING', 'NONE', 'REJECTED', ''].includes(statusOf(entry?.inquiryPiStatus));
 
 export interface AdminDashboardNavCountInput {
   orders: any[];
