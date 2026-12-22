@@ -377,9 +377,8 @@ export function revisionBillingBlocked(revision?: OrderQuantityRevision): boolea
     s.returns || s.pending || revision.returnProposal || revision.lines.some(l => pendingFinishedReceipt(l) || unverifiedSurplus(l)) || revision.batches.some(b => b.step !== 'DONE'));
 }
 
-export function isQuantityRevisionBillable(order: any): boolean {
-  if (!order?.quantityRevision) return true;
-  const rev: OrderQuantityRevision = order.quantityRevision;
+export function isSingleQuantityRevisionBillable(rev?: OrderQuantityRevision): boolean {
+  if (!rev) return true;
   const actualBillableTotal = rev.lines.reduce((n, l) => {
     const fulfilled = l.production ? Number(l.produced || 0) : Number(l.issued || 0);
     return n + Math.min(l.ordered, l.ready + Math.min(fulfilled, l.required));
@@ -389,6 +388,16 @@ export function isQuantityRevisionBillable(order: any): boolean {
     const billable = Math.min(l.ordered, l.ready + Math.min(fulfilled, l.required));
     return (l.dispatched || 0) >= billable;
   });
+}
+
+/** Mixed-line orders are billable only when the master and every active part
+ * have completed their own quantity-revision reconciliation. */
+export function isQuantityRevisionBillable(order: any): boolean {
+  const revisions: OrderQuantityRevision[] = [
+    order?.quantityRevision,
+    ...(Array.isArray(order?.quantityRevisionParts) ? order.quantityRevisionParts.map((part: any) => part?.quantityRevision) : [])
+  ].filter(Boolean);
+  return revisions.every(revision => isSingleQuantityRevisionBillable(revision));
 }
 
 export function confirmCustomerDispatch(rev: OrderQuantityRevision) {
