@@ -19,7 +19,8 @@ const counts = computeAdminDashboardNavCounts({
     { id: 'INQ-WON', inquiryPiRequired: true, inquiryPiStatus: 'PENDING', status: 'converted', wonOrderId: 'OD-1' }
   ],
   approvalRequests: [
-    { id: 'REQ-1', type: 'CANCEL', status: 'PENDING', orderId: 'APPROVAL-ORDER' },
+    { id: 'REQ-1', type: 'CANCEL', status: 'PENDING', orderId: 'APPROVAL-ORDER', createdAt: '2026-12-22T09:00:00Z' },
+    { id: 'REQ-1-COPY', type: 'CANCEL', status: 'PENDING', orderId: 'APPROVAL-ORDER', createdAt: '2026-12-22T09:00:00Z' },
     { id: 'REQ-2', type: 'CANCEL', status: 'APPROVED', orderId: 'APPROVAL-ORDER' }
   ],
   orderRequests: [],
