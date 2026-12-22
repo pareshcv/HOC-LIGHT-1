@@ -270,14 +270,16 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged, compact
 /** Read-only revision information shown with the expanded order details. */
 export function QuantityRevisionSummary({ order }: { order: OrderRecord }) {
   const revision = order.quantityRevision;
+  const revisionBatches = Array.isArray(revision?.batches) ? revision.batches : [];
+  const revisionLines = Array.isArray(revision?.lines) ? revision.lines : [];
   if (!revision || !revisionBillingBlocked(revision)) return null;
   const summary = getRevisionSummary(revision);
   return <section className="quantity-revision-summary" aria-label="Quantity revision details">
     <strong>Quantity revision · {revision.revision}</strong>
     <p>Required {summary.required} · Issued {summary.issued} · Requested balance {summary.pending}</p>
     {revision.manualReview && <p role="alert">{revision.manualReview}</p>}
-    {(revision.needsRequest || revision.legacyRequestReview || (revision.legacyRequestReview === undefined && !revision.batches.length)) &&
-      revision.lines.map(l => <p key={l.id}>{l.label} · Ordered {l.previousOrdered} → {l.ordered} · Ready {l.ready} · Required {l.required} · Issued {l.issued} {l.unit}</p>)}
-    {revision.batches.filter(b => b.step !== 'DONE').map(b => <p key={b.id}>{labels[b.step]} · In progress</p>)}
+    {(revision.needsRequest || revision.legacyRequestReview || (revision.legacyRequestReview === undefined && !revisionBatches.length)) &&
+      revisionLines.map(l => <p key={l.id}>{l.label} · Ordered {l.previousOrdered} → {l.ordered} · Ready {l.ready} · Required {l.required} · Issued {l.issued} {l.unit}</p>)}
+    {revisionBatches.filter(b => b.step !== 'DONE').map(b => <p key={b.id}>{labels[b.step]} · In progress</p>)}
   </section>;
 }
