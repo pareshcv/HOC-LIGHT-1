@@ -40,8 +40,9 @@ const isTerminal = (order: any) => isOrderCancelled(order) || isOrderRejected(or
 
 const approvalKey = (request: any) => {
   const type = statusOf(request.type || request.requestType || request.actionType);
-  const orderId = String(request.masterOrderId || request.orderId || request.id || '');
-  const created = String(request.requestedAt || request.createdAt || request.updatedAt || '');
+  const orderId = String(request.masterOrderId || request.orderId || '');
+  const created = String(request.requestedAt || request.createdAt || '');
+  if (orderId && type && created) return [orderId, type, created].join(':');
   return String(request.id || [orderId, type, created].join(':'));
 };
 
