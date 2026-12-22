@@ -1,5 +1,4 @@
-import { isAccountingOrderPiNewRequest, isAccountingStockJournalPending, isAccountingFinishedStockChangePending } from './accountingOrderQueuePredicates';
-import { isAccountingBillingPendingOrder } from '../../src/utils/accountingBillingQueue';
+import { isAccountingOrderPiNewRequest, isAccountingStockJournalPending, isAccountingFinishedStockChangePending, isAccountingBillingPending } from './accountingOrderQueuePredicates';
 import { isProductionLineOrder } from '../../src/utils/orderQueuePredicates';
 import { classifyFactoryOrderTab } from '../../src/utils/crmOrderStatusUtils';
 import { isMixedLinePart, isMixedPipelineScopeOrder } from '../../src/utils/mixedOrderWorkflow';
@@ -66,11 +65,11 @@ export function computeAdminDashboardNavCounts(input: AdminDashboardNavCountInpu
   const inquiryPi = (input.inquiries || []).filter(isNewInquiryPiRequest).length;
   const orderPi = orders.filter(isAccountingOrderPiNewRequest).length;
   const materialIssueJv = orders.filter(isAccountingStockJournalPending).length;
-  const stockChangeOrRevision = orders.filter(isAccountingFinishedStockChangePending).length;
+  const stockChangeOrRevision = orders.filter(order => !isMixedLinePart(order) && isAccountingFinishedStockChangePending(order)).length;
   const pcbMountJv = (input.mountingPcbStockJournals || []).filter(row =>
     ['PENDING', 'REVERSAL_PENDING'].includes(statusOf(row.status))
   ).length;
-  const billing = orders.filter(isAccountingBillingPendingOrder).length;
+  const billing = orders.filter(isAccountingBillingPending).length;
 
   const pendingApprovalOrderKeys = new Set<string>();
   const recordPendingApprovalOrder = (request: any) => {
