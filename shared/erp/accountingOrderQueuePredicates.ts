@@ -58,7 +58,7 @@ export const isAccountingMixedStockQueuePart = (order: AccountingOrderQueueRecor
   isMixedLinePart(order) && normalizedCode(order.mixedPartCode) === 'B' && isAccountingStockJournalPending(order);
 
 export const isAccountingFinishedStockChangePending = (order: AccountingOrderQueueRecord): boolean =>
-  !isOrderCancelled(order) && !isOrderRejected(order) && (normalizedCode(order.finishedStockChangeRequest?.status) === 'PENDING' ||
+  !isMixedLinePart(order) && !isOrderCancelled(order) && !isOrderRejected(order) && (normalizedCode(order.finishedStockChangeRequest?.status) === 'PENDING' ||
     [order.quantityRevision, ...(Array.isArray(order.quantityRevisionParts) ? order.quantityRevisionParts.map((p: any) => p?.quantityRevision) : [])]
       .some((r: any) => r && (revisionBillingBlocked(r) ||
         r.journalCorrections?.some((c: any) => !c.postedAt) ||
