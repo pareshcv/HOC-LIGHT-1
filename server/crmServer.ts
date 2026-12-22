@@ -30,8 +30,8 @@ import { getBillingDisplayState, isAccountingBillingPendingOrder, isAccountingBi
 import {
   isAccountingBillingHistory, isAccountingBillingPending, isAccountingDispatch,
   isAccountingDispatchWithBill, isAccountingDispatchWithBillInMonth, isAccountingDispatchWithoutBill,
-  isAccountingFinishedStockChangePending, isAccountingOrderPiPending,
-  isAccountingOrderPiRevision, isAccountingStockJournalPending, isAccountingMixedStockQueuePart
+  isAccountingFinishedStockChangePending, isAccountingOrderPiPending, isAccountingOrderPiNewRequest,
+  isAccountingOrderPiAwaitingSalesApproval, isAccountingOrderPiRevision, isAccountingStockJournalPending, isAccountingMixedStockQueuePart
 } from '../src/utils/accountingOrderQueuePredicates';
 import { calculateSplitBillingProgress, compareFinalInvoiceToPi, compareBillingPaymentAmounts, getBillingPaymentAmounts, getPiBillingPaymentExpectation } from '../src/utils/billingReconciliation';
 import { hasDuplicateInquiryRecord } from '../src/utils/inquiryDuplicateUtils';
@@ -7991,11 +7991,15 @@ identifier, password } = req.body;
       const monthOrders = allVisibleOrders.filter((order: any) => isItemInSelectedMonth(order, selectedMonth));
       // Active queue work never expires at month-end: keep pending pipeline counts global.
       const pendingOrders = allVisibleOrders;
+      const orderPiNewRequest = pendingOrders.filter(isAccountingOrderPiNewRequest).length;
+      const orderPiSalesApproval = pendingOrders.filter(isAccountingOrderPiAwaitingSalesApproval).length;
       const orderPiPending = pendingOrders.filter(isAccountingOrderPiPending).length;
       const dispatchWithoutBill = pendingOrders.filter(isAccountingDispatchWithoutBill).length;
       const dispatchWithBill = pendingOrders.filter(order => isAccountingDispatchWithBillInMonth(order, selectedMonth)).length;
       const accountingOrderCounts = {
         orderPiPending,
+        orderPiNewRequest,
+        orderPiSalesApproval,
         stockJvPending: pendingOrders.filter(isAccountingStockJournalPending).length,
         finishedStockChangePending: pendingOrders.filter(isAccountingFinishedStockChangePending).length,
         billingPending: pendingOrders.filter(isAccountingBillingPending).length,
@@ -8216,6 +8220,8 @@ identifier, password } = req.body;
       const dispatchWithBill = allVisibleOrders.filter(order => isAccountingDispatchWithBillInMonth(order, summaryMonth)).length;
       const accountingOrderCounts = {
         orderPiPending: allVisibleOrders.filter(isAccountingOrderPiPending).length,
+        orderPiNewRequest: allVisibleOrders.filter(isAccountingOrderPiNewRequest).length,
+        orderPiSalesApproval: allVisibleOrders.filter(isAccountingOrderPiAwaitingSalesApproval).length,
         stockJvPending: allVisibleOrders.filter(isAccountingStockJournalPending).length,
         finishedStockChangePending: allVisibleOrders.filter(isAccountingFinishedStockChangePending).length,
         billingPending: allVisibleOrders.filter(isAccountingBillingPending).length,
