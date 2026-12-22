@@ -57,12 +57,6 @@ export function computeAdminDashboardNavCounts(input: AdminDashboardNavCountInpu
   };
   (input.approvalRequests || []).forEach(addApproval);
   (input.orderRequests || []).forEach(addApproval);
-  for (const order of orders) {
-    (order.approvalHistory || []).forEach(addApproval);
-    (order.modificationRequests || []).forEach(addApproval);
-    addApproval(order.pendingApproval);
-  }
-
   const inquiryPi = (input.inquiries || []).filter(isNewInquiryPiRequest).length;
   const orderPi = orders.filter(isAccountingOrderPiNewRequest).length;
   const materialIssueJv = orders.filter(isAccountingStockJournalPending).length;
