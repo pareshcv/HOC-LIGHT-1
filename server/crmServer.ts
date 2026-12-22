@@ -1,6 +1,7 @@
 import { buildOrderApprovalCenter } from './orderApprovalCenter';
 import { matchesAccountingOrderHistory, splitOrderWorkWindow } from './orderWorkWindow';
 import { isPendingInquiryPi, matchesInquiryPiSearch, selectAccountingInquiryPis } from './accountingInquiryPiQueue';
+import { computeAdminDashboardNavCounts } from '../shared/erp/dashboardNavCounts';
 import { verifyGeneratedPiReceipt } from './generatedPiReceipt';
 import { withLinkedCustomerCity } from './orderCustomerIdentity';
 import { resolveInquiryCustomerAssignment } from './inquiryCustomerAssignment';
@@ -6211,6 +6212,58 @@ identifier, password } = req.body;
     logAudit(db, updatedBy || 'Sales Representative', String((req as any).user?.role || 'SALES_REPRESENTATIVE').toLowerCase(), 'ADMIN_ACTION', `Updated item rows and rejection statuses on inquiry ${id}`, getClientIp(req));
     saveDatabase(db);
     return res.json({ success: true, enquiry });
+  });
+
+  // Small, authenticated aggregate for Admin landing-page navigation badges.
+  router.get('/dashboard/nav-counts', async (req: Request, res: Response) => {
+    const actor = (req as any).user || {};
+    const role = normalizeRole(actor.role);
+    if (!['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(role)) {
+      return res.status(403).json({ error: 'Admin access required.' });
+    }
+    try {
+      const db = ensureCrmDataInitialized(getDatabase());
+      const loadedOrders = await (ordersReadAdapter?.loadAllOrders || loadOrdersFromRelational)();
+      if (!loadedOrders) return res.status(503).json({ error: 'Dashboard counts are temporarily unavailable.' });
+      const orders = loadedOrders.filter((order: any) => !order.archivedAt);
+      projectMixedOrderWorkflow(orders as any[]);
+      let inquiries = db.enquiries || [];
+      if (isCrmSqlCutoverEnabled()) {
+        const records: any[] = [];
+        let cursor: string | null = null;
+        const seen = new Set<string>();
+        do {
+          const page = await listCrmRecords({
+            collection: 'enquiries',
+            actor: { ...actor, allowEnquiryPi: true },
+            scopeDatabase: db,
+            limit: 100,
+            cursor,
+            slim: false,
+            accountingPiOnly: true
+          });
+          records.push(...page.records);
+          cursor = page.hasMore ? page.nextCursor : null;
+          if (page.hasMore && (!cursor || seen.has(cursor))) {
+            return res.status(503).json({ error: 'Inquiry PI counts are temporarily unavailable.' });
+          }
+          if (cursor) seen.add(cursor);
+        } while (cursor);
+        inquiries = records;
+      }
+      const counts = computeAdminDashboardNavCounts({
+        orders,
+        inquiries,
+        approvalRequests: db.approvalRequests || [],
+        orderRequests: (db as any).orderRequests || [],
+        mountingPcbStockJournals: (db as any).mountingPcbStockJournals || []
+      });
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.json({ success: true, counts, generatedAt: new Date().toISOString() });
+    } catch (error) {
+      console.error('[Dashboard Nav Counts] Read failed:', error);
+      return res.status(503).json({ error: 'Dashboard counts are temporarily unavailable.' });
+    }
   });
 
   // Get Inquiries requiring Estimate PI (Pending & Done)
