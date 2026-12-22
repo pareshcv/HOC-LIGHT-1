@@ -40,6 +40,6 @@ assert.equal(counts.accountingBreakdown.billing, 1, 'Billing count includes pend
 assert.equal(counts.accountingPiHub, 6, 'Accounting badge is the sum of the six outstanding work categories');
 assert.equal(counts.factoryIncoming, 1, 'Factory badge counts only unrouted new incoming orders');
 assert.equal(counts.productionLine, 4, 'Production badge counts active production-line orders');
-assert.equal(counts.storeKeeper, 1, 'Store Keeper badge counts active warehouse/SKD orders');
+assert.equal(counts.storeKeeper, 2, 'Store Keeper badge includes direct SKD and active production material handoff work');
 
 console.log('PASS admin dashboard nav count formulas and exclusions');
