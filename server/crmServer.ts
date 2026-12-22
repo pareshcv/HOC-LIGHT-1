@@ -17130,7 +17130,8 @@ identifier, password } = req.body;
     const assigned = resolveMemberForAuthenticatedUser(db, user);
     const action = String(req.body.action || '');
     const step = String(req.body.step || '') as RevisionStep;
-    if (!user || !canPerformQuantityRevisionAction(role, action, skd, step, current.mixedPartCode)) {
+    const adminReviewOverride = action === 'admin-clear-review' && ['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(role);
+    if (!user || (!adminReviewOverride && !canPerformQuantityRevisionAction(role, action, skd, step, current.mixedPartCode))) {
       return res.status(403).json({ error: 'This quantity action is restricted to the responsible team.' });
     }
     const assignment = role === 'STORE_KEEPER_WAREHOUSE'
@@ -17138,7 +17139,7 @@ identifier, password } = req.body;
       : role === 'PRODUCTION_TEAM' ? current.responsibleMemberId : '';
     if (assignment && !['MAIN_ADMIN', 'FACTORY_MANAGER'].includes(role) && !matchesOrderAssignee(assignment, assigned, user))
       return res.status(403).json({ error: 'This order is assigned to another staff member.' });
-    if (revision.manualReview) return res.status(409).json({ error: revision.manualReview });
+    if (revision.manualReview && !adminReviewOverride) return res.status(409).json({ error: revision.manualReview });
     const sqlRequests = isOrdersSqlCutoverRequested() ? await loadOrderSideEffectRecordsFromMySQL('materialRequests') : null;
     if (isOrdersSqlCutoverRequested() && !sqlRequests) return res.status(503).json({ error: 'Material requests could not be verified.' });
     if (sqlRequests) db.materialRequests = mergeSqlRowsOverSnapshot(sqlRequests, db.materialRequests || []);
@@ -17156,7 +17157,32 @@ identifier, password } = req.body;
         !r.orderId && String(r.masterOrderId) === String(order.masterOrderId || order.id));
     const pendingRequests = (db.materialRequests || []).filter((r: any) => matchesRequest(r) &&
       !r.supersededAt && ['PENDING', 'REQUESTED', 'PARTIAL_ISSUED', 'PARTIALLY_ISSUED', 'SHORTAGE'].includes(String(r.status).toUpperCase()));
-    if (action === 'request') {
+    if (adminReviewOverride) {
+      const reason = String(req.body.reason || '').trim();
+      const summary = getRevisionSummary(rev);
+      const hasLegacyReview = Boolean(rev.legacyRequestReview) ||
+        (rev.legacyRequestReview === undefined && (!Array.isArray(rev.batches) || rev.batches.length === 0));
+      const hasOpenBatch = (Array.isArray(rev.batches) ? rev.batches : []).some(batch => batch.step !== 'DONE');
+      const hasPhysicalOrAccountingBlocker = Boolean(
+        rev.needsRequest || rev.returnRequired || rev.returnProposal ||
+        rev.journalCorrections?.some(correction => !correction.postedAt) ||
+        summary.pending > 0 || summary.additional > 0 || summary.returns > 0 || summary.unfinished > 0 ||
+        rev.lines.some(line => pendingFinishedReceipt(line) > 0 || unverifiedSurplus(line) > 0)
+      );
+      if (reason.length < 10) error = 'Enter an Admin override reason of at least 10 characters.';
+      else if (!hasLegacyReview && !rev.manualReview) error = 'There is no legacy/manual review flag to clear.';
+      else if (pendingRequests.length > 0 || hasOpenBatch || hasPhysicalOrAccountingBlocker)
+        error = 'Admin override is blocked while any material request, physical reconciliation, return, receipt, journal correction, or active revision batch remains outstanding.';
+      else {
+        const previousReview = rev.manualReview || (rev.legacyRequestReview ? 'Legacy request review' : 'Legacy revision record requires review');
+        rev.manualReview = undefined;
+        rev.legacyRequestReview = false;
+        if (!Array.isArray(rev.batches)) rev.batches = [];
+        order.quantityRevision = rev;
+        appendOrderAudit(order, 'QUANTITY_REVISION_ADMIN_OVERRIDE', 'Admin quantity revision review cleared',
+          reason, actor, role, { reason, previousReview, revision: rev.revision, mixedPartCode: order.mixedPartCode || undefined });
+      }
+    } else if (action === 'request') {
       const legacyReview = rev.legacyRequestReview || (rev.legacyRequestReview === undefined &&
         (!rev.batches.length || pendingRequests.some((r: any) => !r.revisionBatchId)));
       if (!rev.needsRequest && !legacyReview) return res.status(409).json({ error: 'The current request is already up to date.' });
