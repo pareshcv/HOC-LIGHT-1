@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { selectAccountingInquiryPis } from '../server/accountingInquiryPiQueue';
 import { matchesAccountingOrderHistory, splitOrderWorkWindow } from '../server/orderWorkWindow';
-import { isAccountingBillingPending } from '../src/utils/accountingOrderQueuePredicates';
+import { isAccountingBillingPending, isAccountingFinishedStockChangePending } from '../src/utils/accountingOrderQueuePredicates';
 
 const inquiries = [
   ...Array.from({ length: 73 }, (_, i) => ({ id: 'EN-P' + i, inquiryPiRequired: true, inquiryPiStatus: 'PENDING', createdAt: '2025-01-01' })),
@@ -43,6 +43,14 @@ assert.equal(isAccountingBillingPending({
   id: 'REV-BILL', factoryStage: 'completed', orderStatus: 'completed',
   billingStatus: 'BILLING_COMPLETED', invoiceNumber: 'INV-REV', quantityRevision: blockedRevision
 }), true, 'A master revision blocker must keep a completed-stage order in Billing Pending');
+assert.equal(isAccountingFinishedStockChangePending({
+  id: 'MIXED-REV-MASTER', factoryDivision: 'MIXED', mixedPartOrderIds: { A: 'PART-A', B: 'PART-B' },
+  quantityRevisionParts: [{ id: 'PART-A', mixedParentOrderId: 'MIXED-REV-MASTER', mixedPartCode: 'A', quantityRevision: blockedRevision }]
+}), true, 'The mixed master must carry the aggregate revision blocker');
+assert.equal(isAccountingFinishedStockChangePending({
+  id: 'PART-A', mixedParentOrderId: 'MIXED-REV-MASTER', mixedPartCode: 'A',
+  finishedStockChangeRequest: { status: 'PENDING' }
+}), false, 'A mixed part must not create a duplicate stock-change queue row');
 assert.equal(isAccountingBillingPending({
   id: 'MIXED-REV-BILL', factoryStage: 'completed', orderStatus: 'completed',
   billingStatus: 'BILLING_COMPLETED', invoiceNumber: 'INV-MIX',
