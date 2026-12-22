@@ -25,6 +25,7 @@ import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { MatrixScrollContainer } from '../components/common/MatrixScrollContainer';
 import { OrderHistoryItemMatrix } from '../components/dashboard/OrderHistoryItemMatrix';
+import { QuantityRevisionSummary } from '../components/dashboard/OrderQuantityRevisionPanel';
 import { OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
 import { ReplaceDispatchPhotosModal } from '../components/dashboard/ReplaceDispatchPhotosModal';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
@@ -1556,6 +1557,16 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               canViewQuotedPrice={canViewQuotedPrice} matrixPartFilter={matrixPartFilter} />
           </MatrixScrollContainer>
         </div>
+
+        {((order as any).quantityRevision || (order as any).quantityRevisionParts?.length) && (
+          <section data-theme-surface-level="2" className="rounded-2xl border border-amber-200 bg-amber-50/60 p-3 sm:p-4 space-y-2" aria-label="Quantity revision reconciliation history">
+            <h3 className="flex items-center gap-2 text-sm font-black text-amber-950"><AlertTriangle className="h-4 w-4" /> Quantity Revision Reconciliation</h3>
+            {(((order as any).quantityRevisionParts || []) as any[]).map((part: any) => (
+              <QuantityRevisionSummary key={part.id || part.mixedPartCode} order={part} />
+            ))}
+            <QuantityRevisionSummary order={order} />
+          </section>
+        )}
 
         {/* DOCUMENTS & MEDIA VAULT */}
         {canViewFullHistoryAndFinancials && (
