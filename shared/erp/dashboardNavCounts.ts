@@ -90,11 +90,17 @@ export function computeAdminDashboardNavCounts(input: AdminDashboardNavCountInpu
     if (isTerminal(order)) continue;
     const key = String(order.masterOrderId || order.id || '');
     if (!key) continue;
-    if (isProductionLineOrder(order) || isMixedPipelineScopeOrder(order, 'production')) productionKeys.add(key);
-    if (isMixedPipelineScopeOrder(order, 'store') ||
-      order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD' ||
-      ['MATERIAL_REQUESTED', 'MATERIAL_ISSUED'].includes(statusOf(order.factoryStage)) ||
-      ['REQUESTED', 'PARTIAL_ISSUED', 'FULL_ISSUED'].includes(statusOf(order.materialStatus))) storeKeys.add(key);
+    const mixedPart = isMixedLinePart(order);
+    const mixedPartCode = statusOf(order.mixedPartCode);
+    const productionScope = mixedPart ? mixedPartCode === 'B'
+      : isProductionLineOrder(order) || isMixedPipelineScopeOrder(order, 'production');
+    const storeScope = mixedPart ? mixedPartCode === 'A'
+      : isMixedPipelineScopeOrder(order, 'store') ||
+        order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD' ||
+        ['MATERIAL_REQUESTED', 'MATERIAL_ISSUED'].includes(statusOf(order.factoryStage)) ||
+        ['REQUESTED', 'PARTIAL_ISSUED', 'FULL_ISSUED'].includes(statusOf(order.materialStatus));
+    if (productionScope) productionKeys.add(key);
+    if (storeScope) storeKeys.add(key);
   }
 
   return {
