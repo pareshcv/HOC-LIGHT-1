@@ -17305,12 +17305,12 @@ identifier, password } = req.body;
     } else error = 'Unknown quantity action.';
     if (error) return res.status(409).json({ error });
     if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
-    if (adminReviewOverride) logAudit(db, actor, role.toLowerCase(), 'ADMIN_ACTION', `Cleared legacy quantity revision review on order ${order.id}: ${String(req.body.reason || '').trim()}`, getClientIp(req));
     const before = {
       stockJvRecords: structuredClone(db.stockJvRecords || []), orders: db.orders, materialRequests: structuredClone(db.materialRequests || []),
       stockGeneral: structuredClone(db.stockGeneral || []), notifications: structuredClone(db.notifications || []),
       auditLogs: structuredClone(db.auditLogs || [])
     };
+    if (adminReviewOverride) logAudit(db, actor, role.toLowerCase(), 'ADMIN_ACTION', `Cleared legacy quantity revision review on order ${order.id}: ${String(req.body.reason || '').trim()}`, getClientIp(req));
     const replacements = new Map([order, ...relatedUpdates].map(o => [String(o.id), o]));
     db.orders = db.orders.map(o => replacements.get(String(o.id)) || o);
     const orderKey = String(order.masterOrderId || order.id);
