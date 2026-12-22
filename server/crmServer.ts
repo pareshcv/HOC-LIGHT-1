@@ -6258,11 +6258,14 @@ identifier, password } = req.body;
         } while (cursor);
         inquiries = records;
       }
+      const approvalCenter = buildOrderApprovalCenter(
+        orders, (db as any).orderRequests || [], db.approvalRequests || []
+      );
       const counts = computeAdminDashboardNavCounts({
         orders,
         inquiries,
-        approvalRequests: db.approvalRequests || [],
-        orderRequests: (db as any).orderRequests || [],
+        approvalRequests: approvalCenter.approvals,
+        orderRequests: approvalCenter.requests,
         mountingPcbStockJournals: (db as any).mountingPcbStockJournals || []
       });
       const payload = { success: true, counts, generatedAt: new Date().toISOString() };
