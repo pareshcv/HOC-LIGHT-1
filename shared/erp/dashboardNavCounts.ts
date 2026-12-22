@@ -4,9 +4,7 @@ import { isProductionLineOrder } from '../../src/utils/orderQueuePredicates';
 import { classifyFactoryOrderTab } from '../../src/utils/crmOrderStatusUtils';
 import { isMixedLinePart, isMixedPipelineScopeOrder } from '../../src/utils/mixedOrderWorkflow';
 import { isOrderCancelled, isOrderRejected } from '../../src/utils/universalOrderItemUtils';
-const isNewInquiryPiRequest = (entry: any): boolean => Boolean(entry?.inquiryPiRequired) &&
-  String(entry?.status || '').toLowerCase() !== 'converted' && !entry?.wonOrderId &&
-  ['PENDING', 'NONE', 'REJECTED', ''].includes(statusOf(entry?.inquiryPiStatus));
+
 
 export interface AdminDashboardNavCountInput {
   orders: any[];
@@ -34,6 +32,9 @@ export interface AdminDashboardNavCounts {
 }
 
 const statusOf = (value: unknown) => String(value ?? '').trim().toUpperCase();
+const isNewInquiryPiRequest = (entry: any): boolean => Boolean(entry?.inquiryPiRequired) &&
+  String(entry?.status || '').toLowerCase() !== 'converted' && !entry?.wonOrderId &&
+  ['PENDING', 'NONE', 'REJECTED', ''].includes(statusOf(entry?.inquiryPiStatus));
 const isTerminal = (order: any) => isOrderCancelled(order) || isOrderRejected(order) ||
   ['CANCELLED', 'REJECTED', 'COMPLETED', 'DISPATCHED'].includes(statusOf(order.orderStatus || order.status)) ||
   statusOf(order.factoryStage) === 'COMPLETED' || Boolean(order.dispatchSubmittedAt || order.dispatchCompletedAt);
