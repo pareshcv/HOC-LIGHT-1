@@ -18,14 +18,21 @@ const normalizedBillingOrder = (order: AccountingOrderQueueRecord): AccountingOr
   cancellationStatus: normalizedCode(order.cancellationStatus).toLowerCase()
 });
 
-export const isAccountingOrderPiPending = (order: AccountingOrderQueueRecord): boolean => {
-  if (isMixedLinePart(order) || isOrderCancelled(order) || isOrderRejected(order) || !order.piRequired || order.billingReviewRequired) return false;
-  const piStatus = normalizedCode(order.piStatus);
-  if (piStatus === 'PI_APPROVED' || piStatus === 'PI_NOT_REQUIRED') return false;
-  // An uploaded/generated PI still needs Accounting verification unless the
-  // approved state is explicit. File presence must not hide it from the queue.
-  return ['PI_PENDING', 'PENDING', 'PI_CREATED', 'PI_VERIFICATION_PENDING', 'PI_REVISION_REQUIRED', 'PI_REJECTED', ''].includes(piStatus);
-};
+const isEligibleOrderPi = (order: AccountingOrderQueueRecord): boolean =>
+  !isMixedLinePart(order) && !isOrderCancelled(order) && !isOrderRejected(order) &&
+  Boolean(order.piRequired) && !order.billingReviewRequired &&
+  !['PI_APPROVED', 'PI_NOT_REQUIRED'].includes(normalizedCode(order.piStatus));
+
+export const isAccountingOrderPiNewRequest = (order: AccountingOrderQueueRecord): boolean =>
+  isEligibleOrderPi(order) &&
+  ['PI_PENDING', 'PENDING', 'PI_REVISION_REQUIRED', 'PI_REJECTED', ''].includes(normalizedCode(order.piStatus));
+
+export const isAccountingOrderPiAwaitingSalesApproval = (order: AccountingOrderQueueRecord): boolean =>
+  isEligibleOrderPi(order) &&
+  ['PI_CREATED', 'GENERATED', 'ISSUED', 'UPLOADED', 'PI_VERIFICATION_PENDING', 'VERIFICATION_PENDING'].includes(normalizedCode(order.piStatus));
+
+export const isAccountingOrderPiPending = (order: AccountingOrderQueueRecord): boolean =>
+  isAccountingOrderPiNewRequest(order) || isAccountingOrderPiAwaitingSalesApproval(order);
 
 export const isAccountingOrderPiRevision = (order: AccountingOrderQueueRecord): boolean =>
   !isMixedLinePart(order) && !isOrderCancelled(order) && Boolean(order.piRequired) && (
