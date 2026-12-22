@@ -167,7 +167,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const { openDocumentViewer } = useDocumentViewer();
 
   const [activeNavTab, setActiveNavTabState] = useState<string>(() => {
-    const savedTab = getAppNavigationSnapshotValue('hocDashboardTab', initialNavTab, ['company_running_orders', 'order_search', 'inquiry_pi', 'order_pi', 'inquiry_pi_revisions', 'pi_revisions', 'stock_jv', 'finished_stock_change', 'pcb_mount_pending', 'jv_history', 'finished_stock_history', 'pcb_mount_history', 'billing', 'billing_history', 'delivery_without_bill', 'delivery_with_bill', 'delivery_dispatch', 'proforma_invoice', 'stock_journal', 'billing_stage', 'delivery_stage', 'mounting_pcb', 'bank_details', 'profile_settings'] as const);
+    const savedTab = getAppNavigationSnapshotValue('hocDashboardTab', initialNavTab, ['company_running_orders', 'order_search', 'inquiry_pi', 'inquiry_pi_sales_approval', 'order_pi', 'order_pi_sales_approval', 'inquiry_pi_revisions', 'pi_revisions', 'stock_jv', 'finished_stock_change', 'pcb_mount_pending', 'jv_history', 'finished_stock_history', 'pcb_mount_history', 'billing', 'billing_history', 'delivery_without_bill', 'delivery_with_bill', 'delivery_dispatch', 'proforma_invoice', 'stock_journal', 'billing_stage', 'delivery_stage', 'mounting_pcb', 'bank_details', 'profile_settings'] as const);
     return savedTab === 'delivery_dispatch' || savedTab === 'delivery_stage' ? 'delivery_without_bill' : savedTab === 'proforma_invoice' ? 'inquiry_pi' : savedTab === 'stock_journal' ? 'stock_jv' : savedTab === 'billing_stage' ? 'billing' : savedTab;
   });
   const activeNavTabRef = useRef(activeNavTab);
@@ -272,8 +272,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     );
 
     if (matched) {
-      if (orderPiPendingOrders.some(o => o.id === matched.id)) {
-        setActiveNavTab('order_pi');
+      if (allOrderPiPendingOrders.some(o => o.id === matched.id)) {
+        setActiveNavTab(isAccountingOrderPiAwaitingSalesApproval(matched) ? 'order_pi_sales_approval' : 'order_pi');
       } else if (stockJvPendingOrders.some(o => o.id === matched.id)) {
         setActiveNavTab('stock_jv');
       } else if (billingPendingOrders.some(o => o.id === matched.id)) {
