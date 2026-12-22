@@ -17170,7 +17170,7 @@ identifier, password } = req.body;
       const reason = String(req.body.reason || '').trim();
       const summary = getRevisionSummary(rev);
       const hasLegacyReview = Boolean(rev.legacyRequestReview) ||
-        (rev.legacyRequestReview === undefined && (!Array.isArray(rev.batches) || rev.batches.length === 0));
+        (rev.legacyRequestReview === undefined && Array.isArray(rev.batches) && rev.batches.length === 0);
       const hasOpenBatch = (Array.isArray(rev.batches) ? rev.batches : []).some(batch => batch.step !== 'DONE');
       const hasPhysicalOrAccountingBlocker = Boolean(
         rev.needsRequest || rev.returnRequired || rev.returnProposal ||
