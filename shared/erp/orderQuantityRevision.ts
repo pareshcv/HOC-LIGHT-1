@@ -375,7 +375,7 @@ export function advanceRevisionBatch(revision: OrderQuantityRevision, batchId: s
 export function revisionBillingBlocked(revision?: OrderQuantityRevision): boolean {
   if (!revision) return false;
   const s = getRevisionSummary(revision);
-  return Boolean(revision.manualReview || revision.legacyRequestReview || (revision.legacyRequestReview === undefined && !(Array.isArray(revision.batches) && revision.batches.length)) || revision.journalCorrections?.some(c => !c.postedAt) || revision.needsRequest || revision.returnRequired || s.additional ||
+  return Boolean(revision.manualReview || revision.legacyRequestReview || (revision.legacyRequestReview === undefined && Array.isArray(revision.batches) && revision.batches.length === 0) || revision.journalCorrections?.some(c => !c.postedAt) || revision.needsRequest || revision.returnRequired || s.additional ||
     s.returns || s.pending || revision.returnProposal || (Array.isArray(revision.lines) && revision.lines.some(l => pendingFinishedReceipt(l) || unverifiedSurplus(l))) || (Array.isArray(revision.batches) && revision.batches.some(b => b.step !== 'DONE')));
 }
 
