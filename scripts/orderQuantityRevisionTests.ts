@@ -5,7 +5,7 @@ import { calculateItemQuantities, calculatePipelineItemQuantities } from '../src
 import { canPerformQuantityRevisionAction, getQuantityRevisionVisibility } from '../shared/erp/orderQuantityRevisionAccess';
 
 const legacyRevisionWithoutArrays: any = {
-  revision: 1, originalStage: 'completed', updatedAt: at,
+  revision: 1, originalStage: 'completed', updatedAt: '2026-12-17T00:00:00.000Z',
   needsRequest: false, returnRequired: false, skd: false
 };
 assert.doesNotThrow(() => getRevisionSummary(legacyRevisionWithoutArrays), 'Legacy revision summaries tolerate absent lines and batches');
