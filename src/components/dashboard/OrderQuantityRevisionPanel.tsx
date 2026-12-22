@@ -46,7 +46,7 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged, compact
 }) {
   const revision = order.quantityRevision;
   const revisionBatches = Array.isArray(revision?.batches) ? revision.batches : [];
-  const revisionLines = Array.isArray(revision?.lines) ? revisionLines : [];
+  const revisionLines = Array.isArray(revision?.lines) ? revision.lines : [];
   const [action, setAction] = useState<Action | null>(null);
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [issueMode, setIssueMode] = useState<'FULL' | 'PARTIAL'>('FULL');
