@@ -80,6 +80,18 @@ function revise(before: ReturnType<typeof fixture>, quantity: number) {
   assert.equal(isQuantityRevisionBillable({ factoryStage: 'dispatch', quantityRevision: r }), false);
   confirmCustomerDispatch(r);
   assert.equal(isQuantityRevisionBillable({ factoryStage: 'dispatch', quantityRevision: r }), true);
+  const blockedMixedPart = structuredClone(r);
+  blockedMixedPart.needsRequest = true;
+  assert.equal(isQuantityRevisionBillable({
+    factoryStage: 'completed',
+    quantityRevision: r,
+    quantityRevisionParts: [{ id: 'PART-A', mixedPartCode: 'A', quantityRevision: blockedMixedPart }]
+  }), false, 'A pending Mixed Line part revision must block master billability');
+  assert.equal(isQuantityRevisionBillable({
+    factoryStage: 'completed',
+    quantityRevision: r,
+    quantityRevisionParts: []
+  }), true, 'A fully reconciled master revision remains billable without pending parts');
 }
 {
   const { revision: r } = revise(fixture('dispatch', 100, true), 150);
