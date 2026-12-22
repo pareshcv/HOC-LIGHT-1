@@ -72,8 +72,20 @@ export function computeAdminDashboardNavCounts(input: AdminDashboardNavCountInpu
   ).length;
   const billing = orders.filter(isAccountingBillingPendingOrder).length;
 
+  const pendingApprovalOrderKeys = new Set<string>();
+  const recordPendingApprovalOrder = (request: any) => {
+    if (statusOf(request?.status) !== 'PENDING') return;
+    const key = String(request.masterOrderId || request.orderId || '');
+    if (key) pendingApprovalOrderKeys.add(key);
+  };
+  (input.approvalRequests || []).forEach(recordPendingApprovalOrder);
+  (input.orderRequests || []).forEach(recordPendingApprovalOrder);
+  const hasPendingApproval = (order: any) => pendingApprovalOrderKeys.has(String(order.masterOrderId || order.id || '')) ||
+    statusOf(order.pendingApproval?.status) === 'PENDING' ||
+    [...(order.approvalHistory || []), ...(order.modificationRequests || [])].some(request => statusOf(request?.status) === 'PENDING');
+
   const running = masters.filter(order => !isTerminal(order) && classifyFactoryOrderTab(order) === 'running').length;
-  const factoryIncoming = masters.filter(order => !isTerminal(order) &&
+  const factoryIncoming = masters.filter(order => !isTerminal(order) && !hasPendingApproval(order) &&
     !(order.factoryDivision || order.division) &&
     !['DIRECT_SKD', 'RAW_MATERIAL', 'PRODUCTION', 'PRODUCTION_LINE'].includes(statusOf(order.orderSource)) &&
     ['NEW_ORDER', ''].includes(statusOf(order.factoryStage))).length;
