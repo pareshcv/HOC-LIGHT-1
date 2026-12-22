@@ -425,6 +425,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [inquiryPiHasMore, setInquiryPiHasMore] = useState(false);
   const [inquiryPiTotal, setInquiryPiTotal] = useState(0);
   const [inquiryPiPendingTotal, setInquiryPiPendingTotal] = useState(0);
+  const [inquiryPiNewRequestTotal, setInquiryPiNewRequestTotal] = useState(0);
+  const [inquiryPiSalesApprovalTotal, setInquiryPiSalesApprovalTotal] = useState(0);
   const [inquiryPiDoneTotal, setInquiryPiDoneTotal] = useState(0);
   const [stockJvCursor, setStockJvCursor] = useState<string | null>(null);
   const [stockJvHasMore, setStockJvHasMore] = useState(false);
@@ -521,7 +523,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     let fetchedOrderTotal: number | undefined;
     let fetchedInquiryTotal: number | undefined;
     const tab = activeNavTabRef.current;
-    const preservePendingInquiryPisForQuery = tab !== 'inquiry_pi';
+    const preservePendingInquiryPisForQuery = !['inquiry_pi', 'inquiry_pi_sales_approval'].includes(tab);
     const pendingInquiryPisResultPromise = preservePendingInquiryPisForQuery
       ? Promise.resolve(null)
       : (async () => {
@@ -532,6 +534,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           return {
             records: Array.isArray(payload) ? payload : payload.records || [],
             pendingTotal: Number(payload.pendingTotal ?? payload.totalMatches ?? payload.records?.length ?? 0),
+            newRequestTotal: Number(payload.newRequestTotal ?? 0),
+            salesApprovalTotal: Number(payload.salesApprovalTotal ?? 0),
             nextCursor: payload.nextCursor ? String(payload.nextCursor) : null,
             hasMore: Boolean(payload.hasMore)
           };
@@ -541,9 +545,11 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           setLoadedFeeds(current => ({ ...current, inquiryPending: true }));
           setPendingInquiryPiRecords(payload.records.filter((entry: any) =>
             entry.inquiryPiRequired && String(entry.status || '').toLowerCase() !== 'converted' && !entry.wonOrderId &&
-            ['PENDING', 'NONE', 'REJECTED', ''].includes(String(entry.inquiryPiStatus || '').trim().toUpperCase())
+            ['PENDING', 'NONE', 'REJECTED', '', 'GENERATED', 'ISSUED', 'UPLOADED', 'VERIFICATION_PENDING'].includes(String(entry.inquiryPiStatus || '').trim().toUpperCase())
           ));
           setInquiryPiPendingTotal(payload.pendingTotal);
+          setInquiryPiNewRequestTotal(payload.newRequestTotal);
+          setInquiryPiSalesApprovalTotal(payload.salesApprovalTotal);
           inquiryPiLoadedQueryRef.current = search;
         }).catch(error => {
           if (isCurrent()) {
@@ -952,12 +958,13 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const allInquiryPisForQueues = inquiryPis.slice().sort(sortByNewestFirst);
 
   // Dataset calculations (Converted/Won inquiries move to Order PI and are excluded from Inquiry PI Pending)
-  const pendingInquiryPis = pendingInquiryPiRecords.filter(i =>
-    i.inquiryPiRequired &&
-    String(i.status || '').toLowerCase() !== 'converted' &&
-    !i.wonOrderId &&
-    ['PENDING', 'NONE', 'REJECTED', ''].includes(String(i.inquiryPiStatus || '').trim().toUpperCase())
-  );
+  const pendingInquiryPis = pendingInquiryPiRecords.filter(i => {
+    const status = String(i.inquiryPiStatus || '').trim().toUpperCase();
+    const eligible = i.inquiryPiRequired && String(i.status || '').toLowerCase() !== 'converted' && !i.wonOrderId;
+    return eligible && (activeNavTab === 'inquiry_pi_sales_approval'
+      ? ['GENERATED', 'ISSUED', 'UPLOADED', 'VERIFICATION_PENDING'].includes(status)
+      : ['PENDING', 'NONE', 'REJECTED', ''].includes(status));
+  });
   const doneInquiryPis = allInquiryPisForQueues.filter(i =>
     i.inquiryPiRequired && hasInquiryPiInMonth(i, orderMonth)
   );
@@ -1789,15 +1796,28 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
             </div>
 
           {/* Tab 1: Inquiry PI Pending */}
-      {activeNavTab === 'inquiry_pi' && (
+      {['inquiry_pi', 'inquiry_pi_sales_approval'].includes(activeNavTab) && (
             <div className="px-0 py-0.5 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
+              <div className="flex flex-wrap gap-2" role="tablist" aria-label="Inquiry PI work queues">
+                <button type="button" role="tab" aria-selected={activeNavTab === 'inquiry_pi'}
+                  onClick={() => setActiveNavTab('inquiry_pi')}
+                  className={`rounded-full border px-3 py-2 text-xs font-bold ${activeNavTab === 'inquiry_pi' ? 'bg-amber-100 border-amber-300 text-amber-950' : 'border-slate-200 text-slate-600'}`}>
+                  New PI Request <span className="ml-1 rounded-full px-1.5 py-0.5 bg-white/80">{inquiryPiNewRequestTotal}</span>
+                </button>
+                <button type="button" role="tab" aria-selected={activeNavTab === 'inquiry_pi_sales_approval'}
+                  onClick={() => setActiveNavTab('inquiry_pi_sales_approval')}
+                  className={`rounded-full border px-3 py-2 text-xs font-bold ${activeNavTab === 'inquiry_pi_sales_approval' ? 'bg-sky-100 border-sky-300 text-sky-950' : 'border-slate-200 text-slate-600'}`}>
+                  Pending for Sales Approval <span className="ml-1 rounded-full px-1.5 py-0.5 bg-white/80">{inquiryPiSalesApprovalTotal}</span>
+                </button>
+              </div>
+
               <div className="flex items-center justify-between gap-3 pb-2 border-b border-slate-100">
                 <div>
-                  <h2 className="font-bold text-sm text-slate-900">Lead Inquiries Awaiting Estimate PI</h2>
+                  <h2 className="font-bold text-sm text-slate-900">{activeNavTab === 'inquiry_pi_sales_approval' ? 'Inquiry PIs Pending for Sales Approval' : 'New Inquiry PI Requests'}</h2>
                   <p className="text-[11px] text-slate-500 font-medium opacity-75">{pendingInquiryPis.length} loaded of {inquiryPiPendingTotal || pendingInquiryPis.length} total</p>
                 </div>
                 <span className="inline-flex items-center justify-center text-center shrink-0 w-auto px-3 py-1 bg-amber-50 text-amber-800 border border-amber-200 rounded-full text-xs font-bold leading-tight">
-                  {inquiryPiPendingTotal} Inquiries Pending
+                  {activeNavTab === 'inquiry_pi_sales_approval' ? inquiryPiSalesApprovalTotal : inquiryPiNewRequestTotal} Inquiries Pending
                 </span>
               </div>
 
