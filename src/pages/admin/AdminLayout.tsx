@@ -77,7 +77,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   };
   useEffect(() => {
     void loadDashboardNavCounts();
-    const stopRefresh = onAppDataRefresh(() => { void loadDashboardNavCounts(); }, ['orders', 'enquiries', 'notifications', 'stock']);
+    const stopRefresh = onAppDataRefresh(() => { void loadDashboardNavCounts(); }, ['orders', 'enquiries', 'notifications', 'operations']);
     const stopBackground = registerBackgroundRefresh(() => { void loadDashboardNavCounts(); }, 30000);
     return () => { stopRefresh(); stopBackground(); };
   }, []);
