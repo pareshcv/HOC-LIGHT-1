@@ -137,7 +137,7 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged, compact
   }
   const currentBatch = revisionBatches.find(b => b.id === action?.batchId);
   const balances = Object.fromEntries((currentBatch?.lines || []).map(line => [line.id, Math.max(0, line.quantity - line.issued)]));
-  const relevantLines = revision.lines.filter(l => action?.kind === 'issue'
+  const relevantLines = revisionLines.filter(l => action?.kind === 'issue'
     ? currentBatch?.lines.some(x => x.id === l.id && x.quantity > x.issued)
     : action?.kind === 'return' ? Boolean(revision.returnProposal?.quantities[l.id]) :
       action?.kind === 'propose-return' ? returnableMaterial(l) > 0 :
@@ -153,7 +153,7 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged, compact
     {(revision.needsRequest || revision.legacyRequestReview || (revision.legacyRequestReview === undefined && !revisionBatches.length)) &&
       <div className="mt-2 space-y-1 rounded-lg bg-white p-2 text-xs">
         <p className="font-bold">Material requirement review</p>
-        {revision.lines.map(l => <p key={l.id} className="break-words">
+        {revisionLines.map(l => <p key={l.id} className="break-words">
           {l.label} · Ordered {l.previousOrdered} → {l.ordered} · Ready {l.ready} · Required {l.required} · Issued {l.issued} {l.unit}
         </p>)}
       </div>}
@@ -161,7 +161,7 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged, compact
     </>}
     <div className={compact ? "quantity-revision-inline-actions" : "mt-2 flex flex-wrap gap-2"}>
       {visibility.showRequestButton &&
-        (revision.lines.every(l => Math.max(l.required, l.produced || 0) <= l.issued)
+        (revisionLines.every(l => Math.max(l.required, l.produced || 0) <= l.issued)
           ? <button className={button} onClick={() => open({kind: 'request'})}>Cancel / update pending request</button>
           : audience === 'production'
             ? <button className={button} onClick={() => open({kind: 'request'})}>Request / update material</button>
@@ -201,7 +201,7 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged, compact
         <div className="space-y-3 overflow-y-auto p-4">
           <p className="text-sm text-slate-600">{action.kind === 'request' ? 'The outstanding request will be recalculated. Previously issued material remains recorded.' : 'Review the quantities and record this stage in the order history.'}</p>
           {action.kind === 'request' && !order.materialStoreKeeperId &&
-            revision.lines.some(l => Math.max(l.required, l.produced || 0) > l.issued) &&
+            revisionLines.some(l => Math.max(l.required, l.produced || 0) > l.issued) &&
             <label className="block text-xs font-semibold">Storekeeper
               <select value={keeperId} onChange={e => setKeeperId(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white p-2 text-sm">
                 <option value="">Select Storekeeper</option>
@@ -231,7 +231,7 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged, compact
           {['post-finished-receipt', 'post-return-correction'].includes(action.kind) && <label className="block text-xs font-semibold">Voucher reference
             <input value={reference} onChange={e => setReference(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white p-2 text-sm" /></label>}
           {action.kind === 'propose-return' && materials.map((m, index) => <fieldset key={index} className="space-y-2 rounded-lg border border-slate-300 p-3">
-            <legend className="px-1 text-xs font-bold">Actual raw material · {revision.lines.find(l => l.id === m.orderLineId)?.label}</legend>
+            <legend className="px-1 text-xs font-bold">Actual raw material · {revisionLines.find(l => l.id === m.orderLineId)?.label}</legend>
             {(['material', 'quantity', 'unit', 'issueReference'] as const).map(field => <label key={field} className="block text-xs font-semibold">
               {field === 'issueReference' ? 'Original issue reference' : field === 'material' ? 'Material name / code' : field === 'quantity' ? 'Physical return quantity' : 'Unit'}
               <input type={field === 'quantity' ? 'number' : 'text'} min={field === 'quantity' ? 0 : undefined} step="any"
