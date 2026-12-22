@@ -30,7 +30,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   isAccountingBillingHistory, isAccountingBillingPending,
   isAccountingDispatchWithBillInMonth, isAccountingDispatchWithoutBill,
-  isAccountingFinishedStockChangePending, isAccountingOrderPiPending,
+  isAccountingFinishedStockChangePending, isAccountingOrderPiPending, isAccountingOrderPiNewRequest, isAccountingOrderPiAwaitingSalesApproval,
   isAccountingOrderPiRevision, isAccountingStockJournalPending
 } from '../utils/accountingOrderQueuePredicates';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
@@ -240,7 +240,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [olderOrdersCursor, setOlderOrdersCursor] = useState<string | null>(null);
   const [loadingOlderOrders, setLoadingOlderOrders] = useState(false);
   const [totalOrderCount, setTotalOrderCount] = useState(0);
-  const [accountingOrderCounts, setAccountingOrderCounts] = useState({ orderPiPending: 0, stockJvPending: 0, finishedStockChangePending: 0, billingPending: 0, piRevisions: 0, billingHistory: 0, billingTotalAmount: 0, dispatch: 0, dispatchWithoutBill: 0, dispatchWithBill: 0 });
+  const [accountingOrderCounts, setAccountingOrderCounts] = useState({ orderPiPending: 0, orderPiNewRequest: 0, orderPiSalesApproval: 0, stockJvPending: 0, finishedStockChangePending: 0, billingPending: 0, piRevisions: 0, billingHistory: 0, billingTotalAmount: 0, dispatch: 0, dispatchWithoutBill: 0, dispatchWithBill: 0 });
   const [factoryOrderCounts, setFactoryOrderCounts] = useState({ total: 0, running: 0, completed: 0, cancelled: 0, rejected: 0 });
   const [inquiryPis, setInquiryPis] = useDashboardSnapshotState<EnquiryRecord[]>('accounting:inquiry-pis', []);
   const inquiryPiLoadedQueryRef = useRef<string | null>(null);
@@ -972,7 +972,10 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const getPiRevisionCount = (order: OrderRecord) =>
     Math.max(Number((order as any).piRevisionCount) || 0, Array.isArray(order.piRevisions) ? order.piRevisions.length : 0);
 
-  const orderPiPendingOrders = allOrdersForQueues.filter(isAccountingOrderPiPending);
+  const allOrderPiPendingOrders = allOrdersForQueues.filter(isAccountingOrderPiPending);
+  const orderPiNewRequestOrders = allOrderPiPendingOrders.filter(isAccountingOrderPiNewRequest);
+  const orderPiSalesApprovalOrders = allOrderPiPendingOrders.filter(isAccountingOrderPiAwaitingSalesApproval);
+  const orderPiPendingOrders = activeNavTab === 'order_pi_sales_approval' ? orderPiSalesApprovalOrders : orderPiNewRequestOrders;
 
   const stockJvPendingOrders = allOrdersForQueues.filter(isAccountingStockJournalPending);
 
@@ -1872,15 +1875,28 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           )}
 
           {/* Tab 2: Order PI Pending */}
-          {activeNavTab === 'order_pi' && (
+          {['order_pi', 'order_pi_sales_approval'].includes(activeNavTab) && (
             <div className="px-0 py-0.5 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
+              <div className="flex flex-wrap gap-2" role="tablist" aria-label="Order PI work queues">
+                <button type="button" role="tab" aria-selected={activeNavTab === 'order_pi'}
+                  onClick={() => setActiveNavTab('order_pi')}
+                  className={`rounded-full border px-3 py-2 text-xs font-bold ${activeNavTab === 'order_pi' ? 'bg-orange-100 border-orange-300 text-orange-950' : 'border-slate-200 text-slate-600'}`}>
+                  New PI Request <span className="ml-1 rounded-full px-1.5 py-0.5 bg-white/80">{accountingOrderCounts.orderPiNewRequest}</span>
+                </button>
+                <button type="button" role="tab" aria-selected={activeNavTab === 'order_pi_sales_approval'}
+                  onClick={() => setActiveNavTab('order_pi_sales_approval')}
+                  className={`rounded-full border px-3 py-2 text-xs font-bold ${activeNavTab === 'order_pi_sales_approval' ? 'bg-sky-100 border-sky-300 text-sky-950' : 'border-slate-200 text-slate-600'}`}>
+                  Pending for Sales Approval <span className="ml-1 rounded-full px-1.5 py-0.5 bg-white/80">{accountingOrderCounts.orderPiSalesApproval}</span>
+                </button>
+              </div>
+
               <div className="flex items-center justify-between gap-3 pb-2 border-b border-slate-100">
                 <div>
-                  <h2 className="font-bold text-sm text-slate-900">Official Master Orders Awaiting Initial / Revised PI</h2>
-                  <p className="text-[11px] text-slate-500 font-medium opacity-75">{orderPiPendingOrders.length} loaded of {accountingOrderCounts.orderPiPending || orderPiPendingOrders.length} total</p>
+                  <h2 className="font-bold text-sm text-slate-900">{activeNavTab === 'order_pi_sales_approval' ? 'Order PIs Pending for Sales Approval' : 'New Order PI Requests'}</h2>
+                  <p className="text-[11px] text-slate-500 font-medium opacity-75">{orderPiPendingOrders.length} loaded of {(activeNavTab === 'order_pi_sales_approval' ? accountingOrderCounts.orderPiSalesApproval : accountingOrderCounts.orderPiNewRequest) || orderPiPendingOrders.length} total</p>
                 </div>
                 <span className="inline-flex items-center justify-center text-center shrink-0 w-auto px-3 py-1 bg-orange-50 text-orange-800 border border-orange-200 rounded-full text-xs font-bold leading-tight">
-                  {accountingOrderCounts.orderPiPending} Orders Pending
+                  {activeNavTab === 'order_pi_sales_approval' ? accountingOrderCounts.orderPiSalesApproval : accountingOrderCounts.orderPiNewRequest} Orders Pending
                 </span>
               </div>
 
