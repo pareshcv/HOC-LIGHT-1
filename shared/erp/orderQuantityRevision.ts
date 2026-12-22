@@ -381,11 +381,13 @@ export function revisionBillingBlocked(revision?: OrderQuantityRevision): boolea
 
 export function isSingleQuantityRevisionBillable(rev?: OrderQuantityRevision): boolean {
   if (!rev) return true;
-  const actualBillableTotal = rev.lines.reduce((n, l) => {
+  const lines = Array.isArray(rev.lines) ? rev.lines : [];
+  if (!lines.length) return false;
+  const actualBillableTotal = lines.reduce((n, l) => {
     const fulfilled = l.production ? Number(l.produced || 0) : Number(l.issued || 0);
     return n + Math.min(l.ordered, l.ready + Math.min(fulfilled, l.required));
   }, 0);
-  return actualBillableTotal > 0 && !revisionBillingBlocked(rev) && rev.lines.every(l => {
+  return actualBillableTotal > 0 && !revisionBillingBlocked(rev) && lines.every(l => {
     const fulfilled = l.production ? Number(l.produced || 0) : Number(l.issued || 0);
     const billable = Math.min(l.ordered, l.ready + Math.min(fulfilled, l.required));
     return (l.dispatched || 0) >= billable;
