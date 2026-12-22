@@ -75,6 +75,7 @@ export function computeAdminDashboardNavCounts(input: AdminDashboardNavCountInpu
   const running = masters.filter(order => !isTerminal(order) && classifyFactoryOrderTab(order) === 'running').length;
   const factoryIncoming = masters.filter(order => !isTerminal(order) &&
     !(order.factoryDivision || order.division) &&
+    !['DIRECT_SKD', 'RAW_MATERIAL', 'PRODUCTION', 'PRODUCTION_LINE'].includes(statusOf(order.orderSource)) &&
     ['NEW_ORDER', ''].includes(statusOf(order.factoryStage))).length;
 
   const productionKeys = new Set<string>();
