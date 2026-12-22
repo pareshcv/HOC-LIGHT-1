@@ -1,0 +1,98 @@
+import { isAccountingOrderPiNewRequest, isAccountingStockJournalPending, isAccountingFinishedStockChangePending, isAccountingBillingPendingOrder } from './accountingOrderQueuePredicates';
+import { isProductionLineOrder } from './orderQueuePredicates';
+import { classifyFactoryOrderTab } from '../../src/utils/crmOrderStatusUtils';
+import { isMixedLinePart, isMixedPipelineScopeOrder } from '../../src/utils/mixedOrderWorkflow';
+import { isOrderCancelled, isOrderRejected } from './universalOrderItemUtils';
+import { isNewInquiryPiRequest } from '../../server/accountingInquiryPiQueue';
+
+export interface AdminDashboardNavCountInput {
+  orders: any[];
+  inquiries: any[];
+  approvalRequests: any[];
+  orderRequests: any[];
+  mountingPcbStockJournals: any[];
+}
+
+export interface AdminDashboardNavCounts {
+  orderApprovals: number;
+  crmRunningOrders: number;
+  accountingPiHub: number;
+  factoryIncoming: number;
+  productionLine: number;
+  storeKeeper: number;
+  accountingBreakdown: {
+    inquiryPi: number;
+    orderPi: number;
+    materialIssueJv: number;
+    stockChangeOrRevision: number;
+    pcbMountJv: number;
+    billing: number;
+  };
+}
+
+const statusOf = (value: unknown) => String(value ?? '').trim().toUpperCase();
+const isTerminal = (order: any) => isOrderCancelled(order) || isOrderRejected(order) ||
+  ['CANCELLED', 'REJECTED', 'COMPLETED', 'DISPATCHED'].includes(statusOf(order.orderStatus || order.status)) ||
+  statusOf(order.factoryStage) === 'COMPLETED' || Boolean(order.dispatchSubmittedAt || order.dispatchCompletedAt);
+
+const approvalKey = (request: any) => {
+  const type = statusOf(request.type || request.requestType || request.actionType);
+  const orderId = String(request.masterOrderId || request.orderId || request.id || '');
+  const created = String(request.requestedAt || request.createdAt || request.updatedAt || '');
+  return String(request.id || [orderId, type, created].join(':'));
+};
+
+export function computeAdminDashboardNavCounts(input: AdminDashboardNavCountInput): AdminDashboardNavCounts {
+  const orders = Array.isArray(input.orders) ? input.orders : [];
+  const masters = orders.filter(order => !isMixedLinePart(order));
+  const pendingApprovals = new Map<string, any>();
+  const addApproval = (request: any) => {
+    if (!request || statusOf(request.status) !== 'PENDING') return;
+    const key = approvalKey(request);
+    if (key && !pendingApprovals.has(key)) pendingApprovals.set(key, request);
+  };
+  (input.approvalRequests || []).forEach(addApproval);
+  (input.orderRequests || []).forEach(addApproval);
+  for (const order of orders) {
+    (order.approvalHistory || []).forEach(addApproval);
+    (order.modificationRequests || []).forEach(addApproval);
+    addApproval(order.pendingApproval);
+  }
+
+  const inquiryPi = (input.inquiries || []).filter(isNewInquiryPiRequest).length;
+  const orderPi = orders.filter(isAccountingOrderPiNewRequest).length;
+  const materialIssueJv = orders.filter(isAccountingStockJournalPending).length;
+  const stockChangeOrRevision = orders.filter(isAccountingFinishedStockChangePending).length;
+  const pcbMountJv = (input.mountingPcbStockJournals || []).filter(row =>
+    ['PENDING', 'REVERSAL_PENDING'].includes(statusOf(row.status))
+  ).length;
+  const billing = orders.filter(isAccountingBillingPendingOrder).length;
+
+  const running = masters.filter(order => !isTerminal(order) && classifyFactoryOrderTab(order) === 'running').length;
+  const factoryIncoming = masters.filter(order => !isTerminal(order) &&
+    !(order.factoryDivision || order.division) &&
+    ['NEW_ORDER', ''].includes(statusOf(order.factoryStage))).length;
+
+  const productionKeys = new Set<string>();
+  const storeKeys = new Set<string>();
+  for (const order of orders) {
+    if (isTerminal(order)) continue;
+    const key = String(order.masterOrderId || order.id || '');
+    if (!key) continue;
+    if (isProductionLineOrder(order) || isMixedPipelineScopeOrder(order, 'production')) productionKeys.add(key);
+    if (isMixedPipelineScopeOrder(order, 'store') ||
+      order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD' ||
+      ['MATERIAL_REQUESTED', 'MATERIAL_ISSUED'].includes(statusOf(order.factoryStage)) ||
+      ['REQUESTED', 'PARTIAL_ISSUED', 'FULL_ISSUED'].includes(statusOf(order.materialStatus))) storeKeys.add(key);
+  }
+
+  return {
+    orderApprovals: pendingApprovals.size,
+    crmRunningOrders: running,
+    accountingPiHub: inquiryPi + orderPi + materialIssueJv + stockChangeOrRevision + pcbMountJv + billing,
+    factoryIncoming,
+    productionLine: productionKeys.size,
+    storeKeeper: storeKeys.size,
+    accountingBreakdown: { inquiryPi, orderPi, materialIssueJv, stockChangeOrRevision, pcbMountJv, billing }
+  };
+}
