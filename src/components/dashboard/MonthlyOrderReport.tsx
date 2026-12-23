@@ -8,6 +8,23 @@ import { MonthSelect } from './MonthSelect';
 type Scope = 'all' | 'factory' | 'production' | 'store' | 'accounting';
 type MonthCount = { month: string; count: number; completedCount?: number };
 
+const pendingMonthlySummaryRequests = new Map<string, Promise<any>>();
+function fetchMonthlySummaryOnce(url: string): Promise<any> {
+  const pending = pendingMonthlySummaryRequests.get(url);
+  if (pending) return pending;
+  const request = fetchReadWithRetry(url)
+    .then(async response => {
+      if (!response.ok) throw new Error(`Monthly summary request failed (HTTP ${response.status}).`);
+      return response.json();
+    });
+  pendingMonthlySummaryRequests.set(url, request);
+  void request.then(
+    () => { if (pendingMonthlySummaryRequests.get(url) === request) pendingMonthlySummaryRequests.delete(url); },
+    () => { if (pendingMonthlySummaryRequests.get(url) === request) pendingMonthlySummaryRequests.delete(url); }
+  );
+  return request;
+}
+
 export function useOrderMonthOptions(scope: Scope) {
   const [months, setMonths] = useState<MonthCount[]>([]);
   const [orderCount, setOrderCount] = useState<number>();
@@ -18,7 +35,7 @@ export function useOrderMonthOptions(scope: Scope) {
       controller = new AbortController();
       const { signal } = controller;
       const params = new URLSearchParams({ window: 'monthly-summary', scope });
-      fetchReadWithRetry(`/api/orders?${params}`, { cache: 'no-store', signal })
+      fetchMonthlySummaryOnce(`/api/orders?${params}`)
         .then(response => response.ok ? response.json() : null)
         .then(payload => {
           if (!signal.aborted && Array.isArray(payload?.months)) {
