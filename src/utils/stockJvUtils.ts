@@ -1,3 +1,12 @@
+/** Normalize a single Stock JV reference; multiple voucher identifiers may be space/comma separated. */
+export function normalizeStockJvReference(value: unknown, fallback = ''): string {
+  const normalized = String(value ?? fallback).trim().replace(/\s+/g, ' ');
+  if (!normalized || normalized.length > 120 || !/^[A-Za-z0-9][A-Za-z0-9 /,-]*$/.test(normalized)) {
+    throw new Error('Enter a valid Stock JV reference (up to 120 letters, numbers, spaces, slashes, hyphens or commas).');
+  }
+  return normalized;
+}
+
 /** Canonical JV rows shared by the verification UI and server posting route. */
 export function stockJvItems(order: any) {
   const source = Array.isArray(order.items) && order.items.length ? order.items : [{
