@@ -70,7 +70,7 @@ assert.match(factoryDashboard, /finally \{\s*setRoutingSubmitting\(false\);\s*\}
   'routing submit state must always reset after an error');
 
 const adminDashboard = readFileSync(new URL('../src/pages/admin/AdminDashboardPage.tsx', import.meta.url), 'utf8');
-assert.match(adminDashboard, /grid-cols-1[\\s\\S]*?sm:grid-cols-\\[minmax\(0,1fr\)_auto\]/,
+assert.match(adminDashboard, /grid-cols-1[\s\S]*?sm:grid-cols-\[minmax\(0,1fr\)_auto\]/,
   'recent order rows must stack safely on narrow screens');
 assert.match(adminDashboard, /admin-dashboard-enquiry-row flex min-w-0 flex-col[\s\S]*?sm:flex-row/,
   'recent enquiry rows must stack safely on narrow screens');
