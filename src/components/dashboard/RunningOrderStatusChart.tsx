@@ -121,7 +121,7 @@ function GeminiVistaPie({ data, selectedStatus, onStatusChange }: Pick<Props, 'd
                 </linearGradient>
               </React.Fragment>)}
             </defs>
-            <ellipse cx={cx} cy={cy + depth + 8} rx="130" ry="30" fill="url(#gemini-pie-ground-shadow)"/>
+            <ellipse cx={cx} cy={cy + ry + depth + 5} rx="130" ry="17" fill="url(#gemini-pie-ground-shadow)"/>
             <g clipPath={`url(#${clipId})`} style={{ transform: `translateY(${(1 - animationProgress) * 8}px) scale(${.96 + animationProgress * .04})`, transformOrigin: "160px 100px" }}>
             {geometry.flatMap(slice => frontSegments(slice.start, slice.end).map(([start, end], segmentIndex) => {
               const isActive = selectedStatus === slice.entry.statusKey || hovered === slice.entry.statusKey;
