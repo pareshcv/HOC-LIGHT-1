@@ -11942,12 +11942,13 @@ identifier, password } = req.body;
 
   // Accounting Stock Journal (JV) Posting & History Generation
   router.post('/accounting/stock-jv/:id/post', requireRoles('ACCOUNTING'), async (req: Request, res: Response) => {
+    try {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { updatedBy, jvNumber, notes, items, totalQuantity } = req.body;
 
     const orderResult = await loadOrderForWorkflowMutation(db, id, true);
-    if (orderResult.unavailable) return res.status(503).json({ error: 'Order SQL read failed; refusing to mutate a stale snapshot order.' });
+    if (orderResult.unavailable) return res.status(503).json({ success: false, error: 'Order SQL read failed; refusing to mutate a stale snapshot order.', message: 'Order SQL read failed; refusing to mutate a stale snapshot order.' });
     const order = orderResult.order;
     if (!order) {
       return res.status(404).json({ error: 'Order not found.' });
@@ -12011,7 +12012,17 @@ identifier, password } = req.body;
       });
     }
 
-    const jvRef = jvNumber || `JV-${Date.now().toString().slice(-6)}`;
+    const jvRef = String(jvNumber ?? `JV-${Date.now().toString().slice(-6)}`)
+      .trim()
+      .replace(/\\s+/g, ' ');
+    if (!jvRef || jvRef.length > 120 || !/^[A-Za-z0-9][A-Za-z0-9 /,-]*$/.test(jvRef)) {
+      return res.status(400).json({
+        success: false,
+        code: 'INVALID_STOCK_JV_NUMBER',
+        error: 'Enter a valid Stock JV reference (up to 120 letters, numbers, spaces, slashes, hyphens or commas).',
+        message: 'Enter a valid Stock JV reference (up to 120 letters, numbers, spaces, slashes, hyphens or commas).'
+      });
+    }
     const now = new Date();
     const { dateStr, timeStr } = getIndianDateTime(now);
     
@@ -12019,7 +12030,7 @@ identifier, password } = req.body;
     try {
       resolvedItems = verifiedStockJvItems(order, items);
     } catch (error: any) {
-      return res.status(400).json({ error: error.message });
+      return res.status(400).json({ success: false, error: error.message, message: error.message });
     }
 
     const checkedItems = resolvedItems.filter(i => i.checked && !i.isRejected);
@@ -12112,7 +12123,7 @@ identifier, password } = req.body;
     (req as any).hocOrderMutationIds = [String(order.id)];
     const persisted = await saveDatabase(db);
     if (persisted === false) {
-      return res.status(503).json({ error: 'Stock Journal could not be confirmed in persistent storage. Refresh before retrying.' });
+      return res.status(503).json({ success: false, error: 'Stock Journal could not be confirmed in persistent storage. Refresh before retrying.', message: 'Stock Journal could not be confirmed in persistent storage. Refresh before retrying.' });
     }
     return res.json({
       success: true,
@@ -12120,6 +12131,17 @@ identifier, password } = req.body;
       jvRecord,
       message: `Stock Journal JV #${jvRef} posted successfully!`
     });
+    } catch (error: any) {
+      const detail = error instanceof Error ? error.message : String(error || 'Unknown server error');
+      console.error(`[Stock JV] Failed to post journal for order ${String(req.params.id || '')}:`, error);
+      if (res.headersSent) return;
+      return res.status(500).json({
+        success: false,
+        code: 'STOCK_JV_POST_FAILED',
+        error: `Stock JV posting failed: ${detail.slice(0, 220)}`,
+        message: `Stock JV posting failed: ${detail.slice(0, 220)}`
+      });
+    }
   });
 
   // Post the opt-in finished stock conversion as a separate Accounting JV.
