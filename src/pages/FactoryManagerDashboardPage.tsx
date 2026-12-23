@@ -329,7 +329,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
       } else {
         const payload = await res.json();
         const list: OrderRecord[] = Array.isArray(payload) ? payload : payload.orders || [];
-        setOrdersFetchStatus(`HTTP ${res.status}; ${list.length} records returned; ${Number(payload.totalMatches ?? list.length)} total matches.`);
+        setOrdersFetchStatus('');
         setOrdersFeedError('');
         setOrdersLastSuccessfulRefresh(new Date().toISOString());
         setHasOlderOrders(Boolean(payload.hasMore));
