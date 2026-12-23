@@ -111,6 +111,9 @@ assert.match(compactHeading, /'Complete Production → Send to QC': 'Send to QC'
 assert.match(compactHeading, /'Conduct 4-Point QC Check': 'QC Check'/);
 assert.match(compactHeading, /const geminiOperationalCaptions/);
 assert.match(compactHeading, /'Upload Packing Photo': 'Upload Photo'/);
+assert.match(compactHeading, /'Accept Material & Start Production': 'Accept Material'/g);
+assert.match(compactHeading, /'Dispatch Parcel & Upload Bilty': 'Dispatch'/g);
+assert.match(compactHeading, /'View Order': 'View Order'/);
 assert.match(compactHeading, /'Complete Production → Send to QC': 'Complete Prod'/);
 assert.match(compactHeading, /'Conduct 4-Point QC Check': 'Mark QC'/);
 assert.match(compactHeading, /data-action-short-gemini/);
