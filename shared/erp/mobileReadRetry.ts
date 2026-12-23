@@ -26,14 +26,18 @@ export async function fetchMobileRead(url: string, options: RequestInit = {}): P
 /** Retry transient read failures consistently at every viewport width. */
 export async function fetchReadWithRetry(url: string, options: RequestInit = {}): Promise<Response> {
   const signal = options.signal;
+  const maxRetries = 2;
+  const transientStatuses = new Set([429, 502, 503, 504]);
   for (let attempt = 0; ; attempt += 1) {
+    if (signal?.aborted) throw new DOMException('The operation was aborted.', 'AbortError');
     try {
       const response = await fetch(url, { ...options, cache: 'no-store' });
-      if (attempt >= 3 || (response.status !== 408 && response.status !== 429 && response.status < 500)) return response;
+      if (!transientStatuses.has(response.status) || attempt >= maxRetries) return response;
       await response.body?.cancel();
     } catch (error) {
-      if (signal?.aborted || attempt >= 3) throw error;
+      if (signal?.aborted || (error instanceof DOMException && error.name === 'AbortError')) throw error;
+      if (attempt >= maxRetries) throw error;
     }
-    await waitForRetry(400 * 2 ** attempt, signal);
+    await waitForRetry(attempt === 0 ? 350 : 800, signal);
   }
 }
