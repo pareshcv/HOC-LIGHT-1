@@ -2193,9 +2193,22 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       }
 
       orderWriteIdempotencyActive.add(activeKey);
-      const releaseActiveClaim = () => orderWriteIdempotencyActive.delete(activeKey);
+      let releaseTimer: ReturnType<typeof setTimeout> | undefined;
+      let activeClaimReleased = false;
+      const releaseActiveClaim = () => {
+        if (activeClaimReleased) return;
+        activeClaimReleased = true;
+        if (releaseTimer) clearTimeout(releaseTimer);
+        orderWriteIdempotencyActive.delete(activeKey);
+      };
       res.once('finish', releaseActiveClaim);
-      res.once('close', releaseActiveClaim);
+      res.once('close', () => {
+        if (res.writableFinished) return releaseActiveClaim();
+        // A disconnected client does not prove the route handler stopped.
+        // Keep same-process duplicates blocked for the same 120s lease window.
+        releaseTimer = setTimeout(releaseActiveClaim, 120_000);
+        releaseTimer.unref?.();
+      });
 
       const originalJson = res.json.bind(res);
       let responseFinalized = false;
