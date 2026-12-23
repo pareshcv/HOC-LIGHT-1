@@ -8,6 +8,7 @@ import { isStoreOrderCompleted } from '../src/utils/storeOrderQueues';
 import { MaterialActionButton } from '../src/components/dashboard/MaterialActionButton';
 import { MobileRevisionIssueMatrix } from '../src/components/dashboard/RevisionIssueMatrix';
 import { normalizeStockJvReference, verifiedStockJvItems } from '../src/utils/stockJvUtils';
+import { readAccountingMutationPayload } from '../src/utils/accountingMutationResponse';
 
 const markup = renderToStaticMarkup(
   <InlineOrderRow operationalActions="workflow" summary={<CompactOrderHeading name="Test" reference="OD-1" />}
@@ -199,8 +200,10 @@ assert.equal(verifiedFinishRows.reduce((sum, row) => sum + row.issuedQuantity, 0
 assert.ok(verifiedFinishRows.every(row => row.checked && row.readyStockQty === 0));
 const accountingMutationSource = readFileSync(new URL('../src/pages/AccountingDashboardPage.tsx', import.meta.url), 'utf8');
 const crmServerSource = readFileSync(new URL('../server/crmServer.ts', import.meta.url), 'utf8');
-assert.match(accountingMutationSource, /const rawText = await response\.text\(\)/);
-assert.match(accountingMutationSource, /Server error \(HTTP \$\{response\.status\}\)/);
+assert.match(accountingMutationSource, /readAccountingMutationPayload\(response\)/);
+const nonJsonMutationError = await readAccountingMutationPayload(new Response('<html>upstream gateway failure</html>', { status: 500, statusText: 'Internal Server Error' }));
+assert.match(nonJsonMutationError.error, /HTTP 500/);
+assert.match(nonJsonMutationError.error, /upstream gateway failure/);
 assert.match(crmServerSource, /STOCK_JV_POST_FAILED/);
 assert.match(crmServerSource, /alreadyPosted: true/);
 assert.match(crmServerSource, /normalizeStockJvReference\(jvNumber/);
