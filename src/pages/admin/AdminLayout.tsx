@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { HeaderBrandLogo } from '../../components/logos/HeaderBrandLogo';
 import { UserAvatar } from '../../components/common/UserAvatar';
@@ -63,7 +63,13 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   const { silentLogout, memberUser } = useCustomerAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [dashboardNavCounts, setDashboardNavCounts] = useState<Record<string, number>>({});
-  const loadDashboardNavCounts = async () => {
+  const lastDrawerCountRefreshAt = useRef(0);
+  const loadDashboardNavCounts = async (throttleDrawerOpen = false) => {
+    if (throttleDrawerOpen) {
+      const now = Date.now();
+      if (now - lastDrawerCountRefreshAt.current < 5000) return;
+      lastDrawerCountRefreshAt.current = now;
+    }
     try {
       const response = await fetch('/api/dashboard/nav-counts', { cache: 'no-store' });
       if (!response.ok) return;
@@ -82,7 +88,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
     return () => { stopRefresh(); stopBackground(); };
   }, []);
   useEffect(() => {
-    if (mobileMenuOpen) void loadDashboardNavCounts();
+    if (mobileMenuOpen) void loadDashboardNavCounts(true);
   }, [mobileMenuOpen]);
   useNotificationCategoryRead('MAIN_ADMIN', getNotificationCategoryForTab('MAIN_ADMIN', activeTab));
   useEffect(() => {
@@ -214,7 +220,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
                     <span className="truncate">{item.label}</span>
                   </span>
                   {item.badge !== undefined && (
-                    <span className={`operational-nav-badge ${
+                    <span aria-label={`${item.label}: ${item.badge}`} className={`operational-nav-badge shrink-0 tabular-nums ${
                       isActive ? 'bg-slate-950 text-white' : 'bg-slate-800 text-amber-400'
                     }`}>
                       {item.badge}
