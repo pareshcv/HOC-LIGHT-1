@@ -85,6 +85,7 @@ function GeminiVistaPie({ data, selectedStatus, onStatusChange }: Pick<Props, 'd
             <defs>
               <radialGradient id="gemini-pie-ground-shadow"><stop offset="0" stopColor="#0f172a" stopOpacity=".30"/><stop offset="1" stopColor="#0f172a" stopOpacity="0"/></radialGradient>
               <filter id="gemini-pie-glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="2" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+              <filter id="gemini-pie-label-shadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="1" stdDeviation="1.1" floodColor="#07111f" floodOpacity=".8"/></filter>
               <clipPath id={clipId}><path d={wedgePath(cx, cy, rx + 2, ry + 2, -Math.PI / 2, -Math.PI / 2 + TAU * animationProgress)}/></clipPath>
               {geometry.map(slice => <React.Fragment key={slice.entry.statusKey}>
                 <linearGradient id={`gemini-pie-face-${slice.index}`} x1="0" y1="0" x2=".15" y2="1">
@@ -117,13 +118,6 @@ function GeminiVistaPie({ data, selectedStatus, onStatusChange }: Pick<Props, 'd
               const ox = isActive ? Math.cos(angle) * 5 : 0;
               const oy = isActive ? Math.sin(angle) * 4 - 7 : 0;
               const mid = angle;
-              const [lx, ly] = point(cx + ox, cy + oy, rx * .59, ry * .59, mid);
-              const showLabel = slice.percent >= .06 && slice.end - slice.start > .25;
-              const percent = Math.round(slice.percent * 100);
-              const labelWords = String(slice.entry.name).trim().split(/\s+/);
-              const splitAt = Math.ceil(labelWords.length / 2);
-              const firstLine = labelWords.slice(0, splitAt).join(' ');
-              const secondLine = labelWords.slice(splitAt).join(' ');
               return <g key={slice.entry.statusKey} role="button" tabIndex={0}
                 aria-label={`${slice.entry.name}: ${slice.entry.value} orders, ${percent}%`}
                 onClick={() => toggle(slice.entry.statusKey)}
@@ -134,17 +128,27 @@ function GeminiVistaPie({ data, selectedStatus, onStatusChange }: Pick<Props, 'd
                   fill={`url(#gemini-pie-face-${slice.index})`} stroke={isActive ? '#fff' : 'rgba(255,255,255,.52)'}
                   strokeWidth={isActive ? 2.8 : 1.05} opacity={selectedStatus !== 'ALL' && selectedStatus !== slice.entry.statusKey ? .62 : 1}
                   filter={isActive ? 'url(#gemini-pie-glow)' : undefined}/>
-                {showLabel && <g pointerEvents="none"
-                  opacity={Math.max(0, Math.min(1, (animationProgress - slice.index * .055) / .30)) * (selectedStatus !== 'ALL' && selectedStatus !== slice.entry.statusKey ? .58 : 1)}>
-                  <rect x={lx - 40} y={ly - 17} width="80" height="34" rx="7" fill="#111827" fillOpacity=".76" stroke="#fff" strokeOpacity=".22" strokeWidth=".65"/>
-                  <text x={lx} y={secondLine ? ly - 7 : ly - 2} textAnchor="middle" fill="#fff" fontSize="7.8" fontWeight="700">
-                    <tspan x={lx}>{firstLine}</tspan>
-                    {secondLine && <tspan x={lx} dy="8.5">{secondLine}</tspan>}
-                  </text>
-                  <text x={lx} y={ly + (secondLine ? 12 : 10)} textAnchor="middle" fill="#fff" fontSize="8.1" fontWeight="800">{slice.entry.value} · {percent}%</text>
-                </g>}
+
               </g>;
             })}
+            </g>
+            <g className="gemini-pie-labels" pointerEvents="none">
+              {geometry.filter(slice => slice.percent >= .12 && slice.end - slice.start >= (42 * Math.PI / 180)).map(slice => {
+                const angle = (slice.start + slice.end) / 2;
+                const isActive = selectedStatus === slice.entry.statusKey || hovered === slice.entry.statusKey;
+                const ox = isActive ? Math.cos(angle) * 5 : 0;
+                const oy = isActive ? Math.sin(angle) * 4 - 7 : 0;
+                const [lx, ly] = point(cx + ox, cy + oy, rx * .60, ry * .60, angle);
+                const words = String(slice.entry.name).trim().split(/\\s+/);
+                const splitAt = Math.ceil(words.length / 2);
+                const firstLine = words.slice(0, splitAt).join(' ');
+                const secondLine = words.slice(splitAt).join(' ');
+                const percent = Math.round(slice.percent * 100);
+                return <g key={slice.entry.statusKey} opacity={Math.max(0, Math.min(1, (animationProgress - .65 - slice.index * .025) / .25)) * (selectedStatus !== 'ALL' && selectedStatus !== slice.entry.statusKey ? .58 : 1)}>
+                  <text x={lx} y={ly - 7} textAnchor="middle" fill="#fff" fontSize="8" fontWeight="800" filter="url(#gemini-pie-label-shadow)"><tspan x={lx}>{firstLine}</tspan>{secondLine && <tspan x={lx} dy="9">{secondLine}</tspan>}</text>
+                  <text x={lx} y={ly + (secondLine ? 13 : 5)} textAnchor="middle" fill="#fff" fontSize="8" fontWeight="900" filter="url(#gemini-pie-label-shadow)">{slice.entry.value} · {percent}%</text>
+                </g>;
+              })}
             </g>
             <ellipse cx={cx} cy={cy} rx={rx} ry={ry} fill="none" stroke="rgba(255,255,255,.42)" strokeWidth="1.1" pointerEvents="none"/>
           </svg>
@@ -162,7 +166,7 @@ function GeminiVistaPie({ data, selectedStatus, onStatusChange }: Pick<Props, 'd
               style={{ opacity: Math.max(0, Math.min(1, (animationProgress - legendIndex * .045) / .28)), transform: `translateY(${(1 - animationProgress) * 5}px)` }}
               className="inline-flex items-center gap-1.5 rounded-full border border-[var(--theme-surface-border-3)] bg-[var(--theme-surface-1)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--theme-surface-text-2)] shadow-[inset_0_1px_0_rgba(255,255,255,.42),inset_0_-5px_8px_-7px_rgba(15,23,42,.4),0_1px_3px_rgba(15,23,42,.12)] transition-all aria-pressed:-translate-y-px aria-pressed:ring-1 aria-pressed:ring-[var(--theme-accent)]">
               <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full border border-white/60 shadow-inner" style={{ backgroundColor: entry.color }}/>
-              <span>{entry.name} · <span className="tabular-nums">{entry.value}</span></span>
+              <span>{entry.name} · <span className="tabular-nums">{entry.value} ({Math.round((Number(entry.value) || 0) / total * 100)}%)</span></span>
             </button>;
           })}
         </div>
