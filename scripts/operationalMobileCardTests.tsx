@@ -117,7 +117,7 @@ assert.match(compactHeading, /data-action-short-gemini/);
 assert.match(geminiStyles, /\[data-production-desktop-card\] \[data-production-action-grid\][\s\S]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
 assert.match(geminiStyles, /\[data-production-action-grid\] > :nth-child\(3\):last-child[\s\S]*grid-column: 1 \/ -1/);
 assert.match(geminiStyles, /\[data-production-action-grid\].*\[data-action-full\][\s\S]*display: none/s);
-assert.match(geminiStyles, /\[data-production-action-grid\].*\[data-action-short\][\s\S]*display: inline/s);
+assert.match(geminiStyles, /\[data-production-action-grid\].*\[data-action-short\][\s\S]*display: none/s);\nassert.match(geminiStyles, /\[data-production-action-grid\].*\[data-action-short-gemini\][\s\S]*display: inline/s);
 const chart = readFileSync(new URL('../src/components/dashboard/RunningOrderStatusChart.tsx', import.meta.url), 'utf8');
 const accountingPage = readFileSync(new URL('../src/pages/AccountingDashboardPage.tsx', import.meta.url), 'utf8');
 assert.equal((accountingPage.match(/data-pi-queue-tab="true"/g) || []).length, 4, 'both PI queue pairs expose identical semantic tab attributes');
