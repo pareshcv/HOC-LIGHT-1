@@ -25,6 +25,7 @@ import { compareFinalInvoiceToPi, getPiBillingPaymentExpectation } from '../util
 import { getInquiryPiHistory } from '../utils/inquiryPiHistory';
 import { getInstructionAuthor } from '../utils/instructionHistoryUtils';
 import { stockJvItems } from '../utils/stockJvUtils';
+import { readAccountingMutationPayload } from '../utils/accountingMutationResponse';
 import { fetchOrderWrite } from '../utils/orderWriteIdempotency';
 import React, { useState, useEffect, useRef } from 'react';
 import {
@@ -491,19 +492,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       return next;
     };
     const response = await fetchOrderWrite(url, makeVersionedInit(order?.version));
-    const rawText = await response.text().catch(() => '');
-    let payload: any = {};
-    try {
-      payload = rawText ? JSON.parse(rawText) : {};
-    } catch {
-      const safeText = rawText.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140);
-      payload = { error: safeText
-        ? `Server error (HTTP ${response.status}): ${safeText}`
-        : `Server error (HTTP ${response.status}).` };
-    }
-    if (!response.ok && !payload.error && !payload.message) {
-      payload.error = `Request failed (HTTP ${response.status} ${response.statusText || ''}).`.trim();
-    }
+    const payload = await readAccountingMutationPayload(response);
     if (response.status === 409 && payload.code === 'ORDER_VERSION_CONFLICT' && payload.order) {
       const latestOrder = payload.order;
       const currentVersion = Number(payload.currentVersion ?? latestOrder.version);
