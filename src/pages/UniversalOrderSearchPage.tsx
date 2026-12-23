@@ -166,7 +166,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
       if (repFilter !== 'ALL') params.set('rep', repFilter);
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
       if (searchQuery.trim()) {
-        params.set('q', searchQuery.trim());
+        params.set('q', searchQuery.trim().replace(/-[AB]$/i, ''));
         params.set('paginate', '1');
       } else {
         params.set('window', 'older');
