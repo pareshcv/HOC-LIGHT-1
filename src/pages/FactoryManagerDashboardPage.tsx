@@ -445,7 +445,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 
   // Running orders use the same division fallbacks and normalized stage/status fields as the server.
   const runningOrders = allOrdersForQueues.filter(o =>
-    !isOrderCancelled(o) && isFactoryRunningQueueOrder(o)
+    classifyFactoryOrderTab(o) === 'running'
   );
 
   // Production Line Stages (all at the end)
