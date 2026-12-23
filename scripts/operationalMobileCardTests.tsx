@@ -95,7 +95,7 @@ assert.match(factoryPage, /All incoming sales orders have been routed to their r
 const geminiStyles = readFileSync(new URL('../src/theme/gemini-view.css', import.meta.url), 'utf8');
 assert.match(geminiStyles, /html\[data-ui-view="gemini"\].*\[data-material-card-layout\]/s);
 assert.match(geminiStyles, /\[data-production-desktop-card\].*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/s);
-assert.match(geminiStyles.slice(geminiStyles.lastIndexOf('/* Factory Head + Production Line')), /data-material-card-layout\]:not\(\[data-store-action-layout=\"true\"\]\)/);
+assert.match(geminiStyles.slice(geminiStyles.lastIndexOf('/* Restore Factory Head')), /data-material-card-layout\]:not\(\[data-store-action-layout=\"true\"\]\)/);
 const productionPage = readFileSync(new URL('../src/pages/ProductionManagerDashboardPage.tsx', import.meta.url), 'utf8');
 assert.match(productionPage, /Dispatch Parcel & Upload Bilty/);
 assert.match(productionPage, /data-workflow-action="production-dispatch"/);
@@ -112,6 +112,7 @@ assert.match(geminiStyles, /\[data-production-desktop-card\] \[data-production-a
 assert.match(geminiStyles, /\[data-production-action-grid\] > :nth-child\(3\):last-child[\s\S]*grid-column: 1 \/ -1/);
 assert.match(geminiStyles, /\[data-production-action-grid\].*\[data-action-full\][\s\S]*display: none/s);
 assert.match(geminiStyles, /\[data-production-action-grid\].*\[data-action-short\][\s\S]*display: inline/s);
+const chart = readFileSync(new URL('../src/components/dashboard/RunningOrderStatusChart.tsx', import.meta.url), 'utf8');
 const accountingPage = readFileSync(new URL('../src/pages/AccountingDashboardPage.tsx', import.meta.url), 'utf8');
 assert.equal((accountingPage.match(/data-pi-queue-tab="true"/g) || []).length, 4, 'both PI queue pairs expose identical semantic tab attributes');
 assert.equal((accountingPage.match(/data-pi-queue-tab-count="true"/g) || []).length, 4, 'all four PI queue tabs expose count badges');
@@ -125,7 +126,6 @@ assert.match(chart, /clipPath=/);
 assert.doesNotMatch(chart, /gemini-pie-dome|slice\.entry\.name\.length > 15/);
 assert.match(chart, /labelWords\.slice\(0, splitAt\)/);
 assert.match(chart, /cancelAnimationFrame\(frame\)/);
-const chart = readFileSync(new URL('../src/components/dashboard/RunningOrderStatusChart.tsx', import.meta.url), 'utf8');
 assert.match(chart, /uiView === 'gemini'/);
 assert.match(chart, /data-running-order-chart-3d/);
 assert.match(chart, /<Pie data=\{data\}/, 'Old/New view keeps the original Recharts pie implementation');
