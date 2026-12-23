@@ -1970,7 +1970,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     { id: 'crm', label: 'Sales CRM Master', icon: Phone, badge: 'New' },
     { id: 'inquiries', label: 'CRM Pipeline', icon: MessageSquare, badge: pendingInquiries > 0 ? `${pendingInquiries} new` : undefined },
     { id: 'orders', label: 'Factory Orders', icon: ShoppingBag, badge: totalOrderCount > 0 ? totalOrderCount : undefined },
-    { id: 'company_running_orders', label: 'Company Running Orders', icon: Boxes, badge: 'Stock Planning' },
+    { id: 'company_running_orders', label: 'Company Running Orders', icon: Boxes, badge: factoryOrderCounts.running > 0 ? factoryOrderCounts.running : undefined },
     { id: 'customers', label: 'Retailers & Passwords', icon: Users, badge: totalCustomers },
     ...(isSalesHead ? [
       { id: 'team', label: 'Sales Team & Overview', icon: Users, badge: undefined as string | undefined },
