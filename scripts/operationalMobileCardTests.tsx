@@ -170,6 +170,8 @@ const productionSource = readFileSync(new URL('../src/pages/ProductionManagerDas
 const factorySource = readFileSync(new URL('../src/pages/FactoryManagerDashboardPage.tsx', import.meta.url), 'utf8');
 const retrySource = readFileSync(new URL('../shared/erp/mobileReadRetry.ts', import.meta.url), 'utf8');
 assert.match(monthlyReport, /fetchReadWithRetry/);
+assert.match(monthlyReport, /pendingMonthlySummaryRequests/);
+assert.match(monthlyReport, /fetchMonthlySummaryOnce/);
 assert.match(monthlyReport, /signal\.aborted.*AbortError|AbortError.*signal\.aborted/s);
 assert.match(monthlyReport, /onMonthCountsChange/);
 assert.match(productionSource, /monthlyOrderCounts\?\.completed/);
@@ -177,6 +179,8 @@ assert.match(productionSource, /monthlyOrderCounts\?\.total/);
 assert.match(productionSource, /orders\.filter\(order => classifyFactoryOrderTab\(order\) === 'running'\)/);
 assert.match(factorySource, /monthlyOrderCounts\?\.completed/);
 assert.match(factorySource, /monthlyOrderCounts\?\.total/);
+assert.match(productionSource, /monthProductionOrders/);
+assert.match(factorySource, /allFactoryMonthOrders/);
 assert.match(retrySource, /new Set\(\[429, 502, 503, 504\]\)/);
 assert.match(retrySource, /attempt >= maxRetries/);
 
@@ -216,3 +220,4 @@ assert.match(chart, /className="gemini-pie-labels"/);
 assert.doesNotMatch(chart, /gemini-pie-dome|<rect x=\{lx - 40\}/);
 assert.match(chart, /cancelAnimationFrame\(frame\)/);
 assert.match(geminiStyles, /data-accounting-card-controls="delivery-documents"/);
+assert.match(geminiStyles, /grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1\.08fr\) minmax\(0, 1\.18fr\) minmax\(0, \.78fr\)/);
