@@ -99,7 +99,12 @@ export async function fetchOrderWrite(input: RequestInfo | URL, init: RequestIni
     }
   }
   const scope = `order-write:${method}:${inputText}`;
-  const maxConflictRetries = canRefreshVersion ? 3 : 0;
+  // Routing changes a department assignment and must not be transparently
+  // replayed with a newer version after another route has already committed.
+  // Let the dashboard refresh the authoritative order and request a fresh
+  // explicit attempt instead of silently re-routing it.
+  const isDepartmentRoutingWrite = /\\/orders\\/[^/]+\\/route-division(?:[?#]|$)/.test(inputText);
+  const maxConflictRetries = canRefreshVersion && !isDepartmentRoutingWrite ? 3 : 0;
 
   for (let retry = 0; ; retry += 1) {
     const attempt = beginOrderWriteAttempt(scope, payload);
