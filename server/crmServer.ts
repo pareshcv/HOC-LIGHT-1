@@ -2119,6 +2119,17 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       res.setHeader('Retry-After', '1');
       return res.status(425).json({ error: 'This order is already being processed. Wait a moment and retry.', retryable: true });
     }
+    // Claim locally before awaiting SQL/fallback storage so two same-process
+    // submissions cannot race through the non-SQL fallback at the same time.
+    orderWriteIdempotencyActive.add(activeKey);
+    let releaseTimer: ReturnType<typeof setTimeout> | undefined;
+    let activeClaimReleased = false;
+    const releaseActiveClaim = () => {
+      if (activeClaimReleased) return;
+      activeClaimReleased = true;
+      if (releaseTimer) clearTimeout(releaseTimer);
+      orderWriteIdempotencyActive.delete(activeKey);
+    };
 
     const persistFallback = async (record: any) => {
       const db = getDatabase() as any;
@@ -2181,26 +2192,20 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       const sqlClaim = await claimOrderWriteIdempotency(requestKey, operationScope, requestHash);
       const claim = sqlClaim || await fallbackClaim();
       if (claim.kind === 'key_conflict') {
+        releaseActiveClaim();
         return res.status(409).json({ error: 'This Idempotency-Key was already used for a different order request. Start a new attempt.' });
       }
       if (claim.kind === 'in_flight') {
+        releaseActiveClaim();
         res.setHeader('Retry-After', '1');
         return res.status(425).json({ error: 'This order request is still processing. Retry the same attempt with the same Idempotency-Key.', retryable: true });
       }
       if (claim.kind === 'replay') {
+        releaseActiveClaim();
         res.setHeader('Idempotency-Replayed', 'true');
         return res.status(claim.status).json(claim.response);
       }
 
-      orderWriteIdempotencyActive.add(activeKey);
-      let releaseTimer: ReturnType<typeof setTimeout> | undefined;
-      let activeClaimReleased = false;
-      const releaseActiveClaim = () => {
-        if (activeClaimReleased) return;
-        activeClaimReleased = true;
-        if (releaseTimer) clearTimeout(releaseTimer);
-        orderWriteIdempotencyActive.delete(activeKey);
-      };
       res.once('finish', releaseActiveClaim);
       res.once('close', () => {
         if (res.writableFinished) return releaseActiveClaim();
@@ -2250,6 +2255,7 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       };
       next();
     })().catch(error => {
+      releaseActiveClaim();
       console.error('[Order Idempotency] Request claim failed:', error);
       if (!res.headersSent) return res.status(503).json({ error: 'ORDER_IDEMPOTENCY_UNAVAILABLE', message: 'The order request was not started because retry protection is unavailable.', retryable: true });
     });
