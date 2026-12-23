@@ -13,7 +13,8 @@ const markup = renderToStaticMarkup(
     controls={<div>
       <button type="button"><span>Complete Production → Send to QC</span></button>
       <button type="button"><span>View Order</span></button>
-      <button type="button"><span>Edit Department / Transfer</span></button>\n      <button type="button"><span>Dispatch Parcel & Upload Bilty</span></button>
+      <button type="button"><span>Edit Department / Transfer</span></button>
+      <button type="button"><span>Dispatch Parcel & Upload Bilty</span></button>
     </div>}>
     <div />
   </InlineOrderRow>
@@ -23,7 +24,7 @@ assert.match(markup, /data-order-action-symbol/);
 assert.match(markup, /data-operational-action-caption="true">Send to QC/);
 assert.match(markup, /data-operational-action-caption="true">View Order/);
 assert.match(markup, /data-action-short="true">Edit Dept/);
-assert.match(markup, /data-material-department-caption="true">Edit Department/);
+assert.match(markup, /data-material-department-caption="true">Edit Dept/);\nassert.match(markup, /data-action-short="true">Dispatch/);
 assert.match(markup, /data-operational-department-action="true"/);
 assert.match(markup, /aria-label="Send to QC"/);
 assert.match(markup, /data-order-action-kind="qc"/);
