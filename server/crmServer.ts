@@ -8026,7 +8026,7 @@ identifier, password } = req.body;
         summary.billedAmount += billedAmount || partsAmount;
         const status = String(order.orderStatus || '').toLowerCase();
         const factoryStage = String(order.factoryStage || '').toLowerCase();
-        if ((status === 'completed' || status === 'confirmed' || factoryStage === 'completed') && !isOrderCancelled(order)) summary.completedCount += 1;
+        if (isOrderCancelled(order) || status === 'completed' || status === 'confirmed' || factoryStage === 'completed') summary.completedCount += 1;
         monthlyCounts.set(month, summary);
       }
       const months = [...monthlyCounts.values()].sort((left, right) => right.month.localeCompare(left.month));
