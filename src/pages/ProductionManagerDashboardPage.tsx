@@ -392,6 +392,10 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   const productionOrders = allOrdersForQueues.filter(isProductionLineOrder);
   const isProductionTerminal = (order: OrderRecord) =>
     classifyFactoryOrderTab(order) !== 'running';
+  // Match Store Keeper's month contract: active queues span all months, while
+  // Completed and All Orders are strictly scoped to the selected report month.
+  const monthProductionOrders = (monthlyOrders ?? orders.filter(order => getYearMonth(order) === currentReportMonth()))
+    .filter(isProductionLineOrder);
 
   // Sub-stages for Production Line
   const newQueue = productionOrders.filter(o =>
@@ -418,7 +422,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   const dispatchQueue = productionOrders.filter(o =>
     !isProductionTerminal(o) && normalizeOrderStage(o.factoryStage) === 'dispatch' && !(o as any).dispatchSubmittedAt && !(o as any).dispatchCompletedAt
   );
-  const completedQueue = productionOrders.filter(isProductionTerminal);
+  const completedQueue = monthProductionOrders.filter(isProductionTerminal);
   const activeProductionOrders = productionOrders.filter(order => !isProductionTerminal(order));
 
   const stageCount = (key: string, fallback: number) => monthlyOrders ? fallback : (dashboardStageCounts[key] ?? fallback);
@@ -433,7 +437,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     { id: 'packing', label: '6. Packing', count: stageCount('production_packing', packingQueue.length) },
     { id: 'dispatch', label: '7. Delivery / Dispatch', count: stageCount('production_dispatch', dispatchQueue.length) },
     { id: 'completed', label: '8. Completed / Cancelled', count: monthlyOrderCounts?.completed ?? stageCount('production_completed', completedQueue.length) },
-    { id: 'all', label: 'All Orders', count: monthlyOrderCounts?.total ?? stageCount('production_total', productionOrders.length) }
+    { id: 'all', label: 'All Orders', count: monthlyOrderCounts?.total ?? monthProductionOrders.length }
   ];
 
   const navItems: NavItem[] = [
@@ -478,15 +482,15 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       return !isProductionTerminal(order) && (stage === 'packing' || stage === 'dispatch');
     }
     if (activeNavTab === 'completed') {
-      return isProductionTerminal(order);
+      return monthProductionOrders.some(monthOrder => monthOrder.id === order.id) && isProductionTerminal(order);
     }
     if (activeNavTab === 'all_orders') {
-      return true;
+      return monthProductionOrders.some(monthOrder => monthOrder.id === order.id);
     }
 
     // Default: 'production_line' view with stage tabs
-    if (activeStage === 'all') return true;
-    if (activeStage === 'completed') return isProductionTerminal(order);
+    if (activeStage === 'all') return monthProductionOrders.some(monthOrder => monthOrder.id === order.id);
+    if (activeStage === 'completed') return monthProductionOrders.some(monthOrder => monthOrder.id === order.id) && isProductionTerminal(order);
     if (isProductionTerminal(order)) return false;
     if (activeStage === 'stock_check') {
       const stage = normalizeOrderStage(order.factoryStage);
@@ -882,7 +886,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
           <div className="p-2 sm:p-5 border-b border-slate-100 space-y-3">
             <PipelineStageTabs
               title="Production Line Assembly Pipeline"
-              totalCount={productionOrders.length}
+              totalCount={monthlyOrderCounts?.total ?? monthProductionOrders.length}
               stages={stageTabs}
               compactDesktop
               activeStageId={activeStage}
