@@ -67,8 +67,8 @@ export function matchesDisplayOrderReference(order: OrderRouteLike & {
   const rawId = normalize(order.id);
   const display = normalize(getDisplayOrderReference(order));
   if ([rawId, normalize(order.masterOrderId), normalize(order.mixedParentOrderId), display].includes(target)) return true;
-  const isChild = Boolean(order.mixedPartCode || order.mixedParentOrderId || order.isMixedChild || /__part_[ab]$/i.test(rawId));
-  if (!isChild) return false;
+  const isMixedFamily = Boolean(order.mixedPartCode || order.mixedParentOrderId || order.isMixedChild || /__part_[ab]$/i.test(rawId) || order.mixedPartOrderIds?.A || order.mixedPartOrderIds?.B || String(order.factoryDivision || '').toUpperCase() === 'MIXED');
+  if (!isMixedFamily) return false;
   const baseTarget = target.replace(/-[ab]$/i, '');
   const baseOrder = normalize(order.mixedParentOrderId || order.masterOrderId || rawId.replace(/__part_[ab]$/i, '').replace(/-[ab]$/i, ''));
   return Boolean(baseTarget && baseOrder && baseTarget === baseOrder);
