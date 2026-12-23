@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { OrderRecord } from '../../types';
 import { onAppDataRefresh } from '../../utils/appDataRefresh';
+import { fetchReadWithRetry } from '../../utils/mobileReadRetry';
 import { currentReportMonth, formatReportMonth, reportMonthOptions } from '../../utils/reportMonth';
 import { MonthSelect } from './MonthSelect';
 
@@ -17,7 +18,7 @@ export function useOrderMonthOptions(scope: Scope) {
       controller = new AbortController();
       const { signal } = controller;
       const params = new URLSearchParams({ window: 'monthly-summary', scope });
-      fetch(`/api/orders?${params}`, { cache: 'no-store', signal })
+      fetchReadWithRetry(`/api/orders?${params}`, { cache: 'no-store', signal })
         .then(response => response.ok ? response.json() : null)
         .then(payload => {
           if (!signal.aborted && Array.isArray(payload?.months)) {
@@ -68,7 +69,7 @@ export function MonthlyOrderReport({ onMonthOrdersChange, scope = 'all', refresh
       do {
         const params = new URLSearchParams({ window: 'monthly-report', month, scope, limit: '50' });
         if (cursor) params.set('cursor', cursor);
-        const response = await fetch(`/api/orders?${params}`, { cache: 'no-store', signal });
+        const response = await fetchReadWithRetry(`/api/orders?${params}`, { cache: 'no-store', signal });
         const payload = await response.json();
         if (!response.ok || !Array.isArray(payload.records)) throw new Error('Could not load this month’s orders.');
         records.push(...payload.records);
@@ -90,7 +91,7 @@ export function MonthlyOrderReport({ onMonthOrdersChange, scope = 'all', refresh
         onMonthOrdersChange([]);
         setMonth(value);
       }} />
-      {error && <button type="button" aria-label={error + ' Retry'} className="text-xs text-rose-700 underline" onClick={() => setRevision(value => value + 1)}>Retry</button>}
+      {error && <button type="button" aria-label={error + ' Retry'} className="rounded-full border border-[var(--theme-danger-border,#dc2626)] bg-[var(--theme-danger-surface,#fee2e2)] px-2.5 py-1 text-xs font-bold text-[var(--theme-danger-text,#991b1b)] shadow-sm" onClick={() => setRevision(value => value + 1)}>Retry</button>}
     </div>
   );
 }
