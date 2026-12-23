@@ -7479,6 +7479,12 @@ identifier, password } = req.body;
         return false;
       });
 
+      // Lightweight authenticated count for the Sales Rep navigation badge.
+      // masterOrders has already deduplicated Mixed Line parents/parts.
+      if (String(req.query.countOnly || '') === '1') {
+        return res.json({ success: true, totalRunningOrders: activeRunningOrders.length });
+      }
+
       // Track consolidated model demand across running orders (grouped by model & exact specifications)
       const modelMap = new Map<string, {
         modelNumber: string;
