@@ -4400,7 +4400,7 @@ export async function claimOrderWriteIdempotency(
       [requestKey, operationScope, requestHash]
     );
     const [rows]: any = await connection.execute(
-      'SELECT request_hash, response_status, response_json FROM order_write_idempotency WHERE request_key = ? AND operation_scope = ? FOR UPDATE',
+      'SELECT request_hash, response_status, response_json, updated_at FROM order_write_idempotency WHERE request_key = ? AND operation_scope = ? FOR UPDATE',
       [requestKey, operationScope]
     );
     const row = Array.isArray(rows) ? rows[0] : null;
@@ -4417,7 +4417,16 @@ export async function claimOrderWriteIdempotency(
         ? { kind: 'in_flight' }
         : { kind: 'replay', status: Number(row.response_status) || 200, response };
     } else {
-      result = { kind: 'in_flight' };
+      // A NULL response is a PROCESSING lease. The row lock above serializes
+      // contenders; only the first request observing an expired lease may
+      // renew it and take ownership. A live request remains in_flight.
+      const [leaseResult]: any = await connection.execute(
+        'UPDATE order_write_idempotency SET updated_at = NOW() WHERE request_key = ? AND operation_scope = ? AND request_hash = ? AND response_json IS NULL AND updated_at < DATE_SUB(NOW(), INTERVAL 120 SECOND)',
+        [requestKey, operationScope, requestHash]
+      );
+      result = Number(leaseResult?.affectedRows) === 1
+        ? { kind: 'claimed' }
+        : { kind: 'in_flight' };
     }
     if (ownsConnection) {
       await connection.commit();
