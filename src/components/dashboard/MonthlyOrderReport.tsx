@@ -6,7 +6,7 @@ import { currentReportMonth, formatReportMonth, reportMonthOptions } from '../..
 import { MonthSelect } from './MonthSelect';
 
 type Scope = 'all' | 'factory' | 'production' | 'store' | 'accounting';
-type MonthCount = { month: string; count: number };
+type MonthCount = { month: string; count: number; completedCount?: number };
 
 export function useOrderMonthOptions(scope: Scope) {
   const [months, setMonths] = useState<MonthCount[]>([]);
@@ -39,6 +39,7 @@ export function useOrderMonthOptions(scope: Scope) {
   return {
     orderCount,
     currentCount: months.find(item => item.month === currentReportMonth())?.count,
+    months,
     options: reportMonthOptions(months).map(month => ({
       value: month,
       label: `${formatReportMonth(month)} · ${(months.find(item => item.month === month)?.count ?? 0).toLocaleString('en-IN')}`
@@ -46,17 +47,24 @@ export function useOrderMonthOptions(scope: Scope) {
   };
 }
 
-export function MonthlyOrderReport({ onMonthOrdersChange, scope = 'all', refreshKey }: {
+export function MonthlyOrderReport({ onMonthOrdersChange, onMonthCountsChange, scope = 'all', refreshKey }: {
   onMonthOrdersChange: (orders: OrderRecord[]) => void;
+  onMonthCountsChange?: (counts: { total: number; completed: number }) => void;
   scope?: Scope;
   refreshKey?: unknown;
 }) {
-  const { options } = useOrderMonthOptions(scope);
+  const { options, months } = useOrderMonthOptions(scope);
   const [month, setMonth] = useState(currentReportMonth);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
   const liveRefreshKey = month === currentReportMonth() ? refreshKey : undefined;
+  useEffect(() => {
+    const summary = months.find(item => item.month === month);
+    if (summary && onMonthCountsChange) {
+      onMonthCountsChange({ total: summary.count, completed: Number(summary.completedCount) || 0 });
+    }
+  }, [month, months, onMonthCountsChange]);
 
   useEffect(() => {
     const controller = new AbortController();
