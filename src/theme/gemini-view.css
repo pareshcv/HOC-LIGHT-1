@@ -2702,6 +2702,13 @@ html[data-ui-view="gemini"] nav.operational-nav-menu :is(.operational-nav-item, 
   html[data-ui-view="gemini"] body #root#root#root [data-production-desktop-card] [data-production-action-grid] > :is(button, a) [data-action-full] {
     display: none !important;
   }
+  html[data-ui-view="gemini"] body #root#root#root [data-production-desktop-card] [data-production-action-grid] > :is(button, a) [data-action-short] {
+    display: inline !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
 }
 
 
