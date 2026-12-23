@@ -104,6 +104,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   });
   const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('factory-operations:orders', []);
   const [monthlyOrders, setMonthlyOrders] = useState<OrderRecord[] | null>(null);
+  const [monthlyOrderCounts, setMonthlyOrderCounts] = useState<{ total: number; completed: number } | null>(null);
   const [ordersFeedError, setOrdersFeedError] = useState('');
   const [ordersLastSuccessfulRefresh, setOrdersLastSuccessfulRefresh] = useState<string | null>(null);
   const ordersRequestSequenceRef = useRef(0);
@@ -431,8 +432,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     { id: 'qc_inspection', label: '5. QC Check', count: stageCount('production_qc_inspection', qcQueue.length) },
     { id: 'packing', label: '6. Packing', count: stageCount('production_packing', packingQueue.length) },
     { id: 'dispatch', label: '7. Delivery / Dispatch', count: stageCount('production_dispatch', dispatchQueue.length) },
-    { id: 'completed', label: '8. Completed / Cancelled', count: stageCount('production_completed', completedQueue.length) },
-    { id: 'all', label: 'All Orders', count: stageCount('production_total', productionOrders.length) }
+    { id: 'completed', label: '8. Completed / Cancelled', count: monthlyOrderCounts?.completed ?? stageCount('production_completed', completedQueue.length) },
+    { id: 'all', label: 'All Orders', count: monthlyOrderCounts?.total ?? stageCount('production_total', productionOrders.length) }
   ];
 
   const navItems: NavItem[] = [
@@ -890,7 +891,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 setActiveNavTab('production_line');
               }}
               onSyncData={handleSyncData}
-              headerExtra={!['order_search', 'profile_settings'].includes(activeNavTab) ? <MonthlyOrderReport scope="production" onMonthOrdersChange={setMonthlyOrders} refreshKey={orders} /> : undefined}
+              headerExtra={!['order_search', 'profile_settings'].includes(activeNavTab) ? <MonthlyOrderReport scope="production" onMonthOrdersChange={setMonthlyOrders} onMonthCountsChange={setMonthlyOrderCounts} refreshKey={orders} /> : undefined}
               syncing={syncing}
             />
 
