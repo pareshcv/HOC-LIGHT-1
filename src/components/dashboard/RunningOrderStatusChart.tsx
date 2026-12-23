@@ -117,8 +117,7 @@ function GeminiVistaPie({ data, selectedStatus, onStatusChange }: Pick<Props, 'd
               const isActive = selectedStatus === slice.entry.statusKey || hovered === slice.entry.statusKey;
               const ox = isActive ? Math.cos(angle) * 5 : 0;
               const oy = isActive ? Math.sin(angle) * 4 - 7 : 0;
-              const mid = angle;
-              return <g key={slice.entry.statusKey} role="button" tabIndex={0}
+                            return <g key={slice.entry.statusKey} role="button" tabIndex={0}
                 aria-label={`${slice.entry.name}: ${slice.entry.value} orders, ${percent}%`}
                 onClick={() => toggle(slice.entry.statusKey)}
                 onMouseEnter={() => setHovered(slice.entry.statusKey)} onMouseLeave={() => setHovered(null)}
@@ -139,7 +138,7 @@ function GeminiVistaPie({ data, selectedStatus, onStatusChange }: Pick<Props, 'd
                 const ox = isActive ? Math.cos(angle) * 5 : 0;
                 const oy = isActive ? Math.sin(angle) * 4 - 7 : 0;
                 const [lx, ly] = point(cx + ox, cy + oy, rx * .60, ry * .60, angle);
-                const words = String(slice.entry.name).trim().split(/\\s+/);
+                const words = String(slice.entry.name).trim().split(/\s+/);
                 const splitAt = Math.ceil(words.length / 2);
                 const firstLine = words.slice(0, splitAt).join(' ');
                 const secondLine = words.slice(splitAt).join(' ');
