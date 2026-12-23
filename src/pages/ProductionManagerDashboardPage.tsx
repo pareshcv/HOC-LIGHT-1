@@ -417,6 +417,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     !isProductionTerminal(o) && normalizeOrderStage(o.factoryStage) === 'dispatch' && !(o as any).dispatchSubmittedAt && !(o as any).dispatchCompletedAt
   );
   const completedQueue = productionOrders.filter(isProductionTerminal);
+  const activeProductionOrders = productionOrders.filter(order => !isProductionTerminal(order));
 
   const stageCount = (key: string, fallback: number) => monthlyOrders ? fallback : (dashboardStageCounts[key] ?? fallback);
 
@@ -436,7 +437,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   const navItems: NavItem[] = [
     { id: 'order_search', label: 'Universal Order Search', icon: Search },
     { id: 'new_orders', label: '1. New / Stock Check', icon: Clock, badge: (stageCount('production_stock_check', stockCheckQueue.length)) || undefined },
-    { id: 'production_line', label: '2. Active Production Line', icon: Factory, badge: stageCount('production_in_production', inProductionQueue.length) },
+    { id: 'production_line', label: '2. Active Production Line', icon: Factory, badge: stageCount('factory_production_running', activeProductionOrders.length) || undefined },
     { id: 'ready_stock', label: '3. Material Requests & Issues', icon: Boxes, badge: ((stageCount('production_material_requested', materialReqQueue.length)) + (stageCount('production_material_issued', materialIssuedQueue.length))) || undefined },
     { id: 'qc_queue', label: '4. QC Inspection', icon: ShieldCheck, badge: (stageCount('production_qc_inspection', qcQueue.length)) || undefined },
     { id: 'packing_dispatch', label: '5. Packing & Dispatch', icon: Truck, badge: ((stageCount('production_packing', packingQueue.length)) + (stageCount('production_dispatch', dispatchQueue.length))) || undefined },
