@@ -60,10 +60,13 @@ const operationalCaptions: Record<string, string> = {
 };
 
 const geminiOperationalCaptions: Record<string, string> = {
+  'View Order': 'View Order',
   'Check Ready Stock & Request Material': 'Check Stock',
+  'Accept Material & Start Production': 'Accept Material',
   'Complete Production → Send to QC': 'Complete Prod',
   'Conduct 4-Point QC Check': 'Mark QC',
-  'Upload Packing Photo': 'Upload Photo'
+  'Upload Packing Photo': 'Upload Photo',
+  'Dispatch Parcel & Upload Bilty': 'Dispatch'
 };
 
 function mobileActionCaptions(node: React.ReactNode, operational = false): React.ReactNode {
