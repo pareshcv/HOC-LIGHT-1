@@ -64,7 +64,7 @@ function mobileActionCaptions(node: React.ReactNode, operational = false): React
     if (typeof child === 'string') {
       const short = (operational && operationalCaptions[child.trim()]) || mobileActionLabels[child.trim()];
       if (operational && child.trim() === 'Edit Department / Transfer') {
-        return <><span data-action-full>{child}</span><span data-action-short>{short}</span><span data-material-department-caption>Edit Department</span></>;
+        return <span data-material-department-caption>Edit Dept</span>;
       }
       return short ? <><span data-action-full>{child}</span><span data-action-short data-operational-qc={operational && child.trim() === 'Complete Production → Send to QC' || undefined}>{short}</span></> : child;
     }
