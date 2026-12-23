@@ -61,10 +61,15 @@ export function matchesDisplayOrderReference(order: OrderRouteLike & {
   masterOrderId?: string | null;
   isMixedChild?: boolean;
 }, query: string): boolean {
-  const normalize = (value: unknown) => String(value || '').trim().toLowerCase().replace(/^#/, '').replace(/-[ab]$/i, '');
+  const normalize = (value: unknown) => String(value || '').trim().toLowerCase().replace(/^#/, '');
   const target = normalize(query);
   if (!target) return true;
-  const display = getDisplayOrderReference(order);
-  return [order.id, order.masterOrderId, order.mixedParentOrderId, display]
-    .some(value => normalize(value) === target);
+  const rawId = normalize(order.id);
+  const display = normalize(getDisplayOrderReference(order));
+  if ([rawId, normalize(order.masterOrderId), normalize(order.mixedParentOrderId), display].includes(target)) return true;
+  const isChild = Boolean(order.mixedPartCode || order.mixedParentOrderId || order.isMixedChild || /__part_[ab]$/i.test(rawId));
+  if (!isChild) return false;
+  const baseTarget = target.replace(/-[ab]$/i, '');
+  const baseOrder = normalize(order.mixedParentOrderId || order.masterOrderId || rawId.replace(/__part_[ab]$/i, '').replace(/-[ab]$/i, ''));
+  return Boolean(baseTarget && baseOrder && baseTarget === baseOrder);
 }
