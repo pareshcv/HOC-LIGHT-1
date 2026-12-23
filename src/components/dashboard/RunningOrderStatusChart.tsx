@@ -117,7 +117,8 @@ function GeminiVistaPie({ data, selectedStatus, onStatusChange }: Pick<Props, 'd
               const isActive = selectedStatus === slice.entry.statusKey || hovered === slice.entry.statusKey;
               const ox = isActive ? Math.cos(angle) * 5 : 0;
               const oy = isActive ? Math.sin(angle) * 4 - 7 : 0;
-                            return <g key={slice.entry.statusKey} role="button" tabIndex={0}
+              const percent = Math.round(slice.percent * 100);
+              return <g key={slice.entry.statusKey} role="button" tabIndex={0}
                 aria-label={`${slice.entry.name}: ${slice.entry.value} orders, ${percent}%`}
                 onClick={() => toggle(slice.entry.statusKey)}
                 onMouseEnter={() => setHovered(slice.entry.statusKey)} onMouseLeave={() => setHovered(null)}
