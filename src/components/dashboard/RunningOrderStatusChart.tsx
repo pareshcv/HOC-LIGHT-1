@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import type { OrderStatusDistributionItem } from '../../utils/crmOrderStatusUtils';
 
@@ -35,27 +35,49 @@ function sidePath(cx: number, cy: number, rx: number, ry: number, depth: number,
   const a = point(cx, cy, rx, ry, start), b = point(cx, cy, rx, ry, end);
   return `M ${a[0]} ${a[1]} L ${a[0]} ${a[1] + depth} A ${rx} ${ry} 0 0 1 ${b[0]} ${b[1] + depth} L ${b[0]} ${b[1]} A ${rx} ${ry} 0 0 0 ${a[0]} ${a[1]} Z`;
 }
+function sweepWedgePath(cx: number, cy: number, rx: number, ry: number, depth: number, progress: number) {
+  if (progress >= .999) return null;
+  const start = -Math.PI / 2;
+  const end = start + TAU * Math.max(.001, Math.min(1, progress));
+  const a = point(cx, cy, rx, ry, start), b = point(cx, cy, rx, ry, end);
+  const largeArc = end - start > Math.PI ? 1 : 0;
+  return `M ${cx} ${cy} L ${a[0]} ${a[1]} L ${a[0]} ${a[1] + depth} A ${rx} ${ry} 0 ${largeArc} 1 ${b[0]} ${b[1] + depth} L ${b[0]} ${b[1]} Z`;
+}
 function GeminiVistaPie({ data, selectedStatus, onStatusChange }: Pick<Props, 'data' | 'selectedStatus' | 'onStatusChange'>) {
   const [hovered, setHovered] = useState<string | null>(null);
   const [animationProgress, setAnimationProgress] = useState(0);
   const clipId = `gemini-pie-sweep-${useId().replace(/:/g, '')}`;
+  const chartRootRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setAnimationProgress(1);
-      return;
-    }
     let frame = 0;
     let active = true;
-    const startedAt = performance.now();
-    const duration = 800;
-    const animate = (now: number) => {
+    let wasVisible = false;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const play = () => {
       if (!active) return;
-      const raw = Math.min(1, (now - startedAt) / duration);
-      setAnimationProgress(1 - Math.pow(1 - raw, 3));
-      if (raw < 1) frame = requestAnimationFrame(animate);
+      cancelAnimationFrame(frame);
+      if (reducedMotion) { setAnimationProgress(1); return; }
+      setAnimationProgress(0);
+      const startedAt = performance.now();
+      const animate = (now: number) => {
+        if (!active) return;
+        const raw = Math.min(1, (now - startedAt) / 820);
+        setAnimationProgress(1 - Math.pow(1 - raw, 3));
+        if (raw < 1) frame = requestAnimationFrame(animate);
+      };
+      frame = requestAnimationFrame(animate);
     };
-    frame = requestAnimationFrame(animate);
-    return () => { active = false; cancelAnimationFrame(frame); };
+    if (typeof IntersectionObserver === 'undefined') {
+      play();
+      return () => { active = false; cancelAnimationFrame(frame); };
+    }
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.some(entry => entry.isIntersecting);
+      if (visible && !wasVisible) play();
+      wasVisible = visible;
+    }, { threshold: .12 });
+    if (chartRootRef.current) observer.observe(chartRootRef.current);
+    return () => { active = false; observer.disconnect(); cancelAnimationFrame(frame); };
   }, []);
   const total = data.reduce((sum, entry) => sum + Math.max(0, Number(entry.value) || 0), 0);
   const geometry = useMemo(() => {
@@ -69,10 +91,10 @@ function GeminiVistaPie({ data, selectedStatus, onStatusChange }: Pick<Props, 'd
     }).filter(slice => slice.end - slice.start > 0.0001);
   }, [data, total]);
   const active = geometry.find(slice => slice.entry.statusKey === hovered) || geometry.find(slice => slice.entry.statusKey === selectedStatus);
-  const cx = 160, cy = 100, rx = 119, ry = 69, depth = 20;
+  const cx = 160, cy = 96, rx = 132, ry = 76, depth = 30;
   const toggle = (key: string) => onStatusChange(selectedStatus === key ? 'ALL' : key);
   return (
-    <section data-running-order-status-chart data-running-order-chart-3d data-theme-surface-level="2"
+    <section ref={chartRootRef} data-running-order-status-chart data-running-order-chart-3d data-theme-surface-level="2"
       className="rounded-2xl border border-[var(--theme-surface-border-3)] bg-[var(--theme-surface-2)] p-3 sm:p-4">
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-sm font-bold text-[var(--theme-surface-heading-2)] sm:text-base">My Running Order Status</h3>
@@ -81,12 +103,12 @@ function GeminiVistaPie({ data, selectedStatus, onStatusChange }: Pick<Props, 'd
       </div>
       {!total ? <div className="flex h-52 items-center justify-center text-sm text-[var(--theme-surface-text-2)]">No running orders to display.</div> : <>
         <div data-running-order-chart-plot className="relative mx-auto h-56 w-full max-w-[420px] sm:h-64">
-          <svg viewBox="0 0 320 222" role="img" aria-label="Interactive three-dimensional running order status pie chart" className="h-full w-full overflow-visible" data-chart-animation-progress={animationProgress.toFixed(2)}>
+          <svg viewBox="0 0 320 235" role="img" aria-label="Interactive three-dimensional running order status pie chart" className="h-full w-full overflow-visible" data-chart-animation-progress={animationProgress.toFixed(2)}>
             <defs>
               <radialGradient id="gemini-pie-ground-shadow"><stop offset="0" stopColor="#0f172a" stopOpacity=".30"/><stop offset="1" stopColor="#0f172a" stopOpacity="0"/></radialGradient>
               <filter id="gemini-pie-glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="2" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
               <filter id="gemini-pie-label-shadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="1" stdDeviation="1.1" floodColor="#07111f" floodOpacity=".8"/></filter>
-              <clipPath id={clipId}><path d={wedgePath(cx, cy, rx + 2, ry + 2, -Math.PI / 2, -Math.PI / 2 + TAU * animationProgress)}/></clipPath>
+              <clipPath id={clipId}>{sweepWedgePath(cx, cy, rx + 2, ry + 2, depth + 2, animationProgress) ? <path d={sweepWedgePath(cx, cy, rx + 2, ry + 2, depth + 2, animationProgress)!}/> : <rect x="0" y="0" width="320" height="235"/>}</clipPath>
               {geometry.map(slice => <React.Fragment key={slice.entry.statusKey}>
                 <linearGradient id={`gemini-pie-face-${slice.index}`} x1="0" y1="0" x2=".15" y2="1">
                   <stop offset="0" stopColor={slice.entry.color} stopOpacity="1"/>
@@ -99,7 +121,7 @@ function GeminiVistaPie({ data, selectedStatus, onStatusChange }: Pick<Props, 'd
                 </linearGradient>
               </React.Fragment>)}
             </defs>
-            <ellipse cx={cx} cy={cy + depth + 8} rx="124" ry="25" fill="url(#gemini-pie-ground-shadow)"/>
+            <ellipse cx={cx} cy={cy + depth + 8} rx="130" ry="30" fill="url(#gemini-pie-ground-shadow)"/>
             <g clipPath={`url(#${clipId})`} style={{ transform: `translateY(${(1 - animationProgress) * 8}px) scale(${.96 + animationProgress * .04})`, transformOrigin: "160px 100px" }}>
             {geometry.flatMap(slice => frontSegments(slice.start, slice.end).map(([start, end], segmentIndex) => {
               const isActive = selectedStatus === slice.entry.statusKey || hovered === slice.entry.statusKey;
@@ -150,7 +172,7 @@ function GeminiVistaPie({ data, selectedStatus, onStatusChange }: Pick<Props, 'd
                 </g>;
               })}
             </g>
-            <ellipse cx={cx} cy={cy} rx={rx} ry={ry} fill="none" stroke="rgba(255,255,255,.42)" strokeWidth="1.1" pointerEvents="none"/>
+            <ellipse cx={cx} cy={cy} rx={rx} ry={ry} fill="none" stroke="rgba(255,255,255,.62)" strokeWidth="1.15" pointerEvents="none"/>
           </svg>
           {active && <div role="status" data-running-chart-tooltip
             className="pointer-events-none absolute bottom-1 left-1/2 -translate-x-1/2 rounded-xl border border-[var(--theme-surface-border-3)] bg-[var(--theme-surface-1)]/95 px-3 py-1.5 text-center text-xs shadow-lg backdrop-blur">
