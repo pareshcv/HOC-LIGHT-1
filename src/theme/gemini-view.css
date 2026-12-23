@@ -2648,6 +2648,8 @@ html[data-ui-view="gemini"] nav.operational-nav-menu :is(.operational-nav-item, 
     grid-column: auto !important;
   }
 
+  html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] > :only-child,
+  html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] > :nth-child(3):last-child,
   html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] :is(div, section) > :only-child,
   html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] :is(div, section) > :nth-child(3):last-child {
     grid-column: 1 / -1 !important;
