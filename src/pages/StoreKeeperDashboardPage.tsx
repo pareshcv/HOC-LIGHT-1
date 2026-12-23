@@ -6,6 +6,7 @@ import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { isOperationalBillingPendingOrder } from '../utils/accountingBillingQueue';
 import { InlineOrderRow, PipelineSplitPane } from '../components/dashboard/CleanPipelineCard';
 import { CompactOrderHeading, formatCardQuantity, OrderCardUrgency } from '../components/dashboard/CompactOrderHeading';
+import { getDisplayOrderReference } from '../utils/orderRouteBadge';
 import { MaterialActionButton } from '../components/dashboard/MaterialActionButton';
 import { MaterialIssueMatrix } from '../components/dashboard/MaterialIssueMatrix';
 import { MaterialForwardModes } from '../components/dashboard/RevisionIssueMatrix';
@@ -861,7 +862,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
 <InlineOrderRow operationalActions="workflow" materialCardLayout storeActionLayout
   extraControls={<>{((order as any).quantityRevisionParts || []).map((part: any) => <OrderQuantityRevisionPanel key={part.id} compact order={part} audience="store" onChanged={() => { void fetchOrders(true); }} />)}<OrderQuantityRevisionPanel compact order={order} audience="store" onChanged={() => { void fetchOrders(true); }} /> <button type="button" onClick={() => setInspectingOrder(order)} className="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold rounded-lg flex items-center gap-1.5" title="View complete specifications and order details"><Info className="w-3.5 h-3.5 shrink-0" /><span>View Order</span></button></>} extraDetails={<>{((order as any).quantityRevisionParts || []).map((part: any) => <QuantityRevisionSummary key={part.id} order={part} />)}<QuantityRevisionSummary order={order} /></>}
   summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.shopName || order.customerName}
-  city={order.city || order.customerCity} reference={order.masterOrderId || order.id} quantity={formatCardQuantity(order.items, order.totalOrderedQty)}
+  city={order.city || order.customerCity} reference={getDisplayOrderReference(order)} quantity={formatCardQuantity(order.items, order.totalOrderedQty)}
   timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
   stage={<span data-order-stage-badge data-theme-foreground="fixed" data-store-stage-kind={stagePresentation.key}
     data-store-stage-label={desktopStageLabel} className={stagePresentation.className} title={stagePresentation.label}>{stagePresentation.label}</span>}
