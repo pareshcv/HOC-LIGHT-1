@@ -205,4 +205,4 @@ assert.equal(getDisplayOrderReference({ ...mixedB, id: 'OD-MIX-1-B' }), 'OD-MIX-
 assert.equal(matchesDisplayOrderReference(mixedA, 'OD-MIX-1'), true);
 assert.equal(matchesDisplayOrderReference(mixedA, 'OD-MIX-1-A'), true);
 assert.equal(matchesDisplayOrderReference(mixedB, 'OD-MIX-1-B'), true);
-assert.equal(matchesDisplayOrderReference(regularSkd, 'OD-SKD-1-A'), true, 'search normalization strips suffix without mutating regular IDs');
+assert.equal(matchesDisplayOrderReference(regularSkd, 'OD-SKD-1-A'), false, 'a part suffix must not match a regular SKD order');
