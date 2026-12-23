@@ -9863,7 +9863,7 @@ identifier, password } = req.body;
       Object.assign(order, persistedRouteState.order);
     }
     const requestedDivision = String(division || '').trim().toUpperCase();
-    const currentDivision = String(order.factoryDivision || order.division || '').trim().toUpperCase();
+    const currentDivision = String(order.factoryDivision || (order as any).division || '').trim().toUpperCase();
     if (!isOrderCancelled(order) && currentDivision && currentDivision === requestedDivision &&
         String(order.factoryStage || '').trim().toLowerCase() !== 'new_order') {
       return res.json({
