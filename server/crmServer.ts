@@ -9851,6 +9851,13 @@ identifier, password } = req.body;
     // return the already-routed order instead of creating duplicate parts,
     // material requests, or audit entries.
     const persistedRouteState = await loadOrderByIdFromRelational(id);
+    if (isOrdersSqlCutoverEnabled() && !persistedRouteState.available) {
+      return res.status(503).json({
+        error: 'ROUTE_STATE_UNAVAILABLE',
+        message: 'The saved order state could not be verified. Refresh the order and retry after storage reconnects.',
+        retryable: true
+      });
+    }
     if (persistedRouteState.available) {
       if (!persistedRouteState.order) return res.status(404).json({ error: 'Master Order not found in saved order records.' });
       Object.assign(order, persistedRouteState.order);
