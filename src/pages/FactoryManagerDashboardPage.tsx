@@ -106,6 +106,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   });
   const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('factory-operations:orders', []);
   const [monthlyOrders, setMonthlyOrders] = useState<OrderRecord[] | null>(null);
+  const [monthlyOrderCounts, setMonthlyOrderCounts] = useState<{ total: number; completed: number } | null>(null);
   const [hasOlderOrders, setHasOlderOrders] = useState(false);
   const [olderOrdersCursor, setOlderOrdersCursor] = useState<string | null>(null);
   const [loadingOlderOrders, setLoadingOlderOrders] = useState(false);
@@ -649,17 +650,17 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
         {/* Top Factory Operations Pipeline Navigation Bar with Live Data Sync */}
         <PipelineStageTabs
           title="Factory Operations Pipeline"
-          totalCount={monthlyOrders ? allOrdersForQueues.length : totalOrderCount}
+          totalCount={monthlyOrderCounts?.total ?? (monthlyOrders ? allOrdersForQueues.length : totalOrderCount)}
           stages={[
             { id: 'new_orders', label: '1. New Incoming Orders', count: newOrders.length },
             { id: 'running_orders', label: '2. Running Orders', count: runningOrders.length },
-            { id: 'completed', label: '3. Completed Deliveries', count: completedOrders.length },
-            { id: 'all_orders', label: '4. All Factory Orders', count: allFactoryMonthOrders.length }
+            { id: 'completed', label: '3. Completed Deliveries', count: monthlyOrderCounts?.completed ?? completedOrders.length },
+            { id: 'all_orders', label: '4. All Factory Orders', count: monthlyOrderCounts?.total ?? allFactoryMonthOrders.length }
           ]}
           activeStageId={activeNavTab}
           onSelectStage={(s) => setActiveNavTab(s)}
           onSyncData={handleSyncData}
-          headerExtra={!['mounting_pcb', 'order_search', 'profile_settings', 'production_line', 'skd_line'].includes(activeNavTab) ? <MonthlyOrderReport scope="factory" onMonthOrdersChange={setMonthlyOrders} refreshKey={orders} /> : undefined}
+          headerExtra={!['mounting_pcb', 'order_search', 'profile_settings', 'production_line', 'skd_line'].includes(activeNavTab) ? <MonthlyOrderReport scope="factory" onMonthOrdersChange={setMonthlyOrders} onMonthCountsChange={setMonthlyOrderCounts} refreshKey={orders} /> : undefined}
           syncing={syncing}
         />
 
