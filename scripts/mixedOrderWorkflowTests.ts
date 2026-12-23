@@ -206,3 +206,7 @@ assert.equal(matchesDisplayOrderReference(mixedA, 'OD-MIX-1'), true);
 assert.equal(matchesDisplayOrderReference(mixedA, 'OD-MIX-1-A'), true);
 assert.equal(matchesDisplayOrderReference(mixedB, 'OD-MIX-1-B'), true);
 assert.equal(matchesDisplayOrderReference(regularSkd, 'OD-SKD-1-A'), false, 'a part suffix must not match a regular SKD order');
+
+const mixedMaster = { id: 'OD-MIX-1', factoryDivision: 'MIXED', mixedPartOrderIds: { A: 'OD-MIX-1__PART_A', B: 'OD-MIX-1__PART_B' } };
+assert.equal(matchesDisplayOrderReference(mixedMaster, 'OD-MIX-1-A'), true, 'Part A search resolves to its mixed master');
+assert.equal(matchesDisplayOrderReference(mixedMaster, 'OD-MIX-1-B'), true, 'Part B search resolves to its mixed master');
