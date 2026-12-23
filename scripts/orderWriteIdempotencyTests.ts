@@ -48,6 +48,16 @@ assert.ok(crmServer.indexOf('router.use(authenticateToken)') < crmServer.indexOf
   'authentication must run before order idempotency claims');
 assert.match(crmServer, /now - lastTouched >= 120_000/,
   'fallback processing records must also recover after the lease expires');
+assert.match(crmServer, /orderWriteIdempotencyActive = new Set/,
+  'same-process duplicate requests must remain blocked while the route handler is active');
+assert.match(crmServer, /loadOrderByIdFromRelational\(id\)/,
+  'department routing must refresh the durable order state before applying a retry');
+assert.match(crmServer, /alreadyRouted: true/,
+  'an already committed destination must be acknowledged without repeating route side effects');
+
+const clientSource = readFileSync(new URL('../src/utils/orderWriteIdempotency.ts', import.meta.url), 'utf8');
+assert.match(clientSource, /isDepartmentRoutingWrite[\s\S]*?maxConflictRetries = canRefreshVersion && !isDepartmentRoutingWrite/,
+  'department routing must not silently auto-retry an optimistic version conflict');
 
 const factoryDashboard = readFileSync(new URL('../src/pages/FactoryManagerDashboardPage.tsx', import.meta.url), 'utf8');
 assert.match(factoryDashboard, /res\.status === 425 && data\.retryable/,
