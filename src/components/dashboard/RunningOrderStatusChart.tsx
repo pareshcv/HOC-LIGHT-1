@@ -120,7 +120,7 @@ function GeminiVistaPie({ data, selectedStatus, onStatusChange }: Pick<Props, 'd
               const [lx, ly] = point(cx + ox, cy + oy, rx * .59, ry * .59, mid);
               const showLabel = slice.percent >= .06 && slice.end - slice.start > .25;
               const percent = Math.round(slice.percent * 100);
-              const labelWords = String(slice.entry.name).trim().split(/\\s+/);
+              const labelWords = String(slice.entry.name).trim().split(/\s+/);
               const splitAt = Math.ceil(labelWords.length / 2);
               const firstLine = labelWords.slice(0, splitAt).join(' ');
               const secondLine = labelWords.slice(splitAt).join(' ');
