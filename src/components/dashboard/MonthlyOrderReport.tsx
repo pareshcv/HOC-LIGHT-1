@@ -26,7 +26,10 @@ export function useOrderMonthOptions(scope: Scope) {
             if (typeof payload.orderCount === 'number') setOrderCount(payload.orderCount);
           }
         })
-        .catch(() => {});
+        .catch(error => {
+          if (signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) return;
+          console.warn('Monthly order summary refresh failed; retaining previous options:', error);
+        });
     };
     refresh();
     const unsubscribe = onAppDataRefresh(refresh, ['orders']);
@@ -85,8 +88,9 @@ export function MonthlyOrderReport({ onMonthOrdersChange, onMonthCountsChange, s
       } while (cursor && !signal.aborted);
       if (!signal.aborted) onMonthOrdersChange(records);
     };
-    void load().catch(() => {
-      if (!signal.aborted) setError('Could not load this month’s orders.');
+    void load().catch(error => {
+      if (signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) return;
+      setError(error instanceof Error ? error.message : 'Could not load this month’s orders.');
     }).finally(() => {
       if (!signal.aborted) setLoading(false);
     });
