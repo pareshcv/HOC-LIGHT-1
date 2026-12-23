@@ -8150,10 +8150,12 @@ identifier, password } = req.body;
 
         incrementDashboardCount('factory_total', true);
         incrementDashboardCount('factory_new', !cancelled && (!(order.factoryDivision || order.division) || normalizeOrderStage(order.factoryStage) === 'new_order'));
-        incrementDashboardCount('factory_running', Boolean(order.factoryDivision || order.division) && !completed && status !== 'cancelled');
+        incrementDashboardCount('factory_running', Boolean(order.factoryDivision || order.division) && !completed && !rejected && status !== 'cancelled');
         incrementDashboardCount('factory_completed', completed);
         const factoryProductionStage = productionLine ? order.factoryStage : order.mixedPartStatuses?.B?.factoryStage;
         const factorySkdStage = directSkd ? order.factoryStage : order.mixedPartStatuses?.A?.factoryStage;
+        incrementDashboardCount('factory_production_running', productionLine && !terminal);
+        incrementDashboardCount('factory_skd_running', directSkd && !terminal);
         incrementDashboardCount('factory_production_total', !cancelled && (productionLine || Boolean(factoryProductionStage)));
         incrementDashboardCount('factory_skd_total', !cancelled && (directSkd || Boolean(factorySkdStage)));
         if (factoryProductionStage && !terminal) {
