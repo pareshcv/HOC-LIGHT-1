@@ -138,6 +138,7 @@ import {
   allocateEnterpriseOrderSequence,
   getNextEnterpriseOrderSequence,
   completeOrderWriteIdempotency,
+  failOrderWriteIdempotency,
   isCrmSqlCutoverEnabled,
   isOrdersSqlCutoverEnabled,
   isOrdersSqlCutoverRequested,
@@ -2233,16 +2234,31 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
           storedStatus = 409;
           storedResponse = { error: 'Order attempt completed; its response could not be replayed. Refresh the order before continuing.', replayOutcomeUnavailable: true };
         }
-        const completion = sqlClaim
-          ? completeOrderWriteIdempotency(requestKey, operationScope, requestHash, storedStatus, storedResponse)
-          : (async () => {
-              const record = orderWriteIdempotencyMemory.get(fallbackKey);
-              if (!record) throw new Error('Fallback idempotency claim disappeared before completion.');
-              record.responseStatus = storedStatus;
-              record.responseJson = JSON.stringify(storedResponse);
-              record.updatedAtMs = Date.now();
-              await persistFallback(record);
-            })();
+        const isDepartmentRoute = String(req.path || '').endsWith('/route-division');
+        const markRouteAttemptFailed = async () => {
+          if (sqlClaim) {
+            await failOrderWriteIdempotency(requestKey, operationScope, requestHash);
+            return;
+          }
+          const record = orderWriteIdempotencyMemory.get(fallbackKey);
+          if (!record) throw new Error('Fallback idempotency claim disappeared before failure recovery.');
+          record.responseStatus = null;
+          record.responseJson = null;
+          record.updatedAtMs = Date.now() - 120_001;
+          await persistFallback(record);
+        };
+        const completion = isDepartmentRoute && responseStatus >= 500
+          ? markRouteAttemptFailed()
+          : sqlClaim
+            ? completeOrderWriteIdempotency(requestKey, operationScope, requestHash, storedStatus, storedResponse)
+            : (async () => {
+                const record = orderWriteIdempotencyMemory.get(fallbackKey);
+                if (!record) throw new Error('Fallback idempotency claim disappeared before completion.');
+                record.responseStatus = storedStatus;
+                record.responseJson = JSON.stringify(storedResponse);
+                record.updatedAtMs = Date.now();
+                await persistFallback(record);
+              })();
         void completion.then(() => originalJson(responseBody)).catch(error => {
           console.error('[Order Idempotency] Could not persist completed response:', error);
           if (!res.headersSent) {
