@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useState } from 'react';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import type { OrderStatusDistributionItem } from '../../utils/crmOrderStatusUtils';
 
@@ -37,6 +37,26 @@ function sidePath(cx: number, cy: number, rx: number, ry: number, depth: number,
 }
 function GeminiVistaPie({ data, selectedStatus, onStatusChange }: Pick<Props, 'data' | 'selectedStatus' | 'onStatusChange'>) {
   const [hovered, setHovered] = useState<string | null>(null);
+  const [animationProgress, setAnimationProgress] = useState(0);
+  const clipId = `gemini-pie-sweep-${useId().replace(/:/g, '')}`;
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setAnimationProgress(1);
+      return;
+    }
+    let frame = 0;
+    let active = true;
+    const startedAt = performance.now();
+    const duration = 800;
+    const animate = (now: number) => {
+      if (!active) return;
+      const raw = Math.min(1, (now - startedAt) / duration);
+      setAnimationProgress(1 - Math.pow(1 - raw, 3));
+      if (raw < 1) frame = requestAnimationFrame(animate);
+    };
+    frame = requestAnimationFrame(animate);
+    return () => { active = false; cancelAnimationFrame(frame); };
+  }, []);
   const total = data.reduce((sum, entry) => sum + Math.max(0, Number(entry.value) || 0), 0);
   const geometry = useMemo(() => {
     if (!total) return [] as SliceGeometry[];
@@ -61,11 +81,11 @@ function GeminiVistaPie({ data, selectedStatus, onStatusChange }: Pick<Props, 'd
       </div>
       {!total ? <div className="flex h-52 items-center justify-center text-sm text-[var(--theme-surface-text-2)]">No running orders to display.</div> : <>
         <div data-running-order-chart-plot className="relative mx-auto h-56 w-full max-w-[420px] sm:h-64">
-          <svg viewBox="0 0 320 222" role="img" aria-label="Interactive three-dimensional running order status pie chart" className="h-full w-full overflow-visible">
+          <svg viewBox="0 0 320 222" role="img" aria-label="Interactive three-dimensional running order status pie chart" className="h-full w-full overflow-visible" data-chart-animation-progress={animationProgress.toFixed(2)}>
             <defs>
               <radialGradient id="gemini-pie-ground-shadow"><stop offset="0" stopColor="#0f172a" stopOpacity=".30"/><stop offset="1" stopColor="#0f172a" stopOpacity="0"/></radialGradient>
-              <linearGradient id="gemini-pie-dome" x1="0" y1="0" x2=".2" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".42"/><stop offset=".58" stopColor="#fff" stopOpacity=".13"/><stop offset="1" stopColor="#fff" stopOpacity="0"/></linearGradient>
-              <filter id="gemini-pie-glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+              <filter id="gemini-pie-glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="2" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+              <clipPath id={clipId}><path d={wedgePath(cx, cy, rx + 2, ry + 2, -Math.PI / 2, -Math.PI / 2 + TAU * animationProgress)}/></clipPath>
               {geometry.map(slice => <React.Fragment key={slice.entry.statusKey}>
                 <linearGradient id={`gemini-pie-face-${slice.index}`} x1="0" y1="0" x2=".15" y2="1">
                   <stop offset="0" stopColor={slice.entry.color} stopOpacity="1"/>
@@ -79,6 +99,7 @@ function GeminiVistaPie({ data, selectedStatus, onStatusChange }: Pick<Props, 'd
               </React.Fragment>)}
             </defs>
             <ellipse cx={cx} cy={cy + depth + 8} rx="124" ry="25" fill="url(#gemini-pie-ground-shadow)"/>
+            <g clipPath={`url(#${clipId})`} style={{ transform: `translateY(${(1 - animationProgress) * 8}px) scale(${.96 + animationProgress * .04})`, transformOrigin: "160px 100px" }}>
             {geometry.flatMap(slice => frontSegments(slice.start, slice.end).map(([start, end], segmentIndex) => {
               const isActive = selectedStatus === slice.entry.statusKey || hovered === slice.entry.statusKey;
               const angle = (start + end) / 2;
@@ -99,6 +120,10 @@ function GeminiVistaPie({ data, selectedStatus, onStatusChange }: Pick<Props, 'd
               const [lx, ly] = point(cx + ox, cy + oy, rx * .59, ry * .59, mid);
               const showLabel = slice.percent >= .06 && slice.end - slice.start > .25;
               const percent = Math.round(slice.percent * 100);
+              const labelWords = String(slice.entry.name).trim().split(/\\s+/);
+              const splitAt = Math.ceil(labelWords.length / 2);
+              const firstLine = labelWords.slice(0, splitAt).join(' ');
+              const secondLine = labelWords.slice(splitAt).join(' ');
               return <g key={slice.entry.statusKey} role="button" tabIndex={0}
                 aria-label={`${slice.entry.name}: ${slice.entry.value} orders, ${percent}%`}
                 onClick={() => toggle(slice.entry.statusKey)}
@@ -109,17 +134,19 @@ function GeminiVistaPie({ data, selectedStatus, onStatusChange }: Pick<Props, 'd
                   fill={`url(#gemini-pie-face-${slice.index})`} stroke={isActive ? '#fff' : 'rgba(255,255,255,.52)'}
                   strokeWidth={isActive ? 2.8 : 1.05} opacity={selectedStatus !== 'ALL' && selectedStatus !== slice.entry.statusKey ? .62 : 1}
                   filter={isActive ? 'url(#gemini-pie-glow)' : undefined}/>
-                {showLabel && <g pointerEvents="none" opacity={selectedStatus !== 'ALL' && selectedStatus !== slice.entry.statusKey ? .62 : 1}>
-                  <rect x={lx - 31} y={ly - 12} width="62" height="24" rx="7" fill="#111827" fillOpacity=".64" stroke="#fff" strokeOpacity=".18" strokeWidth=".6"/>
-                  <text x={lx} y={ly - 2} textAnchor="middle" fill="#fff" fontSize="8.1" fontWeight="700">{slice.entry.name.length > 15 ? slice.entry.name.slice(0, 14) + '…' : slice.entry.name}</text>
-                  <text x={lx} y={ly + 8} textAnchor="middle" fill="#fff" fontSize="8.2" fontWeight="800">{slice.entry.value} · {percent}%</text>
+                {showLabel && <g pointerEvents="none"
+                  opacity={Math.max(0, Math.min(1, (animationProgress - slice.index * .055) / .30)) * (selectedStatus !== 'ALL' && selectedStatus !== slice.entry.statusKey ? .58 : 1)}>
+                  <rect x={lx - 40} y={ly - 17} width="80" height="34" rx="7" fill="#111827" fillOpacity=".76" stroke="#fff" strokeOpacity=".22" strokeWidth=".65"/>
+                  <text x={lx} y={secondLine ? ly - 7 : ly - 2} textAnchor="middle" fill="#fff" fontSize="7.8" fontWeight="700">
+                    <tspan x={lx}>{firstLine}</tspan>
+                    {secondLine && <tspan x={lx} dy="8.5">{secondLine}</tspan>}
+                  </text>
+                  <text x={lx} y={ly + (secondLine ? 12 : 10)} textAnchor="middle" fill="#fff" fontSize="8.1" fontWeight="800">{slice.entry.value} · {percent}%</text>
                 </g>}
               </g>;
             })}
-            <path d={`M 55 88 C 69 24 125 20 160 29 C 204 17 251 40 266 83 C 237 61 209 55 160 58 C 113 52 82 64 55 88 Z`}
-              fill="url(#gemini-pie-dome)" pointerEvents="none"/>
-            <path d="M 48 96 C 78 47 124 37 160 40 C 211 36 245 56 273 96" fill="none"
-              stroke="#fff" strokeOpacity=".20" strokeWidth="1.4" pointerEvents="none"/>
+            </g>
+            <ellipse cx={cx} cy={cy} rx={rx} ry={ry} fill="none" stroke="rgba(255,255,255,.42)" strokeWidth="1.1" pointerEvents="none"/>
           </svg>
           {active && <div role="status" data-running-chart-tooltip
             className="pointer-events-none absolute bottom-1 left-1/2 -translate-x-1/2 rounded-xl border border-[var(--theme-surface-border-3)] bg-[var(--theme-surface-1)]/95 px-3 py-1.5 text-center text-xs shadow-lg backdrop-blur">
@@ -128,10 +155,11 @@ function GeminiVistaPie({ data, selectedStatus, onStatusChange }: Pick<Props, 'd
           </div>}
         </div>
         <div className="flex flex-wrap justify-center gap-2" data-running-chart-legend>
-          {data.map(entry => {
+          {data.map((entry, legendIndex) => {
             const pressed = selectedStatus === entry.statusKey;
             return <button key={entry.statusKey} type="button" aria-pressed={pressed}
               onClick={() => toggle(entry.statusKey)} onMouseEnter={() => setHovered(entry.statusKey)} onMouseLeave={() => setHovered(null)}
+              style={{ opacity: Math.max(0, Math.min(1, (animationProgress - legendIndex * .045) / .28)), transform: `translateY(${(1 - animationProgress) * 5}px)` }}
               className="inline-flex items-center gap-1.5 rounded-full border border-[var(--theme-surface-border-3)] bg-[var(--theme-surface-1)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--theme-surface-text-2)] shadow-[inset_0_1px_0_rgba(255,255,255,.42),inset_0_-5px_8px_-7px_rgba(15,23,42,.4),0_1px_3px_rgba(15,23,42,.12)] transition-all aria-pressed:-translate-y-px aria-pressed:ring-1 aria-pressed:ring-[var(--theme-accent)]">
               <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full border border-white/60 shadow-inner" style={{ backgroundColor: entry.color }}/>
               <span>{entry.name} · <span className="tabular-nums">{entry.value}</span></span>
