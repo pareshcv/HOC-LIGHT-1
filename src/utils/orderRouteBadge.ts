@@ -38,8 +38,8 @@ export function getDisplayOrderReference(order?: OrderRouteLike & {
   const rawId = String(order.id || order.masterOrderId || '').trim();
   const normalizedId = rawId.replace(/-[AB]$/i, '');
   const linkedParent = String(order.mixedParentOrderId || '').trim();
-  const hasPartLink = Boolean(linkedParent || order.isMixedChild || /__PART_[AB]$/i.test(rawId));
   let part = String(order.mixedPartCode || '').trim().toUpperCase();
+  const hasPartLink = Boolean(linkedParent || order.isMixedChild || part === 'A' || part === 'B' || /__PART_[AB]$/i.test(rawId));
   if (part !== 'A' && part !== 'B' && hasPartLink) {
     const suffix = rawId.match(/__PART_([AB])$/i);
     if (suffix) part = suffix[1].toUpperCase();
@@ -53,7 +53,7 @@ export function getDisplayOrderReference(order?: OrderRouteLike & {
     const parent = (linkedParent || String(order.masterOrderId || '').trim() || normalizedId).replace(/__PART_[AB]$/i, '').replace(/-[AB]$/i, '');
     return parent ? `${parent}-${part}` : `${normalizedId}-${part}`;
   }
-  return String(order.masterOrderId || rawId).replace(/-[AB]$/i, '') || rawId;
+  return String(order.masterOrderId || rawId) || rawId;
 }
 
 /** Match master and child references without confusing ordinary order IDs. */
