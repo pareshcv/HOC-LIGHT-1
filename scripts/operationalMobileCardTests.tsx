@@ -88,6 +88,7 @@ for (const page of ['FactoryManagerDashboardPage', 'StoreKeeperDashboardPage']) 
 
 
 const factoryPage = readFileSync(new URL('../src/pages/FactoryManagerDashboardPage.tsx', import.meta.url), 'utf8');
+const storePage = readFileSync(new URL('../src/pages/StoreKeeperDashboardPage.tsx', import.meta.url), 'utf8');
 assert.match(factoryPage, /setOrdersFetchStatus\(''\)/, 'successful factory fetches must not expose HTTP record diagnostics');
 assert.match(factoryPage, /HTTP \$\{res\.status\} — Factory order request failed/, 'real factory HTTP failures remain visible');
 assert.match(factoryPage, /No orders found in this view/);
@@ -140,3 +141,18 @@ assert.match(chart, /uiView === 'gemini'/);
 assert.match(chart, /data-running-order-chart-3d/);
 assert.match(chart, /<Pie data=\{data\}/, 'Old/New view keeps the original Recharts pie implementation');
 console.log('Factory empty-state, Gemini action-grid, and chart view guards passed.');
+
+
+// PR #669 follow-up live-preview regressions.
+assert.match(factoryPage, /data-gemini-action-grid="factory"/);
+assert.match(productionPage, /data-gemini-action-grid="production"/);
+assert.match(productionPage, /data-gemini-inspect-action="true"/);
+assert.match(storePage, /extraDetails=\{<[\s\S]*Both parts packed · Submit the shared dispatch/);
+assert.doesNotMatch(storePage.match(/controls=\{<div className="flex items-center justify-end gap-2 border-slate-100 flex-wrap">([\s\S]*?)\}\}>/)?.[1] || '', /Both parts packed · Submit the shared dispatch/);
+assert.match(accountingPage, /'inquiry_pi_sales_approval', 'order_pi', 'order_pi_sales_approval'[\s\S]*return 'proforma_invoice'/);
+assert.match(accountingPage, /tab.id === 'inquiry_pi' && activeNavTab === 'inquiry_pi_sales_approval'/);
+assert.match(chart, /slice.percent >= \.12/);
+assert.match(chart, /className="gemini-pie-labels"/);
+assert.doesNotMatch(chart, /<rect x=\{lx - 40\}|gemini-pie-dome/);
+assert.match(geminiStyles, /data-gemini-action-grid="factory"/);
+assert.match(geminiStyles, /button\[data-accounting-card-action="secondary"\][\s\S]*#2b445e/);
