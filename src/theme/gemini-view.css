@@ -2667,39 +2667,39 @@ html[data-ui-view="gemini"] nav.operational-nav-menu :is(.operational-nav-item, 
 }
 
 
-/* Factory Head + Production Line mobile action grid; Warehouse is deliberately excluded. */
+/* Production Line action grid: only the production action group is affected. */
 @media (max-width: 1023px) {
-  html[data-ui-view="gemini"] body #root#root#root [data-material-card-layout]:not([data-store-action-layout="true"]) [data-order-heading-controls],
-  html[data-ui-view="gemini"] body #root#root#root [data-production-desktop-card] [data-order-heading-controls] {
+  html[data-ui-view="gemini"] body #root#root#root [data-production-desktop-card] [data-production-action-grid] {
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     align-items: stretch !important;
-    min-width: 0 !important;
+    gap: 6px !important;
     width: 100% !important;
+    min-width: 0 !important;
+    margin-left: 0 !important;
   }
 
-  html[data-ui-view="gemini"] body #root#root#root [data-material-card-layout]:not([data-store-action-layout="true"]) [data-order-heading-controls] > :is(div, section).flex.flex-wrap:has(button, a),
-  html[data-ui-view="gemini"] body #root#root#root [data-production-desktop-card] [data-order-heading-controls] > :is(div, section).flex.flex-wrap:has(button, a) {
-    display: contents !important;
-  }
-
-  html[data-ui-view="gemini"] body #root#root#root [data-material-card-layout]:not([data-store-action-layout="true"]) [data-order-heading-controls] > :is(button, a),
-  html[data-ui-view="gemini"] body #root#root#root [data-production-desktop-card] [data-order-heading-controls] > :is(button, a),
-  html[data-ui-view="gemini"] body #root#root#root [data-production-desktop-card] [data-order-heading-controls] :is(div, section).flex.flex-wrap > :is(button, a) {
+  html[data-ui-view="gemini"] body #root#root#root [data-production-desktop-card] [data-production-action-grid] > :is(button, a, [data-workflow-action], div) {
     box-sizing: border-box !important;
     width: 100% !important;
     min-width: 0 !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
     grid-column: auto !important;
+    white-space: normal !important;
   }
 
-  html[data-ui-view="gemini"] body #root#root#root [data-material-card-layout]:not([data-store-action-layout="true"]) [data-order-heading-controls] > :only-child,
-  html[data-ui-view="gemini"] body #root#root#root [data-material-card-layout]:not([data-store-action-layout="true"]) [data-order-heading-controls] > :nth-child(3):last-child,
-  html[data-ui-view="gemini"] body #root#root#root [data-production-desktop-card] [data-order-heading-controls] > :only-child,
-  html[data-ui-view="gemini"] body #root#root#root [data-production-desktop-card] [data-order-heading-controls] > :nth-child(3):last-child {
+  html[data-ui-view="gemini"] body #root#root#root [data-production-desktop-card] [data-production-action-grid] > :only-child,
+  html[data-ui-view="gemini"] body #root#root#root [data-production-desktop-card] [data-production-action-grid] > :nth-child(3):last-child {
     grid-column: 1 / -1 !important;
   }
 
-  html[data-ui-view="gemini"] body #root#root#root [data-production-desktop-card] [data-order-heading-controls]:has([data-workflow-action="production-dispatch"]) > :not(button):not(a):not([data-operational-readonly-status]) {
-    grid-column: 1 / -1 !important;
+  html[data-ui-view="gemini"] body #root#root#root [data-production-desktop-card] [data-production-action-grid] > :is(button, a) {
+    flex: none !important;
+    text-overflow: ellipsis !important;
+  }
+
+  html[data-ui-view="gemini"] body #root#root#root [data-production-desktop-card] [data-production-action-grid] > :is(button, a) [data-action-full] {
+    display: none !important;
   }
 }
