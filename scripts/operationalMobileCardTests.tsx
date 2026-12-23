@@ -94,7 +94,7 @@ assert.match(factoryPage, /All incoming sales orders have been routed to their r
 const geminiStyles = readFileSync(new URL('../src/theme/gemini-view.css', import.meta.url), 'utf8');
 assert.match(geminiStyles, /html\[data-ui-view="gemini"\].*\[data-material-card-layout\]/s);
 assert.match(geminiStyles, /\[data-production-desktop-card\].*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/s);
-assert.doesNotMatch(geminiStyles.slice(geminiStyles.lastIndexOf('/* Factory Head + Production Line')), /data-store-desktop-card/);
+assert.match(geminiStyles.slice(geminiStyles.lastIndexOf('/* Factory Head + Production Line')), /data-material-card-layout\]:not\(\[data-store-action-layout=\"true\"\]\)/);
 const productionPage = readFileSync(new URL('../src/pages/ProductionManagerDashboardPage.tsx', import.meta.url), 'utf8');
 assert.match(productionPage, /Dispatch Parcel & Upload Bilty/);
 assert.match(productionPage, /data-workflow-action="production-dispatch"/);
