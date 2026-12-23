@@ -2669,7 +2669,7 @@ html[data-ui-view="gemini"] nav.operational-nav-menu :is(.operational-nav-item, 
 
 /* Production Line action grid: only the production action group is affected. */
 @media (max-width: 1023px) {
-  html[data-ui-view="gemini"] body #root#root#root [data-production-desktop-card] [data-production-action-grid] {
+  html[data-ui-view="gemini"] body #root#root#root [data-production-desktop-card] [data-production-action-grid].flex.flex-wrap:has(button, a) {
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     align-items: stretch !important;
