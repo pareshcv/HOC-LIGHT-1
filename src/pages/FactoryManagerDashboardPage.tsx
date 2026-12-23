@@ -73,7 +73,7 @@ import { PrintOrderSelectorModal } from '../components/dashboard/PrintOrderSelec
 import { ThermalPrintModal } from '../components/dashboard/ThermalPrintModal';
 import { QrCodeScannerModal } from '../components/common/QrCodeScannerModal';
 import { getNotificationCategory, getNotificationCategoryForTab, highlightNotificationTarget, useNotificationCategoryRead, useNotificationTargetListener } from '../utils/notificationNavigation';
-import { isFactoryCompletedQueueOrder, isFactoryNewQueueOrder, isFactoryRunningQueueOrder } from '../utils/orderQueuePredicates';
+import { isFactoryCompletedQueueOrder, isFactoryNewQueueOrder } from '../utils/orderQueuePredicates';
 
 export interface FactoryManagerDashboardPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
