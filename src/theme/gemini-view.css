@@ -2626,9 +2626,9 @@ html[data-ui-view="gemini"] nav.operational-nav-menu :is(.operational-nav-item, 
 
 
 /* ── Operational card action placement (Gemini view only) ──
-   Keep the existing action surfaces and desktop layout unchanged. On mobile,
-   flatten only the action wrappers so visible actions become grid items; the
-   expand/collapse control is a sibling of this container and is not included. */
+   Keep existing action surfaces and desktop layout unchanged. On mobile,
+   flatten only the dedicated flex action wrappers; revision panels and other
+   card content retain their own layout. The expand/collapse control is outside. */
 @media (max-width: 1023px) {
   html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] {
     display: grid !important;
@@ -2637,11 +2637,14 @@ html[data-ui-view="gemini"] nav.operational-nav-menu :is(.operational-nav-item, 
     min-width: 0 !important;
   }
 
-  html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] :is(div, section):has(button, a, [data-operational-readonly-status]) {
+  html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] :is(div, section).flex.flex-wrap:has(button, a, [data-operational-readonly-status]),
+  html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] > .operational-card-actions {
     display: contents !important;
   }
 
-  html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] :is(button, a, [data-operational-readonly-status]) {
+  html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] > :is(button, a, [data-operational-readonly-status]),
+  html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] .operational-card-actions > :is(button, a, [data-operational-readonly-status]),
+  html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] :is(div, section).flex.flex-wrap > :is(button, a, [data-operational-readonly-status]) {
     box-sizing: border-box !important;
     width: 100% !important;
     min-width: 0 !important;
@@ -2650,8 +2653,10 @@ html[data-ui-view="gemini"] nav.operational-nav-menu :is(.operational-nav-item, 
 
   html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] > :only-child,
   html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] > :nth-child(3):last-child,
-  html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] :is(div, section) > :only-child,
-  html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] :is(div, section) > :nth-child(3):last-child {
+  html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] .operational-card-actions > :only-child,
+  html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] .operational-card-actions > :nth-child(3):last-child,
+  html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] :is(div, section).flex.flex-wrap > :only-child,
+  html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] :is(div, section).flex.flex-wrap > :nth-child(3):last-child {
     grid-column: 1 / -1 !important;
   }
 
