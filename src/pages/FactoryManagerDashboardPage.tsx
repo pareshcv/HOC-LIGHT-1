@@ -957,7 +957,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
       <XCircle className="w-4 h-4 text-white shrink-0" /><span>Reject Order</span>
     </button>
   </div> : undefined}
-  extraControls={<>{((order as any).quantityRevisionParts || []).map((part: any) => <OrderQuantityRevisionPanel key={part.id} compact order={part} audience="factory" onChanged={() => { void fetchOrders(true); }} />)}<OrderQuantityRevisionPanel compact order={order} audience="factory" onChanged={() => { void fetchOrders(true); }} />{order.factoryDivision && (() => {
+  extraControls={<>{((order as any).quantityRevisionParts || []).map((part: any) => <OrderQuantityRevisionPanel key={part.id} compact order={part} audience="factory" onChanged={() => { void fetchOrders(true); }} />)}<OrderQuantityRevisionPanel compact order={order} audience="factory" onChanged={() => { void fetchOrders(true); }} /><div data-gemini-action-grid="factory">{order.factoryDivision && (() => {}
                     const isCompletedOrDispatched = order.factoryStage === 'completed' ||
                       order.factoryStage === 'dispatch' ||
                       order.factoryStage === 'billing' ||
@@ -978,7 +978,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                     if (!canChangeRoute) return null;
 
                     return (
-                      <div className="ml-auto flex flex-wrap items-center gap-2">
+                      <>
                         {order.mixedPartCode && order.mixedPartStatus !== 'MERGED' && (order.items || []).some(item => !item.isRejected && item.status !== 'rejected' && !item.rejected) && (
                           <button
                             type="button"
@@ -1019,9 +1019,9 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                           <ArrowRight className="w-3.5 h-3.5 text-slate-500" />
                           <span>Edit Department / Transfer</span>
                         </button>
-                      </div>
+                      </>
                     );
-                  })()}<button type="button" onClick={() => setInspectingOrder(order)} className="rounded-lg px-2 py-1 text-xs font-bold" data-theme-button="secondary">Order Details</button></>} extraDetails={<>{((order as any).quantityRevisionParts || []).map((part: any) => <QuantityRevisionSummary key={part.id} order={part} />)}<QuantityRevisionSummary order={order} /></>}>
+                  })()}<button type="button" data-gemini-inspect-action="true" onClick={() => setInspectingOrder(order)} className="rounded-lg px-2 py-1 text-xs font-bold" data-theme-button="secondary">Order Details</button></div></>} extraDetails={<>{((order as any).quantityRevisionParts || []).map((part: any) => <QuantityRevisionSummary key={part.id} order={part} />)}<QuantityRevisionSummary order={order} /></>}>
 
                   {/* Pending Cancellation Warning Banner */}
                   {order.approvalPendingStatus === 'PENDING_CANCELLATION' && (
