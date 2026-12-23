@@ -1021,7 +1021,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
                           {/* 2. If material requested, awaiting store keeper */}
                           {!cancelled && order.factoryStage === 'material_requested' && (
-                            <div className="px-3 py-1.5 text-xs font-semibold bg-orange-50 border border-orange-200 text-orange-700 rounded-xl flex items-center gap-1.5">
+                            <div data-operational-readonly-status="true" className="px-3 py-1.5 text-xs font-semibold bg-orange-50 border border-orange-200 text-orange-700 rounded-xl flex items-center gap-1.5">
                               <Clock className="w-3.5 h-3.5 animate-spin shrink-0" />
                               <span>Awaiting Store Keeper Issue</span>
                             </div>
