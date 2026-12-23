@@ -2180,7 +2180,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     <span className="min-w-0 flex-1 truncate md:whitespace-normal md:line-clamp-2 md:leading-tight">{item.label}</span>
                   </div>
                   {item.badge !== undefined && (
-                    <span className={`operational-nav-badge ${
+                    <span aria-label={`${item.label}: ${item.badge}`} className={`operational-nav-badge shrink-0 tabular-nums ${
                       isActive ? 'bg-slate-950 text-amber-400' : 'bg-slate-800 text-slate-300'
                     }`}>
                       {item.badge}
