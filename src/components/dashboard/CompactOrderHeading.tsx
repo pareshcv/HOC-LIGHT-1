@@ -19,7 +19,7 @@ const mobileActionLabels: Record<string, string> = {
   'View Order Details': 'View',
   'Modify Items': 'Modify',
   'Cancel Order': 'Cancel',
-  'Complete Production → Send to QC': 'Send to QC',
+  'Complete Production → Send to QC': 'Complete Prod',
   'Upload Packing Photo': 'Packing photo',
   'Dispatch & Bilty Photos': 'Dispatch',
   'Check Ready Stock & Request Material': 'Check stock',
@@ -50,11 +50,11 @@ const operationalCaptions: Record<string, string> = {
   'Order Details': 'Order Details',
   'Edit Department / Transfer': 'Edit Dept',
   'Complete Production → Send to QC': 'Send to QC',
-  'Check Ready Stock & Request Material': 'Request Material',
+  'Check Ready Stock & Request Material': 'Check Stock',
   'Accept Material & Start Production': 'Accept Material',
-  'Conduct 4-Point QC Check': 'QC Check',
+  'Conduct 4-Point QC Check': 'Mark QC',
   'Dispatch Parcel & Upload Bilty': 'Dispatch',
-  'Upload Packing Photo': 'Packing Photo',
+  'Upload Packing Photo': 'Upload Photo',
   'Dispatch & Bilty Photos': 'Dispatch',
   'Cancel / Reject Order': 'Reject'
 };
