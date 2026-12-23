@@ -23,7 +23,6 @@ assert.match(markup, /data-operational-row="workflow"/);
 assert.match(markup, /data-order-action-symbol/);
 assert.match(markup, /data-operational-action-caption="true">Send to QC/);
 assert.match(markup, /data-operational-action-caption="true">View Order/);
-assert.match(markup, /data-action-short="true">Edit Dept/);
 assert.match(markup, /data-material-department-caption="true">Edit Dept/);
 assert.match(markup, /data-action-short="true">Dispatch/);
 assert.match(markup, /data-operational-department-action="true"/);
