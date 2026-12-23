@@ -64,8 +64,10 @@ export function MonthlyOrderReport({ onMonthOrdersChange, onMonthCountsChange, s
   const liveRefreshKey = month === currentReportMonth() ? refreshKey : undefined;
   useEffect(() => {
     const summary = months.find(item => item.month === month);
-    if (summary && onMonthCountsChange) {
-      onMonthCountsChange({ total: summary.count, completed: Number(summary.completedCount) || 0 });
+    if (months.length && onMonthCountsChange) {
+      onMonthCountsChange(summary
+        ? { total: summary.count, completed: Number(summary.completedCount) || 0 }
+        : { total: 0, completed: 0 });
     }
   }, [month, months, onMonthCountsChange]);
 
