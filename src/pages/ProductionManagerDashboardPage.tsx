@@ -5,6 +5,7 @@ import { OrderInstructionsDisclosure } from '../components/dashboard/OrderInstru
 import { isOperationalBillingPendingOrder } from '../utils/accountingBillingQueue';
 import { InlineOrderRow, PipelineSplitPane } from '../components/dashboard/CleanPipelineCard';
 import { CompactOrderHeading, formatCardQuantity, OrderCardUrgency } from '../components/dashboard/CompactOrderHeading';
+import { getDisplayOrderReference } from '../utils/orderRouteBadge';
 import { ITEM_MATRIX_LABELS } from '../utils/itemMatrixLabels';
 import { classifyFactoryOrderTab } from '../utils/crmOrderStatusUtils';
 import { currentReportMonth } from '../utils/reportMonth';
@@ -1002,7 +1003,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 <InlineOrderRow operationalActions="workflow"
   extraControls={<>{((order as any).quantityRevisionParts || []).map((part: any) => <OrderQuantityRevisionPanel key={part.id} compact order={part} audience="production" onChanged={() => { void fetchOrders(true); }} />)}<OrderQuantityRevisionPanel compact order={order} audience="production" onChanged={() => { void fetchOrders(true); }} /> <button type="button" onClick={() => setInspectingOrder(order)} className="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold rounded-lg flex items-center gap-1.5" title="View complete specifications and order details"><Info className="w-3.5 h-3.5 shrink-0" /><span>View Order</span></button></>} extraDetails={<>{((order as any).quantityRevisionParts || []).map((part: any) => <QuantityRevisionSummary key={part.id} order={part} />)}<QuantityRevisionSummary order={order} /></>}
   summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.shopName || order.customerName}
-  city={order.city || order.customerCity} reference={order.masterOrderId || order.id} quantity={formatCardQuantity(order.items, order.totalOrderedQty)}
+  city={order.city || order.customerCity} reference={getDisplayOrderReference(order)} quantity={formatCardQuantity(order.items, order.totalOrderedQty)}
   timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
   stage={<span data-order-stage-badge data-theme-foreground="fixed" className={getOrderStatusPresentation(order).className}>{getOrderStatusPresentation(order).label}</span>}
   urgent={<OrderCardUrgency order={order} />} badges={<OrderRouteBadge order={order} />} />} controls={<div className="flex flex-wrap items-center justify-end gap-2">
@@ -1202,7 +1203,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 <p className="text-base font-black text-slate-950">
                   {stockCheckOrder.customerShopName || stockCheckOrder.customerName} <span className="font-semibold text-slate-700">({stockCheckOrder.city || 'Surat'})</span>
                 </p>
-                <p className="text-xs font-mono font-bold text-slate-700 mt-1">Order #{stockCheckOrder.masterOrderId || stockCheckOrder.id}</p>
+                <p className="text-xs font-mono font-bold text-slate-700 mt-1">Order #{getDisplayOrderReference(stockCheckOrder)}</p>
                 <p className="text-xs text-slate-600 mt-1">
                   Ordered Qty:{' '}
                   <strong className="text-slate-900 font-black">
@@ -1413,7 +1414,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 <CheckCircle2 className="w-5 h-5 text-cyan-400" />
                 <div>
                   <h3 className="font-bold text-sm text-white">Accept Raw Materials from Store</h3>
-                  <p className="text-[10px] text-cyan-400 font-mono">Order #{acceptingMaterialOrder.masterOrderId || acceptingMaterialOrder.id}</p>
+                  <p className="text-[10px] text-cyan-400 font-mono">Order #{getDisplayOrderReference(acceptingMaterialOrder)}</p>
                 </div>
               </div>
               <button
@@ -1524,7 +1525,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 <Wrench className="w-5 h-5 text-blue-400" />
                 <div>
                   <h3 className="font-bold text-sm text-white">Complete Production Assembly</h3>
-                  <p className="text-[10px] text-blue-400 font-mono">Order #{completingOrder.masterOrderId || completingOrder.id}</p>
+                  <p className="text-[10px] text-blue-400 font-mono">Order #{getDisplayOrderReference(completingOrder)}</p>
                 </div>
               </div>
               <button
@@ -1607,7 +1608,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 <ShieldCheck className="w-5 h-5 text-indigo-400" />
                 <div>
                   <h3 className="font-bold text-sm text-white">4-Point Quality Control (QC) Inspection</h3>
-                  <p className="text-[10px] text-indigo-400 font-mono">Order #{qcOrder.masterOrderId || qcOrder.id}</p>
+                  <p className="text-[10px] text-indigo-400 font-mono">Order #{getDisplayOrderReference(qcOrder)}</p>
                 </div>
               </div>
               <button
@@ -1759,7 +1760,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 <Truck className="w-5 h-5 text-rose-400" />
                 <div>
                   <h3 className="font-bold text-sm text-white">Delivery & Transport Dispatch</h3>
-                  <p className="text-[10px] text-rose-400 font-mono">Order #{dispatchOrder.masterOrderId || dispatchOrder.id}</p>
+                  <p className="text-[10px] text-rose-400 font-mono">Order #{getDisplayOrderReference(dispatchOrder)}</p>
                 </div>
               </div>
               <button disabled={submittingDispatch}
