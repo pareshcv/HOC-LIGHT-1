@@ -2669,7 +2669,7 @@ html[data-ui-view="gemini"] nav.operational-nav-menu :is(.operational-nav-item, 
 
 /* Factory Head + Production Line mobile action grid; Warehouse is deliberately excluded. */
 @media (max-width: 1023px) {
-  html[data-ui-view="gemini"] body #root#root#root [data-material-card-layout] [data-order-heading-controls],
+  html[data-ui-view="gemini"] body #root#root#root [data-material-card-layout]:not([data-store-action-layout="true"]) [data-order-heading-controls],
   html[data-ui-view="gemini"] body #root#root#root [data-production-desktop-card] [data-order-heading-controls] {
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
@@ -2678,12 +2678,12 @@ html[data-ui-view="gemini"] nav.operational-nav-menu :is(.operational-nav-item, 
     width: 100% !important;
   }
 
-  html[data-ui-view="gemini"] body #root#root#root [data-material-card-layout] [data-order-heading-controls] > :is(div, section).flex.flex-wrap:has(button, a),
+  html[data-ui-view="gemini"] body #root#root#root [data-material-card-layout]:not([data-store-action-layout="true"]) [data-order-heading-controls] > :is(div, section).flex.flex-wrap:has(button, a),
   html[data-ui-view="gemini"] body #root#root#root [data-production-desktop-card] [data-order-heading-controls] > :is(div, section).flex.flex-wrap:has(button, a) {
     display: contents !important;
   }
 
-  html[data-ui-view="gemini"] body #root#root#root [data-material-card-layout] [data-order-heading-controls] > :is(button, a),
+  html[data-ui-view="gemini"] body #root#root#root [data-material-card-layout]:not([data-store-action-layout="true"]) [data-order-heading-controls] > :is(button, a),
   html[data-ui-view="gemini"] body #root#root#root [data-production-desktop-card] [data-order-heading-controls] > :is(button, a),
   html[data-ui-view="gemini"] body #root#root#root [data-production-desktop-card] [data-order-heading-controls] :is(div, section).flex.flex-wrap > :is(button, a) {
     box-sizing: border-box !important;
@@ -2692,8 +2692,8 @@ html[data-ui-view="gemini"] nav.operational-nav-menu :is(.operational-nav-item, 
     grid-column: auto !important;
   }
 
-  html[data-ui-view="gemini"] body #root#root#root [data-material-card-layout] [data-order-heading-controls] > :only-child,
-  html[data-ui-view="gemini"] body #root#root#root [data-material-card-layout] [data-order-heading-controls] > :nth-child(3):last-child,
+  html[data-ui-view="gemini"] body #root#root#root [data-material-card-layout]:not([data-store-action-layout="true"]) [data-order-heading-controls] > :only-child,
+  html[data-ui-view="gemini"] body #root#root#root [data-material-card-layout]:not([data-store-action-layout="true"]) [data-order-heading-controls] > :nth-child(3):last-child,
   html[data-ui-view="gemini"] body #root#root#root [data-production-desktop-card] [data-order-heading-controls] > :only-child,
   html[data-ui-view="gemini"] body #root#root#root [data-production-desktop-card] [data-order-heading-controls] > :nth-child(3):last-child {
     grid-column: 1 / -1 !important;
