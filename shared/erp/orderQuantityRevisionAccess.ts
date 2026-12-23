@@ -94,10 +94,12 @@ export function getQuantityRevisionVisibility(
 
   const requester = isQuantityRevisionRequester(revision, audience);
   const canStoreAction = canPerformQuantityRevisionAction(audienceRole[audience], 'return', Boolean(revision.skd));
-  const pendingFinished = revision.lines.some(line => pendingFinishedReceipt(line) > 0);
-  const hasUnverifiedSurplus = revision.lines.some(line => unverifiedSurplus(line) > 0);
+  const lines = Array.isArray(revision.lines) ? revision.lines : [];
+  const batches = Array.isArray(revision.batches) ? revision.batches : [];
+  const pendingFinished = lines.some(line => pendingFinishedReceipt(line) > 0);
+  const hasUnverifiedSurplus = lines.some(line => unverifiedSurplus(line) > 0);
   const requestPending = revision.needsRequest || revision.legacyRequestReview ||
-    (revision.legacyRequestReview === undefined && !revision.batches.length);
+    (revision.legacyRequestReview === undefined && batches.length === 0);
 
   return {
     visible: true,

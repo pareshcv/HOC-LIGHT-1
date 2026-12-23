@@ -1,4 +1,4 @@
-import { pendingFinishedReceipt } from './orderQuantityRevision';
+import { pendingFinishedReceipt, revisionBillingBlocked } from './orderQuantityRevision';
 import { getYearMonth } from './pipelineDateUtils';
 import { isAccountingBillingPendingOrder, isAccountingBillingCompletedOrder } from './accountingBillingQueue';
 import { isAccountingStockJvPendingOrder } from './accountingStockJvQueue';
@@ -18,14 +18,21 @@ const normalizedBillingOrder = (order: AccountingOrderQueueRecord): AccountingOr
   cancellationStatus: normalizedCode(order.cancellationStatus).toLowerCase()
 });
 
-export const isAccountingOrderPiPending = (order: AccountingOrderQueueRecord): boolean => {
-  if (isMixedLinePart(order) || isOrderCancelled(order) || isOrderRejected(order) || !order.piRequired || order.billingReviewRequired) return false;
-  const piStatus = normalizedCode(order.piStatus);
-  if (piStatus === 'PI_APPROVED' || piStatus === 'PI_NOT_REQUIRED') return false;
-  // An uploaded/generated PI still needs Accounting verification unless the
-  // approved state is explicit. File presence must not hide it from the queue.
-  return ['PI_PENDING', 'PENDING', 'PI_CREATED', 'PI_VERIFICATION_PENDING', 'PI_REVISION_REQUIRED', 'PI_REJECTED', ''].includes(piStatus);
-};
+const isEligibleOrderPi = (order: AccountingOrderQueueRecord): boolean =>
+  !isMixedLinePart(order) && !isOrderCancelled(order) && !isOrderRejected(order) &&
+  Boolean(order.piRequired) && !order.billingReviewRequired &&
+  !['PI_APPROVED', 'PI_NOT_REQUIRED'].includes(normalizedCode(order.piStatus));
+
+export const isAccountingOrderPiNewRequest = (order: AccountingOrderQueueRecord): boolean =>
+  isEligibleOrderPi(order) &&
+  ['PI_PENDING', 'PENDING', 'PI_REVISION_REQUIRED', 'PI_REJECTED', ''].includes(normalizedCode(order.piStatus));
+
+export const isAccountingOrderPiAwaitingSalesApproval = (order: AccountingOrderQueueRecord): boolean =>
+  isEligibleOrderPi(order) &&
+  ['PI_CREATED', 'GENERATED', 'ISSUED', 'UPLOADED', 'PI_VERIFICATION_PENDING', 'VERIFICATION_PENDING'].includes(normalizedCode(order.piStatus));
+
+export const isAccountingOrderPiPending = (order: AccountingOrderQueueRecord): boolean =>
+  isAccountingOrderPiNewRequest(order) || isAccountingOrderPiAwaitingSalesApproval(order);
 
 export const isAccountingOrderPiRevision = (order: AccountingOrderQueueRecord): boolean =>
   !isMixedLinePart(order) && !isOrderCancelled(order) && Boolean(order.piRequired) && (
@@ -51,13 +58,25 @@ export const isAccountingMixedStockQueuePart = (order: AccountingOrderQueueRecor
   isMixedLinePart(order) && normalizedCode(order.mixedPartCode) === 'B' && isAccountingStockJournalPending(order);
 
 export const isAccountingFinishedStockChangePending = (order: AccountingOrderQueueRecord): boolean =>
-  !isOrderCancelled(order) && !isOrderRejected(order) && (normalizedCode(order.finishedStockChangeRequest?.status) === 'PENDING' ||
-    [order.quantityRevision, ...(order.quantityRevisionParts || []).map((p: any) => p.quantityRevision)]
-      .some((r: any) => r && (r.journalCorrections?.some((c: any) => !c.postedAt) ||
-        r.lines.some((l: any) => pendingFinishedReceipt(l) > 0))));
+  !isMixedLinePart(order) && !isOrderCancelled(order) && !isOrderRejected(order) && (normalizedCode(order.finishedStockChangeRequest?.status) === 'PENDING' ||
+    [order.quantityRevision, ...(Array.isArray(order.quantityRevisionParts) ? order.quantityRevisionParts.map((p: any) => p?.quantityRevision) : [])]
+      .some((r: any) => r && (revisionBillingBlocked(r) ||
+        r.journalCorrections?.some((c: any) => !c.postedAt) ||
+        r.lines?.some((l: any) => pendingFinishedReceipt(l) > 0))));
 
-export const isAccountingBillingPending = (order: AccountingOrderQueueRecord): boolean =>
-  !isMixedLinePart(order) && !isOrderCancelled(order) && !isOrderRejected(order) && isAccountingBillingPendingOrder(normalizedBillingOrder(order));
+export const isAccountingBillingPending = (order: AccountingOrderQueueRecord): boolean => {
+  if (isMixedLinePart(order) || isOrderCancelled(order) || isOrderRejected(order)) return false;
+  const revisions = [
+    order.quantityRevision,
+    ...(Array.isArray(order.quantityRevisionParts) ? order.quantityRevisionParts.map((part: any) => part?.quantityRevision) : [])
+  ].filter(Boolean);
+  const revisionBlocked = revisions.some((revision: any) => revisionBillingBlocked(revision));
+  const stage = normalizedCode(order.factoryStage).toLowerCase();
+  const status = normalizedCode(order.orderStatus || order.status).toLowerCase();
+  const billingStageReached = ['qc', 'qc_inspection', 'billing', 'packing', 'packed', 'parcel_packed', 'dispatch', 'completed'].includes(stage) ||
+    ['dispatched', 'completed'].includes(status);
+  return (revisionBlocked && billingStageReached) || isAccountingBillingPendingOrder(normalizedBillingOrder(order));
+};
 
 export const isAccountingBillingHistory = (order: AccountingOrderQueueRecord): boolean =>
   !isMixedLinePart(order) && isAccountingBillingCompletedOrder(normalizedBillingOrder(order));

@@ -4400,7 +4400,7 @@ export async function claimOrderWriteIdempotency(
       [requestKey, operationScope, requestHash]
     );
     const [rows]: any = await connection.execute(
-      'SELECT request_hash, response_status, response_json FROM order_write_idempotency WHERE request_key = ? AND operation_scope = ? FOR UPDATE',
+      'SELECT request_hash, response_status, response_json, updated_at FROM order_write_idempotency WHERE request_key = ? AND operation_scope = ? FOR UPDATE',
       [requestKey, operationScope]
     );
     const row = Array.isArray(rows) ? rows[0] : null;
@@ -4417,7 +4417,16 @@ export async function claimOrderWriteIdempotency(
         ? { kind: 'in_flight' }
         : { kind: 'replay', status: Number(row.response_status) || 200, response };
     } else {
-      result = { kind: 'in_flight' };
+      // A NULL response is a PROCESSING lease. The row lock above serializes
+      // contenders; only the first request observing an expired lease may
+      // renew it and take ownership. A live request remains in_flight.
+      const [leaseResult]: any = await connection.execute(
+        'UPDATE order_write_idempotency SET updated_at = NOW() WHERE request_key = ? AND operation_scope = ? AND request_hash = ? AND response_json IS NULL AND updated_at < DATE_SUB(NOW(), INTERVAL 120 SECOND)',
+        [requestKey, operationScope, requestHash]
+      );
+      result = Number(leaseResult?.affectedRows) === 1
+        ? { kind: 'claimed' }
+        : { kind: 'in_flight' };
     }
     if (ownsConnection) {
       await connection.commit();
@@ -4432,6 +4441,22 @@ export async function claimOrderWriteIdempotency(
   } finally {
     if (ownsConnection) connection.release();
   }
+}
+
+export async function failOrderWriteIdempotency(
+  requestKey: string,
+  operationScope: string,
+  requestHash: string
+): Promise<void> {
+  if (!pool || !ordersSqlSchemaReady) throw new Error('Order SQL idempotency storage is not ready.');
+  // A failed route response is not replayed as a permanent completed error.
+  // Make its NULL response immediately reclaimable; the route handler checks
+  // the durable order state before any retry can repeat side effects.
+  const [result]: any = await pool.execute(
+    'UPDATE order_write_idempotency SET response_status = NULL, response_json = NULL, updated_at = DATE_SUB(NOW(), INTERVAL 121 SECOND) WHERE request_key = ? AND operation_scope = ? AND request_hash = ?',
+    [requestKey, operationScope, requestHash]
+  );
+  if (!Number(result?.affectedRows)) throw new Error('Failed order idempotency claim could not be reset for retry.');
 }
 
 export async function completeOrderWriteIdempotency(

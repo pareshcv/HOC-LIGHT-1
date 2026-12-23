@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { HeaderBrandLogo } from '../../components/logos/HeaderBrandLogo';
 import { UserAvatar } from '../../components/common/UserAvatar';
 import { NotificationCenter } from '../../components/dashboard/NotificationCenter';
+import { onAppDataRefresh, registerBackgroundRefresh } from '../../utils/appDataRefresh';
 import { getNotificationCategory, getNotificationCategoryForTab, highlightNotificationTarget, useNotificationCategoryRead, useNotificationTargetListener } from '../../utils/notificationNavigation';
 import { AdminQuickControls } from './AdminQuickControls';
 import { PageDesignStudio } from '../../components/admin/PageDesignStudio';
@@ -61,6 +62,34 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   } as React.CSSProperties;
   const { silentLogout, memberUser } = useCustomerAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [dashboardNavCounts, setDashboardNavCounts] = useState<Record<string, number>>({});
+  const lastDrawerCountRefreshAt = useRef(0);
+  const loadDashboardNavCounts = async (throttleDrawerOpen = false) => {
+    if (throttleDrawerOpen) {
+      const now = Date.now();
+      if (now - lastDrawerCountRefreshAt.current < 5000) return;
+      lastDrawerCountRefreshAt.current = now;
+    }
+    try {
+      const response = await fetch('/api/dashboard/nav-counts', { cache: 'no-store' });
+      if (!response.ok) return;
+      const payload = await response.json();
+      if (payload?.success && payload.counts && typeof payload.counts === 'object') {
+        setDashboardNavCounts(payload.counts);
+      }
+    } catch (error) {
+      console.warn('[Admin navigation] Could not refresh dashboard counts:', error);
+    }
+  };
+  useEffect(() => {
+    void loadDashboardNavCounts();
+    const stopRefresh = onAppDataRefresh(() => { void loadDashboardNavCounts(); }, ['orders', 'enquiries', 'notifications', 'operations']);
+    const stopBackground = registerBackgroundRefresh(() => { void loadDashboardNavCounts(); }, 30000);
+    return () => { stopRefresh(); stopBackground(); };
+  }, []);
+  useEffect(() => {
+    if (mobileMenuOpen) void loadDashboardNavCounts(true);
+  }, [mobileMenuOpen]);
   useNotificationCategoryRead('MAIN_ADMIN', getNotificationCategoryForTab('MAIN_ADMIN', activeTab));
   useEffect(() => {
     const pageKey = `admin-${activeTab}`.toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 100);
@@ -82,12 +111,12 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
     { id: 'order_search', label: 'Universal Order Search', icon: Search },
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'members', label: 'Member Management', icon: Users },
-    { id: 'order_requests', label: 'Order Approvals & Requests', icon: ShieldCheck },
-    { id: 'crm', label: 'CRM & Sales Reps', icon: Briefcase },
-    { id: 'accounting_hub', label: 'Accounting & PI Hub', icon: FileText },
-    { id: 'factory_production_pipeline', label: 'Factory Operations Pipeline', icon: Factory },
-    { id: 'production_manager_pipeline', label: 'Production Line Pipeline', icon: Wrench },
-    { id: 'store_keeper_pipeline', label: 'Store Keeper Pipeline', icon: Boxes },
+    { id: 'order_requests', label: 'Order Approvals & Requests', icon: ShieldCheck, badge: dashboardNavCounts.orderApprovals || undefined },
+    { id: 'crm', label: 'CRM & Sales Reps', icon: Briefcase, badge: dashboardNavCounts.crmRunningOrders || undefined },
+    { id: 'accounting_hub', label: 'Accounting & PI Hub', icon: FileText, badge: dashboardNavCounts.accountingPiHub || undefined },
+    { id: 'factory_production_pipeline', label: 'Factory Operations Pipeline', icon: Factory, badge: dashboardNavCounts.factoryIncoming || undefined },
+    { id: 'production_manager_pipeline', label: 'Production Line Pipeline', icon: Wrench, badge: dashboardNavCounts.productionLine || undefined },
+    { id: 'store_keeper_pipeline', label: 'Store Keeper Pipeline', icon: Boxes, badge: dashboardNavCounts.storeKeeper || undefined },
     { id: 'history_cleaner', label: 'History Cleaner', icon: Trash2 },
     { id: 'products', label: 'All Products', icon: Package, badge: products.length },
     { id: 'categories', label: 'Categories', icon: Layers },
@@ -191,7 +220,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
                     <span className="truncate">{item.label}</span>
                   </span>
                   {item.badge !== undefined && (
-                    <span className={`operational-nav-badge ${
+                    <span aria-label={`${item.label}: ${item.badge}`} className={`operational-nav-badge shrink-0 tabular-nums ${
                       isActive ? 'bg-slate-950 text-white' : 'bg-slate-800 text-amber-400'
                     }`}>
                       {item.badge}

@@ -73,7 +73,7 @@ import { PrintOrderSelectorModal } from '../components/dashboard/PrintOrderSelec
 import { ThermalPrintModal } from '../components/dashboard/ThermalPrintModal';
 import { QrCodeScannerModal } from '../components/common/QrCodeScannerModal';
 import { getNotificationCategory, getNotificationCategoryForTab, highlightNotificationTarget, useNotificationCategoryRead, useNotificationTargetListener } from '../utils/notificationNavigation';
-import { isFactoryCompletedQueueOrder, isFactoryNewQueueOrder, isFactoryRunningQueueOrder } from '../utils/orderQueuePredicates';
+import { isFactoryCompletedQueueOrder, isFactoryNewQueueOrder } from '../utils/orderQueuePredicates';
 
 export interface FactoryManagerDashboardPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
@@ -445,7 +445,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 
   // Running orders use the same division fallbacks and normalized stage/status fields as the server.
   const runningOrders = allOrdersForQueues.filter(o =>
-    !isOrderCancelled(o) && isFactoryRunningQueueOrder(o)
+    classifyFactoryOrderTab(o) === 'running'
   );
 
   // Production Line Stages (all at the end)
@@ -540,7 +540,12 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
           setOrders(current => current.map(order => mergeServerOrderAfterVersionConflict(order, data.order) || order));
           setRoutingOrder(current => mergeServerOrderAfterVersionConflict(current, data.order));
         }
-        throw new Error(data.error || 'Failed to route order');
+        const message = res.status === 425 && data.retryable
+          ? 'This order is still being confirmed. Wait a moment, then retry routing.'
+          : res.status === 401
+            ? 'Your sign-in needs to reconnect. Sign in again, then retry routing.'
+            : data.message || data.error || 'Failed to route order. Please retry.';
+        throw new Error(message);
       }
       if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === routingOrder.id ? { ...o, version: Number(data.order.version) || 1 } : o));
 

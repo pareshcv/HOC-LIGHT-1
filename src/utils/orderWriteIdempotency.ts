@@ -40,7 +40,12 @@ export function beginOrderWriteAttempt(scope: string, payload: unknown): { key: 
   return {
     key: attempt.key,
     settle(status: number) {
-      if (!((status >= 200 && status < 300) || status === 409)) return;
+      // Keep the same key for ambiguous network/5xx outcomes and the
+      // server's retryable 425 response. Retire it after success, version
+      // conflicts, and terminal client/auth errors so re-authentication or a
+      // changed routing payload cannot remain trapped on an old attempt.
+      const terminalClientError = status >= 400 && status < 500 && ![408, 425, 429].includes(status);
+      if (!((status >= 200 && status < 300) || status === 409 || terminalClientError)) return;
       const clearIfCurrent = (candidate?: StoredOrderWriteAttempt) => candidate?.key === attempt.key;
       if (clearIfCurrent(memoryAttempts.get(storageKey))) memoryAttempts.delete(storageKey);
       try {
@@ -94,7 +99,12 @@ export async function fetchOrderWrite(input: RequestInfo | URL, init: RequestIni
     }
   }
   const scope = `order-write:${method}:${inputText}`;
-  const maxConflictRetries = canRefreshVersion ? 3 : 0;
+  // Routing changes a department assignment and must not be transparently
+  // replayed with a newer version after another route has already committed.
+  // Let the dashboard refresh the authoritative order and request a fresh
+  // explicit attempt instead of silently re-routing it.
+  const isDepartmentRoutingWrite = /\/orders\/[^/]+\/route-division(?:[?#]|$)/.test(inputText);
+  const maxConflictRetries = canRefreshVersion && !isDepartmentRoutingWrite ? 3 : 0;
 
   for (let retry = 0; ; retry += 1) {
     const attempt = beginOrderWriteAttempt(scope, payload);

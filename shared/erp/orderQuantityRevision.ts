@@ -186,18 +186,20 @@ export function getQuantityChangeBlockReason(before: any, proposedItems: any[]):
 
 export function getRevisionSummary(revision?: OrderQuantityRevision) {
   if (!revision) return { required: 0, issued: 0, pending: 0, shortage: 0, additional: 0, returns: 0, unfinished: 0 };
-  const pendingFor = (id: string) => revision.batches.filter(b => b.step === 'ISSUE')
+  const batches = Array.isArray(revision.batches) ? revision.batches : [];
+  const lines = Array.isArray(revision.lines) ? revision.lines : [];
+  const pendingFor = (id: string) => batches.filter(b => b.step === 'ISSUE')
     .reduce((n, b) => n + b.lines.filter(l => l.id === id).reduce((v, l) => v + l.quantity - l.issued, 0), 0);
-  const shortageFor = (id: string) => revision.batches
+  const shortageFor = (id: string) => batches
     .reduce((n, b) => n + b.lines.filter(l => l.id === id).reduce((v, l) =>
       v + Math.max(0, Number(l.shortageConfirmed ?? (b.shortageConfirmed ? l.quantity - l.issued : 0)) || 0), 0), 0);
-  return revision.lines.reduce((s, l) => {
+  return lines.reduce((s, l) => {
     const pending = pendingFor(l.id);
     const shortage = shortageFor(l.id);
     s.required += l.required; s.issued += l.issued; s.pending += pending; s.shortage += shortage;
     s.additional += Math.max(0, materialTarget(l) - l.issued - pending - shortage);
     s.returns += returnableMaterial(l);
-    s.unfinished += revision.batches.filter(b => !b.managedByPipeline && b.step !== 'DONE' && b.step !== 'ISSUE')
+    s.unfinished += batches.filter(b => !b.managedByPipeline && b.step !== 'DONE' && b.step !== 'ISSUE')
       .reduce((n, b) => n + b.lines.filter(x => x.id === l.id).reduce((v, x) => v + x.issued, 0), 0);
     return s;
   }, { required: 0, issued: 0, pending: 0, shortage: 0, additional: 0, returns: 0, unfinished: 0 });
@@ -373,22 +375,33 @@ export function advanceRevisionBatch(revision: OrderQuantityRevision, batchId: s
 export function revisionBillingBlocked(revision?: OrderQuantityRevision): boolean {
   if (!revision) return false;
   const s = getRevisionSummary(revision);
-  return Boolean(revision.manualReview || revision.legacyRequestReview || (revision.legacyRequestReview === undefined && !revision.batches.length) || revision.journalCorrections?.some(c => !c.postedAt) || revision.needsRequest || revision.returnRequired || s.additional ||
-    s.returns || s.pending || revision.returnProposal || revision.lines.some(l => pendingFinishedReceipt(l) || unverifiedSurplus(l)) || revision.batches.some(b => b.step !== 'DONE'));
+  return Boolean(revision.manualReview || revision.legacyRequestReview || (revision.legacyRequestReview === undefined && Array.isArray(revision.batches) && revision.batches.length === 0) || revision.journalCorrections?.some(c => !c.postedAt) || revision.needsRequest || revision.returnRequired || s.additional ||
+    s.returns || s.pending || revision.returnProposal || (Array.isArray(revision.lines) && revision.lines.some(l => pendingFinishedReceipt(l) || unverifiedSurplus(l))) || (Array.isArray(revision.batches) && revision.batches.some(b => b.step !== 'DONE')));
 }
 
-export function isQuantityRevisionBillable(order: any): boolean {
-  if (!order?.quantityRevision) return true;
-  const rev: OrderQuantityRevision = order.quantityRevision;
-  const actualBillableTotal = rev.lines.reduce((n, l) => {
+export function isSingleQuantityRevisionBillable(rev?: OrderQuantityRevision): boolean {
+  if (!rev) return true;
+  const lines = Array.isArray(rev.lines) ? rev.lines : [];
+  if (!lines.length) return false;
+  const actualBillableTotal = lines.reduce((n, l) => {
     const fulfilled = l.production ? Number(l.produced || 0) : Number(l.issued || 0);
     return n + Math.min(l.ordered, l.ready + Math.min(fulfilled, l.required));
   }, 0);
-  return actualBillableTotal > 0 && !revisionBillingBlocked(rev) && rev.lines.every(l => {
+  return actualBillableTotal > 0 && !revisionBillingBlocked(rev) && lines.every(l => {
     const fulfilled = l.production ? Number(l.produced || 0) : Number(l.issued || 0);
     const billable = Math.min(l.ordered, l.ready + Math.min(fulfilled, l.required));
     return (l.dispatched || 0) >= billable;
   });
+}
+
+/** Mixed-line orders are billable only when the master and every active part
+ * have completed their own quantity-revision reconciliation. */
+export function isQuantityRevisionBillable(order: any): boolean {
+  const revisions: OrderQuantityRevision[] = [
+    order?.quantityRevision,
+    ...(Array.isArray(order?.quantityRevisionParts) ? order.quantityRevisionParts.map((part: any) => part?.quantityRevision) : [])
+  ].filter(Boolean);
+  return revisions.every(revision => isSingleQuantityRevisionBillable(revision));
 }
 
 export function confirmCustomerDispatch(rev: OrderQuantityRevision) {

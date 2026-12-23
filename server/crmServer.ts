@@ -1,6 +1,7 @@
 import { buildOrderApprovalCenter } from './orderApprovalCenter';
 import { matchesAccountingOrderHistory, splitOrderWorkWindow } from './orderWorkWindow';
 import { isPendingInquiryPi, matchesInquiryPiSearch, selectAccountingInquiryPis } from './accountingInquiryPiQueue';
+import { computeAdminDashboardNavCounts } from '../shared/erp/dashboardNavCounts';
 import { verifyGeneratedPiReceipt } from './generatedPiReceipt';
 import { withLinkedCustomerCity } from './orderCustomerIdentity';
 import { resolveInquiryCustomerAssignment } from './inquiryCustomerAssignment';
@@ -30,8 +31,8 @@ import { getBillingDisplayState, isAccountingBillingPendingOrder, isAccountingBi
 import {
   isAccountingBillingHistory, isAccountingBillingPending, isAccountingDispatch,
   isAccountingDispatchWithBill, isAccountingDispatchWithBillInMonth, isAccountingDispatchWithoutBill,
-  isAccountingFinishedStockChangePending, isAccountingOrderPiPending,
-  isAccountingOrderPiRevision, isAccountingStockJournalPending, isAccountingMixedStockQueuePart
+  isAccountingFinishedStockChangePending, isAccountingOrderPiPending, isAccountingOrderPiNewRequest,
+  isAccountingOrderPiAwaitingSalesApproval, isAccountingOrderPiRevision, isAccountingStockJournalPending, isAccountingMixedStockQueuePart
 } from '../src/utils/accountingOrderQueuePredicates';
 import { calculateSplitBillingProgress, compareFinalInvoiceToPi, compareBillingPaymentAmounts, getBillingPaymentAmounts, getPiBillingPaymentExpectation } from '../src/utils/billingReconciliation';
 import { hasDuplicateInquiryRecord } from '../src/utils/inquiryDuplicateUtils';
@@ -137,6 +138,7 @@ import {
   allocateEnterpriseOrderSequence,
   getNextEnterpriseOrderSequence,
   completeOrderWriteIdempotency,
+  failOrderWriteIdempotency,
   isCrmSqlCutoverEnabled,
   isOrdersSqlCutoverEnabled,
   isOrdersSqlCutoverRequested,
@@ -1869,6 +1871,7 @@ export function createCrmRouter(
   getReadRevision?: () => number
 ): Router {
   const pendingOrderEditReviewEventIds = new Set<string>();
+  let dashboardNavCountsCache: { revision: number; expiresAt: number; payload: any } | null = null;
   const persistDatabaseSnapshot = saveDatabase;
   saveDatabase = async (database: ExtendedDatabase) => {
     projectMixedOrderWorkflow(database.orders || []);
@@ -2094,6 +2097,9 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
   const ORDER_WRITE_IDEMPOTENCY_MAX_RECORDS = 1000;
   const ORDER_WRITE_IDEMPOTENCY_MAX_REPLAY_BYTES = 32_000;
   const orderWriteIdempotencyMemory = new Map<string, any>();
+  // Keep same-process duplicates blocked for the full lifetime of the handler,
+  // even if an unusually slow request outlives the durable SQL lease.
+  const orderWriteIdempotencyActive = new Set<string>();
   const orderWriteIdempotencyMiddleware = (req: Request, res: Response, next: any) => {
     if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(String(req.method).toUpperCase())) return next();
     const requestKey = String(req.get('Idempotency-Key') || req.body?.idempotencyKey || '').trim();
@@ -2109,6 +2115,22 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       .update(JSON.stringify({ actorId, method: req.method.toUpperCase(), path: req.path, body: requestBody }))
       .digest('hex');
     const fallbackKey = `${operationScope}\u0000${requestKey}`;
+    const activeKey = fallbackKey;
+    if (orderWriteIdempotencyActive.has(activeKey)) {
+      res.setHeader('Retry-After', '1');
+      return res.status(425).json({ error: 'This order is already being processed. Wait a moment and retry.', retryable: true });
+    }
+    // Claim locally before awaiting SQL/fallback storage so two same-process
+    // submissions cannot race through the non-SQL fallback at the same time.
+    orderWriteIdempotencyActive.add(activeKey);
+    let releaseTimer: ReturnType<typeof setTimeout> | undefined;
+    let activeClaimReleased = false;
+    const releaseActiveClaim = () => {
+      if (activeClaimReleased) return;
+      activeClaimReleased = true;
+      if (releaseTimer) clearTimeout(releaseTimer);
+      orderWriteIdempotencyActive.delete(activeKey);
+    };
 
     const persistFallback = async (record: any) => {
       const db = getDatabase() as any;
@@ -2142,6 +2164,17 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
           try { return { kind: 'replay' as const, status: Number(record.responseStatus) || 200, response: JSON.parse(record.responseJson) }; }
           catch { return { kind: 'in_flight' as const }; }
         }
+        // Fallback storage has no SQL row lock. Renew an expired processing
+        // lease only after the same key/hash has been found stale; the SQL
+        // path remains the cross-process concurrency authority when available.
+        const lastTouched = Number(record.updatedAtMs || record.createdAtMs || 0);
+        if (lastTouched > 0 && now - lastTouched >= 120_000) {
+          record.createdAt = new Date(now).toISOString();
+          record.createdAtMs = now;
+          record.updatedAtMs = now;
+          await persistFallback(record);
+          return { kind: 'claimed' as const };
+        }
         return { kind: 'in_flight' as const };
       }
       if (records.length >= ORDER_WRITE_IDEMPOTENCY_MAX_RECORDS) throw new Error('Order idempotency fallback is at capacity.');
@@ -2160,16 +2193,28 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       const sqlClaim = await claimOrderWriteIdempotency(requestKey, operationScope, requestHash);
       const claim = sqlClaim || await fallbackClaim();
       if (claim.kind === 'key_conflict') {
+        releaseActiveClaim();
         return res.status(409).json({ error: 'This Idempotency-Key was already used for a different order request. Start a new attempt.' });
       }
       if (claim.kind === 'in_flight') {
+        releaseActiveClaim();
         res.setHeader('Retry-After', '1');
         return res.status(425).json({ error: 'This order request is still processing. Retry the same attempt with the same Idempotency-Key.', retryable: true });
       }
       if (claim.kind === 'replay') {
+        releaseActiveClaim();
         res.setHeader('Idempotency-Replayed', 'true');
         return res.status(claim.status).json(claim.response);
       }
+
+      res.once('finish', releaseActiveClaim);
+      res.once('close', () => {
+        if (res.writableFinished) return releaseActiveClaim();
+        // A disconnected client does not prove the route handler stopped.
+        // Keep same-process duplicates blocked for the same 120s lease window.
+        releaseTimer = setTimeout(releaseActiveClaim, 120_000);
+        releaseTimer.unref?.();
+      });
 
       const originalJson = res.json.bind(res);
       let responseFinalized = false;
@@ -2189,16 +2234,31 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
           storedStatus = 409;
           storedResponse = { error: 'Order attempt completed; its response could not be replayed. Refresh the order before continuing.', replayOutcomeUnavailable: true };
         }
-        const completion = sqlClaim
-          ? completeOrderWriteIdempotency(requestKey, operationScope, requestHash, storedStatus, storedResponse)
-          : (async () => {
-              const record = orderWriteIdempotencyMemory.get(fallbackKey);
-              if (!record) throw new Error('Fallback idempotency claim disappeared before completion.');
-              record.responseStatus = storedStatus;
-              record.responseJson = JSON.stringify(storedResponse);
-              record.updatedAtMs = Date.now();
-              await persistFallback(record);
-            })();
+        const isDepartmentRoute = String(req.path || '').endsWith('/route-division');
+        const markRouteAttemptFailed = async () => {
+          if (sqlClaim) {
+            await failOrderWriteIdempotency(requestKey, operationScope, requestHash);
+            return;
+          }
+          const record = orderWriteIdempotencyMemory.get(fallbackKey);
+          if (!record) throw new Error('Fallback idempotency claim disappeared before failure recovery.');
+          record.responseStatus = null;
+          record.responseJson = null;
+          record.updatedAtMs = Date.now() - 120_001;
+          await persistFallback(record);
+        };
+        const completion = isDepartmentRoute && responseStatus >= 500
+          ? markRouteAttemptFailed()
+          : sqlClaim
+            ? completeOrderWriteIdempotency(requestKey, operationScope, requestHash, storedStatus, storedResponse)
+            : (async () => {
+                const record = orderWriteIdempotencyMemory.get(fallbackKey);
+                if (!record) throw new Error('Fallback idempotency claim disappeared before completion.');
+                record.responseStatus = storedStatus;
+                record.responseJson = JSON.stringify(storedResponse);
+                record.updatedAtMs = Date.now();
+                await persistFallback(record);
+              })();
         void completion.then(() => originalJson(responseBody)).catch(error => {
           console.error('[Order Idempotency] Could not persist completed response:', error);
           if (!res.headersSent) {
@@ -2211,6 +2271,7 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       };
       next();
     })().catch(error => {
+      releaseActiveClaim();
       console.error('[Order Idempotency] Request claim failed:', error);
       if (!res.headersSent) return res.status(503).json({ error: 'ORDER_IDEMPOTENCY_UNAVAILABLE', message: 'The order request was not started because retry protection is unavailable.', retryable: true });
     });
@@ -6213,6 +6274,69 @@ identifier, password } = req.body;
     return res.json({ success: true, enquiry });
   });
 
+  // Small, authenticated aggregate for Admin landing-page navigation badges.
+  router.get('/dashboard/nav-counts', async (req: Request, res: Response) => {
+    const actor = (req as any).user || {};
+    const role = normalizeRole(actor.role);
+    if (!['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(role)) {
+      return res.status(403).json({ error: 'Admin access required.' });
+    }
+    try {
+      const cacheRevision = Number(getReadRevision?.() ?? -1);
+      if (dashboardNavCountsCache && dashboardNavCountsCache.revision === cacheRevision &&
+          dashboardNavCountsCache.expiresAt > Date.now()) {
+        res.setHeader('Cache-Control', 'private, no-store');
+        return res.json(dashboardNavCountsCache.payload);
+      }
+      const db = ensureCrmDataInitialized(getDatabase());
+      const loadedOrders = await (ordersReadAdapter?.loadAllOrders || loadOrdersFromRelational)();
+      if (!loadedOrders) return res.status(503).json({ error: 'Dashboard counts are temporarily unavailable.' });
+      const orders = loadedOrders.filter((order: any) => !order.archivedAt);
+      projectMixedOrderWorkflow(orders as any[]);
+      let inquiries = db.enquiries || [];
+      if (isCrmSqlCutoverEnabled()) {
+        const records: any[] = [];
+        let cursor: string | null = null;
+        const seen = new Set<string>();
+        do {
+          const page = await listCrmRecords({
+            collection: 'enquiries',
+            actor: { ...actor, allowEnquiryPi: true },
+            scopeDatabase: db,
+            limit: 100,
+            cursor,
+            slim: false,
+            accountingPiOnly: true
+          });
+          records.push(...page.records);
+          cursor = page.hasMore ? page.nextCursor : null;
+          if (page.hasMore && (!cursor || seen.has(cursor))) {
+            return res.status(503).json({ error: 'Inquiry PI counts are temporarily unavailable.' });
+          }
+          if (cursor) seen.add(cursor);
+        } while (cursor);
+        inquiries = records;
+      }
+      const approvalCenter = buildOrderApprovalCenter(
+        orders, (db as any).orderRequests || [], db.approvalRequests || []
+      );
+      const counts = computeAdminDashboardNavCounts({
+        orders,
+        inquiries,
+        approvalRequests: approvalCenter.approvals,
+        orderRequests: approvalCenter.requests,
+        mountingPcbStockJournals: (db as any).mountingPcbStockJournals || []
+      });
+      const payload = { success: true, counts, generatedAt: new Date().toISOString() };
+      dashboardNavCountsCache = { revision: cacheRevision, expiresAt: Date.now() + 15000, payload };
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.json(payload);
+    } catch (error) {
+      console.error('[Dashboard Nav Counts] Read failed:', error);
+      return res.status(503).json({ error: 'Dashboard counts are temporarily unavailable.' });
+    }
+  });
+
   // Get Inquiries requiring Estimate PI (Pending & Done)
   router.get('/crm/inquiry-pis', async (req: Request, res: Response) => {
     try {
@@ -7377,6 +7501,12 @@ identifier, password } = req.body;
         return false;
       });
 
+      // Lightweight authenticated count for the Sales Rep navigation badge.
+      // masterOrders has already deduplicated Mixed Line parents/parts.
+      if (String(req.query.countOnly || '') === '1') {
+        return res.json({ success: true, totalRunningOrders: activeRunningOrders.length });
+      }
+
       // Track consolidated model demand across running orders (grouped by model & exact specifications)
       const modelMap = new Map<string, {
         modelNumber: string;
@@ -7991,11 +8121,15 @@ identifier, password } = req.body;
       const monthOrders = allVisibleOrders.filter((order: any) => isItemInSelectedMonth(order, selectedMonth));
       // Active queue work never expires at month-end: keep pending pipeline counts global.
       const pendingOrders = allVisibleOrders;
+      const orderPiNewRequest = pendingOrders.filter(isAccountingOrderPiNewRequest).length;
+      const orderPiSalesApproval = pendingOrders.filter(isAccountingOrderPiAwaitingSalesApproval).length;
       const orderPiPending = pendingOrders.filter(isAccountingOrderPiPending).length;
       const dispatchWithoutBill = pendingOrders.filter(isAccountingDispatchWithoutBill).length;
       const dispatchWithBill = pendingOrders.filter(order => isAccountingDispatchWithBillInMonth(order, selectedMonth)).length;
       const accountingOrderCounts = {
         orderPiPending,
+        orderPiNewRequest,
+        orderPiSalesApproval,
         stockJvPending: pendingOrders.filter(isAccountingStockJournalPending).length,
         finishedStockChangePending: pendingOrders.filter(isAccountingFinishedStockChangePending).length,
         billingPending: pendingOrders.filter(isAccountingBillingPending).length,
@@ -8044,10 +8178,12 @@ identifier, password } = req.body;
 
         incrementDashboardCount('factory_total', true);
         incrementDashboardCount('factory_new', !cancelled && (!(order.factoryDivision || order.division) || normalizeOrderStage(order.factoryStage) === 'new_order'));
-        incrementDashboardCount('factory_running', Boolean(order.factoryDivision || order.division) && !completed && status !== 'cancelled');
+        incrementDashboardCount('factory_running', Boolean(order.factoryDivision || order.division) && !completed && !rejected && status !== 'cancelled');
         incrementDashboardCount('factory_completed', completed);
         const factoryProductionStage = productionLine ? order.factoryStage : order.mixedPartStatuses?.B?.factoryStage;
         const factorySkdStage = directSkd ? order.factoryStage : order.mixedPartStatuses?.A?.factoryStage;
+        incrementDashboardCount('factory_production_running', productionLine && !terminal);
+        incrementDashboardCount('factory_skd_running', directSkd && !terminal);
         incrementDashboardCount('factory_production_total', !cancelled && (productionLine || Boolean(factoryProductionStage)));
         incrementDashboardCount('factory_skd_total', !cancelled && (directSkd || Boolean(factorySkdStage)));
         if (factoryProductionStage && !terminal) {
@@ -8216,6 +8352,8 @@ identifier, password } = req.body;
       const dispatchWithBill = allVisibleOrders.filter(order => isAccountingDispatchWithBillInMonth(order, summaryMonth)).length;
       const accountingOrderCounts = {
         orderPiPending: allVisibleOrders.filter(isAccountingOrderPiPending).length,
+        orderPiNewRequest: allVisibleOrders.filter(isAccountingOrderPiNewRequest).length,
+        orderPiSalesApproval: allVisibleOrders.filter(isAccountingOrderPiAwaitingSalesApproval).length,
         stockJvPending: allVisibleOrders.filter(isAccountingStockJournalPending).length,
         finishedStockChangePending: allVisibleOrders.filter(isAccountingFinishedStockChangePending).length,
         billingPending: allVisibleOrders.filter(isAccountingBillingPending).length,
@@ -9728,6 +9866,34 @@ identifier, password } = req.body;
     const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
     if (!order) {
       return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    // Refresh the route decision from the durable Orders row before making
+    // another assignment. A request whose response was lost after commit must
+    // return the already-routed order instead of creating duplicate parts,
+    // material requests, or audit entries.
+    const persistedRouteState = await loadOrderByIdFromRelational(id);
+    if (isOrdersSqlCutoverEnabled() && !persistedRouteState.available) {
+      return res.status(503).json({
+        error: 'ROUTE_STATE_UNAVAILABLE',
+        message: 'The saved order state could not be verified. Refresh the order and retry after storage reconnects.',
+        retryable: true
+      });
+    }
+    if (persistedRouteState.available) {
+      if (!persistedRouteState.order) return res.status(404).json({ error: 'Master Order not found in saved order records.' });
+      Object.assign(order, persistedRouteState.order);
+    }
+    const requestedDivision = String(division || '').trim().toUpperCase();
+    const currentDivision = String(order.factoryDivision || (order as any).division || '').trim().toUpperCase();
+    if (!isOrderCancelled(order) && currentDivision && currentDivision === requestedDivision &&
+        String(order.factoryStage || '').trim().toLowerCase() !== 'new_order') {
+      return res.json({
+        success: true,
+        alreadyRouted: true,
+        order,
+        message: `Order #${order.masterOrderId || order.id} is already routed to the selected department. No duplicate routing was created.`
+      });
     }
 
     if (!enforceWorkflowTransition(req, res, db, order, ['new_order', 'order_confirmed', 'material_skd'], ['FACTORY_MANAGER'])) return;
@@ -17071,7 +17237,8 @@ identifier, password } = req.body;
     const assigned = resolveMemberForAuthenticatedUser(db, user);
     const action = String(req.body.action || '');
     const step = String(req.body.step || '') as RevisionStep;
-    if (!user || !canPerformQuantityRevisionAction(role, action, skd, step, current.mixedPartCode)) {
+    const adminReviewOverride = action === 'admin-clear-review' && ['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(role);
+    if (!user || (!adminReviewOverride && !canPerformQuantityRevisionAction(role, action, skd, step, current.mixedPartCode))) {
       return res.status(403).json({ error: 'This quantity action is restricted to the responsible team.' });
     }
     const assignment = role === 'STORE_KEEPER_WAREHOUSE'
@@ -17079,7 +17246,7 @@ identifier, password } = req.body;
       : role === 'PRODUCTION_TEAM' ? current.responsibleMemberId : '';
     if (assignment && !['MAIN_ADMIN', 'FACTORY_MANAGER'].includes(role) && !matchesOrderAssignee(assignment, assigned, user))
       return res.status(403).json({ error: 'This order is assigned to another staff member.' });
-    if (revision.manualReview) return res.status(409).json({ error: revision.manualReview });
+    if (revision.manualReview && !adminReviewOverride) return res.status(409).json({ error: revision.manualReview });
     const sqlRequests = isOrdersSqlCutoverRequested() ? await loadOrderSideEffectRecordsFromMySQL('materialRequests') : null;
     if (isOrdersSqlCutoverRequested() && !sqlRequests) return res.status(503).json({ error: 'Material requests could not be verified.' });
     if (sqlRequests) db.materialRequests = mergeSqlRowsOverSnapshot(sqlRequests, db.materialRequests || []);
@@ -17097,7 +17264,32 @@ identifier, password } = req.body;
         !r.orderId && String(r.masterOrderId) === String(order.masterOrderId || order.id));
     const pendingRequests = (db.materialRequests || []).filter((r: any) => matchesRequest(r) &&
       !r.supersededAt && ['PENDING', 'REQUESTED', 'PARTIAL_ISSUED', 'PARTIALLY_ISSUED', 'SHORTAGE'].includes(String(r.status).toUpperCase()));
-    if (action === 'request') {
+    if (adminReviewOverride) {
+      const reason = String(req.body.reason || '').trim();
+      const summary = getRevisionSummary(rev);
+      const hasLegacyReview = Boolean(rev.legacyRequestReview) ||
+        (rev.legacyRequestReview === undefined && Array.isArray(rev.batches) && rev.batches.length === 0);
+      const hasOpenBatch = (Array.isArray(rev.batches) ? rev.batches : []).some(batch => batch.step !== 'DONE');
+      const hasPhysicalOrAccountingBlocker = Boolean(
+        rev.needsRequest || rev.returnRequired || rev.returnProposal ||
+        rev.journalCorrections?.some(correction => !correction.postedAt) ||
+        summary.pending > 0 || summary.additional > 0 || summary.returns > 0 || summary.unfinished > 0 ||
+        rev.lines.some(line => pendingFinishedReceipt(line) > 0 || unverifiedSurplus(line) > 0)
+      );
+      if (reason.length < 10) error = 'Enter an Admin override reason of at least 10 characters.';
+      else if (!hasLegacyReview && !rev.manualReview) error = 'There is no legacy/manual review flag to clear.';
+      else if (pendingRequests.length > 0 || hasOpenBatch || hasPhysicalOrAccountingBlocker)
+        error = 'Admin override is blocked while any material request, physical reconciliation, return, receipt, journal correction, or active revision batch remains outstanding.';
+      else {
+        const previousReview = rev.manualReview || (rev.legacyRequestReview ? 'Legacy request review' : 'Legacy revision record requires review');
+        rev.manualReview = undefined;
+        rev.legacyRequestReview = false;
+        if (!Array.isArray(rev.batches)) rev.batches = [];
+        order.quantityRevision = rev;
+        appendOrderAudit(order, 'QUANTITY_REVISION_ADMIN_OVERRIDE', 'Admin quantity revision review cleared',
+          reason, actor, role, { reason, previousReview, revision: rev.revision, mixedPartCode: order.mixedPartCode || undefined });
+      }
+    } else if (action === 'request') {
       const legacyReview = rev.legacyRequestReview || (rev.legacyRequestReview === undefined &&
         (!rev.batches.length || pendingRequests.some((r: any) => !r.revisionBatchId)));
       if (!rev.needsRequest && !legacyReview) return res.status(409).json({ error: 'The current request is already up to date.' });
@@ -17213,6 +17405,7 @@ identifier, password } = req.body;
       stockGeneral: structuredClone(db.stockGeneral || []), notifications: structuredClone(db.notifications || []),
       auditLogs: structuredClone(db.auditLogs || [])
     };
+    if (adminReviewOverride) logAudit(db, actor, role.toLowerCase(), 'ADMIN_ACTION', `Cleared legacy quantity revision review on order ${order.id}: ${String(req.body.reason || '').trim()}`, getClientIp(req));
     const replacements = new Map([order, ...relatedUpdates].map(o => [String(o.id), o]));
     db.orders = db.orders.map(o => replacements.get(String(o.id)) || o);
     const orderKey = String(order.masterOrderId || order.id);

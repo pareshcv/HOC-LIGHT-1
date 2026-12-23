@@ -4,6 +4,17 @@ import { reconcileOrderQuantity, createRevisionBatch, issueRevisionBatch, advanc
 import { calculateItemQuantities, calculatePipelineItemQuantities } from '../src/utils/orderQuantityUtils';
 import { canPerformQuantityRevisionAction, getQuantityRevisionVisibility } from '../shared/erp/orderQuantityRevisionAccess';
 
+const legacyRevisionWithoutArrays: any = {
+  revision: 1, originalStage: 'completed', updatedAt: '2026-12-17T00:00:00.000Z',
+  needsRequest: false, returnRequired: false, skd: false
+};
+assert.doesNotThrow(() => getRevisionSummary(legacyRevisionWithoutArrays), 'Legacy revision summaries tolerate absent lines and batches');
+assert.doesNotThrow(() => revisionBillingBlocked(legacyRevisionWithoutArrays), 'Legacy revision billing checks tolerate absent batches');
+assert.equal(isQuantityRevisionBillable({ quantityRevision: legacyRevisionWithoutArrays }), false,
+  'A revision with no physical line ledger must never be considered billable');
+assert.equal(getQuantityRevisionVisibility(legacyRevisionWithoutArrays, 'accounting').visible, false,
+  'Legacy records without a real blocker do not create a phantom action panel');
+
 const at = '2026-12-17T00:00:00.000Z';
 {
   const before = { factoryStage: 'material_requested', materialStatus: 'REQUESTED', items: [
@@ -80,6 +91,18 @@ function revise(before: ReturnType<typeof fixture>, quantity: number) {
   assert.equal(isQuantityRevisionBillable({ factoryStage: 'dispatch', quantityRevision: r }), false);
   confirmCustomerDispatch(r);
   assert.equal(isQuantityRevisionBillable({ factoryStage: 'dispatch', quantityRevision: r }), true);
+  const blockedMixedPart = structuredClone(r);
+  blockedMixedPart.needsRequest = true;
+  assert.equal(isQuantityRevisionBillable({
+    factoryStage: 'completed',
+    quantityRevision: r,
+    quantityRevisionParts: [{ id: 'PART-A', mixedPartCode: 'A', quantityRevision: blockedMixedPart }]
+  }), false, 'A pending Mixed Line part revision must block master billability');
+  assert.equal(isQuantityRevisionBillable({
+    factoryStage: 'completed',
+    quantityRevision: r,
+    quantityRevisionParts: []
+  }), true, 'A fully reconciled master revision remains billable without pending parts');
 }
 {
   const { revision: r } = revise(fixture('dispatch', 100, true), 150);

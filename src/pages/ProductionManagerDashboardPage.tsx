@@ -417,6 +417,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     !isProductionTerminal(o) && normalizeOrderStage(o.factoryStage) === 'dispatch' && !(o as any).dispatchSubmittedAt && !(o as any).dispatchCompletedAt
   );
   const completedQueue = productionOrders.filter(isProductionTerminal);
+  const activeProductionOrders = productionOrders.filter(order => !isProductionTerminal(order));
 
   const stageCount = (key: string, fallback: number) => monthlyOrders ? fallback : (dashboardStageCounts[key] ?? fallback);
 
@@ -436,7 +437,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   const navItems: NavItem[] = [
     { id: 'order_search', label: 'Universal Order Search', icon: Search },
     { id: 'new_orders', label: '1. New / Stock Check', icon: Clock, badge: (stageCount('production_stock_check', stockCheckQueue.length)) || undefined },
-    { id: 'production_line', label: '2. Active Production Line', icon: Factory, badge: stageCount('production_in_production', inProductionQueue.length) },
+    { id: 'production_line', label: '2. Active Production Line', icon: Factory, badge: stageCount('factory_production_running', activeProductionOrders.length) || undefined },
     { id: 'ready_stock', label: '3. Material Requests & Issues', icon: Boxes, badge: ((stageCount('production_material_requested', materialReqQueue.length)) + (stageCount('production_material_issued', materialIssuedQueue.length))) || undefined },
     { id: 'qc_queue', label: '4. QC Inspection', icon: ShieldCheck, badge: (stageCount('production_qc_inspection', qcQueue.length)) || undefined },
     { id: 'packing_dispatch', label: '5. Packing & Dispatch', icon: Truck, badge: ((stageCount('production_packing', packingQueue.length)) + (stageCount('production_dispatch', dispatchQueue.length))) || undefined },
@@ -999,7 +1000,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                     data-production-material-requested={activeNavTab === 'production_line' && activeStage === 'material_requested' ? 'true' : undefined}
                     {...getOrderCardStateAttributes(order)} className={`${getAlternatingOrderCardClass(orderIndex)} p-2 sm:p-4 md:p-6 transition-colors relative overflow-hidden rounded-2xl`}>
 <InlineOrderRow operationalActions="workflow"
-  extraControls={<><OrderQuantityRevisionPanel compact order={order} audience="production" onChanged={() => { void fetchOrders(true); }} /> <button type="button" onClick={() => setInspectingOrder(order)} className="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold rounded-lg flex items-center gap-1.5" title="View complete specifications and order details"><Info className="w-3.5 h-3.5 shrink-0" /><span>View Order</span></button></>} extraDetails={<QuantityRevisionSummary order={order} />}
+  extraControls={<>{((order as any).quantityRevisionParts || []).map((part: any) => <OrderQuantityRevisionPanel key={part.id} compact order={part} audience="production" onChanged={() => { void fetchOrders(true); }} />)}<OrderQuantityRevisionPanel compact order={order} audience="production" onChanged={() => { void fetchOrders(true); }} /> <button type="button" onClick={() => setInspectingOrder(order)} className="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold rounded-lg flex items-center gap-1.5" title="View complete specifications and order details"><Info className="w-3.5 h-3.5 shrink-0" /><span>View Order</span></button></>} extraDetails={<>{((order as any).quantityRevisionParts || []).map((part: any) => <QuantityRevisionSummary key={part.id} order={part} />)}<QuantityRevisionSummary order={order} /></>}
   summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.shopName || order.customerName}
   city={order.city || order.customerCity} reference={order.masterOrderId || order.id} quantity={formatCardQuantity(order.items, order.totalOrderedQty)}
   timestamp={[order.date, order.time].filter(Boolean).join(' · ')}

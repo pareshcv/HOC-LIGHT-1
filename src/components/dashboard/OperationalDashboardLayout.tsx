@@ -272,10 +272,10 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
                 >
                   <div className="flex items-center gap-3 md:gap-2.5 min-w-0">
                     <Icon className={`operational-nav-icon ${isActive ? 'text-slate-950' : 'text-slate-400'}`} />
-                    <span className="truncate">{item.label}</span>
+                    <span className="min-w-0 truncate">{item.label}</span>
                   </div>
                   {item.badge !== undefined && (
-                    <span className={`operational-nav-badge ${
+                    <span aria-label={`${item.label}: ${item.badge}`} className={`operational-nav-badge shrink-0 tabular-nums ${
                       isActive ? 'bg-slate-950 text-amber-400' : 'bg-slate-800 text-slate-300'
                     }`}>
                       {item.badge}

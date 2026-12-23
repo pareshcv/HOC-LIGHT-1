@@ -493,6 +493,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const [loadingOlderOrders, setLoadingOlderOrders] = useState(false);
   const [totalOrderCount, setTotalOrderCount] = useState(0);
   const [factoryOrderCounts, setFactoryOrderCounts] = useState({ total: 0, running: 0, completed: 0, cancelled: 0, rejected: 0 });
+  const [companyRunningOrderCount, setCompanyRunningOrderCount] = useState<number | null>(null);
   const [pendingNotificationOrder, setPendingNotificationOrder] = useState<NotificationTarget | null>(null);
   const [loading, setLoading] = useState(false);
   useEffect(() => {
@@ -1191,6 +1192,38 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     window.addEventListener('hoc-navigate-order', handleOrderNavigation);
     return () => window.removeEventListener('hoc-navigate-order', handleOrderNavigation);
   }, [orders]);
+
+  // Keep the Company Running Orders menu badge aligned with the
+  // authenticated, deduplicated company-wide endpoint (including Mixed Line).
+  useEffect(() => {
+    if (!salesRepUser) return;
+    const controller = new AbortController();
+    const loadCompanyRunningCount = async () => {
+      try {
+        const token = localStorage.getItem('hoc_member_token') || localStorage.getItem('hoc_rep_token') || '';
+        const response = await fetch('/api/company-running-orders?countOnly=1', {
+          signal: controller.signal,
+          cache: 'no-store',
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (!response.ok) return;
+        const payload = await response.json();
+        if (payload?.success && Number.isFinite(Number(payload.totalRunningOrders))) {
+          setCompanyRunningOrderCount(Math.max(0, Number(payload.totalRunningOrders)));
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) console.warn('[Sales navigation] Could not refresh company running count:', error);
+      }
+    };
+    void loadCompanyRunningCount();
+    const stopRefresh = onAppDataRefresh(() => { void loadCompanyRunningCount(); }, ['orders', 'operations']);
+    const stopBackground = registerBackgroundRefresh(() => loadCompanyRunningCount(), 30000);
+    return () => {
+      controller.abort();
+      stopRefresh();
+      stopBackground();
+    };
+  }, [salesRepUser]);
 
   // Real-time polling check every 15 seconds
   useEffect(() => {
@@ -1970,7 +2003,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     { id: 'crm', label: 'Sales CRM Master', icon: Phone, badge: 'New' },
     { id: 'inquiries', label: 'CRM Pipeline', icon: MessageSquare, badge: pendingInquiries > 0 ? `${pendingInquiries} new` : undefined },
     { id: 'orders', label: 'Factory Orders', icon: ShoppingBag, badge: totalOrderCount > 0 ? totalOrderCount : undefined },
-    { id: 'company_running_orders', label: 'Company Running Orders', icon: Boxes, badge: 'Stock Planning' },
+    { id: 'company_running_orders', label: 'Company Running Orders', icon: Boxes, badge: companyRunningOrderCount && companyRunningOrderCount > 0 ? companyRunningOrderCount : undefined },
     { id: 'customers', label: 'Retailers & Passwords', icon: Users, badge: totalCustomers },
     ...(isSalesHead ? [
       { id: 'team', label: 'Sales Team & Overview', icon: Users, badge: undefined as string | undefined },
@@ -2147,7 +2180,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     <span className="min-w-0 flex-1 truncate md:whitespace-normal md:line-clamp-2 md:leading-tight">{item.label}</span>
                   </div>
                   {item.badge !== undefined && (
-                    <span className={`operational-nav-badge ${
+                    <span aria-label={`${item.label}: ${item.badge}`} className={`operational-nav-badge shrink-0 tabular-nums ${
                       isActive ? 'bg-slate-950 text-amber-400' : 'bg-slate-800 text-slate-300'
                     }`}>
                       {item.badge}

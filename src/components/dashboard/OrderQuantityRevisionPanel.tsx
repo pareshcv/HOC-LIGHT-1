@@ -45,6 +45,8 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged, compact
   order: OrderRecord; audience: Audience; onChanged: () => void; compact?: boolean;
 }) {
   const revision = order.quantityRevision;
+  const revisionBatches = Array.isArray(revision?.batches) ? revision.batches : [];
+  const revisionLines = Array.isArray(revision?.lines) ? revision.lines : [];
   const [action, setAction] = useState<Action | null>(null);
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [issueMode, setIssueMode] = useState<'FULL' | 'PARTIAL'>('FULL');
@@ -65,9 +67,9 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged, compact
   if (!revision || !visibility.visible) return null;
   const summary = getRevisionSummary(revision);
   function open(next: Action) {
-    const batch = revision!.batches.find(b => b.id === next.batchId);
+    const batch = revisionBatches.find(b => b.id === next.batchId);
     const values: Record<string, string> = {};
-    for (const line of revision!.lines) {
+    for (const line of revisionLines) {
       const entry = batch?.lines.find(l => l.id === line.id);
       const n = next.kind === 'return' ? (revision!.returnProposal?.quantities[line.id] || 0) :
         next.kind === 'propose-return' ? returnableMaterial(line) :
@@ -133,9 +135,9 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged, compact
       onChanged();
     } finally { setBusy(false); }
   }
-  const currentBatch = revision.batches.find(b => b.id === action?.batchId);
+  const currentBatch = revisionBatches.find(b => b.id === action?.batchId);
   const balances = Object.fromEntries((currentBatch?.lines || []).map(line => [line.id, Math.max(0, line.quantity - line.issued)]));
-  const relevantLines = revision.lines.filter(l => action?.kind === 'issue'
+  const relevantLines = revisionLines.filter(l => action?.kind === 'issue'
     ? currentBatch?.lines.some(x => x.id === l.id && x.quantity > x.issued)
     : action?.kind === 'return' ? Boolean(revision.returnProposal?.quantities[l.id]) :
       action?.kind === 'propose-return' ? returnableMaterial(l) > 0 :
@@ -148,10 +150,10 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged, compact
       <p className="text-xs">Required {summary.required} · Issued {summary.issued} · Requested balance {summary.pending}{summary.shortage ? ` · Shortage closed ${summary.shortage}` : ''}</p></div>
       <span className="rounded-full bg-blue-200 px-2 py-1 text-xs font-bold">In progress</span>
     </div>
-    {(revision.needsRequest || revision.legacyRequestReview || (revision.legacyRequestReview === undefined && !revision.batches.length)) &&
+    {(revision.needsRequest || revision.legacyRequestReview || (revision.legacyRequestReview === undefined && !revisionBatches.length)) &&
       <div className="mt-2 space-y-1 rounded-lg bg-white p-2 text-xs">
         <p className="font-bold">Material requirement review</p>
-        {revision.lines.map(l => <p key={l.id} className="break-words">
+        {revisionLines.map(l => <p key={l.id} className="break-words">
           {l.label} · Ordered {l.previousOrdered} → {l.ordered} · Ready {l.ready} · Required {l.required} · Issued {l.issued} {l.unit}
         </p>)}
       </div>}
@@ -159,7 +161,7 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged, compact
     </>}
     <div className={compact ? "quantity-revision-inline-actions" : "mt-2 flex flex-wrap gap-2"}>
       {visibility.showRequestButton &&
-        (revision.lines.every(l => Math.max(l.required, l.produced || 0) <= l.issued)
+        (revisionLines.every(l => Math.max(l.required, l.produced || 0) <= l.issued)
           ? <button className={button} onClick={() => open({kind: 'request'})}>Cancel / update pending request</button>
           : audience === 'production'
             ? <button className={button} onClick={() => open({kind: 'request'})}>Request / update material</button>
@@ -175,7 +177,7 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged, compact
         <button className={button} onClick={() => open({kind: 'post-finished-receipt'})}>Post finished stock receipt</button>}
       {visibility.showReturnCorrections && revision.journalCorrections?.filter(c => !c.postedAt).map(c =>
         <button key={c.id} className={button} onClick={() => open({kind: 'post-return-correction', batchId: c.id})}>Correct JV {c.originalJv}</button>)}
-      {revision.batches.filter(b => b.step !== 'DONE').map(b => {
+      {revisionBatches.filter(b => b.step !== 'DONE').map(b => {
         const canAct = canActOnQuantityRevisionBatch(revision, b, audience, order.mixedPartCode);
         return <div key={b.id} className="flex items-center gap-2">
           {!compact && <span className="text-xs font-semibold">{labels[b.step]}</span>}
@@ -199,7 +201,7 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged, compact
         <div className="space-y-3 overflow-y-auto p-4">
           <p className="text-sm text-slate-600">{action.kind === 'request' ? 'The outstanding request will be recalculated. Previously issued material remains recorded.' : 'Review the quantities and record this stage in the order history.'}</p>
           {action.kind === 'request' && !order.materialStoreKeeperId &&
-            revision.lines.some(l => Math.max(l.required, l.produced || 0) > l.issued) &&
+            revisionLines.some(l => Math.max(l.required, l.produced || 0) > l.issued) &&
             <label className="block text-xs font-semibold">Storekeeper
               <select value={keeperId} onChange={e => setKeeperId(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white p-2 text-sm">
                 <option value="">Select Storekeeper</option>
@@ -229,7 +231,7 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged, compact
           {['post-finished-receipt', 'post-return-correction'].includes(action.kind) && <label className="block text-xs font-semibold">Voucher reference
             <input value={reference} onChange={e => setReference(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white p-2 text-sm" /></label>}
           {action.kind === 'propose-return' && materials.map((m, index) => <fieldset key={index} className="space-y-2 rounded-lg border border-slate-300 p-3">
-            <legend className="px-1 text-xs font-bold">Actual raw material · {revision.lines.find(l => l.id === m.orderLineId)?.label}</legend>
+            <legend className="px-1 text-xs font-bold">Actual raw material · {revisionLines.find(l => l.id === m.orderLineId)?.label}</legend>
             {(['material', 'quantity', 'unit', 'issueReference'] as const).map(field => <label key={field} className="block text-xs font-semibold">
               {field === 'issueReference' ? 'Original issue reference' : field === 'material' ? 'Material name / code' : field === 'quantity' ? 'Physical return quantity' : 'Unit'}
               <input type={field === 'quantity' ? 'number' : 'text'} min={field === 'quantity' ? 0 : undefined} step="any"
@@ -268,14 +270,16 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged, compact
 /** Read-only revision information shown with the expanded order details. */
 export function QuantityRevisionSummary({ order }: { order: OrderRecord }) {
   const revision = order.quantityRevision;
+  const revisionBatches = Array.isArray(revision?.batches) ? revision.batches : [];
+  const revisionLines = Array.isArray(revision?.lines) ? revision.lines : [];
   if (!revision || !revisionBillingBlocked(revision)) return null;
   const summary = getRevisionSummary(revision);
   return <section className="quantity-revision-summary" aria-label="Quantity revision details">
     <strong>Quantity revision · {revision.revision}</strong>
     <p>Required {summary.required} · Issued {summary.issued} · Requested balance {summary.pending}</p>
     {revision.manualReview && <p role="alert">{revision.manualReview}</p>}
-    {(revision.needsRequest || revision.legacyRequestReview || (revision.legacyRequestReview === undefined && !revision.batches.length)) &&
-      revision.lines.map(l => <p key={l.id}>{l.label} · Ordered {l.previousOrdered} → {l.ordered} · Ready {l.ready} · Required {l.required} · Issued {l.issued} {l.unit}</p>)}
-    {revision.batches.filter(b => b.step !== 'DONE').map(b => <p key={b.id}>{labels[b.step]} · In progress</p>)}
+    {(revision.needsRequest || revision.legacyRequestReview || (revision.legacyRequestReview === undefined && !revisionBatches.length)) &&
+      revisionLines.map(l => <p key={l.id}>{l.label} · Ordered {l.previousOrdered} → {l.ordered} · Ready {l.ready} · Required {l.required} · Issued {l.issued} {l.unit}</p>)}
+    {revisionBatches.filter(b => b.step !== 'DONE').map(b => <p key={b.id}>{labels[b.step]} · In progress</p>)}
   </section>;
 }

@@ -12,6 +12,8 @@ import { onAppDataRefresh } from '../../utils/appDataRefresh';
 import { useHorizontalScrollRetention } from '../../hooks/useHorizontalScrollRetention';
 import { EnquiryItemTable } from '../dashboard/EnquiryItemTable';
 import { OrderCardItemMatrix } from '../dashboard/OrderCardItemMatrix';
+import { AdminQuantityRevisionReview } from './AdminQuantityRevisionReview';
+import { requestManualAppRefresh } from '../../utils/appDataRefresh';
 import React, { useState, useEffect } from 'react';
 import { Customer, SalesRepresentative, EnquiryRecord, OrderRecord, AuditLogRecord, CrmStats } from '../../types';
 import { getAlternatingOrderCardClass, isOrderCancelled, normalizeShortUnit, getOrderCardStateAttributes } from '../../utils/universalOrderItemUtils';
@@ -2520,6 +2522,10 @@ export const CrmManagementTab: React.FC = () => {
 
 
   <OrderCardItemMatrix order={ord} compact showItemsImmediately showQuotedPrice />
+  {((ord as any).quantityRevisionParts || []).map((part: any) => (
+    <AdminQuantityRevisionReview key={part.id || part.mixedPartCode} order={part} onChanged={() => requestManualAppRefresh()} />
+  ))}
+  <AdminQuantityRevisionReview order={ord} onChanged={() => requestManualAppRefresh()} />
 
 <div className="mt-1 text-xs opacity-80">{ord.salesRepName || 'Unassigned'}</div>
                     </InlineOrderRow>
