@@ -958,7 +958,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     </button>
     <button type="button" data-gemini-inspect-action="true" onClick={() => setInspectingOrder(order)} className="rounded-lg px-2 py-1 text-xs font-bold" data-theme-button="secondary">Order Details</button>
   </div> : undefined}
-  extraControls={<>{((order as any).quantityRevisionParts || []).map((part: any) => <OrderQuantityRevisionPanel key={part.id} compact order={part} audience="factory" onChanged={() => { void fetchOrders(true); }} />)}<OrderQuantityRevisionPanel compact order={order} audience="factory" onChanged={() => { void fetchOrders(true); }} /><div data-gemini-action-grid="factory">{order.factoryDivision && (() => {}
+  extraControls={<>{((order as any).quantityRevisionParts || []).map((part: any) => <OrderQuantityRevisionPanel key={part.id} compact order={part} audience="factory" onChanged={() => { void fetchOrders(true); }} />)}<OrderQuantityRevisionPanel compact order={order} audience="factory" onChanged={() => { void fetchOrders(true); }} /><div data-gemini-action-grid="factory">{order.factoryDivision && (() => {
                     const isCompletedOrDispatched = order.factoryStage === 'completed' ||
                       order.factoryStage === 'dispatch' ||
                       order.factoryStage === 'billing' ||
