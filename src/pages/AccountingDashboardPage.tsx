@@ -1802,22 +1802,22 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       {['inquiry_pi', 'inquiry_pi_sales_approval'].includes(activeNavTab) && (
             <div className="px-0 py-0.5 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
               <div className="flex flex-wrap gap-2" role="tablist" aria-label="Inquiry PI work queues">
-                <button type="button" role="tab" aria-selected={activeNavTab === 'inquiry_pi'}
+                <button type="button" role="tab" data-pi-queue-tab="true" aria-selected={activeNavTab === 'inquiry_pi'} aria-pressed={activeNavTab === 'inquiry_pi'}
                   onClick={() => setActiveNavTab('inquiry_pi')}
                   className={`rounded-full border px-3 py-2 text-xs font-bold ${activeNavTab === 'inquiry_pi' ? 'bg-amber-100 border-amber-300 text-amber-950' : 'border-slate-200 text-slate-600'}`}>
-                  New PI Request <span className="ml-1 rounded-full px-1.5 py-0.5 bg-white/80">{inquiryPiNewRequestTotal}</span>
+                  New PI Request <span data-pi-queue-tab-count="true" className="ml-1 rounded-full px-1.5 py-0.5 bg-white/80 tabular-nums">{inquiryPiNewRequestTotal}</span>
                 </button>
-                <button type="button" role="tab" aria-selected={activeNavTab === 'inquiry_pi_sales_approval'}
+                <button type="button" role="tab" data-pi-queue-tab="true" aria-selected={activeNavTab === 'inquiry_pi_sales_approval'} aria-pressed={activeNavTab === 'inquiry_pi_sales_approval'}
                   onClick={() => setActiveNavTab('inquiry_pi_sales_approval')}
                   className={`rounded-full border px-3 py-2 text-xs font-bold ${activeNavTab === 'inquiry_pi_sales_approval' ? 'bg-sky-100 border-sky-300 text-sky-950' : 'border-slate-200 text-slate-600'}`}>
-                  Pending for Sales Approval <span className="ml-1 rounded-full px-1.5 py-0.5 bg-white/80">{inquiryPiSalesApprovalTotal}</span>
+                  Pending for Sales Approval <span data-pi-queue-tab-count="true" className="ml-1 rounded-full px-1.5 py-0.5 bg-white/80 tabular-nums">{inquiryPiSalesApprovalTotal}</span>
                 </button>
               </div>
 
               <div className="flex items-center justify-between gap-3 pb-2 border-b border-slate-100">
                 <div>
                   <h2 className="font-bold text-sm text-slate-900">{activeNavTab === 'inquiry_pi_sales_approval' ? 'Inquiry PIs Pending for Sales Approval' : 'New Inquiry PI Requests'}</h2>
-                  <p className="text-[11px] text-slate-500 font-medium opacity-75">{pendingInquiryPis.length} loaded of {inquiryPiPendingTotal || pendingInquiryPis.length} total</p>
+                  <p className="text-[11px] text-slate-500 font-medium opacity-75">{pendingInquiryPis.length} loaded of {activeNavTab === 'inquiry_pi_sales_approval' ? inquiryPiSalesApprovalTotal : inquiryPiNewRequestTotal} total</p>
                 </div>
                 <span className="inline-flex items-center justify-center text-center shrink-0 w-auto px-3 py-1 bg-amber-50 text-amber-800 border border-amber-200 rounded-full text-xs font-bold leading-tight">
                   {activeNavTab === 'inquiry_pi_sales_approval' ? inquiryPiSalesApprovalTotal : inquiryPiNewRequestTotal} Inquiries Pending
@@ -1829,7 +1829,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               ) : !loadedFeeds.inquiryPending ? <p role="status" className="p-4 text-sm">Loading pending inquiries…</p> : pendingInquiryPis.length === 0 ? (
                 <div className="p-12 text-center text-slate-400 text-sm">
                   <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
-                  All customer inquiries currently have approved estimate PIs.
+                  No new inquiry PI requests pending right now. Check 'Pending for Sales Approval' for issued PIs awaiting confirmation.
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -1878,15 +1878,15 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           {['order_pi', 'order_pi_sales_approval'].includes(activeNavTab) && (
             <div className="px-0 py-0.5 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
               <div className="flex flex-wrap gap-2" role="tablist" aria-label="Order PI work queues">
-                <button type="button" role="tab" aria-selected={activeNavTab === 'order_pi'}
+                <button type="button" role="tab" data-pi-queue-tab="true" aria-selected={activeNavTab === 'order_pi'} aria-pressed={activeNavTab === 'order_pi'}
                   onClick={() => setActiveNavTab('order_pi')}
                   className={`rounded-full border px-3 py-2 text-xs font-bold ${activeNavTab === 'order_pi' ? 'bg-orange-100 border-orange-300 text-orange-950' : 'border-slate-200 text-slate-600'}`}>
-                  New PI Request <span className="ml-1 rounded-full px-1.5 py-0.5 bg-white/80">{accountingOrderCounts.orderPiNewRequest}</span>
+                  New PI Request <span data-pi-queue-tab-count="true" className="ml-1 rounded-full px-1.5 py-0.5 bg-white/80 tabular-nums">{accountingOrderCounts.orderPiNewRequest}</span>
                 </button>
-                <button type="button" role="tab" aria-selected={activeNavTab === 'order_pi_sales_approval'}
+                <button type="button" role="tab" data-pi-queue-tab="true" aria-selected={activeNavTab === 'order_pi_sales_approval'} aria-pressed={activeNavTab === 'order_pi_sales_approval'}
                   onClick={() => setActiveNavTab('order_pi_sales_approval')}
                   className={`rounded-full border px-3 py-2 text-xs font-bold ${activeNavTab === 'order_pi_sales_approval' ? 'bg-sky-100 border-sky-300 text-sky-950' : 'border-slate-200 text-slate-600'}`}>
-                  Pending for Sales Approval <span className="ml-1 rounded-full px-1.5 py-0.5 bg-white/80">{accountingOrderCounts.orderPiSalesApproval}</span>
+                  Pending for Sales Approval <span data-pi-queue-tab-count="true" className="ml-1 rounded-full px-1.5 py-0.5 bg-white/80 tabular-nums">{accountingOrderCounts.orderPiSalesApproval}</span>
                 </button>
               </div>
 
