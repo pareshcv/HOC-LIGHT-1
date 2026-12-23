@@ -135,7 +135,7 @@ assert.match(chart, /requestAnimationFrame\(animate\)/);
 assert.match(chart, /prefers-reduced-motion: reduce/);
 assert.match(chart, /clipPath=/);
 assert.doesNotMatch(chart, /gemini-pie-dome|slice\.entry\.name\.length > 15/);
-assert.match(chart, /labelWords\.slice\(0, splitAt\)/);
+assert.match(chart, /words\.slice\(0, splitAt\)/);
 assert.match(chart, /cancelAnimationFrame\(frame\)/);
 assert.match(chart, /uiView === 'gemini'/);
 assert.match(chart, /data-running-order-chart-3d/);
@@ -156,3 +156,7 @@ assert.match(chart, /className="gemini-pie-labels"/);
 assert.doesNotMatch(chart, /<rect x=\{lx - 40\}|gemini-pie-dome/);
 assert.match(geminiStyles, /data-gemini-action-grid="factory"/);
 assert.match(geminiStyles, /button\[data-accounting-card-action="secondary"\][\s\S]*#2b445e/);
+
+assert.match(geminiStyles, /data-gemini-action-grid="factory"\][\s\S]*nth-child\(3\):last-child[\s\S]*grid-column:1 \/ -1/);
+assert.match(geminiStyles, /:only-child \{ grid-column:1 \/ -1/);
+assert.match(geminiStyles, /data-gemini-action-grid="production"/);
