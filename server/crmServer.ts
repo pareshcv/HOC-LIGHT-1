@@ -2144,6 +2144,17 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
           try { return { kind: 'replay' as const, status: Number(record.responseStatus) || 200, response: JSON.parse(record.responseJson) }; }
           catch { return { kind: 'in_flight' as const }; }
         }
+        // Fallback storage has no SQL row lock. Renew an expired processing
+        // lease only after the same key/hash has been found stale; the SQL
+        // path remains the cross-process concurrency authority when available.
+        const lastTouched = Number(record.updatedAtMs || record.createdAtMs || 0);
+        if (lastTouched > 0 && now - lastTouched >= 120_000) {
+          record.createdAt = new Date(now).toISOString();
+          record.createdAtMs = now;
+          record.updatedAtMs = now;
+          await persistFallback(record);
+          return { kind: 'claimed' as const };
+        }
         return { kind: 'in_flight' as const };
       }
       if (records.length >= ORDER_WRITE_IDEMPOTENCY_MAX_RECORDS) throw new Error('Order idempotency fallback is at capacity.');
