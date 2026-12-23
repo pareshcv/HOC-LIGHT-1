@@ -9825,6 +9825,27 @@ identifier, password } = req.body;
       return res.status(404).json({ error: 'Master Order not found.' });
     }
 
+    // Refresh the route decision from the durable Orders row before making
+    // another assignment. A request whose response was lost after commit must
+    // return the already-routed order instead of creating duplicate parts,
+    // material requests, or audit entries.
+    const persistedRouteState = await loadOrderByIdFromRelational(id);
+    if (persistedRouteState.available) {
+      if (!persistedRouteState.order) return res.status(404).json({ error: 'Master Order not found in saved order records.' });
+      Object.assign(order, persistedRouteState.order);
+    }
+    const requestedDivision = String(division || '').trim().toUpperCase();
+    const currentDivision = String(order.factoryDivision || order.division || '').trim().toUpperCase();
+    if (!isOrderCancelled(order) && currentDivision && currentDivision === requestedDivision &&
+        String(order.factoryStage || '').trim().toLowerCase() !== 'new_order') {
+      return res.json({
+        success: true,
+        alreadyRouted: true,
+        order,
+        message: `Order #${order.masterOrderId || order.id} is already routed to the selected department. No duplicate routing was created.`
+      });
+    }
+
     if (!enforceWorkflowTransition(req, res, db, order, ['new_order', 'order_confirmed', 'material_skd'], ['FACTORY_MANAGER'])) return;
     if (division === 'MIXED') {
       const lineAssignments = Array.isArray(req.body?.lineAssignments) ? req.body.lineAssignments : [];
