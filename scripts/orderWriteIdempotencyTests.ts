@@ -42,6 +42,8 @@ assert.match(mysqlAdapter, /SELECT request_hash, response_status, response_json,
   'SQL idempotency claims must lock the unique attempt row before deciding ownership');
 assert.match(mysqlAdapter, /response_json IS NULL AND updated_at < DATE_SUB\(NOW\(\), INTERVAL 120 SECOND\)/,
   'only an empty response with an expired 120-second processing lease can be reclaimed');
+assert.match(mysqlAdapter, /failOrderWriteIdempotency[\s\S]*?INTERVAL 121 SECOND/,
+  'failed routing responses must be marked reclaimable rather than permanently replayed');
 
 const crmServer = readFileSync(new URL('../server/crmServer.ts', import.meta.url), 'utf8');
 assert.ok(crmServer.indexOf('router.use(authenticateToken)') < crmServer.indexOf("router.use(['/orders', '/admin/orders'], orderWriteIdempotencyMiddleware)"),
@@ -54,6 +56,8 @@ assert.match(crmServer, /loadOrderByIdFromRelational\(id\)/,
   'department routing must refresh the durable order state before applying a retry');
 assert.match(crmServer, /alreadyRouted: true/,
   'an already committed destination must be acknowledged without repeating route side effects');
+assert.match(crmServer, /isDepartmentRoute && responseStatus >= 500[\s\S]*?markRouteAttemptFailed/,
+  'unexpected route server errors must release the failed idempotency attempt for safe retry');
 assert.match(crmServer, /isOrdersSqlCutoverEnabled\(\) && !persistedRouteState\.available/,
   'routing must fail closed rather than trust a stale snapshot when SQL state cannot be verified');
 assert.match(crmServer, /countOnly[\s\S]*?totalRunningOrders: activeRunningOrders\.length/,
