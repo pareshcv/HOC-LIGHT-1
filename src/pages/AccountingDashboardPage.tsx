@@ -491,7 +491,19 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       return next;
     };
     const response = await fetchOrderWrite(url, makeVersionedInit(order?.version));
-    const payload = await response.json().catch(() => ({}));
+    const rawText = await response.text().catch(() => '');
+    let payload: any = {};
+    try {
+      payload = rawText ? JSON.parse(rawText) : {};
+    } catch {
+      const safeText = rawText.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140);
+      payload = { error: safeText
+        ? `Server error (HTTP ${response.status}): ${safeText}`
+        : `Server error (HTTP ${response.status}).` };
+    }
+    if (!response.ok && !payload.error && !payload.message) {
+      payload.error = `Request failed (HTTP ${response.status} ${response.statusText || ''}).`.trim();
+    }
     if (response.status === 409 && payload.code === 'ORDER_VERSION_CONFLICT' && payload.order) {
       const latestOrder = payload.order;
       const currentVersion = Number(payload.currentVersion ?? latestOrder.version);
@@ -2557,7 +2569,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                       <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className="accounting-card-neutral rounded-xl">
                         <AccountingOrderRow order={order} summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.customerName} city={order.customerCity || order.city}
                           reference={order.masterOrderId || order.id} timestamp={order.date}
-                          stage={<span data-order-stage-badge>{order.invoiceNumber ? 'Invoiced' : 'Invoice pending'}</span>} />} controls={<div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:shrink-0">
+                          stage={<span data-order-stage-badge>{order.invoiceNumber ? 'Invoiced' : 'Invoice pending'}</span>} />} controls={<div data-accounting-card-controls="delivery-documents" className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:shrink-0">
                           {order.biltyPhoto && (
                             <button
                               type="button"
