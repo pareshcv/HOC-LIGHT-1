@@ -540,7 +540,12 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
           setOrders(current => current.map(order => mergeServerOrderAfterVersionConflict(order, data.order) || order));
           setRoutingOrder(current => mergeServerOrderAfterVersionConflict(current, data.order));
         }
-        throw new Error(data.error || 'Failed to route order');
+        const message = res.status === 425 && data.retryable
+          ? 'This order is still being confirmed. Wait a moment, then retry routing.'
+          : res.status === 401
+            ? 'Your sign-in needs to reconnect. Sign in again, then retry routing.'
+            : data.message || data.error || 'Failed to route order. Please retry.';
+        throw new Error(message);
       }
       if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === routingOrder.id ? { ...o, version: Number(data.order.version) || 1 } : o));
 
