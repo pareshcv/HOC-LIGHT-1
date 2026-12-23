@@ -2626,22 +2626,35 @@ html[data-ui-view="gemini"] nav.operational-nav-menu :is(.operational-nav-item, 
 
 
 /* ── Operational card action placement (Gemini view only) ──
-   Keep the existing action surfaces and styling; only change their placement.
-   These wrappers are the actual action groups used by Factory Head and
-   Production Line cards. The expand/collapse control remains outside them. */
-html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] > .operational-card-actions,
-html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] > div.flex.flex-wrap,
-html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] > div.flex.flex-wrap > div.flex.flex-wrap {
-  display: grid !important;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  min-width: 0 !important;
-}
+   Keep the existing action surfaces and desktop layout unchanged. On mobile,
+   flatten only the action wrappers so visible actions become grid items; the
+   expand/collapse control is a sibling of this container and is not included. */
+@media (max-width: 1023px) {
+  html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    align-items: stretch !important;
+    min-width: 0 !important;
+  }
 
-html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] > .operational-card-actions > :only-child,
-html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] > .operational-card-actions > :nth-child(3):last-child,
-html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] > div.flex.flex-wrap > :only-child,
-html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] > div.flex.flex-wrap > :nth-child(3):last-child,
-html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] > div.flex.flex-wrap > div.flex.flex-wrap > :only-child,
-html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] > div.flex.flex-wrap > div.flex.flex-wrap > :nth-child(3):last-child {
-  grid-column: 1 / -1 !important;
+  html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] :is(div, section):has(button, a, [data-operational-readonly-status]) {
+    display: contents !important;
+  }
+
+  html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] :is(button, a, [data-operational-readonly-status]) {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    grid-column: auto !important;
+  }
+
+  html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] :is(div, section) > :only-child,
+  html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] :is(div, section) > :nth-child(3):last-child {
+    grid-column: 1 / -1 !important;
+  }
+
+  html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls]:has([data-material-card-action="update"]):has([data-operational-department-action]):has([data-operational-details-action]) [data-operational-details-action],
+  html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls]:has([data-material-card-action="issue"]):has([data-material-card-action="update"]) [data-operational-view-action] {
+    grid-column: 1 / -1 !important;
+  }
 }
