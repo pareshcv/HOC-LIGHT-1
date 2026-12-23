@@ -103,7 +103,7 @@ export async function fetchOrderWrite(input: RequestInfo | URL, init: RequestIni
   // replayed with a newer version after another route has already committed.
   // Let the dashboard refresh the authoritative order and request a fresh
   // explicit attempt instead of silently re-routing it.
-  const isDepartmentRoutingWrite = /\\/orders\\/[^/]+\\/route-division(?:[?#]|$)/.test(inputText);
+  const isDepartmentRoutingWrite = /\/orders\/[^/]+\/route-division(?:[?#]|$)/.test(inputText);
   const maxConflictRetries = canRefreshVersion && !isDepartmentRoutingWrite ? 3 : 0;
 
   for (let retry = 0; ; retry += 1) {
