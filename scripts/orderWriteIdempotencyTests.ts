@@ -34,4 +34,31 @@ afterAuthReconnect.settle(200);
 assert.notEqual(beginOrderWriteAttempt(scope, { division: 'MIXED', memberId: 'operator-1' }).key, afterAuthReconnect.key,
   'successful completion retires the attempt key');
 
-console.log('Order write idempotency client tests passed.');
+
+import { readFileSync } from 'node:fs';
+
+const mysqlAdapter = readFileSync(new URL('../server/mysqlAdapter.ts', import.meta.url), 'utf8');
+assert.match(mysqlAdapter, /SELECT request_hash, response_status, response_json, updated_at[\s\S]*?FOR UPDATE/,
+  'SQL idempotency claims must lock the unique attempt row before deciding ownership');
+assert.match(mysqlAdapter, /response_json IS NULL AND updated_at < DATE_SUB\(NOW\(\), INTERVAL 120 SECOND\)/,
+  'only an empty response with an expired 120-second processing lease can be reclaimed');
+
+const crmServer = readFileSync(new URL('../server/crmServer.ts', import.meta.url), 'utf8');
+assert.ok(crmServer.indexOf('router.use(authenticateToken)') < crmServer.indexOf("router.use(['/orders', '/admin/orders'], orderWriteIdempotencyMiddleware)"),
+  'authentication must run before order idempotency claims');
+assert.match(crmServer, /now - lastTouched >= 120_000/,
+  'fallback processing records must also recover after the lease expires');
+
+const factoryDashboard = readFileSync(new URL('../src/pages/FactoryManagerDashboardPage.tsx', import.meta.url), 'utf8');
+assert.match(factoryDashboard, /res\.status === 425 && data\.retryable/,
+  'routing should translate retryable idempotency conflicts into a user-friendly message');
+assert.match(factoryDashboard, /finally \{\s*setRoutingSubmitting\(false\);\s*\}/,
+  'routing submit state must always reset after an error');
+
+const geminiCss = readFileSync(new URL('../src/theme/gemini-view.css', import.meta.url), 'utf8');
+assert.match(geminiCss, /@media \(max-width: 1023px\) \{[\s\S]*?html\[data-ui-view="gemini"\][\s\S]*?\[data-order-heading-controls\][\s\S]*?grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/,
+  'the responsive action grid must be scoped to Gemini mobile view');
+assert.match(geminiCss, /:nth-child\(3\):last-child[\s\S]*?grid-column: 1 \/ -1/,
+  'the third action must occupy the full second row');
+
+console.log('Order write idempotency and routing recovery regression tests passed.');
