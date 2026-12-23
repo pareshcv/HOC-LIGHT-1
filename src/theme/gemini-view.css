@@ -2623,3 +2623,25 @@ html[data-ui-view="gemini"] :is(
 html[data-ui-view="gemini"] nav.operational-nav-menu :is(.operational-nav-item, [data-theme-menu-item="true"]) > :first-child {
   min-width: 0;
 }
+
+
+/* ── Operational card action placement (Gemini view only) ──
+   Keep the existing action surfaces and styling; only change their placement.
+   These wrappers are the actual action groups used by Factory Head and
+   Production Line cards. The expand/collapse control remains outside them. */
+html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] > .operational-card-actions,
+html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] > div.flex.flex-wrap,
+html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] > div.flex.flex-wrap > div.flex.flex-wrap {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  min-width: 0 !important;
+}
+
+html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] > .operational-card-actions > :only-child,
+html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] > .operational-card-actions > :nth-child(3):last-child,
+html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] > div.flex.flex-wrap > :only-child,
+html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] > div.flex.flex-wrap > :nth-child(3):last-child,
+html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] > div.flex.flex-wrap > div.flex.flex-wrap > :only-child,
+html[data-ui-view="gemini"] body #root#root#root [data-operational-row] [data-order-heading-controls] > div.flex.flex-wrap > div.flex.flex-wrap > :nth-child(3):last-child {
+  grid-column: 1 / -1 !important;
+}
