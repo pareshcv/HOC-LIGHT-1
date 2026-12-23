@@ -2096,6 +2096,9 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
   const ORDER_WRITE_IDEMPOTENCY_MAX_RECORDS = 1000;
   const ORDER_WRITE_IDEMPOTENCY_MAX_REPLAY_BYTES = 32_000;
   const orderWriteIdempotencyMemory = new Map<string, any>();
+  // Keep same-process duplicates blocked for the full lifetime of the handler,
+  // even if an unusually slow request outlives the durable SQL lease.
+  const orderWriteIdempotencyActive = new Set<string>();
   const orderWriteIdempotencyMiddleware = (req: Request, res: Response, next: any) => {
     if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(String(req.method).toUpperCase())) return next();
     const requestKey = String(req.get('Idempotency-Key') || req.body?.idempotencyKey || '').trim();
@@ -2111,6 +2114,11 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       .update(JSON.stringify({ actorId, method: req.method.toUpperCase(), path: req.path, body: requestBody }))
       .digest('hex');
     const fallbackKey = `${operationScope}\u0000${requestKey}`;
+    const activeKey = fallbackKey;
+    if (orderWriteIdempotencyActive.has(activeKey)) {
+      res.setHeader('Retry-After', '1');
+      return res.status(425).json({ error: 'This order is already being processed. Wait a moment and retry.', retryable: true });
+    }
 
     const persistFallback = async (record: any) => {
       const db = getDatabase() as any;
@@ -2183,6 +2191,11 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
         res.setHeader('Idempotency-Replayed', 'true');
         return res.status(claim.status).json(claim.response);
       }
+
+      orderWriteIdempotencyActive.add(activeKey);
+      const releaseActiveClaim = () => orderWriteIdempotencyActive.delete(activeKey);
+      res.once('finish', releaseActiveClaim);
+      res.once('close', releaseActiveClaim);
 
       const originalJson = res.json.bind(res);
       let responseFinalized = false;
