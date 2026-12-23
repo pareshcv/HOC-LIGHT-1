@@ -10,6 +10,7 @@ import { getYearMonth } from '../utils/pipelineDateUtils';
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
 import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
 import { MixedPartStatuses, OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
+import { getDisplayOrderReference } from '../utils/orderRouteBadge';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect, useRef } from 'react';
 import { fetchOrderWrite } from '../utils/orderWriteIdempotency';
@@ -940,7 +941,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                 >
 <InlineOrderRow operationalActions="routing" materialCardLayout
   summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.shopName || order.customerName}
-  city={order.city || order.customerCity} reference={order.masterOrderId || order.id} quantity={formatCardQuantity(order.items, order.totalOrderedQty)}
+  city={order.city || order.customerCity} reference={getDisplayOrderReference(order)} quantity={formatCardQuantity(order.items, order.totalOrderedQty)}
   timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
   stage={<span data-order-stage-badge data-theme-foreground="fixed" className={getOrderStatusPresentation(order).className}>{getOrderStatusPresentation(order).label}</span>}
   urgent={<OrderCardUrgency order={order} />} badges={<OrderRouteBadge order={order} />} />} controls={!order.factoryDivision && !isOrderCancelled(order) ? <div className="operational-card-actions">
@@ -1075,7 +1076,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
               <div className="flex items-center gap-2">
                 <Factory className="w-5 h-5 text-amber-400" />
                 <div>
-                  <h3 className="font-bold text-sm">Route Order #{routingOrder.masterOrderId || routingOrder.id}</h3>
+                  <h3 className="font-bold text-sm">Route Order #{getDisplayOrderReference(routingOrder)}</h3>
                   <p className="text-[11px] text-slate-400">
                     {routingOrder.customerShopName || routingOrder.customerName || 'Customer'} • {formatGroupedOrderQuantities((routingOrder.items || []).filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected), i => Number(i.quantity) || 0, i => i.unit)} Active
                   </p>
@@ -1422,7 +1423,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                 <XCircle className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
                 <div className="min-w-0">
                   <h3 data-theme-foreground="navigation" className="font-bold text-sm truncate">Cancel / Reject Order</h3>
-                  <p className="text-[11px] font-mono truncate">Order #{cancellingOrder.masterOrderId || cancellingOrder.id}</p>
+                  <p className="text-[11px] font-mono truncate">Order #{getDisplayOrderReference(cancellingOrder)}</p>
                 </div>
               </div>
               <button type="button" onClick={() => setCancellingOrder(null)} data-theme-button="close" aria-label="Close Cancel Order modal" className="text-slate-400 hover:text-white p-1.5 cursor-pointer shrink-0">
