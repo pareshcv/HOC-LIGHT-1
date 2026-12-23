@@ -54,6 +54,10 @@ assert.match(crmServer, /loadOrderByIdFromRelational\(id\)/,
   'department routing must refresh the durable order state before applying a retry');
 assert.match(crmServer, /alreadyRouted: true/,
   'an already committed destination must be acknowledged without repeating route side effects');
+assert.match(crmServer, /isOrdersSqlCutoverEnabled\(\) && !persistedRouteState\.available/,
+  'routing must fail closed rather than trust a stale snapshot when SQL state cannot be verified');
+assert.match(crmServer, /countOnly[\s\S]*?totalRunningOrders: activeRunningOrders\.length/,
+  'company running badge reads must use the lightweight deduplicated count endpoint');
 
 const clientSource = readFileSync(new URL('../src/utils/orderWriteIdempotency.ts', import.meta.url), 'utf8');
 assert.match(clientSource, /isDepartmentRoutingWrite[\s\S]*?maxConflictRetries = canRefreshVersion && !isDepartmentRoutingWrite/,
@@ -64,6 +68,16 @@ assert.match(factoryDashboard, /res\.status === 425 && data\.retryable/,
   'routing should translate retryable idempotency conflicts into a user-friendly message');
 assert.match(factoryDashboard, /finally \{\s*setRoutingSubmitting\(false\);\s*\}/,
   'routing submit state must always reset after an error');
+
+const adminDashboard = readFileSync(new URL('../src/pages/admin/AdminDashboardPage.tsx', import.meta.url), 'utf8');
+assert.match(adminDashboard, /grid-cols-1[\\s\\S]*?sm:grid-cols-\\[minmax\(0,1fr\)_auto\]/,
+  'recent order rows must stack safely on narrow screens');
+assert.match(adminDashboard, /admin-dashboard-enquiry-row flex min-w-0 flex-col[\\s\\S]*?sm:flex-row/,
+  'recent enquiry rows must stack safely on narrow screens');
+
+const salesDashboard = readFileSync(new URL('../src/pages/SalesRepDashboardPage.tsx', import.meta.url), 'utf8');
+assert.match(salesDashboard, /company-running-orders\?countOnly=1/,
+  'Sales Rep navigation must use the authenticated company-wide running count');
 
 const geminiCss = readFileSync(new URL('../src/theme/gemini-view.css', import.meta.url), 'utf8');
 assert.match(geminiCss, /@media \(max-width: 1023px\) \{[\s\S]*?html\[data-ui-view="gemini"\][\s\S]*?\[data-order-heading-controls\][\s\S]*?grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/,
