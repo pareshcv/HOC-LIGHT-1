@@ -1264,7 +1264,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
               const totalUnits = ord.totalOrderedQty || (ord.items || []).reduce((acc, item) => acc + (Number(item.quantity) || 1), 0);
               const status = getOrderStatusPresentation(ord);
               return (
-                <div key={ord.id} data-admin-recent-order-row="true" className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 py-3">
+                <div key={ord.id} data-admin-recent-order-row="true" className="grid min-w-0 grid-cols-1 items-start gap-x-2 gap-y-1 py-3 sm:grid-cols-[minmax(0,1fr)_auto]">
                   <div className="min-w-0">
                     <div className="flex min-w-0 flex-wrap items-center gap-1">
                       <button
@@ -1281,9 +1281,9 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                     <div className="mt-1 truncate font-semibold text-slate-800">{ord.customerShopName || ord.customerName || 'Direct B2B'}</div>
                     <div className="truncate text-[11px] text-slate-500">{ord.customerCity || 'Commercial Order'}{ord.salesRepName ? ` · Rep: ${ord.salesRepName}` : ''}</div>
                   </div>
-                  <div className="shrink-0 whitespace-nowrap text-right">
-                    <div className="font-bold tabular-nums text-emerald-700">{totalUnits} pcs</div>
-                    <div className="text-[10px] text-slate-400">{ord.date} {ord.time}</div>
+                  <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-left sm:block sm:shrink-0 sm:whitespace-nowrap sm:text-right">
+                    <div className="shrink-0 whitespace-nowrap font-bold tabular-nums text-emerald-700">{totalUnits} pcs</div>
+                    <div className="min-w-0 break-words text-[10px] text-slate-400 sm:whitespace-nowrap">{ord.date} {ord.time}</div>
                   </div>
                 </div>
               );
@@ -1349,7 +1349,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           ) : (
             <div className="divide-y divide-slate-100 text-xs">
               {recentEnquiries.map((enq) => (
-                <div key={enq.id} className="admin-dashboard-enquiry-row py-3 flex items-center justify-between gap-3">
+                <div key={enq.id} className="admin-dashboard-enquiry-row flex min-w-0 flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <span data-admin-enquiry-name className="font-bold text-slate-900 truncate">
@@ -1366,7 +1366,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                     </div>
                   </div>
 
-                  <div className="text-right shrink-0">
+                  <div className="flex min-w-0 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 text-left sm:block sm:text-right">
                     <span className="text-[10px] text-slate-400 block">
                       {new Date(enq.createdAt).toLocaleDateString()}
                     </span>
