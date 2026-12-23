@@ -84,3 +84,22 @@ for (const page of ['FactoryManagerDashboardPage', 'StoreKeeperDashboardPage']) 
   const source = readFileSync(new URL('../src/pages/' + page + '.tsx', import.meta.url), 'utf8');
   assert.match(source, /<InlineOrderRow operationalActions="(?:routing|workflow)" materialCardLayout/);
 }
+
+
+const factoryPage = readFileSync(new URL('../src/pages/FactoryManagerDashboardPage.tsx', import.meta.url), 'utf8');
+assert.match(factoryPage, /setOrdersFetchStatus\(''\)/, 'successful factory fetches must not expose HTTP record diagnostics');
+assert.match(factoryPage, /HTTP \$\{res\.status\} — Factory order request failed/, 'real factory HTTP failures remain visible');
+assert.match(factoryPage, /No orders found in this view/);
+assert.match(factoryPage, /All incoming sales orders have been routed to their respective factory lines\./);
+const geminiStyles = readFileSync(new URL('../src/theme/gemini-view.css', import.meta.url), 'utf8');
+assert.match(geminiStyles, /html\[data-ui-view="gemini"\].*\[data-material-card-layout\]/s);
+assert.match(geminiStyles, /\[data-production-desktop-card\].*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/s);
+assert.doesNotMatch(geminiStyles.slice(geminiStyles.lastIndexOf('/* Factory Head + Production Line')), /data-store-desktop-card/);
+const productionPage = readFileSync(new URL('../src/pages/ProductionManagerDashboardPage.tsx', import.meta.url), 'utf8');
+assert.match(productionPage, /Dispatch Parcel & Upload Bilty/);
+assert.match(productionPage, /data-workflow-action="production-dispatch"/);
+const chart = readFileSync(new URL('../src/components/dashboard/RunningOrderStatusChart.tsx', import.meta.url), 'utf8');
+assert.match(chart, /uiView === 'gemini'/);
+assert.match(chart, /data-running-order-chart-3d/);
+assert.match(chart, /<Pie data=\{data\}/, 'Old/New view keeps the original Recharts pie implementation');
+console.log('Factory empty-state, Gemini action-grid, and chart view guards passed.');
