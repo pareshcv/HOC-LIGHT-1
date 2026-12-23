@@ -1007,7 +1007,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
   stage={<span data-order-stage-badge data-theme-foreground="fixed" className={getOrderStatusPresentation(order).className}>{getOrderStatusPresentation(order).label}</span>}
   urgent={<OrderCardUrgency order={order} />} badges={<OrderRouteBadge order={order} />} />} controls={<div className="flex flex-wrap items-center justify-end gap-2">
-                        <div data-production-action-grid="true" className="flex flex-wrap items-center justify-end gap-2 ml-auto">
+                        <div data-production-action-grid="true" data-gemini-action-grid="production" className="flex flex-wrap items-center justify-end gap-2 ml-auto">
                           {/* 1. If in order_confirmed or needs stock check */}
                           {!cancelled && (order.factoryStage === 'order_confirmed' || (!order.readyStockQty && !order.materialRequestedQty)) && (
                             <button data-workflow-action="production-stock"
@@ -1110,7 +1110,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                               <span>Dispatch Parcel & Upload Bilty</span>
                             </button>
                           )}
-                          <button type="button" onClick={() => setInspectingOrder(order)} className="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold rounded-lg flex items-center justify-center gap-1.5" title="View complete specifications and order details"><Info className="w-3.5 h-3.5 shrink-0" /><span>View Order</span></button>
+                          <button type="button" data-gemini-inspect-action="true" onClick={() => setInspectingOrder(order)} className="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold rounded-lg flex items-center justify-center gap-1.5" title="View complete specifications and order details"><Info className="w-3.5 h-3.5 shrink-0" /><span>View Order</span></button>
                         </div>
                       </div>}>
 
