@@ -4443,6 +4443,22 @@ export async function claimOrderWriteIdempotency(
   }
 }
 
+export async function failOrderWriteIdempotency(
+  requestKey: string,
+  operationScope: string,
+  requestHash: string
+): Promise<void> {
+  if (!pool || !ordersSqlSchemaReady) throw new Error('Order SQL idempotency storage is not ready.');
+  // A failed route response is not replayed as a permanent completed error.
+  // Make its NULL response immediately reclaimable; the route handler checks
+  // the durable order state before any retry can repeat side effects.
+  const [result]: any = await pool.execute(
+    'UPDATE order_write_idempotency SET response_status = NULL, response_json = NULL, updated_at = DATE_SUB(NOW(), INTERVAL 121 SECOND) WHERE request_key = ? AND operation_scope = ? AND request_hash = ?',
+    [requestKey, operationScope, requestHash]
+  );
+  if (!Number(result?.affectedRows)) throw new Error('Failed order idempotency claim could not be reset for retry.');
+}
+
 export async function completeOrderWriteIdempotency(
   requestKey: string,
   operationScope: string,
