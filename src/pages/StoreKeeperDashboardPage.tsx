@@ -1452,7 +1452,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                 <XCircle className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
                 <div className="min-w-0">
                   <h3 data-theme-foreground="navigation" className="font-bold text-sm truncate">Cancel / Reject Order</h3>
-                  <p className="text-[11px] font-mono truncate">Order #{cancellingOrder.masterOrderId || cancellingOrder.id}</p>
+                  <p className="text-[11px] font-mono truncate">Order #{getDisplayOrderReference(cancellingOrder)}</p>
                 </div>
               </div>
               <button type="button" onClick={() => setCancellingOrder(null)} data-theme-button="close" aria-label="Close Cancel Order modal" className="text-slate-400 hover:text-white p-1.5 cursor-pointer shrink-0">
