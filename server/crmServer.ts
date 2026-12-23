@@ -12014,7 +12014,7 @@ identifier, password } = req.body;
 
     const jvRef = String(jvNumber ?? `JV-${Date.now().toString().slice(-6)}`)
       .trim()
-      .replace(/\\s+/g, ' ');
+      .replace(/\s+/g, ' ');
     if (!jvRef || jvRef.length > 120 || !/^[A-Za-z0-9][A-Za-z0-9 /,-]*$/.test(jvRef)) {
       return res.status(400).json({
         success: false,
