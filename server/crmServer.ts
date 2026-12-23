@@ -42,7 +42,7 @@ import { isOrderCancelled, isProductionLineManufacturedItem, parseFinishedStockC
 import { isProductionLineOrder, normalizeOrderStage } from '../src/utils/orderQueuePredicates';
 import { isCustomerOrderArchive } from '../src/utils/customerOrderArchive';
 import { isStoreOrderCompleted } from '../src/utils/storeOrderQueues';
-import { verifiedStockJvItems } from '../src/utils/stockJvUtils';
+import { normalizeStockJvReference, verifiedStockJvItems } from '../src/utils/stockJvUtils';
 import { summarizeMountingPcbAutomaticUsage, summarizeMountingPcbJobWork, summarizeMountingPcbSmdStock } from '../src/utils/mountingPcbUtils';
 import { appendInstructionHistory } from '../src/utils/instructionHistoryUtils';
 import { UNIVERSAL_WATTAGES } from '../src/constants/universalSpecs';
@@ -12012,16 +12012,11 @@ identifier, password } = req.body;
       });
     }
 
-    const jvRef = String(jvNumber ?? `JV-${Date.now().toString().slice(-6)}`)
-      .trim()
-      .replace(/\s+/g, ' ');
-    if (!jvRef || jvRef.length > 120 || !/^[A-Za-z0-9][A-Za-z0-9 /,-]*$/.test(jvRef)) {
-      return res.status(400).json({
-        success: false,
-        code: 'INVALID_STOCK_JV_NUMBER',
-        error: 'Enter a valid Stock JV reference (up to 120 letters, numbers, spaces, slashes, hyphens or commas).',
-        message: 'Enter a valid Stock JV reference (up to 120 letters, numbers, spaces, slashes, hyphens or commas).'
-      });
+    let jvRef: string;
+    try {
+      jvRef = normalizeStockJvReference(jvNumber, `JV-${Date.now().toString().slice(-6)}`);
+    } catch (error: any) {
+      return res.status(400).json({ success: false, code: 'INVALID_STOCK_JV_NUMBER', error: error.message, message: error.message });
     }
     const now = new Date();
     const { dateStr, timeStr } = getIndianDateTime(now);
