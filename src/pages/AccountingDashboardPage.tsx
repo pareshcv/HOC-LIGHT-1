@@ -1200,7 +1200,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   // Action: Submit Verified Stock Journal (JV Done)
   const handleExecuteStockJv = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedOrderForJvPosting) return;
+    if (jvSubmitting || !selectedOrderForJvPosting) return;
 
     const checkedItems = jvVerifiedItems.filter(i => i.checked && !i.isRejected);
     if (checkedItems.length === 0) {
