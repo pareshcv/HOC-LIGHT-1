@@ -7,6 +7,7 @@ import { InlineOrderRow } from '../src/components/dashboard/CleanPipelineCard';
 import { isStoreOrderCompleted } from '../src/utils/storeOrderQueues';
 import { MaterialActionButton } from '../src/components/dashboard/MaterialActionButton';
 import { MobileRevisionIssueMatrix } from '../src/components/dashboard/RevisionIssueMatrix';
+import { normalizeStockJvReference, verifiedStockJvItems } from '../src/utils/stockJvUtils';
 
 const markup = renderToStaticMarkup(
   <InlineOrderRow operationalActions="workflow" summary={<CompactOrderHeading name="Test" reference="OD-1" />}
@@ -160,3 +161,55 @@ assert.match(geminiStyles, /button\[data-accounting-card-action="secondary"\][\s
 assert.match(geminiStyles, /data-gemini-action-grid="factory"\][\s\S]*nth-child\(3\):last-child[\s\S]*grid-column:1 \/ -1/);
 assert.match(geminiStyles, /:only-child \{ grid-column:1 \/ -1/);
 assert.match(geminiStyles, /data-gemini-action-grid="production"/);
+
+
+// Monthly pipeline counts are authoritative for the selected month; active queues remain cross-month.
+const monthlyReport = readFileSync(new URL('../src/components/dashboard/MonthlyOrderReport.tsx', import.meta.url), 'utf8');
+const productionSource = readFileSync(new URL('../src/pages/ProductionManagerDashboardPage.tsx', import.meta.url), 'utf8');
+const factorySource = readFileSync(new URL('../src/pages/FactoryManagerDashboardPage.tsx', import.meta.url), 'utf8');
+const retrySource = readFileSync(new URL('../shared/erp/mobileReadRetry.ts', import.meta.url), 'utf8');
+assert.match(monthlyReport, /fetchReadWithRetry/);
+assert.match(monthlyReport, /signal\.aborted.*AbortError|AbortError.*signal\.aborted/s);
+assert.match(monthlyReport, /onMonthCountsChange/);
+assert.match(productionSource, /monthlyOrderCounts\?\.completed/);
+assert.match(productionSource, /monthlyOrderCounts\?\.total/);
+assert.match(productionSource, /orders\.filter\(order => classifyFactoryOrderTab\(order\) === 'running'\)/);
+assert.match(factorySource, /monthlyOrderCounts\?\.completed/);
+assert.match(factorySource, /monthlyOrderCounts\?\.total/);
+assert.match(retrySource, /new Set\(\[429, 502, 503, 504\]\)/);
+assert.match(retrySource, /attempt >= maxRetries/);
+
+// Stock JV: space-separated references and all three FULL_ISSUED finish rows resolve from saved IDs.
+assert.equal(normalizeStockJvReference('  1617   1618  1619  '), '1617 1618 1619');
+assert.throws(() => normalizeStockJvReference('1617<script>'), /valid Stock JV reference/);
+const fullIssuedFinishOrder: any = {
+  id: 'OD1142221226_736', stockJournalStatus: 'PENDING', materialStatus: 'FULL_ISSUED',
+  factoryDivision: 'PRODUCTION_LINE', materialIssuedQty: 26, readyStockQty: 0, toManufactureQty: 26,
+  items: [
+    { id: 'finish-1', supplyType: 'FINISH', modelNumber: '502 12W BK 4K', quantity: 1, readyStockQty: 0, issuedQuantity: 1 },
+    { id: 'finish-2', supplyType: 'FINISH', modelNumber: '217 7W WH G.BK 4K', quantity: 5, readyStockQty: 0, issuedQuantity: 5 },
+    { id: 'finish-3', supplyType: 'FINISH', modelNumber: '217 12W WH G.BK 4K', quantity: 20, readyStockQty: 0, issuedQuantity: 20 }
+  ]
+};
+const verifiedFinishRows = verifiedStockJvItems(fullIssuedFinishOrder, [
+  { id: 'finish-1', checked: true }, { id: 'finish-2', checked: true }, { id: 'finish-3', checked: true }
+]);
+assert.equal(verifiedFinishRows.length, 3);
+assert.equal(verifiedFinishRows.reduce((sum, row) => sum + row.issuedQuantity, 0), 26);
+assert.ok(verifiedFinishRows.every(row => row.checked && row.readyStockQty === 0));
+const accountingMutationSource = readFileSync(new URL('../src/pages/AccountingDashboardPage.tsx', import.meta.url), 'utf8');
+const crmServerSource = readFileSync(new URL('../server/crmServer.ts', import.meta.url), 'utf8');
+assert.match(accountingMutationSource, /const rawText = await response\.text\(\)/);
+assert.match(accountingMutationSource, /Server error \(HTTP \$\{response\.status\}\)/);
+assert.match(crmServerSource, /STOCK_JV_POST_FAILED/);
+assert.match(crmServerSource, /alreadyPosted: true/);
+assert.match(crmServerSource, /normalizeStockJvReference\(jvNumber/);
+
+// Gemini chart depth, sweep, label layer and no-cloud/no-label-box regressions.
+assert.match(chart, /rx = 132, ry = 76, depth = 30/);
+assert.match(chart, /sweepWedgePath/);
+assert.match(chart, /new IntersectionObserver/);
+assert.match(chart, /className="gemini-pie-labels"/);
+assert.doesNotMatch(chart, /gemini-pie-dome|<rect x=\{lx - 40\}/);
+assert.match(chart, /cancelAnimationFrame\(frame\)/);
+assert.match(geminiStyles, /data-accounting-card-controls="delivery-documents"/);
