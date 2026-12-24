@@ -266,6 +266,8 @@ const newThemeSource = readFileSync(new URL('../src/theme-ui-fixes.css', import.
 assert.match(newThemeSource, /:is\(html\[data-ui-view="new"\], html\[data-ui-view="gemini"\]\).*data-member-role-card/s);
 assert.match(newThemeSource, /html\[data-ui-view="new"\].*button\[data-accounting-card-action="secondary"\]/s);
 assert.match(newThemeSource, /html\[data-ui-view="new"\].*data-pi-queue-tab-count/s);
+assert.match(newThemeSource, /new-accounting-vista-sheen-hover/);
+assert.match(newThemeSource, /new-accounting-vista-sheen-active/);
 assert.doesNotMatch(newThemeSource, /html\[data-ui-view="old"/);
 const geminiThemeSource = readFileSync(new URL('../src/theme/gemini-view.css', import.meta.url), 'utf8');
 assert.match(geminiThemeSource, /html\[data-ui-view="gemini"\].*button\[data-accounting-card-action="secondary"\]/s);
