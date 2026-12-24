@@ -223,8 +223,9 @@ export const CrmManagementTab: React.FC = () => {
   const [auditSalesRepId, setAuditSalesRepId] = useState('');
   const [auditCursor, setAuditCursor] = useState<string | null>(null);
   const [auditHasMore, setAuditHasMore] = useState(false);
-  const [auditTotal, setAuditTotal] = useState(0);
-  const [auditCountLoaded, setAuditCountLoaded] = useState(false);
+  const [auditTotal, setAuditTotal] = useState(Number((initialCrmData.stats as any)?.totalAuditLogs) || 0);
+  const [auditCountLoaded, setAuditCountLoaded] = useState(typeof (initialCrmData.stats as any)?.totalAuditLogs === 'number');
+  const [crmSummaryLoaded, setCrmSummaryLoaded] = useState(Boolean(initialCrmData.stats));
   const [auditLoading, setAuditLoading] = useState(false);
   const [loading, setLoading] = useState(false);
   const [orderRecoveryInProgress, setOrderRecoveryInProgress] = useState(false);
@@ -781,7 +782,7 @@ export const CrmManagementTab: React.FC = () => {
     try { sessionStorage.setItem('hoc_crm_factory_order_tab', factoryOrderTab); } catch {}
   }, [factoryOrderTab]);
   const [orderMonth, setOrderMonth] = useState(currentReportMonth);
-  const { options: orderMonthOptions, currentCount, orderCount } = useOrderMonthOptions('all');
+  const { options: orderMonthOptions, currentCount, orderCount, summaryError: monthlySummaryError, retrySummary: retryMonthlySummary } = useOrderMonthOptions('all');
   const [loadedOrdersView, setLoadedOrdersView] = useState<{ month: string; tab: string; query: string } | null>(null);
   const [orderSearchQuery, setOrderSearchQuery] = useState('');
   const [orderRepFilter, setOrderRepFilter] = useState('ALL');
@@ -1150,6 +1151,9 @@ export const CrmManagementTab: React.FC = () => {
         const data = await safeJson(statsRes);
         if (data && isCurrent()) {
           setStats(data);
+          setTotalOrderCount(Number(data.totalOrders) || 0);
+          setAuditTotal(Number(data.totalAuditLogs) || 0);
+          setAuditCountLoaded(typeof data.totalAuditLogs === 'number');
           if (currentView.subTab !== 'customers') setCustomerTotalRecords(Number(data.totalCustomers) || 0);
           if (currentView.subTab !== 'inquiries') setInquiryTotal(Number(data.totalInquiries) || 0);
         }
@@ -1176,6 +1180,7 @@ export const CrmManagementTab: React.FC = () => {
     } catch (e) {
       console.error('Failed to load CRM data:', e);
     } finally {
+      setCrmSummaryLoaded(true);
       await orderRequest;
       if (showSyncIndicator && isCurrent()) setLoading(false);
     }
@@ -1621,7 +1626,7 @@ export const CrmManagementTab: React.FC = () => {
 
         <div className="flex items-center gap-2">
           <button
-            onClick={() => loadAllCrmData(true)}
+            onClick={() => { setCrmSummaryLoaded(false); setAuditCountLoaded(false); void loadAllCrmData(true); retryMonthlySummary(); }}
             className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg flex items-center gap-1 cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -1741,15 +1746,15 @@ export const CrmManagementTab: React.FC = () => {
             <span data-theme-crm-stat-count className={`col-start-2 row-start-1 justify-self-end px-1.5 max-sm:min-w-[calc(4ch+0.75rem)] max-sm:text-center max-sm:tabular-nums py-0.5 rounded-full text-xs sm:text-sm font-black ${
               subTab === 'orders' ? 'bg-slate-950 text-amber-400' : 'bg-[var(--theme-surface-3)] text-[var(--theme-surface-heading-3)] border border-[var(--theme-surface-border-3)]'
             }`}>
-              {orderCount ?? (ordersLastSuccessfulRefresh || initialCrmData.factoryOrderCounts ? totalOrderCount : '…')}
+              {orderCount ?? (crmSummaryLoaded ? totalOrderCount : '…')}
             </span>
           </div>
           <span className="mt-1 inline-flex items-baseline gap-x-0.5 whitespace-nowrap text-[9px] font-semibold leading-tight sm:hidden">
             Current Month <span aria-hidden="true">:</span>
-            <span className="inline-block min-w-[3ch] text-right tabular-nums">{currentCount?.toLocaleString('en-IN') ?? '…'}</span>
+            <span className="inline-block min-w-[3ch] text-right tabular-nums">{currentCount?.toLocaleString('en-IN') ?? (monthlySummaryError ? (stats?.currentMonthOrderCount?.toLocaleString('en-IN') ?? '—') : '…')}</span>
           </span>
           <span className="hidden text-[10px] font-semibold leading-tight sm:inline">
-            Current Month: {currentCount?.toLocaleString('en-IN') ?? '…'}
+            Current Month: {currentCount?.toLocaleString('en-IN') ?? (monthlySummaryError ? (stats?.currentMonthOrderCount?.toLocaleString('en-IN') ?? '—') : '…')}
           </span>
         </button>
 
@@ -1770,7 +1775,7 @@ export const CrmManagementTab: React.FC = () => {
             <span data-theme-crm-stat-count className={`px-1.5 py-0.5 rounded-full text-xs sm:text-sm font-black ${
               subTab === 'audit' ? 'bg-slate-950 text-amber-400' : 'bg-[var(--theme-surface-3)] text-[var(--theme-surface-heading-3)] border border-[var(--theme-surface-border-3)]'
             }`}>
-              {auditCountLoaded ? auditTotal : '…'}
+              {auditCountLoaded ? auditTotal : (crmSummaryLoaded ? '—' : '…')}
             </span>
           </div>
           <span className="text-xs sm:text-sm md:text-sm font-extrabold mt-1.5 leading-tight whitespace-normal break-words hyphens-auto">
@@ -2214,6 +2219,7 @@ export const CrmManagementTab: React.FC = () => {
       {subTab === 'orders' && (
         <div className="space-y-3">
           <MonthSelect value={orderMonth} options={orderMonthOptions} label="Select customer order month" busy={loadingOlderOrders} onChange={month => { setOrderMonth(month); }} />
+          {monthlySummaryError && <button type="button" onClick={retryMonthlySummary} className="rounded-lg border border-[var(--theme-button-danger)] px-2 py-1 text-[10px] font-bold text-[var(--theme-button-danger)]">Retry month counts</button>}
           {ordersFeedError && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
             <div><p className="font-bold">{ordersFeedError}</p><p className="mt-1 text-xs">{ordersLastSuccessfulRefresh ? `Last successful refresh: ${new Date(ordersLastSuccessfulRefresh).toLocaleString('en-IN')}` : 'No successful refresh is available yet.'}</p></div>
             <button type="button" onClick={() => { void loadCrmOrders(factoryOrderTab, false); }} className="rounded-lg border border-red-400 bg-white px-3 py-2 text-xs font-bold text-red-800">Retry</button>

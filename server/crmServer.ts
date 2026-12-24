@@ -16177,7 +16177,7 @@ identifier, password } = req.body;
   // 10. CRM ANALYTICS & DASHBOARD METRICS
   // ==========================================
 
-  router.get('/crm/stats', (req: Request, res: Response) => {
+  router.get('/crm/stats', async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
 
     const totalCustomers = db.customers.length;
@@ -16185,6 +16185,16 @@ identifier, password } = req.body;
     const totalSalesReps = db.salesReps.length;
     const totalInquiries = (db.enquiries || []).length;
     const totalOrders = (db.orders || []).length;
+    const now = new Date();
+    const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const currentMonthOrderCount = (db.orders || []).filter((order: any) => getYearMonth(order) === currentMonth).length;
+    let totalAuditLogs = Array.isArray(db.auditLogs) ? db.auditLogs.length : 0;
+    try {
+      const auditSummary = await loadRecentAuditLogPage({ limit: 1, offset: 0, actionType: 'ALL' });
+      if (auditSummary && Number.isFinite(Number(auditSummary.totalMatches))) totalAuditLogs = Number(auditSummary.totalMatches);
+    } catch (error) {
+      console.warn('[CRM summary] Audit count lookup failed; using snapshot count.', error);
+    }
     const totalConverted = (db.enquiries || []).filter(e => e.status === 'converted').length;
     const overallConversionRate = totalInquiries > 0 
       ? Math.round((totalConverted / totalInquiries) * 100) 
@@ -16234,6 +16244,8 @@ identifier, password } = req.body;
       totalSalesReps,
       totalInquiries,
       totalOrders,
+      currentMonthOrderCount,
+      totalAuditLogs,
       totalConverted,
       overallConversionRate,
       repPerformance
