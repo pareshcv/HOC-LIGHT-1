@@ -226,7 +226,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const orderMonthRef = React.useRef(orderMonth);
   const [loadedOrderMonth, setLoadedOrderMonth] = useState<string>();
   const isOrderMonthLoaded = loadedOrderMonth === orderMonth;
-  const { options: orderMonthOptions } = useOrderMonthOptions('accounting');
+  const { options: orderMonthOptions, summaryError: monthlySummaryError, retrySummary: retryMonthlySummary } = useOrderMonthOptions('accounting');
   const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('accounting:orders', []);
   const [ordersFeedError, setOrdersFeedError] = useState('');
   const [ordersLastSuccessfulRefresh, setOrdersLastSuccessfulRefresh] = useState<string | null>(null);
@@ -1692,6 +1692,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 setAccountingOrderCounts(counts => ({ ...counts, billingHistory: 0, billingTotalAmount: 0, dispatch: counts.dispatchWithoutBill, dispatchWithBill: 0 }));
                 void loadData();
               }} />
+              {monthlySummaryError && <button type="button" onClick={retryMonthlySummary} className="shrink-0 rounded-lg border border-red-300 bg-red-50 px-2 py-1 text-[10px] font-bold text-red-700">Retry month counts</button>}
               <button
                 type="button"
                 onClick={handleSyncData}
