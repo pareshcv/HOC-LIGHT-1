@@ -6,6 +6,7 @@ import { getDefaultItemTaxPercentage, parseItemTaxPercentage, type ItemTaxPercen
 import { fetchOrderWrite } from '../utils/orderWriteIdempotency';
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
 import { MonthSelect } from '../components/dashboard/MonthSelect';
+import { fetchJsonDeduped } from '../utils/mobileReadRetry';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import { useHorizontalScrollRetention } from '../hooks/useHorizontalScrollRetention';
 import { PiLinePriceTable } from '../components/dashboard/PiLinePriceTable';
@@ -481,6 +482,10 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const [monthlyOrderSummaries, setMonthlyOrderSummaries] = useState<Array<{ month: string; count: number; billedAmount: number; completedCount: number }>>([]);
   const [monthlyCrmAnalytics, setMonthlyCrmAnalytics] = useState<any>(null);
   const [availableDashboardMonths, setAvailableDashboardMonths] = useState<string[]>([]);
+  const [monthlyOrderSummaryError, setMonthlyOrderSummaryError] = useState('');
+  const [monthlyOrderSummaryRevision, setMonthlyOrderSummaryRevision] = useState(0);
+  const [dashboardMonthOptionsError, setDashboardMonthOptionsError] = useState('');
+  const [dashboardMonthOptionsRevision, setDashboardMonthOptionsRevision] = useState(0);
   const [customerCursor, setCustomerCursor] = useState<string | null>(null);
   const [hasMoreCustomers, setHasMoreCustomers] = useState(false);
   const [loadingMoreCustomers, setLoadingMoreCustomers] = useState(false);
@@ -509,7 +514,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const orderMonthRef = useRef(orderMonth);
   orderMonthRef.current = orderMonth;
   const orderRequestSequence = useRef(0);
-  const orderMonthOptions = reportMonthOptions(monthlyOrderSummaries).map(month => ({
+  const orderMonthOptions = (monthlyOrderSummaries.length ? reportMonthOptions(monthlyOrderSummaries) : []).map(month => ({
     value: month,
     label: `${formatReportMonth(month)} · ${(monthlyOrderSummaries.find(item => item.month === month)?.count ?? 0).toLocaleString('en-IN')}`
   }));
@@ -536,15 +541,27 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     return () => { active = false; };
   }, [salesRepUser?.id, selectedMonth, searchQuery, inquiryRevision]);
   useEffect(() => {
-    if (!salesRepUser?.id) return;
+    if (!salesRepUser?.id) { setMonthlyOrderSummaries([]); return; }
     let active = true;
-    const params = new URLSearchParams({ window: 'monthly-summary', salesRepId: salesRepUser.id });
-    fetchOrderWrite(`/api/orders?${params.toString()}`, { cache: 'no-store' })
-      .then(response => response.ok ? response.json() : null)
-      .then(payload => { if (active && Array.isArray(payload?.months)) setMonthlyOrderSummaries(payload.months); })
-      .catch(() => { if (active) setMonthlyOrderSummaries([]); });
-    return () => { active = false; };
-  }, [salesRepUser?.id]);
+    const refresh = () => {
+      const params = new URLSearchParams({ window: 'monthly-summary', salesRepId: salesRepUser.id });
+      setMonthlyOrderSummaryError('');
+      fetchJsonDeduped(`/api/orders?${params.toString()}`)
+        .then(payload => {
+          if (!active) return;
+          if (!Array.isArray(payload?.months)) throw new Error('Sales order month summary returned an invalid response.');
+          setMonthlyOrderSummaries(payload.months); setMonthlyOrderSummaryError('');
+        })
+        .catch(error => {
+          if (!active) return;
+          setMonthlyOrderSummaries([]);
+          setMonthlyOrderSummaryError(error instanceof Error ? error.message : 'Could not load sales order month counts.');
+        });
+    };
+    refresh();
+    const unsubscribe = onAppDataRefresh(refresh, ['orders']);
+    return () => { active = false; unsubscribe(); };
+  }, [salesRepUser?.id, monthlyOrderSummaryRevision]);
   useEffect(() => {
     if (!salesRepUser?.id) return;
     let active = true;
@@ -556,15 +573,27 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     return () => { active = false; };
   }, [salesRepUser?.id, selectedMonth]);
   useEffect(() => {
-    if (!salesRepUser?.id) return;
+    if (!salesRepUser?.id) { setAvailableDashboardMonths([]); return; }
     let active = true;
-    const query = new URLSearchParams({ scope: 'sales-dashboard', repId: salesRepUser.id });
-    fetch(`/api/crm/month-options?${query.toString()}`)
-      .then(response => response.ok ? response.json() : null)
-      .then(payload => { if (active) setAvailableDashboardMonths(reportMonthOptions(payload?.months || [])); })
-      .catch(() => { if (active) setAvailableDashboardMonths([]); });
-    return () => { active = false; };
-  }, [salesRepUser?.id]);
+    const refresh = () => {
+      const query = new URLSearchParams({ scope: 'sales-dashboard', repId: salesRepUser.id });
+      setDashboardMonthOptionsError('');
+      fetchJsonDeduped(`/api/crm/month-options?${query.toString()}`)
+        .then(payload => {
+          if (!active) return;
+          if (!Array.isArray(payload?.months)) throw new Error('Sales dashboard month options returned an invalid response.');
+          setAvailableDashboardMonths(payload.months); setDashboardMonthOptionsError('');
+        })
+        .catch(error => {
+          if (!active) return;
+          setAvailableDashboardMonths([]);
+          setDashboardMonthOptionsError(error instanceof Error ? error.message : 'Could not load sales dashboard months.');
+        });
+    };
+    refresh();
+    const unsubscribe = onAppDataRefresh(refresh, ['orders']);
+    return () => { active = false; unsubscribe(); };
+  }, [salesRepUser?.id, dashboardMonthOptionsRevision]);
   useEffect(() => {
     const months = reportMonthOptions(availableDashboardMonths);
     if (months.length && !months.includes(selectedMonth)) setSelectedMonth(months[0]);
@@ -1948,7 +1977,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const inquiryTarget = salesRepUser.monthlyInquiryTarget ?? 50;
   const orderTarget = salesRepUser.monthlyOrderTarget ?? 20;
   const amountTarget = salesRepUser.monthlyAmountTarget ?? 500000;
-  const monthOptions = reportMonthOptions(availableDashboardMonths).length ? reportMonthOptions(availableDashboardMonths) : [selectedMonth];
+  const monthOptions = availableDashboardMonths.length ? reportMonthOptions(availableDashboardMonths) : [];
   const crmRepTarget = monthlyCrmAnalytics?.targets?.find((target: any) => String(target.id) === String(salesRepUser.id));
   const callTarget = Number(crmRepTarget?.targets?.calls ?? salesRepUser.monthlyTarget ?? 30);
   const visitTarget = Number(crmRepTarget?.targets?.visits ?? salesRepUser.monthlyVisitTarget ?? 0);
@@ -2258,6 +2287,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                 setFactoryOrderCounts(counts => ({ ...counts, completed: 0, cancelled: 0, rejected: 0 }));
                 setOrderMonth(month);
               }} />
+              {monthlyOrderSummaryError && <button type="button" onClick={() => setMonthlyOrderSummaryRevision(value => value + 1)} className="mt-1 rounded-lg border border-red-300 px-2 py-1 text-[10px] font-bold text-red-700">Retry month counts</button>}
             </div>
           )}
         </div>
@@ -2383,6 +2413,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-bold text-slate-500 whitespace-nowrap">Select Month:</span>
                   <MonthSelect value={selectedMonth} options={monthOptions.map(month => ({ value: month, label: formatReportMonth(month) }))} onChange={setSelectedMonth} />
+                  {dashboardMonthOptionsError && <button type="button" onClick={() => setDashboardMonthOptionsRevision(value => value + 1)} className="rounded-lg border border-red-300 px-2 py-1 text-[10px] font-bold text-red-700">Retry months</button>}
                 </div>
               </div>
 
