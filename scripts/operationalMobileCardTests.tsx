@@ -9,6 +9,7 @@ import { MaterialActionButton } from '../src/components/dashboard/MaterialAction
 import { MobileRevisionIssueMatrix } from '../src/components/dashboard/RevisionIssueMatrix';
 import { normalizeStockJvReference, verifiedStockJvItems } from '../src/utils/stockJvUtils';
 import { readAccountingMutationPayload } from '../src/utils/accountingMutationResponse';
+import { fetchJsonDeduped } from '../shared/erp/mobileReadRetry';
 
 const markup = renderToStaticMarkup(
   <InlineOrderRow operationalActions="workflow" summary={<CompactOrderHeading name="Test" reference="OD-1" />}
@@ -221,3 +222,54 @@ assert.doesNotMatch(chart, /gemini-pie-dome|<rect x=\{lx - 40\}/);
 assert.match(chart, /cancelAnimationFrame\(frame\)/);
 assert.match(geminiStyles, /data-accounting-card-controls="delivery-documents"/);
 assert.match(geminiStyles, /grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1\.08fr\) minmax\(0, 1\.18fr\) minmax\(0, \.78fr\)/);
+
+
+// Concurrent monthly summary consumers receive parsed JSON. Aborting one consumer
+// does not cancel the shared fetch or starve its sibling.
+const originalSummaryFetch = globalThis.fetch;
+let summaryFetchCount = 0;
+let resolveSummaryResponse!: (response: Response) => void;
+const summaryResponse = new Promise<Response>(resolve => { resolveSummaryResponse = resolve; });
+globalThis.fetch = (async () => { summaryFetchCount += 1; return summaryResponse; }) as typeof fetch;
+try {
+  const url = '/api/orders?window=monthly-summary&scope=all';
+  const consumerA = new AbortController();
+  const promiseA = fetchJsonDeduped(url, { signal: consumerA.signal });
+  const promiseB = fetchJsonDeduped(url);
+  consumerA.abort();
+  resolveSummaryResponse(new Response(JSON.stringify({ months: [{ month: '2026-12', count: 318 }, { month: '2026-11', count: 271 }], orderCount: 743 }), { status: 200 }));
+  const [payloadA, payloadB] = await Promise.all([promiseA, promiseB]);
+  assert.equal(summaryFetchCount, 1);
+  assert.deepEqual(payloadA.months, payloadB.months);
+  assert.equal(payloadA.months[0].count, 318);
+  assert.equal(payloadB.months[1].month, '2026-11');
+  assert.equal(payloadB.orderCount, 743);
+} finally { globalThis.fetch = originalSummaryFetch; }
+
+const monthSummarySource = readFileSync(new URL('../src/components/dashboard/MonthlyOrderReport.tsx', import.meta.url), 'utf8');
+assert.match(monthSummarySource, /fetchJsonDeduped/);
+assert.match(monthSummarySource, /payload\?\.months/);
+assert.match(monthSummarySource, /summaryError/);
+assert.match(monthSummarySource, /retrySummary/);
+const crmHeadlineSource = readFileSync(new URL('../src/components/admin/CrmManagementTab.tsx', import.meta.url), 'utf8');
+assert.match(crmHeadlineSource, /optionalFetch\(true, '\/api\/crm\/stats'\)/);
+assert.match(crmHeadlineSource, /setAuditTotal\(Number\(data\.totalAuditLogs\)/);
+assert.match(crmHeadlineSource, /setTotalOrderCount\(Number\(data\.totalOrders\)/);
+assert.match(crmHeadlineSource, /retryMonthlySummary/);
+const crmStatsSource = readFileSync(new URL('../server/crmServer.ts', import.meta.url), 'utf8');
+assert.match(crmStatsSource, /currentMonthOrderCount/);
+assert.match(crmStatsSource, /totalAuditLogs/);
+const memberRoleSource = readFileSync(new URL('../src/components/admin/AdminMemberManagementTab.tsx', import.meta.url), 'utf8');
+assert.match(memberRoleSource, /data-member-role-card="true"/);
+assert.match(memberRoleSource, /minHeight: 0/);
+const newThemeSource = readFileSync(new URL('../src/theme-ui-fixes.css', import.meta.url), 'utf8');
+assert.match(newThemeSource, /html\[data-ui-view="new"\].*data-member-role-card/s);
+assert.match(newThemeSource, /html\[data-ui-view="new"\].*button\[data-accounting-card-action="secondary"\]/s);
+assert.doesNotMatch(newThemeSource, /html\[data-ui-view="old"/);
+const geminiThemeSource = readFileSync(new URL('../src/theme/gemini-view.css', import.meta.url), 'utf8');
+assert.match(geminiThemeSource, /html\[data-ui-view="gemini"\].*button\[data-accounting-card-action="secondary"\]/s);
+const routingSource = readFileSync(new URL('../src/main.tsx', import.meta.url), 'utf8');
+assert.match(routingSource, /type WebsiteViewMode = 'old' \| 'new' \| 'gemini'/);
+assert.match(routingSource, /dataset\.uiView = websiteView/);
+assert.match(routingSource, /import\('\.\.\/src-legacy\/App\.tsx'\)/);
+assert.match(routingSource, /import\('\.\/theme\/gemini-view\.css'\)/);
