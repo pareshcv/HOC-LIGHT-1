@@ -1670,7 +1670,7 @@ export const CrmManagementTab: React.FC = () => {
             <span data-theme-crm-stat-count className={`px-1.5 py-0.5 rounded-full text-xs sm:text-sm font-black ${
               subTab === 'reps' ? 'bg-slate-950 text-amber-400' : 'bg-[var(--theme-surface-3)] text-[var(--theme-surface-heading-3)] border border-[var(--theme-surface-border-3)]'
             }`}>
-              {salesReps.length}
+              {stats?.totalSalesReps ?? (crmSummaryLoaded ? '—' : '…')}
             </span>
           </div>
           <span className="text-xs sm:text-sm md:text-sm font-extrabold mt-1.5 leading-tight whitespace-normal break-words hyphens-auto">
@@ -1695,7 +1695,7 @@ export const CrmManagementTab: React.FC = () => {
             <span data-theme-crm-stat-count className={`px-1.5 py-0.5 rounded-full text-xs sm:text-sm font-black ${
               subTab === 'customers' ? 'bg-slate-950 text-amber-400' : 'bg-[var(--theme-surface-3)] text-[var(--theme-surface-heading-3)] border border-[var(--theme-surface-border-3)]'
             }`}>
-              {stats ? customerTotalRecords : '…'}
+              {stats?.totalCustomers ?? (crmSummaryLoaded ? '—' : '…')}
             </span>
           </div>
           <span className="text-xs sm:text-sm md:text-sm font-extrabold mt-1.5 leading-tight whitespace-normal break-words hyphens-auto">
@@ -1720,7 +1720,7 @@ export const CrmManagementTab: React.FC = () => {
             <span data-theme-crm-stat-count className={`px-1.5 py-0.5 rounded-full text-xs sm:text-sm font-black ${
               subTab === 'inquiries' ? 'bg-slate-950 text-amber-400' : 'bg-[var(--theme-surface-3)] text-[var(--theme-surface-heading-3)] border border-[var(--theme-surface-border-3)]'
             }`}>
-              {stats ? inquiryTotal : '…'}
+              {stats?.totalInquiries ?? (crmSummaryLoaded ? '—' : '…')}
             </span>
           </div>
           <span className="text-xs sm:text-sm md:text-sm font-extrabold mt-1.5 leading-tight whitespace-normal break-words hyphens-auto">

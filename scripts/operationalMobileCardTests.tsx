@@ -255,6 +255,9 @@ const crmHeadlineSource = readFileSync(new URL('../src/components/admin/CrmManag
 assert.match(crmHeadlineSource, /optionalFetch\(true, '\/api\/crm\/stats'\)/);
 assert.match(crmHeadlineSource, /setAuditTotal\(Number\(data\.totalAuditLogs\)/);
 assert.match(crmHeadlineSource, /setTotalOrderCount\(Number\(data\.totalOrders\)/);
+assert.match(crmHeadlineSource, /stats\?\.totalSalesReps/);
+assert.match(crmHeadlineSource, /stats\?\.totalCustomers/);
+assert.match(crmHeadlineSource, /stats\?\.totalInquiries/);
 assert.match(crmHeadlineSource, /retryMonthlySummary/);
 const accountingDashboardSource = readFileSync(new URL('../src/pages/AccountingDashboardPage.tsx', import.meta.url), 'utf8');
 assert.match(accountingDashboardSource, /summaryError: monthlySummaryError/);
