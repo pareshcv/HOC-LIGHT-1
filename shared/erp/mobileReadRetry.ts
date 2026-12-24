@@ -41,3 +41,33 @@ export async function fetchReadWithRetry(url: string, options: RequestInit = {})
     await waitForRetry(attempt === 0 ? 350 : 800, signal);
   }
 }
+
+const pendingReadJsonRequests = new Map<string, Promise<any>>();
+
+/** Deduplicate in-flight GETs after JSON parsing; never share one-shot Response streams. */
+export function fetchJsonDeduped(url: string, options: RequestInit = {}): Promise<any> {
+  const method = String(options.method || 'GET').toUpperCase();
+  const { signal: _consumerSignal, ...sharedOptions } = options;
+  if (method !== 'GET') {
+    return fetchReadWithRetry(url, sharedOptions).then(async response => {
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(payload?.message || payload?.error || `Request failed (HTTP ${response.status}).`);
+      return payload;
+    });
+  }
+  const headers = new Headers(sharedOptions.headers);
+  const headerKey = Array.from(headers.entries()).sort(([a], [b]) => a.localeCompare(b)).map(([name, value]) => `${name.toLowerCase()}: ${value}`).join('|');
+  const key = `GET:${url}:${sharedOptions.credentials || 'same-origin'}:${headerKey}`;
+  const existing = pendingReadJsonRequests.get(key);
+  if (existing) return existing;
+  const request = (async () => {
+    const response = await fetchReadWithRetry(url, sharedOptions);
+    if (!response.ok) {
+      const payload = await response.json().catch(() => null);
+      throw new Error(payload?.message || payload?.error || `Request failed (HTTP ${response.status}).`);
+    }
+    return response.json();
+  })().finally(() => { if (pendingReadJsonRequests.get(key) === request) pendingReadJsonRequests.delete(key); });
+  pendingReadJsonRequests.set(key, request);
+  return request;
+}
