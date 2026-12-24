@@ -4563,7 +4563,26 @@ html[data-theme-preset] body :is(#root#root#root, [data-quantity-action-dialog])
 :is(html[data-ui-view="new"], html[data-ui-view="gemini"])[data-theme-preset] body #root [data-member-role-card="true"] > [data-theme-member-role-count] { flex: 0 0 auto !important; align-self: center !important; }
 
 /* New View mirrors the Accounting action surfaces from Gemini; Gemini and Old View are untouched. */
-html[data-ui-view="new"] { --new-accounting-vista-sheen: inset 0 1px 0 rgb(255 255 255 / .34), inset 0 12px 16px -8px rgb(255 255 255 / .18), inset 0 -9px 14px -10px rgb(0 0 0 / .24), inset 0 -1px 0 rgb(0 0 0 / .18), 0 1px 2px rgb(0 0 0 / .20), 0 3px 6px -3px rgb(0 0 0 / .24); }
+html[data-ui-view="new"] {
+  --new-accounting-vista-sheen: inset 0 1px 0 rgb(255 255 255 / .34), inset 0 12px 16px -8px rgb(255 255 255 / .18), inset 0 -9px 14px -10px rgb(0 0 0 / .24), inset 0 -1px 0 rgb(0 0 0 / .18), 0 1px 2px rgb(0 0 0 / .20), 0 3px 6px -3px rgb(0 0 0 / .24);
+  --new-accounting-vista-sheen-hover: inset 0 1px 0 rgb(255 255 255 / .44), inset 0 13px 18px -8px rgb(255 255 255 / .24), inset 0 -9px 14px -10px rgb(0 0 0 / .20), inset 0 -1px 0 rgb(0 0 0 / .16), 0 0 0 1px color-mix(in srgb, var(--theme-accent) 42%, transparent), 0 4px 10px -3px color-mix(in srgb, var(--theme-accent) 26%, rgb(0 0 0 / .36));
+  --new-accounting-vista-sheen-active: inset 0 2px 6px rgb(0 0 0 / .34), inset 0 -1px 0 rgb(255 255 255 / .16), 0 1px 1px rgb(0 0 0 / .18);
+}
+html[data-ui-view="new"][data-theme-preset] body #root#root#root :is([data-accounting-card-controls] :is(button,a), [data-accounting-card-action], button[data-theme-button="info"]) {
+  box-sizing: border-box !important; border-radius: 10px !important; border-width: 1px !important; border-style: solid !important;
+  border-color: rgb(0 0 0 / .30) !important; border-top-color: rgb(255 255 255 / .30) !important;
+  box-shadow: var(--new-accounting-vista-sheen) !important; font-weight: 700 !important; line-height: 1.1 !important; letter-spacing: .01em;
+  display: inline-flex; align-items: center; justify-content: center; vertical-align: middle;
+  transition: box-shadow 140ms ease, filter 140ms ease !important;
+}
+@media (hover: hover) and (pointer: fine) {
+  html[data-ui-view="new"][data-theme-preset] body #root#root#root :is([data-accounting-card-controls] :is(button,a), [data-accounting-card-action], button[data-theme-button="info"]):not(:disabled):hover {
+    filter: brightness(1.05); box-shadow: var(--new-accounting-vista-sheen-hover) !important;
+  }
+}
+html[data-ui-view="new"][data-theme-preset] body #root#root#root :is([data-accounting-card-controls] :is(button,a), [data-accounting-card-action], button[data-theme-button="info"]):not(:disabled):active {
+  filter: brightness(.95); box-shadow: var(--new-accounting-vista-sheen-active) !important;
+}
 html[data-ui-view="new"][data-theme-preset] body #root#root#root :is(button[data-accounting-card-action="secondary"],button[data-accounting-card-action="inspect"]):not([data-accounting-delivery-action="gold"]) { background-color:#2b445e !important; background-image:linear-gradient(180deg,rgb(255 255 255 / .18) 0%,rgb(255 255 255 / .04) 48%,rgb(0 0 0 / .22) 100%) !important; color:#f8fafc !important; -webkit-text-fill-color:#f8fafc !important; border:1px solid #476a8a !important; border-top-color:rgb(255 255 255 / .36) !important; box-shadow:var(--new-accounting-vista-sheen) !important; }
 html[data-ui-view="new"][data-theme-preset] body #root#root#root button[data-accounting-delivery-action="gold"]:not([data-theme-button="secondary"]) { background-color:#c89a3c !important; background-image:linear-gradient(180deg,#e2be68 0%,#c89a3c 52%,#9c7120 100%) !important; color:#141821 !important; -webkit-text-fill-color:#141821 !important; border:1px solid #7d5916 !important; border-top-color:rgb(255 255 255 / .48) !important; box-shadow:var(--new-accounting-vista-sheen) !important; }
 html[data-ui-view="new"][data-theme-preset] body #root#root#root button[data-accounting-delivery-action="gold"][data-theme-button="secondary"] { background-color:#334e68 !important; background-image:linear-gradient(180deg,rgb(255 255 255 / .18) 0%,rgb(255 255 255 / .04) 48%,rgb(0 0 0 / .22) 100%) !important; color:#f8fafc !important; -webkit-text-fill-color:#f8fafc !important; border:1px solid #527392 !important; border-top-color:rgb(255 255 255 / .36) !important; box-shadow:var(--new-accounting-vista-sheen) !important; }
