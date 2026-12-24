@@ -622,20 +622,21 @@ export const AdminMemberManagementTab: React.FC = () => {
               aria-pressed={isSelected}
               onClick={() => setRoleFilter(isSelected ? 'ALL' : roleKey)}
               data-theme-surface-level={isSelected ? '3' : '2'}
+              data-member-role-card="true"
               style={isSelected ? {
                 backgroundColor: 'var(--theme-button, #245b86)',
                 color: 'var(--theme-button-text, #ffffff)',
                 borderColor: 'var(--theme-accent, #d99019)',
                 boxShadow: '0 0 0 2px var(--theme-accent, #d99019)',
-                minHeight: 64
+                minHeight: 0
               } : {
                 backgroundColor: 'var(--theme-surface-4, #f8fafc)',
                 color: 'var(--theme-surface-text-4, #172033)',
                 borderColor: 'var(--theme-surface-border-4, #cbd5e1)',
-                minHeight: 64
+                minHeight: 0
               }}
               title={info.label}
-              className={`w-full p-2 rounded-xl border transition-all cursor-pointer select-none text-left flex items-start gap-2 ${
+              className={`w-full rounded-xl border transition-all cursor-pointer select-none text-left flex items-center gap-2 ${
                 isSelected ? 'shadow-xs' : 'bg-white text-slate-800 border-slate-200 hover:border-slate-300'
               }`}
             >

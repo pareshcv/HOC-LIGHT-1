@@ -10,6 +10,7 @@ import { getYearMonth } from '../utils/pipelineDateUtils';
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
 import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
 import { MixedPartStatuses, OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
+import { getDisplayOrderReference } from '../utils/orderRouteBadge';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect, useRef } from 'react';
 import { fetchOrderWrite } from '../utils/orderWriteIdempotency';
@@ -105,6 +106,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   });
   const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('factory-operations:orders', []);
   const [monthlyOrders, setMonthlyOrders] = useState<OrderRecord[] | null>(null);
+  const [monthlyOrderCounts, setMonthlyOrderCounts] = useState<{ total: number; completed: number } | null>(null);
   const [hasOlderOrders, setHasOlderOrders] = useState(false);
   const [olderOrdersCursor, setOlderOrdersCursor] = useState<string | null>(null);
   const [loadingOlderOrders, setLoadingOlderOrders] = useState(false);
@@ -329,7 +331,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
       } else {
         const payload = await res.json();
         const list: OrderRecord[] = Array.isArray(payload) ? payload : payload.orders || [];
-        setOrdersFetchStatus(`HTTP ${res.status}; ${list.length} records returned; ${Number(payload.totalMatches ?? list.length)} total matches.`);
+        setOrdersFetchStatus('');
         setOrdersFeedError('');
         setOrdersLastSuccessfulRefresh(new Date().toISOString());
         setHasOlderOrders(Boolean(payload.hasMore));
@@ -648,17 +650,17 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
         {/* Top Factory Operations Pipeline Navigation Bar with Live Data Sync */}
         <PipelineStageTabs
           title="Factory Operations Pipeline"
-          totalCount={monthlyOrders ? allOrdersForQueues.length : totalOrderCount}
+          totalCount={monthlyOrderCounts?.total ?? (monthlyOrders ? allOrdersForQueues.length : totalOrderCount)}
           stages={[
             { id: 'new_orders', label: '1. New Incoming Orders', count: newOrders.length },
             { id: 'running_orders', label: '2. Running Orders', count: runningOrders.length },
-            { id: 'completed', label: '3. Completed Deliveries', count: completedOrders.length },
-            { id: 'all_orders', label: '4. All Factory Orders', count: allFactoryMonthOrders.length }
+            { id: 'completed', label: '3. Completed Deliveries', count: monthlyOrderCounts?.completed ?? completedOrders.length },
+            { id: 'all_orders', label: '4. All Factory Orders', count: monthlyOrderCounts?.total ?? allFactoryMonthOrders.length }
           ]}
           activeStageId={activeNavTab}
           onSelectStage={(s) => setActiveNavTab(s)}
           onSyncData={handleSyncData}
-          headerExtra={!['mounting_pcb', 'order_search', 'profile_settings', 'production_line', 'skd_line'].includes(activeNavTab) ? <MonthlyOrderReport scope="factory" onMonthOrdersChange={setMonthlyOrders} refreshKey={orders} /> : undefined}
+          headerExtra={!['mounting_pcb', 'order_search', 'profile_settings', 'production_line', 'skd_line'].includes(activeNavTab) ? <MonthlyOrderReport scope="factory" onMonthOrdersChange={setMonthlyOrders} onMonthCountsChange={setMonthlyOrderCounts} refreshKey={orders} /> : undefined}
           syncing={syncing}
         />
 
@@ -940,10 +942,10 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                 >
 <InlineOrderRow operationalActions="routing" materialCardLayout
   summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.shopName || order.customerName}
-  city={order.city || order.customerCity} reference={order.masterOrderId || order.id} quantity={formatCardQuantity(order.items, order.totalOrderedQty)}
+  city={order.city || order.customerCity} reference={getDisplayOrderReference(order)} quantity={formatCardQuantity(order.items, order.totalOrderedQty)}
   timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
   stage={<span data-order-stage-badge data-theme-foreground="fixed" className={getOrderStatusPresentation(order).className}>{getOrderStatusPresentation(order).label}</span>}
-  urgent={<OrderCardUrgency order={order} />} badges={<OrderRouteBadge order={order} />} />} controls={!order.factoryDivision && !isOrderCancelled(order) ? <div className="operational-card-actions">
+  urgent={<OrderCardUrgency order={order} />} badges={<OrderRouteBadge order={order} />} />} controls={!order.factoryDivision && !isOrderCancelled(order) ? <div data-gemini-action-grid="factory" className="operational-card-actions">
     <button type="button" onClick={() => {
       setRoutingOrder(order);
       setSelectedDivision(order.orderSource === 'DIRECT_SKD' ? 'RAW_MATERIAL' : 'PRODUCTION_LINE');
@@ -955,8 +957,9 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
       className="w-full py-2.5 px-3 bg-rose-600 hover:bg-rose-700 active:scale-[0.99] text-white border border-rose-700 font-bold text-xs sm:text-sm rounded-xl shadow-2xs cursor-pointer flex items-center justify-center gap-1.5 transition-all">
       <XCircle className="w-4 h-4 text-white shrink-0" /><span>Reject Order</span>
     </button>
+    <button type="button" data-gemini-inspect-action="true" onClick={() => setInspectingOrder(order)} className="rounded-lg px-2 py-1 text-xs font-bold" data-theme-button="secondary">Order Details</button>
   </div> : undefined}
-  extraControls={<>{((order as any).quantityRevisionParts || []).map((part: any) => <OrderQuantityRevisionPanel key={part.id} compact order={part} audience="factory" onChanged={() => { void fetchOrders(true); }} />)}<OrderQuantityRevisionPanel compact order={order} audience="factory" onChanged={() => { void fetchOrders(true); }} />{order.factoryDivision && (() => {
+  extraControls={<>{((order as any).quantityRevisionParts || []).map((part: any) => <OrderQuantityRevisionPanel key={part.id} compact order={part} audience="factory" onChanged={() => { void fetchOrders(true); }} />)}<OrderQuantityRevisionPanel compact order={order} audience="factory" onChanged={() => { void fetchOrders(true); }} /><div data-gemini-action-grid="factory" className="ml-auto flex flex-wrap items-center gap-2">{order.factoryDivision && (() => {
                     const isCompletedOrDispatched = order.factoryStage === 'completed' ||
                       order.factoryStage === 'dispatch' ||
                       order.factoryStage === 'billing' ||
@@ -977,7 +980,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                     if (!canChangeRoute) return null;
 
                     return (
-                      <div className="ml-auto flex flex-wrap items-center gap-2">
+                      <>
                         {order.mixedPartCode && order.mixedPartStatus !== 'MERGED' && (order.items || []).some(item => !item.isRejected && item.status !== 'rejected' && !item.rejected) && (
                           <button
                             type="button"
@@ -1018,9 +1021,9 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                           <ArrowRight className="w-3.5 h-3.5 text-slate-500" />
                           <span>Edit Department / Transfer</span>
                         </button>
-                      </div>
+                      </>
                     );
-                  })()}<button type="button" onClick={() => setInspectingOrder(order)} className="rounded-lg px-2 py-1 text-xs font-bold" data-theme-button="secondary">Order Details</button></>} extraDetails={<>{((order as any).quantityRevisionParts || []).map((part: any) => <QuantityRevisionSummary key={part.id} order={part} />)}<QuantityRevisionSummary order={order} /></>}>
+                  })()}{order.factoryDivision && <button type="button" data-gemini-inspect-action="true" onClick={() => setInspectingOrder(order)} className="rounded-lg px-2 py-1 text-xs font-bold" data-theme-button="secondary">Order Details</button>}</div></>} extraDetails={<>{((order as any).quantityRevisionParts || []).map((part: any) => <QuantityRevisionSummary key={part.id} order={part} />)}<QuantityRevisionSummary order={order} /></>}>
 
                   {/* Pending Cancellation Warning Banner */}
                   {order.approvalPendingStatus === 'PENDING_CANCELLATION' && (
@@ -1075,7 +1078,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
               <div className="flex items-center gap-2">
                 <Factory className="w-5 h-5 text-amber-400" />
                 <div>
-                  <h3 className="font-bold text-sm">Route Order #{routingOrder.masterOrderId || routingOrder.id}</h3>
+                  <h3 className="font-bold text-sm">Route Order #{getDisplayOrderReference(routingOrder)}</h3>
                   <p className="text-[11px] text-slate-400">
                     {routingOrder.customerShopName || routingOrder.customerName || 'Customer'} • {formatGroupedOrderQuantities((routingOrder.items || []).filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected), i => Number(i.quantity) || 0, i => i.unit)} Active
                   </p>
@@ -1422,7 +1425,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                 <XCircle className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
                 <div className="min-w-0">
                   <h3 data-theme-foreground="navigation" className="font-bold text-sm truncate">Cancel / Reject Order</h3>
-                  <p className="text-[11px] font-mono truncate">Order #{cancellingOrder.masterOrderId || cancellingOrder.id}</p>
+                  <p className="text-[11px] font-mono truncate">Order #{getDisplayOrderReference(cancellingOrder)}</p>
                 </div>
               </div>
               <button type="button" onClick={() => setCancellingOrder(null)} data-theme-button="close" aria-label="Close Cancel Order modal" className="text-slate-400 hover:text-white p-1.5 cursor-pointer shrink-0">

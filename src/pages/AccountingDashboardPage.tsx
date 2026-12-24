@@ -25,6 +25,7 @@ import { compareFinalInvoiceToPi, getPiBillingPaymentExpectation } from '../util
 import { getInquiryPiHistory } from '../utils/inquiryPiHistory';
 import { getInstructionAuthor } from '../utils/instructionHistoryUtils';
 import { stockJvItems } from '../utils/stockJvUtils';
+import { readAccountingMutationPayload } from '../utils/accountingMutationResponse';
 import { fetchOrderWrite } from '../utils/orderWriteIdempotency';
 import React, { useState, useEffect, useRef } from 'react';
 import {
@@ -179,7 +180,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   };
   const { scrollRef: accountingSubtabsScrollRef, rememberScroll: rememberAccountingSubtabsScroll, preserveScrollOnChange: preserveAccountingSubtabScroll } = useHorizontalScrollRetention<HTMLDivElement>('accounting-dashboard-subtabs', activeNavTab);
   const accountingStageForTab = (tab: string) => {
-    if (['inquiry_pi', 'order_pi', 'inquiry_pi_revisions', 'pi_revisions', 'proforma_invoice'].includes(tab)) return 'proforma_invoice';
+    if (['inquiry_pi', 'inquiry_pi_sales_approval', 'order_pi', 'order_pi_sales_approval', 'inquiry_pi_revisions', 'pi_revisions', 'proforma_invoice'].includes(tab)) return 'proforma_invoice';
     if (['stock_jv', 'finished_stock_change', 'pcb_mount_pending', 'jv_history', 'finished_stock_history', 'pcb_mount_history', 'stock_journal'].includes(tab)) return 'stock_journal';
     if (['billing', 'billing_history', 'billing_stage'].includes(tab)) return 'billing_stage';
     if (['delivery_without_bill', 'delivery_with_bill', 'delivery_dispatch', 'delivery_stage'].includes(tab)) return 'delivery_stage';
@@ -193,7 +194,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   useEffect(() => {
     const restoreTab = (event: PopStateEvent) => {
       if (!isAppNavigationState(event.state) || typeof event.state.hocDashboardTab !== 'string') return;
-      const allowed = ['company_running_orders', 'order_search', 'inquiry_pi', 'order_pi', 'inquiry_pi_revisions', 'pi_revisions', 'stock_jv', 'finished_stock_change', 'pcb_mount_pending', 'jv_history', 'finished_stock_history', 'pcb_mount_history', 'mounting_pcb', 'billing', 'billing_history', 'delivery_without_bill', 'delivery_with_bill', 'delivery_dispatch', 'proforma_invoice', 'stock_journal', 'billing_stage', 'delivery_stage', 'bank_details', 'profile_settings'];
+      const allowed = ['company_running_orders', 'order_search', 'inquiry_pi', 'inquiry_pi_sales_approval', 'order_pi', 'order_pi_sales_approval', 'inquiry_pi_revisions', 'pi_revisions', 'stock_jv', 'finished_stock_change', 'pcb_mount_pending', 'jv_history', 'finished_stock_history', 'pcb_mount_history', 'mounting_pcb', 'billing', 'billing_history', 'delivery_without_bill', 'delivery_with_bill', 'delivery_dispatch', 'proforma_invoice', 'stock_journal', 'billing_stage', 'delivery_stage', 'bank_details', 'profile_settings'];
       if (allowed.includes(event.state.hocDashboardTab)) setActiveNavTabState(event.state.hocDashboardTab === 'delivery_dispatch' ? 'delivery_without_bill' : defaultAccountingTab(event.state.hocDashboardTab));
     };
     window.addEventListener('popstate', restoreTab);
@@ -225,7 +226,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const orderMonthRef = React.useRef(orderMonth);
   const [loadedOrderMonth, setLoadedOrderMonth] = useState<string>();
   const isOrderMonthLoaded = loadedOrderMonth === orderMonth;
-  const { options: orderMonthOptions } = useOrderMonthOptions('accounting');
+  const { options: orderMonthOptions, summaryError: monthlySummaryError, retrySummary: retryMonthlySummary } = useOrderMonthOptions('accounting');
   const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('accounting:orders', []);
   const [ordersFeedError, setOrdersFeedError] = useState('');
   const [ordersLastSuccessfulRefresh, setOrdersLastSuccessfulRefresh] = useState<string | null>(null);
@@ -491,7 +492,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       return next;
     };
     const response = await fetchOrderWrite(url, makeVersionedInit(order?.version));
-    const payload = await response.json().catch(() => ({}));
+    const payload = await readAccountingMutationPayload(response);
     if (response.status === 409 && payload.code === 'ORDER_VERSION_CONFLICT' && payload.order) {
       const latestOrder = payload.order;
       const currentVersion = Number(payload.currentVersion ?? latestOrder.version);
@@ -1188,7 +1189,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   // Action: Submit Verified Stock Journal (JV Done)
   const handleExecuteStockJv = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedOrderForJvPosting) return;
+    if (jvSubmitting || !selectedOrderForJvPosting) return;
 
     const checkedItems = jvVerifiedItems.filter(i => i.checked && !i.isRejected);
     if (checkedItems.length === 0) {
@@ -1691,6 +1692,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 setAccountingOrderCounts(counts => ({ ...counts, billingHistory: 0, billingTotalAmount: 0, dispatch: counts.dispatchWithoutBill, dispatchWithBill: 0 }));
                 void loadData();
               }} />
+              {monthlySummaryError && <button type="button" onClick={retryMonthlySummary} className="shrink-0 rounded-lg border border-red-300 bg-red-50 px-2 py-1 text-[10px] font-bold text-red-700">Retry month counts</button>}
               <button
                 type="button"
                 onClick={handleSyncData}
@@ -1748,7 +1750,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 <div data-theme-accounting-subtabs ref={accountingSubtabsScrollRef} onScroll={rememberAccountingSubtabsScroll} className="overflow-x-auto border-b border-slate-100 px-1 py-2 sm:px-5" role="tablist" aria-label={currentStage + ' subtabs'}>
                   <div className="flex w-full gap-1 sm:gap-2 lg:gap-3">
                     {subtabs.map(tab => (
-                      <button key={tab.id} type="button" role="tab" aria-selected={activeNavTab === tab.id} data-theme-accounting-tab data-theme-stage-tab="true" onClick={() => preserveAccountingSubtabScroll(() => setActiveNavTab(tab.id))}
+                      <button key={tab.id} type="button" role="tab" aria-selected={activeNavTab === tab.id || (tab.id === 'inquiry_pi' && activeNavTab === 'inquiry_pi_sales_approval') || (tab.id === 'order_pi' && activeNavTab === 'order_pi_sales_approval')} data-theme-accounting-tab data-theme-stage-tab="true" onClick={() => preserveAccountingSubtabScroll(() => setActiveNavTab(tab.id))}
                         className="inline-flex min-w-[54px] flex-1 shrink-0 whitespace-nowrap min-h-12 flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-[11px] font-bold transition-colors sm:min-w-0 sm:flex-1 sm:flex-row sm:gap-2 sm:px-3 sm:py-3 sm:text-sm lg:text-base cursor-pointer">
                         <span className="whitespace-nowrap" title={tab.label}>{tab.compactLabel ? <><span className="hidden sm:inline">{tab.label}</span><span className="sm:hidden">{tab.id === 'pcb_mount_pending' ? 'PCB JV' : tab.id === 'pcb_mount_history' ? 'PCB H' : tab.compactLabel}</span></> : tab.label}</span><span data-theme-accounting-count className="pipeline-stage-tab-count shrink-0 rounded-full px-2 py-0.5 text-xs font-black tabular-nums sm:px-3 sm:py-1 sm:text-sm lg:text-base">{tab.count ?? '…'}</span>
                       </button>
@@ -1802,22 +1804,22 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       {['inquiry_pi', 'inquiry_pi_sales_approval'].includes(activeNavTab) && (
             <div className="px-0 py-0.5 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
               <div className="flex flex-wrap gap-2" role="tablist" aria-label="Inquiry PI work queues">
-                <button type="button" role="tab" aria-selected={activeNavTab === 'inquiry_pi'}
+                <button type="button" role="tab" data-pi-queue-tab="true" aria-selected={activeNavTab === 'inquiry_pi'} aria-pressed={activeNavTab === 'inquiry_pi'}
                   onClick={() => setActiveNavTab('inquiry_pi')}
                   className={`rounded-full border px-3 py-2 text-xs font-bold ${activeNavTab === 'inquiry_pi' ? 'bg-amber-100 border-amber-300 text-amber-950' : 'border-slate-200 text-slate-600'}`}>
-                  New PI Request <span className="ml-1 rounded-full px-1.5 py-0.5 bg-white/80">{inquiryPiNewRequestTotal}</span>
+                  New PI Request <span data-pi-queue-tab-count="true" className="ml-1 rounded-full px-1.5 py-0.5 bg-white/80 tabular-nums">{inquiryPiNewRequestTotal}</span>
                 </button>
-                <button type="button" role="tab" aria-selected={activeNavTab === 'inquiry_pi_sales_approval'}
+                <button type="button" role="tab" data-pi-queue-tab="true" aria-selected={activeNavTab === 'inquiry_pi_sales_approval'} aria-pressed={activeNavTab === 'inquiry_pi_sales_approval'}
                   onClick={() => setActiveNavTab('inquiry_pi_sales_approval')}
                   className={`rounded-full border px-3 py-2 text-xs font-bold ${activeNavTab === 'inquiry_pi_sales_approval' ? 'bg-sky-100 border-sky-300 text-sky-950' : 'border-slate-200 text-slate-600'}`}>
-                  Pending for Sales Approval <span className="ml-1 rounded-full px-1.5 py-0.5 bg-white/80">{inquiryPiSalesApprovalTotal}</span>
+                  Pending for Sales Approval <span data-pi-queue-tab-count="true" className="ml-1 rounded-full px-1.5 py-0.5 bg-white/80 tabular-nums">{inquiryPiSalesApprovalTotal}</span>
                 </button>
               </div>
 
               <div className="flex items-center justify-between gap-3 pb-2 border-b border-slate-100">
                 <div>
                   <h2 className="font-bold text-sm text-slate-900">{activeNavTab === 'inquiry_pi_sales_approval' ? 'Inquiry PIs Pending for Sales Approval' : 'New Inquiry PI Requests'}</h2>
-                  <p className="text-[11px] text-slate-500 font-medium opacity-75">{pendingInquiryPis.length} loaded of {inquiryPiPendingTotal || pendingInquiryPis.length} total</p>
+                  <p className="text-[11px] text-slate-500 font-medium opacity-75">{pendingInquiryPis.length} loaded of {activeNavTab === 'inquiry_pi_sales_approval' ? inquiryPiSalesApprovalTotal : inquiryPiNewRequestTotal} total</p>
                 </div>
                 <span className="inline-flex items-center justify-center text-center shrink-0 w-auto px-3 py-1 bg-amber-50 text-amber-800 border border-amber-200 rounded-full text-xs font-bold leading-tight">
                   {activeNavTab === 'inquiry_pi_sales_approval' ? inquiryPiSalesApprovalTotal : inquiryPiNewRequestTotal} Inquiries Pending
@@ -1829,7 +1831,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               ) : !loadedFeeds.inquiryPending ? <p role="status" className="p-4 text-sm">Loading pending inquiries…</p> : pendingInquiryPis.length === 0 ? (
                 <div className="p-12 text-center text-slate-400 text-sm">
                   <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
-                  All customer inquiries currently have approved estimate PIs.
+                  No new inquiry PI requests pending right now. Check 'Pending for Sales Approval' for issued PIs awaiting confirmation.
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -1878,15 +1880,15 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           {['order_pi', 'order_pi_sales_approval'].includes(activeNavTab) && (
             <div className="px-0 py-0.5 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
               <div className="flex flex-wrap gap-2" role="tablist" aria-label="Order PI work queues">
-                <button type="button" role="tab" aria-selected={activeNavTab === 'order_pi'}
+                <button type="button" role="tab" data-pi-queue-tab="true" aria-selected={activeNavTab === 'order_pi'} aria-pressed={activeNavTab === 'order_pi'}
                   onClick={() => setActiveNavTab('order_pi')}
                   className={`rounded-full border px-3 py-2 text-xs font-bold ${activeNavTab === 'order_pi' ? 'bg-orange-100 border-orange-300 text-orange-950' : 'border-slate-200 text-slate-600'}`}>
-                  New PI Request <span className="ml-1 rounded-full px-1.5 py-0.5 bg-white/80">{accountingOrderCounts.orderPiNewRequest}</span>
+                  New PI Request <span data-pi-queue-tab-count="true" className="ml-1 rounded-full px-1.5 py-0.5 bg-white/80 tabular-nums">{accountingOrderCounts.orderPiNewRequest}</span>
                 </button>
-                <button type="button" role="tab" aria-selected={activeNavTab === 'order_pi_sales_approval'}
+                <button type="button" role="tab" data-pi-queue-tab="true" aria-selected={activeNavTab === 'order_pi_sales_approval'} aria-pressed={activeNavTab === 'order_pi_sales_approval'}
                   onClick={() => setActiveNavTab('order_pi_sales_approval')}
                   className={`rounded-full border px-3 py-2 text-xs font-bold ${activeNavTab === 'order_pi_sales_approval' ? 'bg-sky-100 border-sky-300 text-sky-950' : 'border-slate-200 text-slate-600'}`}>
-                  Pending for Sales Approval <span className="ml-1 rounded-full px-1.5 py-0.5 bg-white/80">{accountingOrderCounts.orderPiSalesApproval}</span>
+                  Pending for Sales Approval <span data-pi-queue-tab-count="true" className="ml-1 rounded-full px-1.5 py-0.5 bg-white/80 tabular-nums">{accountingOrderCounts.orderPiSalesApproval}</span>
                 </button>
               </div>
 
@@ -2557,7 +2559,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                       <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className="accounting-card-neutral rounded-xl">
                         <AccountingOrderRow order={order} summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.customerName} city={order.customerCity || order.city}
                           reference={order.masterOrderId || order.id} timestamp={order.date}
-                          stage={<span data-order-stage-badge>{order.invoiceNumber ? 'Invoiced' : 'Invoice pending'}</span>} />} controls={<div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:shrink-0">
+                          stage={<span data-order-stage-badge>{order.invoiceNumber ? 'Invoiced' : 'Invoice pending'}</span>} />} controls={<div data-accounting-card-controls="delivery-documents" className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:shrink-0">
                           {order.biltyPhoto && (
                             <button
                               type="button"

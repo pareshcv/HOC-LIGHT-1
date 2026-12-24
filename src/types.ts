@@ -1401,6 +1401,8 @@ export interface CrmStats {
   totalSalesReps: number;
   totalInquiries: number;
   totalOrders: number;
+  currentMonthOrderCount?: number;
+  totalAuditLogs?: number;
   totalConverted: number;
   totalConvertedInquiries?: number;
   overallConversionRate: number;

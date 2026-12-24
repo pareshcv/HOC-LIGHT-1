@@ -4554,3 +4554,48 @@ html[data-theme-preset] body :is(#root#root#root, [data-quantity-action-dialog])
     border: 1.5px solid #111 !important;
   }
 }
+
+
+/* Compact, equal-height member role selectors — redesigned views only. */
+:is(html[data-ui-view="new"], html[data-ui-view="gemini"])[data-theme-preset] body #root [data-theme-member-role-counts] { grid-auto-rows: 1fr !important; align-items: stretch !important; }
+:is(html[data-ui-view="new"], html[data-ui-view="gemini"])[data-theme-preset] body #root [data-member-role-card="true"] { box-sizing: border-box !important; display: flex !important; align-items: center !important; justify-content: space-between !important; gap: .4rem !important; width: 100% !important; height: 100% !important; min-height: 0 !important; padding: .48rem .6rem !important; }
+:is(html[data-ui-view="new"], html[data-ui-view="gemini"])[data-theme-preset] body #root [data-member-role-card="true"] > h4 { min-width: 0 !important; flex: 1 1 auto !important; line-height: 1.18 !important; overflow-wrap: normal !important; }
+:is(html[data-ui-view="new"], html[data-ui-view="gemini"])[data-theme-preset] body #root [data-member-role-card="true"] > [data-theme-member-role-count] { flex: 0 0 auto !important; align-self: center !important; }
+
+/* New View mirrors the Accounting action surfaces from Gemini; Gemini and Old View are untouched. */
+html[data-ui-view="new"] {
+  --new-accounting-vista-sheen: inset 0 1px 0 rgb(255 255 255 / .34), inset 0 12px 16px -8px rgb(255 255 255 / .18), inset 0 -9px 14px -10px rgb(0 0 0 / .24), inset 0 -1px 0 rgb(0 0 0 / .18), 0 1px 2px rgb(0 0 0 / .20), 0 3px 6px -3px rgb(0 0 0 / .24);
+  --new-accounting-vista-sheen-hover: inset 0 1px 0 rgb(255 255 255 / .44), inset 0 13px 18px -8px rgb(255 255 255 / .24), inset 0 -9px 14px -10px rgb(0 0 0 / .20), inset 0 -1px 0 rgb(0 0 0 / .16), 0 0 0 1px color-mix(in srgb, var(--theme-accent) 42%, transparent), 0 4px 10px -3px color-mix(in srgb, var(--theme-accent) 26%, rgb(0 0 0 / .36));
+  --new-accounting-vista-sheen-active: inset 0 2px 6px rgb(0 0 0 / .34), inset 0 -1px 0 rgb(255 255 255 / .16), 0 1px 1px rgb(0 0 0 / .18);
+}
+html[data-ui-view="new"][data-theme-preset] body #root#root#root :is([data-accounting-card-controls] :is(button,a), [data-accounting-card-action], button[data-theme-button="info"]) {
+  box-sizing: border-box !important; border-radius: 10px !important; border-width: 1px !important; border-style: solid !important;
+  border-color: rgb(0 0 0 / .30) !important; border-top-color: rgb(255 255 255 / .30) !important;
+  box-shadow: var(--new-accounting-vista-sheen) !important; font-weight: 700 !important; line-height: 1.1 !important; letter-spacing: .01em;
+  display: inline-flex; align-items: center; justify-content: center; vertical-align: middle;
+  transition: box-shadow 140ms ease, filter 140ms ease !important;
+}
+@media (hover: hover) and (pointer: fine) {
+  html[data-ui-view="new"][data-theme-preset] body #root#root#root :is([data-accounting-card-controls] :is(button,a), [data-accounting-card-action], button[data-theme-button="info"]):not(:disabled):hover {
+    filter: brightness(1.05); box-shadow: var(--new-accounting-vista-sheen-hover) !important;
+  }
+}
+html[data-ui-view="new"][data-theme-preset] body #root#root#root :is([data-accounting-card-controls] :is(button,a), [data-accounting-card-action], button[data-theme-button="info"]):not(:disabled):active {
+  filter: brightness(.95); box-shadow: var(--new-accounting-vista-sheen-active) !important;
+}
+html[data-ui-view="new"][data-theme-preset] body #root#root#root :is(button[data-accounting-card-action="secondary"],button[data-accounting-card-action="inspect"]):not([data-accounting-delivery-action="gold"]) { background-color:#2b445e !important; background-image:linear-gradient(180deg,rgb(255 255 255 / .18) 0%,rgb(255 255 255 / .04) 48%,rgb(0 0 0 / .22) 100%) !important; color:#f8fafc !important; -webkit-text-fill-color:#f8fafc !important; border:1px solid #476a8a !important; border-top-color:rgb(255 255 255 / .36) !important; box-shadow:var(--new-accounting-vista-sheen) !important; }
+html[data-ui-view="new"][data-theme-preset] body #root#root#root button[data-accounting-delivery-action="gold"]:not([data-theme-button="secondary"]) { background-color:#c89a3c !important; background-image:linear-gradient(180deg,#e2be68 0%,#c89a3c 52%,#9c7120 100%) !important; color:#141821 !important; -webkit-text-fill-color:#141821 !important; border:1px solid #7d5916 !important; border-top-color:rgb(255 255 255 / .48) !important; box-shadow:var(--new-accounting-vista-sheen) !important; }
+html[data-ui-view="new"][data-theme-preset] body #root#root#root button[data-accounting-delivery-action="gold"][data-theme-button="secondary"] { background-color:#334e68 !important; background-image:linear-gradient(180deg,rgb(255 255 255 / .18) 0%,rgb(255 255 255 / .04) 48%,rgb(0 0 0 / .22) 100%) !important; color:#f8fafc !important; -webkit-text-fill-color:#f8fafc !important; border:1px solid #527392 !important; border-top-color:rgb(255 255 255 / .36) !important; box-shadow:var(--new-accounting-vista-sheen) !important; }
+html[data-ui-view="new"][data-theme-preset] body #root#root#root button[data-theme-button="info"] { background-color:#315b7b !important; background-image:linear-gradient(180deg,rgb(255 255 255 / .2),rgb(0 0 0 / .18)) !important; color:#fff !important; -webkit-text-fill-color:#fff !important; border:1px solid #6689a8 !important; box-shadow:var(--new-accounting-vista-sheen) !important; }
+html[data-ui-view="new"][data-theme-preset] body #root#root#root button[data-accounting-card-action="edit"] { background-color:#6b4b22 !important; background-image:linear-gradient(180deg,#a87936,#6b4b22) !important; color:#fff !important; -webkit-text-fill-color:#fff !important; border:1px solid #bd9250 !important; box-shadow:var(--new-accounting-vista-sheen) !important; }
+html[data-ui-view="new"][data-theme-preset] body #root#root#root :is(button[data-accounting-card-action="secondary"],button[data-accounting-card-action="inspect"],button[data-accounting-delivery-action="gold"]) svg { color:currentColor !important; }
+html[data-ui-view="new"][data-theme-preset] body #root#root#root :is(button[data-accounting-card-action],button[data-accounting-delivery-action],button[data-theme-button="info"]):is(:hover,:focus-visible) { filter: brightness(1.08); }
+html[data-ui-view="new"][data-theme-preset] body #root#root#root :is(button[data-accounting-card-action],button[data-accounting-delivery-action],button[data-theme-button="info"]):focus-visible { outline: 2px solid var(--theme-input-focus, var(--theme-accent)) !important; outline-offset: 2px !important; }
+
+/* New View uses the same PI queue tab surface and badge language as Gemini. */
+html[data-ui-view="new"] { --new-accounting-tab-radius: 11px; --new-accounting-ambient-shadow: color-mix(in srgb, var(--theme-accent) 26%, rgb(0 0 0 / .36)); }
+html[data-ui-view="new"][data-theme-preset] body #root#root#root [data-pi-queue-tab] { display:inline-flex !important; flex:1 1 0 !important; align-items:center !important; justify-content:center !important; gap:.45rem !important; min-width:0 !important; max-width:100% !important; padding:.48rem .62rem !important; border:1px solid var(--theme-surface-border-3) !important; border-radius:var(--new-accounting-tab-radius) !important; background:var(--theme-surface-3) !important; color:var(--theme-surface-text-3) !important; -webkit-text-fill-color:var(--theme-surface-text-3) !important; white-space:normal !important; box-shadow:inset 0 1px 0 rgb(255 255 255 / .24), inset 0 12px 16px -11px rgb(255 255 255 / .16), inset 0 -8px 12px -10px rgb(0 0 0 / .24), 0 2px 4px -2px var(--new-accounting-ambient-shadow) !important; transition:box-shadow 150ms ease, background-color 150ms ease, border-color 150ms ease; }
+html[data-ui-view="new"][data-theme-preset] body #root#root#root [data-pi-queue-tab][aria-selected="true"] { border-color:var(--theme-accent) !important; background:var(--theme-surface-2) !important; color:var(--theme-surface-heading-2) !important; -webkit-text-fill-color:var(--theme-surface-heading-2) !important; box-shadow:inset 0 1px 0 rgb(255 255 255 / .38), inset 0 14px 18px -10px rgb(255 255 255 / .22), inset 0 -3px 0 var(--theme-accent), 0 4px 10px -4px var(--new-accounting-ambient-shadow) !important; }
+html[data-ui-view="new"][data-theme-preset] body #root#root#root [data-pi-queue-tab-count] { display:inline-flex !important; flex:0 0 auto !important; align-items:center !important; justify-content:center !important; min-width:1.65rem !important; padding:.12rem .58rem !important; border:1px solid var(--theme-surface-border-4, var(--theme-surface-border-3)) !important; border-radius:999px !important; background:var(--theme-surface-4, #e2e8f0) !important; color:var(--theme-surface-text-4, #172033) !important; -webkit-text-fill-color:var(--theme-surface-text-4, #172033) !important; font-size:.76rem !important; font-weight:800 !important; line-height:1.2 !important; font-variant-numeric:tabular-nums !important; }
+html[data-ui-view="new"][data-theme-preset] body #root#root#root [data-pi-queue-tab][aria-selected="true"] [data-pi-queue-tab-count] { background:#172033 !important; color:#fff !important; -webkit-text-fill-color:#fff !important; border:1px solid #64748b !important; }
+@media (max-width: 430px) { html[data-ui-view="new"][data-theme-preset] body #root#root#root [data-pi-queue-tab] { font-size:.68rem !important; line-height:1.15 !important; padding-inline:.42rem !important; } }

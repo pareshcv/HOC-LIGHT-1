@@ -37,6 +37,7 @@ import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { QrCodeScannerModal } from '../components/common/QrCodeScannerModal';
 import { getAlternatingOrderCardClass, isOrderCancelled, getOrderCardStateAttributes } from '../utils/universalOrderItemUtils';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
+import { matchesDisplayOrderReference } from '../utils/orderRouteBadge';
 
 export interface UniversalOrderSearchPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
@@ -135,7 +136,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
     const params = new URLSearchParams({ status: statusFilter, limit: '50' });
     if (repFilter !== 'ALL') params.set('rep', repFilter);
     if (searchQuery.trim()) {
-      params.set('q', searchQuery.trim());
+      params.set('q', searchQuery.trim().replace(/-[AB]$/i, ''));
       params.set('paginate', '1');
     }
     if (isDefaultWindow) params.set('window', 'initial');
@@ -165,7 +166,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
       if (repFilter !== 'ALL') params.set('rep', repFilter);
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
       if (searchQuery.trim()) {
-        params.set('q', searchQuery.trim());
+        params.set('q', searchQuery.trim().replace(/-[AB]$/i, ''));
         params.set('paginate', '1');
       } else {
         params.set('window', 'older');
@@ -275,6 +276,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
 
       // Query filter
       if (!q) return true;
+      if (matchesDisplayOrderReference(ord, q)) return true;
       if (matchesPartySearch(q, ord.id, ord.masterOrderId, ord.shopName, ord.customerShopName,
         ord.customerName, ord.customerMobile, ord.customerCity, (ord as any).city, ord.salesRepName,
         ord.salesRepId, (ord as any).customerEmail, (ord as any).customerPhone)) return true;

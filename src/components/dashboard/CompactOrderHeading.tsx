@@ -59,14 +59,25 @@ const operationalCaptions: Record<string, string> = {
   'Cancel / Reject Order': 'Reject'
 };
 
+const geminiOperationalCaptions: Record<string, string> = {
+  'View Order': 'View Order',
+  'Check Ready Stock & Request Material': 'Check Stock',
+  'Accept Material & Start Production': 'Accept Material',
+  'Complete Production → Send to QC': 'Complete Prod',
+  'Conduct 4-Point QC Check': 'Mark QC',
+  'Upload Packing Photo': 'Upload Photo',
+  'Dispatch Parcel & Upload Bilty': 'Dispatch'
+};
+
 function mobileActionCaptions(node: React.ReactNode, operational = false): React.ReactNode {
   return React.Children.map(node, child => {
     if (typeof child === 'string') {
       const short = (operational && operationalCaptions[child.trim()]) || mobileActionLabels[child.trim()];
+      const geminiShort = operational ? geminiOperationalCaptions[child.trim()] : undefined;
       if (operational && child.trim() === 'Edit Department / Transfer') {
-        return <><span data-action-full>{child}</span><span data-action-short>{short}</span><span data-material-department-caption>Edit Department</span></>;
+        return <span data-material-department-caption>Edit Dept</span>;
       }
-      return short ? <><span data-action-full>{child}</span><span data-action-short data-operational-qc={operational && child.trim() === 'Complete Production → Send to QC' || undefined}>{short}</span></> : child;
+      return short ? <><span data-action-full>{child}</span><span data-action-short data-operational-qc={operational && child.trim() === 'Complete Production → Send to QC' || undefined}>{short}</span>{geminiShort && <span data-action-short-gemini style={{ display: 'none' }}>{geminiShort}</span>}</> : child;
     }
     if (!React.isValidElement<{ children?: React.ReactNode }>(child) ||
         (typeof child.type !== 'string' && child.type !== React.Fragment)) return child;

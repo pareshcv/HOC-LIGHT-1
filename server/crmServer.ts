@@ -42,7 +42,7 @@ import { isOrderCancelled, isProductionLineManufacturedItem, parseFinishedStockC
 import { isProductionLineOrder, normalizeOrderStage } from '../src/utils/orderQueuePredicates';
 import { isCustomerOrderArchive } from '../src/utils/customerOrderArchive';
 import { isStoreOrderCompleted } from '../src/utils/storeOrderQueues';
-import { verifiedStockJvItems } from '../src/utils/stockJvUtils';
+import { normalizeStockJvReference, verifiedStockJvItems } from '../src/utils/stockJvUtils';
 import { summarizeMountingPcbAutomaticUsage, summarizeMountingPcbJobWork, summarizeMountingPcbSmdStock } from '../src/utils/mountingPcbUtils';
 import { appendInstructionHistory } from '../src/utils/instructionHistoryUtils';
 import { UNIVERSAL_WATTAGES } from '../src/constants/universalSpecs';
@@ -8026,7 +8026,7 @@ identifier, password } = req.body;
         summary.billedAmount += billedAmount || partsAmount;
         const status = String(order.orderStatus || '').toLowerCase();
         const factoryStage = String(order.factoryStage || '').toLowerCase();
-        if ((status === 'completed' || status === 'confirmed' || factoryStage === 'completed') && !isOrderCancelled(order)) summary.completedCount += 1;
+        if (isOrderCancelled(order) || status === 'completed' || status === 'confirmed' || factoryStage === 'completed') summary.completedCount += 1;
         monthlyCounts.set(month, summary);
       }
       const months = [...monthlyCounts.values()].sort((left, right) => right.month.localeCompare(left.month));
@@ -11942,12 +11942,13 @@ identifier, password } = req.body;
 
   // Accounting Stock Journal (JV) Posting & History Generation
   router.post('/accounting/stock-jv/:id/post', requireRoles('ACCOUNTING'), async (req: Request, res: Response) => {
+    try {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { updatedBy, jvNumber, notes, items, totalQuantity } = req.body;
 
     const orderResult = await loadOrderForWorkflowMutation(db, id, true);
-    if (orderResult.unavailable) return res.status(503).json({ error: 'Order SQL read failed; refusing to mutate a stale snapshot order.' });
+    if (orderResult.unavailable) return res.status(503).json({ success: false, error: 'Order SQL read failed; refusing to mutate a stale snapshot order.', message: 'Order SQL read failed; refusing to mutate a stale snapshot order.' });
     const order = orderResult.order;
     if (!order) {
       return res.status(404).json({ error: 'Order not found.' });
@@ -12011,7 +12012,12 @@ identifier, password } = req.body;
       });
     }
 
-    const jvRef = jvNumber || `JV-${Date.now().toString().slice(-6)}`;
+    let jvRef: string;
+    try {
+      jvRef = normalizeStockJvReference(jvNumber, `JV-${Date.now().toString().slice(-6)}`);
+    } catch (error: any) {
+      return res.status(400).json({ success: false, code: 'INVALID_STOCK_JV_NUMBER', error: error.message, message: error.message });
+    }
     const now = new Date();
     const { dateStr, timeStr } = getIndianDateTime(now);
     
@@ -12019,7 +12025,7 @@ identifier, password } = req.body;
     try {
       resolvedItems = verifiedStockJvItems(order, items);
     } catch (error: any) {
-      return res.status(400).json({ error: error.message });
+      return res.status(400).json({ success: false, error: error.message, message: error.message });
     }
 
     const checkedItems = resolvedItems.filter(i => i.checked && !i.isRejected);
@@ -12112,7 +12118,7 @@ identifier, password } = req.body;
     (req as any).hocOrderMutationIds = [String(order.id)];
     const persisted = await saveDatabase(db);
     if (persisted === false) {
-      return res.status(503).json({ error: 'Stock Journal could not be confirmed in persistent storage. Refresh before retrying.' });
+      return res.status(503).json({ success: false, error: 'Stock Journal could not be confirmed in persistent storage. Refresh before retrying.', message: 'Stock Journal could not be confirmed in persistent storage. Refresh before retrying.' });
     }
     return res.json({
       success: true,
@@ -12120,6 +12126,17 @@ identifier, password } = req.body;
       jvRecord,
       message: `Stock Journal JV #${jvRef} posted successfully!`
     });
+    } catch (error: any) {
+      const detail = error instanceof Error ? error.message : String(error || 'Unknown server error');
+      console.error(`[Stock JV] Failed to post journal for order ${String(req.params.id || '')}:`, error);
+      if (res.headersSent) return;
+      return res.status(500).json({
+        success: false,
+        code: 'STOCK_JV_POST_FAILED',
+        error: `Stock JV posting failed: ${detail.slice(0, 220)}`,
+        message: `Stock JV posting failed: ${detail.slice(0, 220)}`
+      });
+    }
   });
 
   // Post the opt-in finished stock conversion as a separate Accounting JV.
@@ -16160,7 +16177,7 @@ identifier, password } = req.body;
   // 10. CRM ANALYTICS & DASHBOARD METRICS
   // ==========================================
 
-  router.get('/crm/stats', (req: Request, res: Response) => {
+  router.get('/crm/stats', async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
 
     const totalCustomers = db.customers.length;
@@ -16168,6 +16185,16 @@ identifier, password } = req.body;
     const totalSalesReps = db.salesReps.length;
     const totalInquiries = (db.enquiries || []).length;
     const totalOrders = (db.orders || []).length;
+    const now = new Date();
+    const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const currentMonthOrderCount = (db.orders || []).filter((order: any) => getYearMonth(order) === currentMonth).length;
+    let totalAuditLogs = Array.isArray(db.auditLogs) ? db.auditLogs.length : 0;
+    try {
+      const auditSummary = await loadRecentAuditLogPage({ limit: 1, offset: 0, actionType: 'ALL' });
+      if (auditSummary && Number.isFinite(Number(auditSummary.totalMatches))) totalAuditLogs = Number(auditSummary.totalMatches);
+    } catch (error) {
+      console.warn('[CRM summary] Audit count lookup failed; using snapshot count.', error);
+    }
     const totalConverted = (db.enquiries || []).filter(e => e.status === 'converted').length;
     const overallConversionRate = totalInquiries > 0 
       ? Math.round((totalConverted / totalInquiries) * 100) 
@@ -16217,6 +16244,8 @@ identifier, password } = req.body;
       totalSalesReps,
       totalInquiries,
       totalOrders,
+      currentMonthOrderCount,
+      totalAuditLogs,
       totalConverted,
       overallConversionRate,
       repPerformance
