@@ -171,8 +171,8 @@ const productionSource = readFileSync(new URL('../src/pages/ProductionManagerDas
 const factorySource = readFileSync(new URL('../src/pages/FactoryManagerDashboardPage.tsx', import.meta.url), 'utf8');
 const retrySource = readFileSync(new URL('../shared/erp/mobileReadRetry.ts', import.meta.url), 'utf8');
 assert.match(monthlyReport, /fetchReadWithRetry/);
-assert.match(monthlyReport, /pendingMonthlySummaryRequests/);
-assert.match(monthlyReport, /fetchMonthlySummaryOnce/);
+assert.match(monthlyReport, /fetchJsonDeduped/);
+assert.match(monthlyReport, /payload\?\.months/);
 assert.match(monthlyReport, /signal\.aborted.*AbortError|AbortError.*signal\.aborted/s);
 assert.match(monthlyReport, /onMonthCountsChange/);
 assert.match(productionSource, /monthlyOrderCounts\?\.completed/);

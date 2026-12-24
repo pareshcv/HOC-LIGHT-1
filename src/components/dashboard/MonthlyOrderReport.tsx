@@ -45,7 +45,7 @@ export function useOrderMonthOptions(scope: Scope) {
     currentCount: summaryLoaded ? (months.find(item => item.month === currentReportMonth())?.count ?? 0) : undefined,
     months, summaryLoaded, summaryError,
     retrySummary: () => setRevision(value => value + 1),
-    options: summaryLoaded && !summaryError ? reportMonthOptions(months).map(month => ({
+    options: summaryLoaded && !summaryError && months.length > 0 ? reportMonthOptions(months).map(month => ({
       value: month,
       label: `${formatReportMonth(month)} · ${(months.find(item => item.month === month)?.count ?? 0).toLocaleString('en-IN')}`
     })) : []
