@@ -263,11 +263,13 @@ const memberRoleSource = readFileSync(new URL('../src/components/admin/AdminMemb
 assert.match(memberRoleSource, /data-member-role-card="true"/);
 assert.match(memberRoleSource, /minHeight: 0/);
 const newThemeSource = readFileSync(new URL('../src/theme-ui-fixes.css', import.meta.url), 'utf8');
-assert.match(newThemeSource, /html\[data-ui-view="new"\].*data-member-role-card/s);
+assert.match(newThemeSource, /:is\(html\[data-ui-view="new"\], html\[data-ui-view="gemini"\]\).*data-member-role-card/s);
 assert.match(newThemeSource, /html\[data-ui-view="new"\].*button\[data-accounting-card-action="secondary"\]/s);
+assert.match(newThemeSource, /html\[data-ui-view="new"\].*data-pi-queue-tab-count/s);
 assert.doesNotMatch(newThemeSource, /html\[data-ui-view="old"/);
 const geminiThemeSource = readFileSync(new URL('../src/theme/gemini-view.css', import.meta.url), 'utf8');
 assert.match(geminiThemeSource, /html\[data-ui-view="gemini"\].*button\[data-accounting-card-action="secondary"\]/s);
+assert.match(geminiThemeSource, /html\[data-ui-view="gemini"\].*data-member-role-card/s);
 const routingSource = readFileSync(new URL('../src/main.tsx', import.meta.url), 'utf8');
 assert.match(routingSource, /type WebsiteViewMode = 'old' \| 'new' \| 'gemini'/);
 assert.match(routingSource, /dataset\.uiView = websiteView/);

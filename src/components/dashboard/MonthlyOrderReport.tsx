@@ -58,7 +58,7 @@ export function MonthlyOrderReport({ onMonthOrdersChange, onMonthCountsChange, s
   scope?: Scope;
   refreshKey?: unknown;
 }) {
-  const { options, summaryError, retrySummary } = useOrderMonthOptions(scope);
+  const { options, months, summaryError, retrySummary } = useOrderMonthOptions(scope);
   const [month, setMonth] = useState(currentReportMonth);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');

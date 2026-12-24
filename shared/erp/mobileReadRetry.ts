@@ -47,14 +47,15 @@ const pendingReadJsonRequests = new Map<string, Promise<any>>();
 /** Deduplicate in-flight GETs after JSON parsing; never share one-shot Response streams. */
 export function fetchJsonDeduped(url: string, options: RequestInit = {}): Promise<any> {
   const method = String(options.method || 'GET').toUpperCase();
-  const { signal: _consumerSignal, ...sharedOptions } = options;
   if (method !== 'GET') {
-    return fetchReadWithRetry(url, sharedOptions).then(async response => {
+    return fetchReadWithRetry(url, options).then(async response => {
       const payload = await response.json().catch(() => null);
       if (!response.ok) throw new Error(payload?.message || payload?.error || `Request failed (HTTP ${response.status}).`);
       return payload;
     });
   }
+  const sharedOptions = { ...options };
+  delete sharedOptions.signal;
   const headers = new Headers(sharedOptions.headers);
   const headerKey = Array.from(headers.entries()).sort(([a], [b]) => a.localeCompare(b)).map(([name, value]) => `${name.toLowerCase()}: ${value}`).join('|');
   const key = `GET:${url}:${sharedOptions.credentials || 'same-origin'}:${headerKey}`;
