@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { calculatePi, calculatePiForDocument, hasTaxableGeneratedPi, type PiLineInput } from '../src/utils/proformaInvoiceCalculator';
 import { searchSuggestionCandidates } from '../server/orderItemSuggestionUtils';
 import { getDefaultItemTaxPercentage, parseItemTaxPercentage } from '../src/utils/orderItemTax';
-import { calculateSplitBillingProgress, compareFinalInvoiceToPi, getPiBillingPaymentExpectation } from '../src/utils/billingReconciliation';
+import { calculateSplitBillingProgress, compareFinalInvoiceToPi, compareBillingSplitToInvoice, validateBillingSplit, getPiBillingPaymentExpectation } from '../src/utils/billingReconciliation';
 import { parseSignedMoneyDraft, sanitizeSignedMoneyDraft } from '../src/utils/signedMoneyInput';
 import { sanitizePiRateDraft } from '../src/utils/piRateInput';
 import { formatPiSplitShareMessage } from '../src/utils/piShareMessage';
@@ -160,6 +160,26 @@ assert.deepEqual(splitComplete, { billedQuantity: 10, totalInvoiceAmount: 1020, 
 assert.deepEqual(compareFinalInvoiceToPi(1020, 1021.25), {
   expected: 1020, actual: 1021.25, difference: 1.25, matched: false
 });
+
+const billingSplitFixture = compareBillingSplitToInvoice(2443, { cashAmount: 2160, bankAmount: 283.2 });
+assert.deepEqual(billingSplitFixture, {
+  valid: true, matched: false, invoicePaise: 244300, cashPaise: 216000,
+  bankPaise: 28320, splitPaise: 244320, differencePaise: 20
+});
+const roundingNeedsConfirmation = validateBillingSplit(2443, { cashAmount: 2160, bankAmount: 283.2 }, true, false);
+assert.equal(roundingNeedsConfirmation.ok, false);
+assert.equal(roundingNeedsConfirmation.status, 409);
+assert.equal(roundingNeedsConfirmation.split.differencePaise, 20);
+const forcedRounding = validateBillingSplit(2443, { cashAmount: 2160, bankAmount: 283.2 }, true, true);
+assert.equal(forcedRounding.ok, true);
+assert.equal(forcedRounding.split.cashPaise, 216000);
+assert.equal(forcedRounding.split.bankPaise, 28320);
+assert.equal(forcedRounding.split.invoicePaise, 244300);
+assert.equal(validateBillingSplit(0.3, { cashAmount: 0.1, bankAmount: 0.2 }, true, false).ok, true);
+assert.equal(validateBillingSplit(2443, { cashAmount: 2000, bankAmount: 200 }, true, true).status, 400);
+assert.equal(validateBillingSplit(2443, { cashAmount: '', bankAmount: 283.2 }, true, true).message, 'Enter valid non-negative Cash and Bank amounts.');
+assert.equal(validateBillingSplit(2443, { cashAmount: -1, bankAmount: 2444 }, true, true).status, 400);
+
 
 const mixedLines: PiLineInput[] = [
   { id: '1', description: 'Box', quantity: 500, unitRate: 10, gstRate: 5, taxMode: 'exclusive' },
