@@ -188,8 +188,11 @@ export function isProductionLineManufacturedItem(item: any): boolean {
  */
 export function parseFinishedStockChangeQuantity(description: unknown, maxReadyQty: number): number | null {
   const text = String(description || '').normalize('NFKC').replace(/,/g, '');
-  if (!text.trim()) return null;
+  if (!text.trim() || /^\s*-\s*\d+/.test(text) || /\b(?:qty|quantity|change(?:d)?)\s*[:=]?\s*-\s*\d+/i.test(text) || /\bnegative\s+\d+/i.test(text)) return null;
 
+  const ratioMatch = text.match(/\b(\d+)\s*(?:\/|out\s+of)\s*\d+\b/i);
+  const allMatch = text.match(/\ball\s+(\d+)\b/i);
+  const changedPhraseMatch = text.match(/\b(\d+)\s*(?:(?:pcs?|pieces?|units?)\s*)?(?:changed|modified|converted|replaced|reworked)\b/i);
   const quantities = Array.from(text.matchAll(/\d+/g), match => ({
     value: Number(match[0]),
     index: match.index ?? 0
@@ -211,18 +214,24 @@ export function parseFinishedStockChangeQuantity(description: unknown, maxReadyQ
     if (nearest) actionCounts.set(nearest.index, nearest.value);
   }
 
-  let affected: number | null = null;
-  if (actionCounts.size === 1) {
+  let affected: number | null = ratioMatch
+    ? Number(ratioMatch[1])
+    : allMatch
+      ? Number(allMatch[1])
+      : changedPhraseMatch
+        ? Number(changedPhraseMatch[1])
+        : null;
+  if (affected === null && actionCounts.size === 1) {
     affected = Array.from(actionCounts.values())[0];
-  } else if (actionCounts.size > 1) {
+  } else if (affected === null && actionCounts.size > 1) {
     return null;
-  } else if (totalMatch) {
+  } else if (affected === null && totalMatch) {
     affected = Number(totalMatch[1]);
-  } else if (explicitPieceCounts.length === 1) {
+  } else if (affected === null && explicitPieceCounts.length === 1) {
     affected = explicitPieceCounts[0].value;
-  } else if (explicitPieceCounts.length > 1) {
+  } else if (affected === null && explicitPieceCounts.length > 1) {
     return null;
-  } else if (quantities.length === 1) {
+  } else if (affected === null && quantities.length === 1) {
     affected = quantities[0].value;
   }
 

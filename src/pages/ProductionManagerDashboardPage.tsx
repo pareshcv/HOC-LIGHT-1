@@ -221,6 +221,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   const [stockCheckNotes, setStockCheckNotes] = useState<string>('');
   const [requestFinishedStockChange, setRequestFinishedStockChange] = useState<boolean>(false);
   const [finishedStockChangeNotes, setFinishedStockChangeNotes] = useState<string>('');
+  const [finishedStockChangeQtyInput, setFinishedStockChangeQtyInput] = useState<string>('');
+  const [finishedStockChangeError, setFinishedStockChangeError] = useState<string>('');
   const [submittingStockCheck, setSubmittingStockCheck] = useState<boolean>(false);
 
   // Modal 2: Accept Material from Store Keeper
@@ -540,6 +542,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     setStockCheckNotes('');
     setRequestFinishedStockChange(false);
     setFinishedStockChangeNotes('');
+    setFinishedStockChangeQtyInput('');
+    setFinishedStockChangeError('');
   };
 
   // Action 1 Submit: Submit Material Request for Manufacturing Qty ONLY
@@ -548,13 +552,23 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     const totalReady = stockReadyQuantity;
     const totalMake = stockMakeQuantity;
     const totalMaterialRequest = totalMake;
+    const enteredFinishedChangeQty = finishedStockChangeQtyInput.trim();
+    const structuredFinishedChangeQty = enteredFinishedChangeQty ? Number(enteredFinishedChangeQty) : null;
     const finishedChangeQty = requestFinishedStockChange
-      ? parseFinishedStockChangeQuantity(finishedStockChangeNotes, totalReady)
+      ? (enteredFinishedChangeQty
+        ? (Number.isSafeInteger(structuredFinishedChangeQty) && Number(structuredFinishedChangeQty) > 0 && Number(structuredFinishedChangeQty) <= totalReady ? Number(structuredFinishedChangeQty) : null)
+        : parseFinishedStockChangeQuantity(finishedStockChangeNotes, totalReady))
       : 0;
     if (requestFinishedStockChange && (totalReady <= 0 || !finishedChangeQty)) {
-      alert('Include the changed-piece quantity in the description, for example: “10 pcs changed out of 50 ready”.');
+      setFinishedStockChangeError(enteredFinishedChangeQty
+        ? `Enter a whole changed-piece quantity from 1 to ${totalReady}.`
+        : 'Enter the changed-piece quantity above, or include a clear quantity in the description (for example, “5 pcs changed” or “5/5 ready”).');
       return;
     }
+    setFinishedStockChangeError('');
+    const finishedChangeDescription = requestFinishedStockChange
+      ? `${finishedStockChangeNotes.trim() ? `${finishedStockChangeNotes.trim()}\n` : ''}${finishedChangeQty} pcs changed out of ${totalReady} ready`
+      : '';
     if (totalReady + totalMake <= 0) {
       alert('The total quantity to deliver must be greater than zero.');
       return;
@@ -592,7 +606,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
           notes: stockCheckNotes,
           finishedStockChangeRequested: requestFinishedStockChange && totalReady > 0,
           finishedStockChangeQty: finishedChangeQty || 0,
-          finishedStockChangeNotes: requestFinishedStockChange && totalReady > 0 ? finishedStockChangeNotes.trim() : '',
+          finishedStockChangeNotes: finishedChangeDescription,
           updatedBy: memberUser?.name || 'Gopal Verma (Production Supervisor)'
         })
       });
@@ -1364,7 +1378,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                     <input
                       type="checkbox"
                       checked={requestFinishedStockChange}
-                      onChange={(e) => setRequestFinishedStockChange(e.target.checked)}
+                      onChange={(e) => { setRequestFinishedStockChange(e.target.checked); setFinishedStockChangeError(''); if (!e.target.checked) { setFinishedStockChangeQtyInput(''); setFinishedStockChangeNotes(''); } }}
                       className="mt-0.5 h-4 w-4 accent-violet-700"
                     />
                     <span className="space-y-0.5">
@@ -1372,8 +1386,21 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                     </span>
                   </label>
                   {requestFinishedStockChange && (
-                    <div>
-                      <textarea aria-label="Finished stock change description" rows={3} required maxLength={1000} value={finishedStockChangeNotes} onChange={(e) => setFinishedStockChangeNotes(e.target.value)} className="w-full px-3 py-2 text-xs bg-white border border-violet-300 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-violet-500 text-slate-800" />
+                    <div className="space-y-2">
+                      <label className="block text-xs font-bold text-violet-950">
+                        Changed pieces * (Ready stock: {stockReadyQuantity})
+                        <input aria-label="Finished stock changed-piece quantity" type="number" min="1" max={stockReadyQuantity} step="1" required value={finishedStockChangeQtyInput}
+                          onChange={(e) => { setFinishedStockChangeQtyInput(e.target.value); setFinishedStockChangeError(''); }}
+                          className="mt-1 w-full rounded-xl border border-violet-300 bg-white px-3 py-2 text-sm font-bold text-slate-900" />
+                      </label>
+                      <label className="block text-xs font-bold text-violet-950">Change description / notes
+                        <textarea aria-label="Finished stock change description" rows={3} maxLength={1000} value={finishedStockChangeNotes}
+                          onChange={(e) => { setFinishedStockChangeNotes(e.target.value); setFinishedStockChangeError(''); }}
+                          placeholder="e.g. Chip & driver changed on ready stock"
+                          className="mt-1 w-full px-3 py-2 text-xs bg-white border border-violet-300 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-violet-500 text-slate-800" />
+                      </label>
+                      {finishedStockChangeError && <p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800">{finishedStockChangeError}</p>}
+                      <p className="text-[11px] text-violet-900">The changed quantity and ready quantity are saved with the Stock Change JV and audit history.</p>
                     </div>
                   )}
                 </div>

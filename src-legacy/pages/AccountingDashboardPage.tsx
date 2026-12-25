@@ -14,7 +14,7 @@ import { MonthSelect } from '../components/dashboard/MonthSelect';
 import { currentReportMonth } from '../utils/reportMonth';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import { getApprovedPi, getApprovedPiPaymentBreakdown } from '../utils/accountingProvenance';
-import { compareFinalInvoiceToPi, getPiBillingPaymentExpectation } from '../utils/billingReconciliation';
+import { compareFinalInvoiceToPi, compareBillingSplitToInvoice, getPiBillingPaymentExpectation } from '../utils/billingReconciliation';
 import { getInquiryPiHistory } from '../utils/inquiryPiHistory';
 import { formatInstructionByline, getInstructionAuthor, getOrderInstructionHistory } from '../utils/instructionHistoryUtils';
 import { stockJvItems } from '../utils/stockJvUtils';
@@ -380,7 +380,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     };
     reader.readAsDataURL(file);
   };
-  const [billingMismatchPrompt, setBillingMismatchPrompt] = useState<{ expectedPiAmount: number; finalInvoiceAmount: number; difference: number; splitDelivery?: boolean; paymentComparison?: { cash: { expected: number; actual: number }; bank: { expected: number; actual: number } } } | null>(null);
+  const [billingMismatchPrompt, setBillingMismatchPrompt] = useState<{ expectedPiAmount: number; finalInvoiceAmount: number; difference: number; splitDelivery?: boolean; paymentComparison?: { cash: { expected: number; actual: number }; bank: { expected: number; actual: number } }; cashPlusBankTotal?: number; splitRoundingDifference?: number; cashAmount?: number; bankAmount?: number } | null>(null);
   const [forceBillingSave, setForceBillingSave] = useState(false);
   const [showAllBillingInstructions, setShowAllBillingInstructions] = useState(false);
 
@@ -463,7 +463,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [editBillingSubmitting, setEditBillingSubmitting] = useState(false);
   const [editBillingErrorMessage, setEditBillingErrorMessage] = useState('');
   const [editBillingSuccessMessage, setEditBillingSuccessMessage] = useState('');
-  const [editBillingMismatchPrompt, setEditBillingMismatchPrompt] = useState<{ expectedPiAmount: number; finalInvoiceAmount: number; difference: number; paymentComparison?: { cash: { expected: number; actual: number }; bank: { expected: number; actual: number } } } | null>(null);
+  const [editBillingMismatchPrompt, setEditBillingMismatchPrompt] = useState<{ expectedPiAmount: number; finalInvoiceAmount: number; difference: number; paymentComparison?: { cash: { expected: number; actual: number }; bank: { expected: number; actual: number } }; cashPlusBankTotal?: number; splitRoundingDifference?: number; cashAmount?: number; bankAmount?: number } | null>(null);
   const [forceEditBillingSave, setForceEditBillingSave] = useState(false);
 
   // General Order Inspect Modal
@@ -3188,6 +3188,12 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                         {billingMismatchPrompt.paymentComparison && <p className="mt-1 font-bold">
                           Cash expected / billed: ₹{billingMismatchPrompt.paymentComparison.cash.expected} / ₹{billingMismatchPrompt.paymentComparison.cash.actual} · Bank expected / billed: ₹{billingMismatchPrompt.paymentComparison.bank.expected} / ₹{billingMismatchPrompt.paymentComparison.bank.actual}
                         </p>}
+                        {billingPaymentInput.cashAmount !== '' && billingPaymentInput.bankAmount !== '' && (() => {
+                          const split = compareBillingSplitToInvoice(invoiceAmount, billingPaymentInput);
+                          return split.valid && Math.abs(Number(split.differencePaise)) <= 100 && Number(split.differencePaise) !== 0
+                            ? <p className="mt-1 rounded-lg border border-amber-300 bg-amber-100 px-2 py-1.5 text-xs font-bold text-amber-950">Split rounding diff: ₹{Math.abs(Number(split.differencePaise) / 100).toFixed(2)} (Cash ₹{(Number(split.cashPaise) / 100).toFixed(2)} + Bank ₹{(Number(split.bankPaise) / 100).toFixed(2)} = ₹{(Number(split.splitPaise) / 100).toFixed(2)})</p>
+                            : null;
+                        })()}
                         <label className="mt-3 flex cursor-pointer items-center gap-2 text-sm font-extrabold">
                           <input type="checkbox" checked={forceBillingSave} onChange={event => setForceBillingSave(event.target.checked)} className="h-4 w-4 accent-rose-700" />
                           Force to Save this billing with the mismatch
@@ -3286,17 +3292,21 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-bold text-slate-700">Add Invoice Amount (₹) <span className="text-rose-500">* (Mandatory)</span></label>
-                      <input type="number" required min="1" value={invoiceAmount} onChange={(e) => { setInvoiceAmount(e.target.value); setBillingMismatchPrompt(null); setForceBillingSave(false); }} placeholder="Enter billed amount (₹)" className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-mono font-bold text-slate-900 outline-none focus:border-blue-500 focus:bg-white" />
+                      <input type="number" required min="1" value={invoiceAmount} onChange={(e) => { setInvoiceAmount(e.target.value); setBillingMismatchPrompt(null); setForceBillingSave(false); setBillingErrorMessage(''); }} placeholder="Enter billed amount (₹)" className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-mono font-bold text-slate-900 outline-none focus:border-blue-500 focus:bg-white" />
                     </div>
                     {getPiBillingPaymentExpectation(approvedPayment) && (
                       <div className="grid grid-cols-2 gap-2">
                         {(['cashAmount', 'bankAmount'] as const).map(field => <label key={field} className="text-xs font-bold">
                           {field === 'cashAmount' ? 'Billed Cash (₹)' : 'Billed Bank (₹)'}
                           <input type="number" min="0" step="0.01" required value={billingPaymentInput[field]}
-                            onChange={event => { setBillingPaymentInput(previous => ({ ...previous, [field]: event.target.value })); setBillingMismatchPrompt(null); setForceBillingSave(false); }}
+                            onChange={event => { setBillingPaymentInput(previous => ({ ...previous, [field]: event.target.value })); setBillingMismatchPrompt(null); setForceBillingSave(false); setBillingErrorMessage(''); }}
                             className="mt-1 w-full rounded-xl border px-2 py-1.5" />
                         </label>)}
                       </div>
+                    )}
+                    {getPiBillingPaymentExpectation(approvedPayment) && (
+                      <BillingSplitReconciliationStrip invoiceAmount={invoiceAmount} payments={billingPaymentInput}
+                        onRound={(next) => { setBillingPaymentInput(next); setBillingMismatchPrompt(null); setForceBillingSave(false); setBillingErrorMessage(''); }} />
                     )}
                   </div>
                   <div className="flex min-h-[112px] flex-col">
@@ -4172,7 +4182,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                       min="1"
                       step="any"
                       value={editInvoiceAmount}
-                      onChange={(e) => { setEditInvoiceAmount(e.target.value); setEditBillingMismatchPrompt(null); setForceEditBillingSave(false); }}
+                      onChange={(e) => { setEditInvoiceAmount(e.target.value); setEditBillingMismatchPrompt(null); setForceEditBillingSave(false); setEditBillingErrorMessage(''); }}
                       placeholder="e.g. 125000"
                       className="w-full pl-7 pr-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-amber-500 font-mono font-bold text-slate-900 text-sm"
                     />
@@ -4265,10 +4275,14 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                     {(['cashAmount', 'bankAmount'] as const).map(field => <label key={field} className="text-xs font-bold">
                       {field === 'cashAmount' ? 'Billed Cash (₹)' : 'Billed Bank (₹)'}
                       <input type="number" min="0" step="0.01" required value={editBillingPaymentInput[field]}
-                        onChange={event => { setEditBillingPaymentInput(previous => ({ ...previous, [field]: event.target.value })); setEditBillingMismatchPrompt(null); setForceEditBillingSave(false); }}
+                        onChange={event => { setEditBillingPaymentInput(previous => ({ ...previous, [field]: event.target.value })); setEditBillingMismatchPrompt(null); setForceEditBillingSave(false); setEditBillingErrorMessage(''); }}
                         className="mt-1 w-full rounded-xl border px-2 py-1.5" />
                     </label>)}
                   </div>
+                )}
+                {(getPiBillingPaymentExpectation(getApprovedPiPaymentBreakdown(editingBillingOrder)) || editingBillingOrder.billingPaymentAmounts) && (
+                  <BillingSplitReconciliationStrip invoiceAmount={editInvoiceAmount} payments={editBillingPaymentInput}
+                    onRound={(next) => { setEditBillingPaymentInput(next); setEditBillingMismatchPrompt(null); setForceEditBillingSave(false); setEditBillingErrorMessage(''); }} />
                 )}
 
                 {/* 4. Billing Notes */}
@@ -4301,6 +4315,12 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                         {editBillingMismatchPrompt.paymentComparison && <p className="mt-1 font-bold">
                           Cash expected / billed: ₹{editBillingMismatchPrompt.paymentComparison.cash.expected} / ₹{editBillingMismatchPrompt.paymentComparison.cash.actual} · Bank expected / billed: ₹{editBillingMismatchPrompt.paymentComparison.bank.expected} / ₹{editBillingMismatchPrompt.paymentComparison.bank.actual}
                         </p>}
+                        {editBillingPaymentInput.cashAmount !== '' && editBillingPaymentInput.bankAmount !== '' && (() => {
+                          const split = compareBillingSplitToInvoice(editInvoiceAmount, editBillingPaymentInput);
+                          return split.valid && Math.abs(Number(split.differencePaise)) <= 100 && Number(split.differencePaise) !== 0
+                            ? <p className="mt-1 rounded-lg border border-amber-300 bg-amber-100 px-2 py-1.5 text-xs font-bold text-amber-950">Split rounding diff: ₹{Math.abs(Number(split.differencePaise) / 100).toFixed(2)} (Cash ₹{(Number(split.cashPaise) / 100).toFixed(2)} + Bank ₹{(Number(split.bankPaise) / 100).toFixed(2)} = ₹{(Number(split.splitPaise) / 100).toFixed(2)})</p>
+                            : null;
+                        })()}
                         <label className="mt-2 inline-flex cursor-pointer items-center gap-2 font-bold">
                           <input type="checkbox" checked={forceEditBillingSave} onChange={(e) => setForceEditBillingSave(e.target.checked)} className="h-4 w-4 rounded text-rose-600" />
                           <span>Force to Save</span>
@@ -4505,3 +4525,26 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
     <AccountingDashboardPageContent {...props} />
   </AccountingDashboardPageBoundary>
 );
+
+
+function BillingSplitReconciliationStrip({ invoiceAmount, payments, onRound }: {
+  invoiceAmount: string;
+  payments: { cashAmount: string; bankAmount: string };
+  onRound: (value: { cashAmount: string; bankAmount: string }) => void;
+}) {
+  const split = compareBillingSplitToInvoice(invoiceAmount, payments);
+  const format = (value: number) => (value / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (!String(invoiceAmount || '').trim()) return <p role="status" className="rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-2 text-[11px] font-bold text-slate-700">Enter the Invoice Amount to see the live Cash + Bank reconciliation.</p>;
+  if (!Number.isFinite(Number(invoiceAmount)) || Number(invoiceAmount) <= 0) return <p role="status" className="rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-2 text-[11px] font-bold text-rose-800">Enter a valid positive Invoice Amount.</p>;
+  if (!split.valid) return <p role="status" className="rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-2 text-[11px] font-bold text-rose-800">Enter valid non-negative Cash and Bank amounts.</p>;
+  const difference = Number(split.differencePaise);
+  const tone = difference === 0 ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : Math.abs(difference) <= 100 ? 'border-amber-300 bg-amber-50 text-amber-950' : 'border-rose-300 bg-rose-50 text-rose-900';
+  const adjustedBankPaise = Number(split.invoicePaise) - Number(split.cashPaise);
+  const canRound = difference !== 0 && Math.abs(difference) <= 100 && adjustedBankPaise >= 0;
+  return <div className={`rounded-lg border px-2.5 py-2 text-[11px] font-bold ${tone}`}>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <span>Cash + Bank: ₹{format(Number(split.splitPaise))} · Invoice: ₹{format(Number(split.invoicePaise))} · Diff: ₹{format(Math.abs(difference))}</span>
+      {canRound && <button type="button" onClick={() => onRound({ cashAmount: payments.cashAmount, bankAmount: (adjustedBankPaise / 100).toFixed(2) })} className="rounded-md border border-current bg-white/80 px-2 py-1 text-[10px] font-black text-slate-900">Round to match ₹{format(Number(split.invoicePaise))}</button>}
+    </div>
+  </div>;
+}

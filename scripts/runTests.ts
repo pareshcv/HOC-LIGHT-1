@@ -1,4 +1,4 @@
-import { compareBillingPaymentAmounts, getPiBillingPaymentExpectation } from '../src/utils/billingReconciliation';
+import { compareBillingPaymentAmounts, getPiBillingPaymentExpectation, validateBillingSplit } from '../src/utils/billingReconciliation';
 import { PDFDocument, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
 import { createCrmReportPdf } from '../server/crmReportPdf';
 import { getSelectPopupPlacement } from '../src/utils/selectPopupPlacement';
@@ -846,15 +846,22 @@ const tests: Test[] = [
           items: [{ id: 'finish-item', productName: 'Model 102', modelNumber: '102', variant: '18W White 4K', supplyType: 'Finish', quantity: 100 }]
         } as any);
         const invalidFinishedRequest = await post('/orders/order-finished-change/production-stock-check', {
-          readyStockQty: 50, manufacturingQty: 50, finishedStockChangeQty: 10,
-          itemStockSplits: [{ id: 'finish-item', readyStockQty: 50, toManufactureQty: 50, finishedStockChangeQty: 10 }],
+          readyStockQty: 50, manufacturingQty: 50,
+          itemStockSplits: [{ id: 'finish-item', readyStockQty: 50, toManufactureQty: 50 }],
           finishedStockChangeRequested: true, finishedStockChangeNotes: '   ', updatedBy: 'Production'
         });
         assert.equal(invalidFinishedRequest.status, 400, 'finished stock change must include a description');
+        const invalidFinishedQuantity = await post('/orders/order-finished-change/production-stock-check', {
+          readyStockQty: 50, manufacturingQty: 50,
+          itemStockSplits: [{ id: 'finish-item', readyStockQty: 50, toManufactureQty: 50 }],
+          finishedStockChangeRequested: true, finishedStockChangeQty: 51,
+          finishedStockChangeNotes: 'Chip & driver changed on ready stock.', updatedBy: 'Production'
+        });
+        assert.equal(invalidFinishedQuantity.status, 400, 'structured changed quantity above ready stock must be rejected');
         const finishStockCheck = await post('/orders/order-finished-change/production-stock-check', {
-          readyStockQty: 50, manufacturingQty: 50, finishedStockChangeQty: 10,
+          readyStockQty: 50, manufacturingQty: 50,
           itemStockSplits: [{ id: 'finish-item', readyStockQty: 50, toManufactureQty: 50, finishedStockChangeQty: 10 }],
-          finishedStockChangeRequested: true, finishedStockChangeNotes: 'Convert 10 ready pieces from 6K white to the ordered 4K white specification.',
+          finishedStockChangeRequested: true, finishedStockChangeQty: 10, finishedStockChangeNotes: 'Chip & driver changed on ready stock.',
           notes: 'Issue material only for the remaining 80 pcs.', updatedBy: 'Production'
         });
         assert.equal(finishStockCheck.status, 200);
@@ -862,6 +869,7 @@ const tests: Test[] = [
         assert.equal(finishOrder.finishedStockChangeRequest.status, 'PENDING');
         assert.equal(finishOrder.finishedStockChangeRequest.readyStockQty, 50);
         assert.equal(finishOrder.finishedStockChangeRequest.changeQuantity, 10);
+        assert.match(finishOrder.finishedStockChangeRequest.notes, /10 pcs changed out of 50 ready/);
         assert.equal(finishOrder.finishedStockChangeRequest.items[0].quantity, 50);
         assert.equal(finishOrder.finishedStockChangeRequest.items[0].changeQuantity, 10);
         assert.equal(db.stockGeneral.filter((row: any) => row.masterOrderId === 'order-finished-change').length, 1, 'ready stock change should create its own pending ledger row');
@@ -2330,7 +2338,36 @@ tests.push({
     assert.equal(isProductionLineManufacturedItem({ supplyType: 'Housing', productName: 'Finish housing' }), false);
     assert.equal(parseFinishedStockChangeQuantity('Convert 10 ready pieces from 6K white to the ordered 4K white specification.', 50), 10);
     assert.equal(parseFinishedStockChangeQuantity('Total 50 ready pieces; change 10 pieces from 6K to 4K.', 50), 10);
+    assert.equal(parseFinishedStockChangeQuantity('1 pc changed', 1), 1);
+    assert.equal(parseFinishedStockChangeQuantity('5 pcs changed', 5), 5);
+    assert.equal(parseFinishedStockChangeQuantity('5 changed', 5), 5);
+    assert.equal(parseFinishedStockChangeQuantity('5 out of 5 ready', 5), 5);
+    assert.equal(parseFinishedStockChangeQuantity('5/5', 5), 5);
+    assert.equal(parseFinishedStockChangeQuantity('all 5', 5), 5);
+    assert.equal(parseFinishedStockChangeQuantity('6 pcs changed', 5), null);
+    assert.equal(parseFinishedStockChangeQuantity('-1 pcs changed', 5), null);
     assert.equal(parseFinishedStockChangeQuantity('change 6K finish to 4K', 50), null);
+  }
+});
+
+tests.push({
+  name: 'billing create and edit routes share strict paise split validation and both views expose reconciliation',
+  run: () => {
+    const crmServerSource = fs.readFileSync(path.join(process.cwd(), 'server/crmServer.ts'), 'utf8');
+    const postStart = crmServerSource.indexOf("router.post('/orders/:id/billing'");
+    const putStart = crmServerSource.indexOf("router.put('/orders/:id/billing'");
+    assert.ok(postStart >= 0 && putStart > postStart, 'both billing endpoints must exist');
+    const postRoute = crmServerSource.slice(postStart, putStart);
+    const putRoute = crmServerSource.slice(putStart, crmServerSource.indexOf("router.", putStart + 10));
+    assert.match(postRoute, /validateBillingSplit\(cleanAmount, req\.body\.billingPaymentAmounts, hasRequiredPaymentSplit, forceToSave === true\)/);
+    assert.match(putRoute, /validateBillingSplit\(cleanAmount, req\.body\.billingPaymentAmounts, hasRequiredPaymentSplit, forceToSave === true\)/);
+    assert.match(postRoute, /cashPlusBankTotal/);
+    assert.match(putRoute, /cashPlusBankTotal/);
+    const modernBilling = fs.readFileSync(path.join(process.cwd(), 'src/pages/AccountingDashboardPage.tsx'), 'utf8');
+    const legacyBilling = fs.readFileSync(path.join(process.cwd(), 'src-legacy/pages/AccountingDashboardPage.tsx'), 'utf8');
+    assert.match(modernBilling, /BillingSplitReconciliationStrip/);
+    assert.match(legacyBilling, /BillingSplitReconciliationStrip/);
+    assert.equal(validateBillingSplit(2443, { cashAmount: 2160, bankAmount: 283.2 }, true, true).ok, true);
   }
 });
 

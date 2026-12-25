@@ -34,7 +34,7 @@ import {
   isAccountingFinishedStockChangePending, isAccountingOrderPiPending, isAccountingOrderPiNewRequest,
   isAccountingOrderPiAwaitingSalesApproval, isAccountingOrderPiRevision, isAccountingStockJournalPending, isAccountingMixedStockQueuePart
 } from '../src/utils/accountingOrderQueuePredicates';
-import { calculateSplitBillingProgress, compareFinalInvoiceToPi, compareBillingPaymentAmounts, getBillingPaymentAmounts, getPiBillingPaymentExpectation } from '../src/utils/billingReconciliation';
+import { calculateSplitBillingProgress, compareFinalInvoiceToPi, compareBillingPaymentAmounts, validateBillingSplit, getBillingPaymentAmounts, getPiBillingPaymentExpectation } from '../src/utils/billingReconciliation';
 import { hasDuplicateInquiryRecord } from '../src/utils/inquiryDuplicateUtils';
 import { deleteFromR2ByKey, isR2Url } from './r2Storage';
 import { resolveHostingerPersistentUploadsDir } from './uploadStorageUtils';
@@ -10388,10 +10388,20 @@ identifier, password } = req.body;
       ? String(orderAuditContext.getStore()?.actorName || updatedBy || '').trim() || undefined
       : undefined;
     const requestFinishedChange = finishedStockChangeRequested === true;
-    const cleanFinishedChangeNotes = String(finishedStockChangeNotes || '').trim();
+    const enteredFinishedChangeQty = finishedStockChangeQty !== undefined && finishedStockChangeQty !== null && finishedStockChangeQty !== '';
+    const structuredFinishedChangeQty = enteredFinishedChangeQty ? Number(finishedStockChangeQty) : null;
     const requestedFinishedChangeQty = requestFinishedChange
-      ? parseFinishedStockChangeQuantity(cleanFinishedChangeNotes, rQty)
+      ? (enteredFinishedChangeQty
+        ? (Number.isSafeInteger(structuredFinishedChangeQty) ? Number(structuredFinishedChangeQty) : null)
+        : parseFinishedStockChangeQuantity(finishedStockChangeNotes, rQty))
       : 0;
+    const originalFinishedChangeNotes = String(finishedStockChangeNotes || '').trim();
+    const standardizedFinishedChangeSummary = `${requestedFinishedChangeQty} pcs changed out of ${rQty} ready`;
+    const cleanFinishedChangeNotes = requestFinishedChange && Number.isSafeInteger(requestedFinishedChangeQty) && requestedFinishedChangeQty > 0
+      ? (originalFinishedChangeNotes.toLowerCase().includes(standardizedFinishedChangeSummary.toLowerCase())
+        ? originalFinishedChangeNotes
+        : `${originalFinishedChangeNotes ? `${originalFinishedChangeNotes}\n` : ''}${standardizedFinishedChangeSummary}`)
+      : originalFinishedChangeNotes;
     activeItems.forEach((item: any) => { item.finishedStockChangeQty = 0; });
     if (requestFinishedChange && rQty <= 0) {
       Object.assign(order, orderBeforeVersionCheck);
@@ -10399,7 +10409,7 @@ identifier, password } = req.body;
     }
     if (requestFinishedChange && (!Number.isSafeInteger(requestedFinishedChangeQty) || requestedFinishedChangeQty <= 0 || requestedFinishedChangeQty > rQty)) {
       Object.assign(order, orderBeforeVersionCheck);
-      return res.status(400).json({ error: 'Include an unambiguous changed-piece quantity in the description and keep it within ready finished stock.' });
+      return res.status(400).json({ error: enteredFinishedChangeQty ? `Changed-piece quantity must be a whole number from 1 to ${rQty} ready pieces.` : 'Enter a changed-piece quantity in the field or description and keep it within ready finished stock.' });
     }
     if (requestFinishedChange && cleanFinishedChangeNotes.length < 5) {
       Object.assign(order, orderBeforeVersionCheck);
@@ -13771,9 +13781,23 @@ identifier, password } = req.body;
     const piBreakdown = getApprovedPiPaymentBreakdown(order);
     const expectedPayments = getPiBillingPaymentExpectation(piBreakdown);
     const recordedPayments = getBillingPaymentAmounts(req.body.billingPaymentAmounts);
-    if ((expectedPayments || req.body.billingPaymentAmounts != null) &&
-        (!recordedPayments || !compareFinalInvoiceToPi(cleanAmount, recordedPayments.cashAmount + recordedPayments.bankAmount).matched)) {
-      return res.status(400).json({ error: 'Enter cash and bank amounts that add up to this invoice amount.' });
+    const hasRequiredPaymentSplit = Boolean(expectedPayments || req.body.billingPaymentAmounts != null);
+    const splitValidation = validateBillingSplit(cleanAmount, req.body.billingPaymentAmounts, hasRequiredPaymentSplit, forceToSave === true);
+    const billingSplit = splitValidation.split;
+    if (!splitValidation.ok) {
+      const expectedAmount = Number(piBreakdown?.billingComparableTotal ?? cleanAmount);
+      return res.status(splitValidation.status).json({
+        success: false, error: splitValidation.message, message: splitValidation.message,
+        code: splitValidation.code, requiresForceSave: splitValidation.status === 409,
+        billingSplit,
+        ...(splitValidation.status === 409 ? { billingReconciliation: {
+          expectedPiAmount: expectedAmount, finalInvoiceAmount: cleanAmount,
+          difference: compareFinalInvoiceToPi(expectedAmount, cleanAmount).difference, matched: false,
+          cashAmount: recordedPayments?.cashAmount, bankAmount: recordedPayments?.bankAmount,
+          cashPlusBankTotal: billingSplit.valid ? Number(billingSplit.splitPaise) / 100 : undefined,
+          splitRoundingDifference: billingSplit.valid ? Number(billingSplit.differencePaise) / 100 : undefined
+        } } : {})
+      });
     }
     let splitTargetQuantity = 0;
     let splitProgress: ReturnType<typeof calculateSplitBillingProgress> | undefined;
@@ -13864,9 +13888,23 @@ identifier, password } = req.body;
       invoiceNumber: invoiceNumber.trim(), recordedAt: new Date().toISOString()
     };
     let billingReconciliation: any;
-    if (preflightReconciliation) {
-      const reconciliation = preflightReconciliation;
-      billingReconciliation = { expectedPiAmount: reconciliation.expected, finalInvoiceAmount: reconciliation.actual, difference: reconciliation.difference, matched: reconciliation.matched, paymentComparison, forced: !reconciliation.matched && forceToSave === true, checkedAt: new Date().toISOString(), invoiceNumber: splitDelivery ? (order.deliveryParts || []).filter(part => part.status === 'billed' || part.status === 'dispatched').map(part => part.invoiceNumber).join(', ') : invoiceNumber.trim(), splitDelivery, billedQuantity: splitDelivery ? splitBilledQuantity : undefined, totalQuantity: splitDelivery ? splitTargetQuantity : undefined };
+    if (preflightReconciliation || (billingSplit.valid && Number(billingSplit.differencePaise) !== 0)) {
+      const reconciliation = preflightReconciliation || compareFinalInvoiceToPi(cleanAmount, cleanAmount);
+      const splitRoundingDifference = billingSplit.valid ? Number(billingSplit.differencePaise) / 100 : 0;
+      const forcedSave = (!reconciliation.matched || splitRoundingDifference !== 0) && forceToSave === true;
+      const forcedAt = forcedSave ? new Date().toISOString() : undefined;
+      billingReconciliation = {
+        expectedPiAmount: reconciliation.expected, finalInvoiceAmount: reconciliation.actual,
+        difference: reconciliation.difference, matched: reconciliation.matched, paymentComparison,
+        forced: !reconciliation.matched && forceToSave === true, forcedSave,
+        cashAmount: recordedPayments?.cashAmount, bankAmount: recordedPayments?.bankAmount,
+        cashPlusBankTotal: billingSplit.valid ? Number(billingSplit.splitPaise) / 100 : undefined,
+        splitRoundingDifference,
+        forcedBy: forcedSave ? String((req as any).user?.name || updatedBy || 'Accounting').trim() : undefined,
+        forcedAt, checkedAt: new Date().toISOString(),
+        invoiceNumber: splitDelivery ? (order.deliveryParts || []).filter(part => part.status === 'billed' || part.status === 'dispatched').map(part => part.invoiceNumber).join(', ') : invoiceNumber.trim(),
+        splitDelivery, billedQuantity: splitDelivery ? splitBilledQuantity : undefined, totalQuantity: splitDelivery ? splitTargetQuantity : undefined
+      };
       (order as any).billingReconciliation = billingReconciliation;
       if (!Array.isArray((order as any).billingReconciliationHistory)) (order as any).billingReconciliationHistory = [];
       (order as any).billingReconciliationHistory.push(billingReconciliation);
@@ -13900,7 +13938,7 @@ identifier, password } = req.body;
         : `Tax Invoice No. ${order.invoiceNumber} recorded for ₹${Number(order.invoiceAmount || cleanAmount).toFixed(2)}. Billing status marked BILLING_COMPLETED.`,
       updatedBy || 'Accounting Department',
       'ACCOUNTING_TEAM',
-      { invoiceNumber: order.invoiceNumber, invoiceAmount: cleanAmount, invoicePdfUrl: order.invoicePdfUrl }
+      { invoiceNumber: order.invoiceNumber, invoiceAmount: cleanAmount, invoicePdfUrl: order.invoicePdfUrl, billingReconciliation }
     );
 
     logAudit(db, updatedBy || 'Accounting', 'accounting', 'BILLING_COMPLETED', `Completed billing for Order #${order.id}. Invoice: ${order.invoiceNumber}, Final Billed Amount: ₹${cleanAmount.toLocaleString()}${invoicePdfUrl ? ' (PDF Attached)' : ''}`, getClientIp(req));
@@ -13952,15 +13990,35 @@ identifier, password } = req.body;
     const approvedBreakdown = getApprovedPiPaymentBreakdown(order);
     const expectedPayments = getPiBillingPaymentExpectation(approvedBreakdown);
     const recordedPayments = getBillingPaymentAmounts(req.body.billingPaymentAmounts);
-    if ((expectedPayments || req.body.billingPaymentAmounts != null) &&
-        (!recordedPayments || !compareFinalInvoiceToPi(cleanAmount, recordedPayments.cashAmount + recordedPayments.bankAmount).matched)) {
-      return res.status(400).json({ error: 'Enter cash and bank amounts that add up to this invoice amount.' });
+    const hasRequiredPaymentSplit = Boolean(expectedPayments || req.body.billingPaymentAmounts != null);
+    const splitValidation = validateBillingSplit(cleanAmount, req.body.billingPaymentAmounts, hasRequiredPaymentSplit, forceToSave === true);
+    const billingSplit = splitValidation.split;
+    if (!splitValidation.ok) {
+      const expectedAmount = Number(approvedBreakdown?.billingComparableTotal ?? cleanAmount);
+      return res.status(splitValidation.status).json({
+        success: false, error: splitValidation.message, message: splitValidation.message,
+        code: splitValidation.code, requiresForceSave: splitValidation.status === 409,
+        billingSplit,
+        ...(splitValidation.status === 409 ? { billingReconciliation: {
+          expectedPiAmount: expectedAmount, finalInvoiceAmount: cleanAmount,
+          difference: compareFinalInvoiceToPi(expectedAmount, cleanAmount).difference, matched: false,
+          cashAmount: recordedPayments?.cashAmount, bankAmount: recordedPayments?.bankAmount,
+          cashPlusBankTotal: billingSplit.valid ? Number(billingSplit.splitPaise) / 100 : undefined,
+          splitRoundingDifference: billingSplit.valid ? Number(billingSplit.differencePaise) / 100 : undefined
+        } } : {})
+      });
     }
     const paymentComparison = compareBillingPaymentAmounts(expectedPayments, recordedPayments);
     let billingReconciliation: any;
-    if (approvedBreakdown && Number.isFinite(Number(approvedBreakdown.billingComparableTotal))) {
-      const comparison = compareFinalInvoiceToPi(Number(approvedBreakdown.billingComparableTotal), cleanAmount);
+    if ((approvedBreakdown && Number.isFinite(Number(approvedBreakdown.billingComparableTotal))) ||
+        (billingSplit.valid && Number(billingSplit.differencePaise) !== 0)) {
+      const comparison = approvedBreakdown && Number.isFinite(Number(approvedBreakdown.billingComparableTotal))
+        ? compareFinalInvoiceToPi(Number(approvedBreakdown.billingComparableTotal), cleanAmount)
+        : compareFinalInvoiceToPi(cleanAmount, cleanAmount);
       comparison.matched = comparison.matched && (paymentComparison?.matched ?? true);
+      const splitRoundingDifference = billingSplit.valid ? Number(billingSplit.differencePaise) / 100 : 0;
+      const forcedSave = (!comparison.matched || splitRoundingDifference !== 0) && forceToSave === true;
+      const forcedAt = forcedSave ? new Date().toISOString() : undefined;
       billingReconciliation = {
         paymentComparison,
         expectedPiAmount: comparison.expected,
@@ -13968,6 +14026,12 @@ identifier, password } = req.body;
         difference: comparison.difference,
         matched: comparison.matched,
         forced: !comparison.matched && forceToSave === true,
+        forcedSave,
+        cashAmount: recordedPayments?.cashAmount, bankAmount: recordedPayments?.bankAmount,
+        cashPlusBankTotal: billingSplit.valid ? Number(billingSplit.splitPaise) / 100 : undefined,
+        splitRoundingDifference,
+        forcedBy: forcedSave ? String((req as any).user?.name || updatedBy || 'Accounting').trim() : undefined,
+        forcedAt,
         checkedAt: new Date().toISOString(),
         invoiceNumber: invoiceNumber.trim()
       };
@@ -14046,7 +14110,7 @@ identifier, password } = req.body;
       `Tax Invoice edited from #${oldInvoiceNumber || 'N/A'} (₹${Number(oldAmount || 0).toLocaleString('en-IN')}) to #${order.invoiceNumber} (₹${cleanAmount.toLocaleString('en-IN')}).`,
       updatedBy || 'Accounting Department',
       'ACCOUNTING_TEAM',
-      { invoiceNumber: order.invoiceNumber, invoiceAmount: cleanAmount, invoicePdfUrl: order.invoicePdfUrl, billingNotes }
+      { invoiceNumber: order.invoiceNumber, invoiceAmount: cleanAmount, invoicePdfUrl: order.invoicePdfUrl, billingNotes, billingReconciliation }
     );
 
     logAudit(db, updatedBy || 'Accounting', 'accounting', 'BILLING_EDITED', `Updated billing for Order #${order.id}. Invoice: ${order.invoiceNumber}, Amount: ₹${cleanAmount.toLocaleString()}`, getClientIp(req));
