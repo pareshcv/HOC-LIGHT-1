@@ -312,12 +312,17 @@ for (const panelSource of [modernRevisionPanelSource, legacyRevisionPanelSource]
 for (const pageSource of [accountingPage, legacyAccountingSource]) {
   assert.ok(pageSource.includes('o.id, o.masterOrderId, o.customerShopName, o.shopName, o.customerName'));
   assert.ok(pageSource.includes('(o as any).partyName'));
-  assert.ok(pageSource.includes('finishedStockChangePendingOrders.filter(order => [order.id, order.masterOrderId'));
+  assert.ok(pageSource.includes('const searchValues = [order.id, order.masterOrderId'));
+  assert.ok(pageSource.includes('const revisionOrder = {'));
+  assert.ok(pageSource.includes('masterOrderId: part.masterOrderId || order.masterOrderId || order.id'));
 }
 assert.ok(geminiStyles.includes('--gemini-menu-matte-grad'));
 assert.ok(geminiStyles.includes('--gemini-menu-matte-danger-bg'));
 assert.ok(geminiStyles.includes('#a83a3a 0%'));
-assert.ok(factoryPage.includes('extraControls={<div data-gemini-action-grid="factory"'));
+assert.ok(factoryPage.includes('extraControls={isGeminiView ? <div data-gemini-action-grid="factory"'));
+assert.ok(factoryPage.includes('const isGeminiView = typeof document'));
+assert.ok(factoryPage.includes(': <>{((order as any).quantityRevisionParts'));
+assert.ok(factoryPage.includes('data-gemini-inspect-action="true" onClick={() => setInspectingOrder(order)'));
 assert.ok(factoryPage.includes('<OrderQuantityRevisionPanel key={part.id} compact order={part} audience="factory"'));
 assert.ok(factoryPage.includes('<OrderQuantityRevisionPanel compact order={order} audience="factory"'));
 assert.ok(factoryPage.includes('data-gemini-inspect-action="true"'));
