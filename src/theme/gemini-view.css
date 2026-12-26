@@ -2954,6 +2954,8 @@ html[data-ui-view="gemini"][data-theme-preset] :is(
     flex:none !important; margin:0 !important; justify-content:center !important; white-space:nowrap !important;
     overflow:hidden !important; text-overflow:ellipsis !important;
   }
+  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-gemini-action-grid="factory"]:has(> [data-quantity-revision-compact] .quantity-revision-inline-actions > button:only-child):not(:has(> button)) > [data-quantity-revision-compact] .quantity-revision-inline-actions > button:only-child,
+  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-gemini-action-grid="factory"]:has(> [data-quantity-revision-compact] .quantity-revision-inline-actions > button:nth-child(2):last-child):not(:has(> button:not([data-gemini-inspect-action="true"]))) > [data-gemini-inspect-action="true"],
   html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-gemini-action-grid="factory"] > :is(button,a,[data-operational-readonly-status]):only-child,
   html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-gemini-action-grid="factory"]:has(> button:nth-child(3):last-child) > [data-gemini-inspect-action="true"],
   html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-gemini-action-grid="factory"]:has(> [data-quantity-revision-compact] .quantity-revision-inline-actions > button:only-child):has(> button:not([data-gemini-inspect-action="true"])):not(:has(> button:not([data-gemini-inspect-action="true"]):nth-of-type(2))) > [data-gemini-inspect-action="true"] { grid-column:1 / -1 !important; }
