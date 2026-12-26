@@ -1910,7 +1910,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               ) : (
                 <div className="space-y-3">
                   {orderPiPendingOrders
-                    .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.customerName))
+                    .filter(o => [o.id, o.masterOrderId, o.customerShopName, o.shopName, o.customerName, (o as any).partyName, (o as any).companyName, o.customerCity, o.city].some(value => matchesSearch(String(value || ''))))
                     .map((order, orderIndex) => {
                       return (
                         <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} className={`${getAlternatingOrderCardClass(orderIndex)} accounting-card-neutral p-2.5 sm:p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2 rounded-xl`}><AccountingOrderRow order={order} pi compact expandDetails={Boolean((((order.piStatus as string) === 'PI_REVISION_REQUIRED' || (order.piStatus as string) === 'PI_REJECTED') && (order as any).piRejectionReason) || (order as any).accountingReviewNotice)}
@@ -2074,7 +2074,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 </div>
               )}
 
-              {activeNavTab === 'finished_stock_change' && finishedStockChangePendingOrders.map(order => {
+              {activeNavTab === 'finished_stock_change' && finishedStockChangePendingOrders.filter(order => [order.id, order.masterOrderId, order.customerShopName, order.shopName, order.customerName, (order as any).partyName, (order as any).companyName, order.customerCity, order.city].some(value => matchesSearch(String(value || '')))).map(order => {
                 const parts = (order as any).quantityRevisionParts || [];
                 const revisions = [...(order.quantityRevision ? [order] : []), ...parts];
                 return revisions.map((part: any) => <OrderQuantityRevisionPanel key={part.id} order={part}
