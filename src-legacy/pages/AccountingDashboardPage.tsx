@@ -2059,7 +2059,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               ) : (
                 <div className="space-y-3 sm:space-y-4">
                   {activeNavTab === 'stock_jv' && stockJvPendingOrders
-                    .filter(o => [o.id, o.masterOrderId, o.customerShopName, o.shopName, o.customerName, (o as any).partyName, (o as any).companyName, o.customerCity, o.city].some(value => matchesSearch(String(value || ''))))
+                    .filter(o => [o.id, o.masterOrderId, getDisplayOrderReference(o as any), o.customerShopName, o.shopName, o.customerName, (o as any).partyName, (o as any).companyName, o.customerCity, o.city].some(value => matchesSearch(String(value || ''))))
                     .map((order) => {
                       const rejectedItems = (order.items || []).filter(i => Boolean(i.isRejected || i.status === 'rejected' || i.rejected));
                       const issuedQty = stockJvItems(order).reduce((sum, item) => sum + (item.isRejected ? 0 : item.actualIssuedQty), 0);
@@ -2123,7 +2123,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
               {activeNavTab === 'finished_stock_change' && finishedStockChangePendingOrders.filter(order => {
                 const parts = Array.isArray((order as any).quantityRevisionParts) ? (order as any).quantityRevisionParts : [];
-                const searchValues = [order.id, order.masterOrderId, order.customerShopName, order.shopName, order.customerName, (order as any).partyName, (order as any).companyName, order.customerCity, order.city, ...parts.flatMap((part: any) => [part.id, part.masterOrderId, part.customerShopName, part.shopName, part.customerName, part.partyName])];
+                const searchValues = [order.id, order.masterOrderId, getDisplayOrderReference(order as any), order.customerShopName, order.shopName, order.customerName, (order as any).partyName, (order as any).companyName, order.customerCity, order.city, ...parts.flatMap((part: any) => [part.id, part.masterOrderId, getDisplayOrderReference(part), part.customerShopName, part.shopName, part.customerName, part.partyName])];
                 return searchValues.some(value => matchesSearch(String(value || '')));
               }).map(order => {
                 const parts = (order as any).quantityRevisionParts || [];
