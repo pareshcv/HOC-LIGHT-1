@@ -2947,6 +2947,10 @@ html[data-ui-view="gemini"][data-theme-preset] :is(
 @media (max-width: 1023px) {
   html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-order-heading-controls]:has([data-gemini-action-grid="factory"]) { display:block !important; width:100% !important; min-width:0 !important; }
   html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-gemini-action-grid="factory"] { display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:.42rem !important; width:100% !important; max-width:100% !important; min-width:0 !important; margin:0 !important; align-items:stretch !important; }
+  /* Flatten nested Factory action wrappers so every visible action becomes a grid item.
+     The cards render revision actions inside nested sections/divs; without this, CSS Grid
+     sees the wrappers (not the buttons) and each button falls back to a full-width row. */
+  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-gemini-action-grid="factory"] :is(div,section) { display:contents !important; }
   html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-gemini-action-grid="factory"] > [data-quantity-revision-compact],
   html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-gemini-action-grid="factory"] > [data-quantity-revision-compact] .quantity-revision-inline-actions { display:contents !important; }
   html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-gemini-action-grid="factory"] > :is(button,a,[data-operational-readonly-status]) {
