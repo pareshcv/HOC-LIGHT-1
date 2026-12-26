@@ -345,7 +345,7 @@ const quantityRevisionOrderFixture: any = {
   masterOrderId: 'OD1659251226_786',
   customerShopName: 'GLOW LIGHTS',
   customerCity: 'RAJKOT',
-  quantityRevision: { revision: 1, needsRequest: true, lines: [], batches: [] }
+  quantityRevision: { revision: 1, needsRequest: false, legacyRequestReview: false, lines: [{ id: 'line-770', label: 'Material', ordered: 770, required: 770, issued: 0, ready: 0, produced: 0 }], batches: [{ id: 'batch-770', step: 'ISSUE', lines: [{ id: 'line-770', quantity: 770, issued: 0 }] }] }
 };
 const quantityRevisionMarkup = renderToStaticMarkup(
   <OrderQuantityRevisionPanel order={quantityRevisionOrderFixture} audience="accounting" onChanged={() => {}} />
@@ -354,6 +354,7 @@ assert.match(quantityRevisionMarkup, /data-quantity-revision-order-identity/);
 assert.match(quantityRevisionMarkup, /data-quantity-revision-party[^>]*>GLOW LIGHTS</);
 assert.match(quantityRevisionMarkup, /data-quantity-revision-order-id[^>]*>Order #OD1659251226_786</);
 assert.match(quantityRevisionMarkup, /Quantity revision · 1/);
+assert.match(quantityRevisionMarkup, /Required 770 · Issued 0 · Requested balance 770/);
 assert.equal(getDisplayOrderReference(quantityRevisionOrderFixture), 'OD1659251226_786');
 const revisionSearchFixture = ['OD1659251226_786', 'GLOW LIGHTS'];
 assert.ok(revisionSearchFixture.some(value => value.toLowerCase().includes('glow lights')));
