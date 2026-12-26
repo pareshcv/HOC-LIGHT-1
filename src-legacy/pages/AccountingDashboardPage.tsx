@@ -1924,7 +1924,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               ) : (
                 <div className="space-y-3">
                   {orderPiPendingOrders
-                    .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.customerName))
+                    .filter(o => [o.id, o.masterOrderId, o.customerShopName, o.shopName, o.customerName, (o as any).partyName, (o as any).companyName, o.customerCity, o.city].some(value => matchesSearch(String(value || ''))))
                     .map((order, orderIndex) => {
                       const activeItems = (order.items || []).filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected);
                       const rejectedItems = (order.items || []).filter(i => Boolean(i.isRejected || i.status === 'rejected' || i.rejected));
@@ -2120,7 +2120,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 </div>
               )}
 
-              {activeNavTab === 'finished_stock_change' && finishedStockChangePendingOrders.map(order => {
+              {activeNavTab === 'finished_stock_change' && finishedStockChangePendingOrders.filter(order => [order.id, order.masterOrderId, order.customerShopName, order.shopName, order.customerName, (order as any).partyName, (order as any).companyName, order.customerCity, order.city].some(value => matchesSearch(String(value || '')))).map(order => {
                 const parts = (order as any).quantityRevisionParts || [];
                 const revisions = [...(order.quantityRevision ? [order] : []), ...parts];
                 return revisions.map((part: any) => <OrderQuantityRevisionPanel key={part.id} order={part}
