@@ -2955,5 +2955,6 @@ html[data-ui-view="gemini"][data-theme-preset] :is(
     overflow:hidden !important; text-overflow:ellipsis !important;
   }
   html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-gemini-action-grid="factory"] > :is(button,a,[data-operational-readonly-status]):only-child,
-  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-gemini-action-grid="factory"]:has(> :is(button,a,[data-operational-readonly-status]):nth-child(3):last-child) > [data-gemini-inspect-action="true"] { grid-column:1 / -1 !important; }
+  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-gemini-action-grid="factory"]:has(> button:nth-child(3):last-child) > [data-gemini-inspect-action="true"],
+  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-gemini-action-grid="factory"]:has(> [data-quantity-revision-compact] .quantity-revision-inline-actions > button:only-child):has(> button:not([data-gemini-inspect-action="true"])) > [data-gemini-inspect-action="true"] { grid-column:1 / -1 !important; }
 }
