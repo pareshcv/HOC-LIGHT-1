@@ -312,7 +312,7 @@ for (const panelSource of [modernRevisionPanelSource, legacyRevisionPanelSource]
   assert.ok(panelSource.includes('Order reference unavailable'));
 }
 for (const pageSource of [accountingPage, legacyAccountingSource]) {
-  assert.ok(pageSource.includes('o.id, o.masterOrderId, o.customerShopName, o.shopName, o.customerName'));
+  assert.ok(pageSource.includes('o.id, o.masterOrderId, getDisplayOrderReference(o as any), o.customerShopName, o.shopName, o.customerName'));
   assert.ok(pageSource.includes('getDisplayOrderReference(o as any)'));
   assert.ok(pageSource.includes('getDisplayOrderReference(part)'));
   assert.ok(pageSource.includes('(o as any).partyName'));
