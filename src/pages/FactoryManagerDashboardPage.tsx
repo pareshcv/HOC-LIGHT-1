@@ -86,6 +86,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   embeddedInAdmin = false
 }) => {
   const { memberUser, logout } = useCustomerAuth();
+  const isGeminiView = typeof document !== 'undefined' && document.documentElement.dataset.uiView === 'gemini';
 
   const [activeNavTab, setActiveNavTab] = useState<string>(() => getAppNavigationSnapshotValue('hocDashboardTab', 'new_orders', ['new_orders', 'running_orders', 'production_line', 'skd_line', 'completed', 'all_orders', 'order_search', 'mounting_pcb'] as const));
   useNotificationCategoryRead('FACTORY_MANAGER', getNotificationCategoryForTab('FACTORY_MANAGER', activeNavTab));
@@ -959,7 +960,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     </button>
     <button type="button" data-gemini-inspect-action="true" onClick={() => setInspectingOrder(order)} className="rounded-lg px-2 py-1 text-xs font-bold" data-theme-button="secondary">Order Details</button>
   </div> : undefined}
-  extraControls={<>{((order as any).quantityRevisionParts || []).map((part: any) => <OrderQuantityRevisionPanel key={part.id} compact order={part} audience="factory" onChanged={() => { void fetchOrders(true); }} />)}<OrderQuantityRevisionPanel compact order={order} audience="factory" onChanged={() => { void fetchOrders(true); }} /><div data-gemini-action-grid="factory" className="ml-auto flex flex-wrap items-center gap-2">{order.factoryDivision && (() => {
+  extraControls={isGeminiView ? <div data-gemini-action-grid="factory" className="ml-auto flex flex-wrap items-center gap-2">{((order as any).quantityRevisionParts || []).map((part: any) => <OrderQuantityRevisionPanel key={part.id} compact order={part} audience="factory" onChanged={() => { void fetchOrders(true); }} />)}<OrderQuantityRevisionPanel compact order={order} audience="factory" onChanged={() => { void fetchOrders(true); }} /><>{order.factoryDivision && (() => {
                     const isCompletedOrDispatched = order.factoryStage === 'completed' ||
                       order.factoryStage === 'dispatch' ||
                       order.factoryStage === 'billing' ||
@@ -1023,7 +1024,71 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                         </button>
                       </>
                     );
-                  })()}{order.factoryDivision && <button type="button" data-gemini-inspect-action="true" onClick={() => setInspectingOrder(order)} className="rounded-lg px-2 py-1 text-xs font-bold" data-theme-button="secondary">Order Details</button>}</div></>} extraDetails={<>{((order as any).quantityRevisionParts || []).map((part: any) => <QuantityRevisionSummary key={part.id} order={part} />)}<QuantityRevisionSummary order={order} /></>}>
+                  })()}{order.factoryDivision && <button type="button" data-gemini-inspect-action="true" onClick={() => setInspectingOrder(order)} className="rounded-lg px-2 py-1 text-xs font-bold" data-theme-button="secondary">Order Details</button>}</></div> : <>{((order as any).quantityRevisionParts || []).map((part: any) => <OrderQuantityRevisionPanel key={part.id} compact order={part} audience="factory" onChanged={() => { void fetchOrders(true); }} />)}<OrderQuantityRevisionPanel compact order={order} audience="factory" onChanged={() => { void fetchOrders(true); }} /><div data-gemini-action-grid="factory" className="ml-auto flex flex-wrap items-center gap-2"><>{order.factoryDivision && (() => {
+                    const isCompletedOrDispatched = order.factoryStage === 'completed' ||
+                      order.factoryStage === 'dispatch' ||
+                      order.factoryStage === 'billing' ||
+                      order.factoryStage === 'packed' ||
+                      order.factoryStage === 'parcel_packed' ||
+                      order.orderStatus === 'completed' ||
+                      (order.orderStatus as string) === 'COMPLETED' ||
+                      isOrderCancelled(order);
+
+                    const isAcceptedAndProcessing = Boolean((order as any).productionAccepted) ||
+                      Boolean((order as any).storekeeperAccepted) ||
+                      Boolean((order as any).materialIssuedByStore) ||
+                      Boolean((order as any).materialAcceptedByFactory) ||
+                      ['material_issued', 'in_production', 'qc', 'qc_inspection', 'packing', 'packed', 'parcel_packed', 'billing', 'dispatch', 'completed', 'cancelled'].includes(order.factoryStage || '');
+
+                    const canChangeRoute = order.factoryDivision !== 'MIXED' && !isCompletedOrDispatched && !isAcceptedAndProcessing;
+
+                    if (!canChangeRoute) return null;
+
+                    return (
+                      <>
+                        {order.mixedPartCode && order.mixedPartStatus !== 'MERGED' && (order.items || []).some(item => !item.isRejected && item.status !== 'rejected' && !item.rejected) && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const destination = order.mixedPartCode === 'A' ? 'Part B · Production' : 'Part A · SKD';
+                              if (!window.confirm(`Move all remaining active lines from Part ${order.mixedPartCode} to ${destination}? The destination line will continue through its normal workflow.`)) return;
+                              try {
+                                const response = await fetchOrderWrite(`/api/orders/${order.id}/mixed-transfer`, {
+                                  method: 'POST', headers: getStaffHeader(),
+                                  body: JSON.stringify({ updatedBy: memberUser?.name || 'Factory Head', version: Number((order as any).version) || 1 })
+                                });
+                                const result = await response.json();
+                                if (!response.ok || !result.success) throw new Error(result.message || result.error || 'Transfer failed.');
+                                setCopyToast(result.message || `Part transferred to ${destination}.`);
+                                setTimeout(() => setCopyToast(''), 5000);
+                                await fetchOrders(true);
+                              } catch (error: any) {
+                                setCopyToast(error?.message || 'Transfer failed. Refresh and try again.');
+                                setTimeout(() => setCopyToast(''), 6000);
+                              }
+                            }}
+                            className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-lg border border-rose-700 flex items-center gap-1.5 cursor-pointer transition-colors"
+                            title="Transfer the remaining active lines to the other Mixed Line part"
+                          >
+                            <ArrowRight className="w-3.5 h-3.5" />
+                            <span><span data-operational-status-full>Move remaining lines to {order.mixedPartCode === 'A' ? 'Production' : 'SKD'}</span><span data-operational-status-short aria-hidden="true">Move to {order.mixedPartCode === 'A' ? 'Production' : 'SKD'}</span></span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRoutingOrder(order);
+                            setSelectedDivision(order.factoryDivision === 'PRODUCTION_LINE' ? 'RAW_MATERIAL' : 'PRODUCTION_LINE');
+                          }}
+                          className="ml-auto px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg border border-slate-300 flex items-center gap-1.5 cursor-pointer transition-colors"
+                          title="Transfer order to another department"
+                        >
+                          <ArrowRight className="w-3.5 h-3.5 text-slate-500" />
+                          <span>Edit Department / Transfer</span>
+                        </button>
+                      </>
+                    );
+                  })()}{order.factoryDivision && <button type="button" data-gemini-inspect-action="true" onClick={() => setInspectingOrder(order)} className="rounded-lg px-2 py-1 text-xs font-bold" data-theme-button="secondary">Order Details</button>}</></div></>} extraDetails={<>{((order as any).quantityRevisionParts || []).map((part: any) => <QuantityRevisionSummary key={part.id} order={part} />)}<QuantityRevisionSummary order={order} /></>}>
 
                   {/* Pending Cancellation Warning Banner */}
                   {order.approvalPendingStatus === 'PENDING_CANCELLATION' && (
