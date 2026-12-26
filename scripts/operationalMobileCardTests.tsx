@@ -297,3 +297,34 @@ assert.match(routingSource, /type WebsiteViewMode = 'old' \| 'new' \| 'gemini'/)
 assert.match(routingSource, /dataset\.uiView = websiteView/);
 assert.match(routingSource, /import\('\.\.\/src-legacy\/App\.tsx'\)/);
 assert.match(routingSource, /import\('\.\/theme\/gemini-view\.css'\)/);
+
+// Matte Vista menus, Accounting quantity-revision identity/search, and Factory-only mobile grid.
+const modernRevisionPanelSource = readFileSync(new URL('../src/components/dashboard/OrderQuantityRevisionPanel.tsx', import.meta.url), 'utf8');
+const legacyRevisionPanelSource = readFileSync(new URL('../src-legacy/components/dashboard/OrderQuantityRevisionPanel.tsx', import.meta.url), 'utf8');
+const legacyAccountingSource = readFileSync(new URL('../src-legacy/pages/AccountingDashboardPage.tsx', import.meta.url), 'utf8');
+for (const panelSource of [modernRevisionPanelSource, legacyRevisionPanelSource]) {
+  assert.ok(panelSource.includes('data-quantity-revision-order-identity'));
+  assert.ok(panelSource.includes('data-quantity-revision-party'));
+  assert.ok(panelSource.includes('data-quantity-revision-order-id'));
+  assert.ok(panelSource.includes('getDisplayOrderReference'));
+  assert.ok(panelSource.includes('Order reference unavailable'));
+}
+for (const pageSource of [accountingPage, legacyAccountingSource]) {
+  assert.ok(pageSource.includes('o.id, o.masterOrderId, o.customerShopName, o.shopName, o.customerName'));
+  assert.ok(pageSource.includes('(o as any).partyName'));
+  assert.ok(pageSource.includes('finishedStockChangePendingOrders.filter(order => [order.id, order.masterOrderId'));
+}
+assert.ok(geminiStyles.includes('--gemini-menu-matte-grad'));
+assert.ok(geminiStyles.includes('--gemini-menu-matte-danger-bg'));
+assert.ok(geminiStyles.includes('#a83a3a 0%'));
+assert.ok(factoryPage.includes('extraControls={<div data-gemini-action-grid="factory"'));
+assert.ok(factoryPage.includes('<OrderQuantityRevisionPanel key={part.id} compact order={part} audience="factory"'));
+assert.ok(factoryPage.includes('<OrderQuantityRevisionPanel compact order={order} audience="factory"'));
+assert.ok(factoryPage.includes('data-gemini-inspect-action="true"'));
+const factoryOnlyGridCss = geminiStyles.slice(geminiStyles.lastIndexOf('/* Factory Head only:'));
+assert.ok(factoryOnlyGridCss.includes('[data-gemini-action-grid="factory"]'));
+assert.ok(factoryOnlyGridCss.includes('data-quantity-revision-compact'));
+assert.ok(!factoryOnlyGridCss.includes('data-gemini-action-grid="production"'));
+assert.ok(!factoryOnlyGridCss.includes('data-store-action-layout'));
+assert.ok(!factoryOnlyGridCss.includes('data-accounting-card-action'));
+console.log('Matte Gemini menus, Accounting quantity-revision identity/search, and Factory-only grid checks passed.');
