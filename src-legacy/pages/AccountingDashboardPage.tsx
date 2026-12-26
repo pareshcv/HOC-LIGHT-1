@@ -87,6 +87,7 @@ import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGr
 import { QrCodeScannerModal } from '../components/common/QrCodeScannerModal';
 import { RichWhatsAppPasteBox } from '../components/common/RichWhatsAppPasteBox';
 import { getRecordedStorekeeperName } from '../utils/storekeeperName';
+import { getDisplayOrderReference } from '../utils/orderRouteBadge';
 import { getNotificationCategory, getNotificationCategoryForTab, highlightNotificationTarget, useNotificationCategoryRead, useNotificationTargetListener } from '../utils/notificationNavigation';
 import { AccountingCustomerManagementPage } from './AccountingCustomerManagementPage';
 import { MountingPcbTab } from '../components/dashboard/MountingPcbTab';
@@ -1947,7 +1948,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                             {/* Second Line: Order ID & Status Badges */}
                             <div className="flex flex-wrap items-center gap-2">
                               <span className={`text-xs font-bold font-mono text-amber-800 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>
-                                #{order.masterOrderId || order.id}
+                                #{getDisplayOrderReference(order as any) || order.masterOrderId || order.id}
                               </span>
                               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
                                 {getPiRevisionCount(order) > 0 ? `Rev #${getPiRevisionCount(order)}` : 'New PI Required'}
@@ -2070,8 +2071,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                               <span className={`text-xs font-bold font-mono text-cyan-800 bg-cyan-50 border border-cyan-200/80 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>
                                 #{order.masterOrderId || order.id}
                               </span>
-                              <span className="text-xs font-bold text-slate-900">{order.customerShopName || order.customerName}</span>
-                              <span className="text-[11px] text-slate-500">📍 {order.customerCity || order.city || 'Surat'}</span>
+                              <span className="text-xs font-bold text-slate-900">{order.customerShopName || order.shopName || order.customerName || (order as any).partyName || (order as any).companyName || 'Party reference unavailable'}</span>
+                              <span className="text-[11px] text-slate-500">📍 {order.customerCity || order.city || (order as any).partyCity || ''}</span>
                               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-100 text-cyan-800">
                                 Issued Material to Account: {issuedQty} units
                               </span>
