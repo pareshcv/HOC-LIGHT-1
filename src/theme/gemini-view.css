@@ -2869,3 +2869,91 @@ html[data-ui-view="gemini"][data-theme-preset] body #root [data-theme-member-rol
 html[data-ui-view="gemini"][data-theme-preset] body #root [data-member-role-card="true"] { box-sizing:border-box !important; display:flex !important; align-items:center !important; justify-content:space-between !important; gap:.4rem !important; width:100% !important; height:100% !important; min-height:0 !important; padding:.48rem .6rem !important; }
 html[data-ui-view="gemini"][data-theme-preset] body #root [data-member-role-card="true"] > h4 { min-width:0 !important; flex:1 1 auto !important; line-height:1.18 !important; overflow-wrap:normal !important; }
 html[data-ui-view="gemini"][data-theme-preset] body #root [data-member-role-card="true"] > [data-theme-member-role-count] { flex:0 0 auto !important; align-self:center !important; }
+
+/* Matte Vista navigation finish — Gemini view only. Keep routing, layout and all non-Gemini views untouched. */
+html[data-ui-view="gemini"][data-theme-preset] {
+  --gemini-menu-matte-shadow: inset 0 1px 0 rgb(255 255 255 / .09), inset 0 -1px 0 rgb(0 0 0 / .28), 0 1px 2px rgb(0 0 0 / .24);
+  --gemini-menu-matte-grad: linear-gradient(180deg, rgb(255 255 255 / .055) 0%, rgb(255 255 255 / .015) 45%, rgb(0 0 0 / .14) 100%);
+  --gemini-menu-matte-active-grad: linear-gradient(180deg, rgb(255 255 255 / .07) 0%, rgb(255 255 255 / .015) 48%, rgb(0 0 0 / .12) 100%);
+  --gemini-menu-matte-danger-bg: linear-gradient(180deg, #a83a3a 0%, #8e2929 52%, #731e1e 100%);
+  --gemini-menu-matte-danger-shadow: inset 0 1px 0 rgb(255 255 255 / .11), inset 0 -1px 0 rgb(0 0 0 / .30), 0 1px 2px rgb(0 0 0 / .26);
+}
+html[data-ui-view="gemini"][data-theme-preset] :is(
+  nav.operational-nav-menu .operational-nav-item, nav.operational-nav-menu [data-theme-menu-item="true"],
+  [data-theme-navigation] [data-theme-menu-item="true"], [data-theme-navigation-footer="true"] a,
+  [data-theme-navigation-footer="true"] button, [data-vista-profile-card="true"],
+  [data-vista-live-site-link="true"], [data-shared-header-menu="true"]
+) {
+  background-color: var(--theme-navigation-bg, var(--theme-surface-2)) !important;
+  background-image: var(--gemini-menu-matte-grad) !important;
+  border: 1px solid color-mix(in srgb, var(--theme-navigation-border, var(--theme-border)) 82%, transparent) !important;
+  border-radius: var(--gemini-btn-radius) !important;
+  box-shadow: var(--gemini-menu-matte-shadow) !important;
+  text-shadow: none !important; filter: none !important;
+  transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease !important;
+}
+html[data-ui-view="gemini"][data-theme-preset] :is(
+  nav.operational-nav-menu .operational-nav-item-active, nav.operational-nav-menu .operational-nav-item[aria-current="page"],
+  nav.operational-nav-menu [data-theme-menu-item="true"][aria-selected="true"],
+  [data-theme-navigation] [data-theme-menu-item="true"][aria-current="page"]
+) {
+  background-color: color-mix(in srgb, var(--theme-accent) 78%, var(--theme-navigation-bg, #172033)) !important;
+  background-image: var(--gemini-menu-matte-active-grad) !important;
+  color: var(--theme-navigation-text, #fff) !important; -webkit-text-fill-color: var(--theme-navigation-text, #fff) !important;
+  border-color: color-mix(in srgb, var(--theme-accent) 76%, var(--theme-navigation-border, #64748b)) !important;
+  box-shadow: var(--gemini-menu-matte-shadow) !important;
+}
+html[data-ui-view="gemini"][data-theme-preset] :is(
+  [data-theme-button="logout"], [data-theme-danger-action="true"], [data-theme-danger="true"],
+  [data-theme-navigation-footer="true"] [data-theme-danger="true"], [data-theme-navigation] [data-theme-button="close"],
+  [data-shared-header-menu="true"] [data-theme-button="close"]
+) {
+  background-color: #8e2929 !important; background-image: var(--gemini-menu-matte-danger-bg) !important;
+  color: #fff !important; -webkit-text-fill-color: #fff !important; border: 1px solid #641b1b !important;
+  box-shadow: var(--gemini-menu-matte-danger-shadow) !important; text-shadow: none !important;
+}
+html[data-ui-view="gemini"][data-theme-preset] :is(
+  nav.operational-nav-menu .operational-nav-badge, nav.operational-nav-menu [data-theme-menu-badge],
+  [data-theme-navigation] .operational-nav-badge, [data-theme-menu-item="true"] [data-theme-menu-badge]
+) {
+  flex-shrink: 0 !important; border-radius: 999px !important; background: #172033 !important;
+  color: #fff !important; -webkit-text-fill-color: #fff !important; border: 1px solid rgb(255 255 255 / .18) !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .08), inset 0 -1px 0 rgb(0 0 0 / .26), 0 1px 2px rgb(0 0 0 / .22) !important;
+  font-variant-numeric: tabular-nums !important;
+}
+html[data-ui-view="gemini"][data-theme-preset] :is(
+  nav.operational-nav-menu .operational-nav-item, nav.operational-nav-menu [data-theme-menu-item="true"],
+  [data-theme-navigation-footer="true"] a, [data-theme-navigation-footer="true"] button,
+  [data-vista-profile-card="true"], [data-vista-live-site-link="true"], [data-shared-header-menu="true"]
+):is(:hover, :focus-visible) {
+  background-image: linear-gradient(180deg, rgb(255 255 255 / .065), rgb(0 0 0 / .10)) !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .11), inset 0 -1px 0 rgb(0 0 0 / .28), 0 2px 4px rgb(0 0 0 / .24) !important;
+  transform: translateY(-1px);
+}
+html[data-ui-view="gemini"][data-theme-preset] :is(
+  nav.operational-nav-menu .operational-nav-item, nav.operational-nav-menu [data-theme-menu-item="true"],
+  [data-theme-navigation-footer="true"] a, [data-theme-navigation-footer="true"] button,
+  [data-vista-profile-card="true"], [data-vista-live-site-link="true"], [data-shared-header-menu="true"],
+  [data-theme-navigation] [data-theme-button="close"]
+):active { transform: translateY(1px); box-shadow: inset 0 2px 4px rgb(0 0 0 / .28) !important; }
+html[data-ui-view="gemini"][data-theme-preset] :is(
+  nav.operational-nav-menu .operational-nav-item, nav.operational-nav-menu [data-theme-menu-item="true"],
+  [data-theme-navigation-footer="true"] a, [data-theme-navigation-footer="true"] button,
+  [data-vista-profile-card="true"], [data-vista-live-site-link="true"], [data-shared-header-menu="true"],
+  [data-theme-navigation] [data-theme-button="close"]
+):focus-visible { outline: 2px solid var(--theme-input-focus, var(--theme-accent)) !important; outline-offset: 2px !important; }
+
+/* Factory Head only: 1/2/3/4-button mobile grid; Production and Store selectors are not targeted. */
+@media (max-width: 1023px) {
+  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-order-heading-controls]:has([data-gemini-action-grid="factory"]) { display:block !important; width:100% !important; min-width:0 !important; }
+  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-gemini-action-grid="factory"] { display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:.42rem !important; width:100% !important; max-width:100% !important; min-width:0 !important; margin:0 !important; align-items:stretch !important; }
+  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-gemini-action-grid="factory"] > [data-quantity-revision-compact],
+  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-gemini-action-grid="factory"] > [data-quantity-revision-compact] .quantity-revision-inline-actions { display:contents !important; }
+  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-gemini-action-grid="factory"] > :is(button,a,[data-operational-readonly-status]) {
+    box-sizing:border-box !important; grid-column:auto !important; width:100% !important; min-width:0 !important; max-width:100% !important;
+    flex:none !important; margin:0 !important; justify-content:center !important; white-space:nowrap !important;
+    overflow:hidden !important; text-overflow:ellipsis !important;
+  }
+  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-gemini-action-grid="factory"] > :is(button,a,[data-operational-readonly-status]):only-child,
+  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-gemini-action-grid="factory"]:has(> :is(button,a,[data-operational-readonly-status]):nth-child(3):last-child) > [data-gemini-inspect-action="true"] { grid-column:1 / -1 !important; }
+}
