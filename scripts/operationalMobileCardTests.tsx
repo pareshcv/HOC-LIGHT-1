@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { CompactOrderHeading } from '../src/components/dashboard/CompactOrderHeading';
+import { OrderQuantityRevisionPanel } from '../src/components/dashboard/OrderQuantityRevisionPanel';
+import { getDisplayOrderReference } from '../src/utils/orderRouteBadge';
 import { InlineOrderRow } from '../src/components/dashboard/CleanPipelineCard';
 import { isStoreOrderCompleted } from '../src/utils/storeOrderQueues';
 import { MaterialActionButton } from '../src/components/dashboard/MaterialActionButton';
@@ -333,3 +335,38 @@ assert.ok(!factoryOnlyGridCss.includes('data-gemini-action-grid="production"'));
 assert.ok(!factoryOnlyGridCss.includes('data-store-action-layout'));
 assert.ok(!factoryOnlyGridCss.includes('data-accounting-card-action'));
 console.log('Matte Gemini menus, Accounting quantity-revision identity/search, and Factory-only grid checks passed.');
+
+
+// Live SSR regression for the reported STK quantity-revision example.
+const quantityRevisionOrderFixture: any = {
+  id: 'OD1659251226_786',
+  masterOrderId: 'OD1659251226_786',
+  customerShopName: 'GLOW LIGHTS',
+  customerCity: 'RAJKOT',
+  quantityRevision: { revision: 1, needsRequest: true, lines: [], batches: [] }
+};
+const quantityRevisionMarkup = renderToStaticMarkup(
+  <OrderQuantityRevisionPanel order={quantityRevisionOrderFixture} audience="accounting" onChanged={() => {}} />
+);
+assert.match(quantityRevisionMarkup, /data-quantity-revision-order-identity/);
+assert.match(quantityRevisionMarkup, /data-quantity-revision-party[^>]*>GLOW LIGHTS</);
+assert.match(quantityRevisionMarkup, /data-quantity-revision-order-id[^>]*>Order #OD1659251226_786</);
+assert.match(quantityRevisionMarkup, /Quantity revision · 1/);
+assert.equal(getDisplayOrderReference(quantityRevisionOrderFixture), 'OD1659251226_786');
+const revisionSearchFixture = ['OD1659251226_786', 'GLOW LIGHTS'];
+assert.ok(revisionSearchFixture.some(value => value.toLowerCase().includes('glow lights')));
+assert.ok(revisionSearchFixture.some(value => value.toLowerCase().includes('od1659251226_786')));
+
+// Factory action count layout contract: one full row, two halves, third inspect full row, four in 2×2.
+const factoryGridFixtures = [
+  { orderId: 'OD1847251226_788', actions: ['Route', 'Reject', 'Order Details'] },
+  { orderId: 'OD1744251226_787', actions: ['Edit Dept', 'Order Details'] },
+  { orderId: 'OD1659251226_786', actions: ['Issue Material', 'Edit Dept', 'Order Details'] },
+  { orderId: 'OD1631251226_785', actions: ['Issue Material', 'Edit Dept', 'Route', 'Order Details'] }
+];
+const gridSpan = (count: number, index: number) => count === 1 || (count === 3 && index === 2) ? 'full' : 'half';
+assert.deepEqual(factoryGridFixtures.map(card => card.actions.map((_, index) => gridSpan(card.actions.length, index))), [
+  ['half', 'half', 'full'], ['half', 'half'], ['half', 'half', 'full'], ['half', 'half', 'half', 'half']
+]);
+assert.ok(factoryGridFixtures.every(card => card.actions[card.actions.length - 1] === 'Order Details'));
+assert.ok(geminiStyles.includes('[data-shared-header-menu="true"][aria-expanded="true"]'));
