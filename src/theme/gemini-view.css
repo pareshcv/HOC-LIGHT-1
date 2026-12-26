@@ -2943,24 +2943,17 @@ html[data-ui-view="gemini"][data-theme-preset] :is(
   [data-theme-navigation] [data-theme-button="close"]
 ):focus-visible { outline: 2px solid var(--theme-input-focus, var(--theme-accent)) !important; outline-offset: 2px !important; }
 
-/* Factory Head only: 1/2/3/4-button mobile grid; Production and Store selectors are not targeted. */
+/* Factory Head only: 1/2/3/4-action mobile grid; Gemini View only. */
 @media (max-width: 1023px) {
   html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-order-heading-controls]:has([data-gemini-action-grid="factory"]) { display:block !important; width:100% !important; min-width:0 !important; }
-  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-gemini-action-grid="factory"] { display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:.42rem !important; width:100% !important; max-width:100% !important; min-width:0 !important; margin:0 !important; align-items:stretch !important; }
-  /* Flatten nested Factory action wrappers so every visible action becomes a grid item.
-     The cards render revision actions inside nested sections/divs; without this, CSS Grid
-     sees the wrappers (not the buttons) and each button falls back to a full-width row. */
+  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-gemini-action-grid="factory"] { display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important; grid-auto-flow:row !important; gap:.42rem !important; width:100% !important; max-width:100% !important; min-width:0 !important; margin:0 !important; align-items:stretch !important; }
+  /* Remove React wrapper layout boxes so actual controls participate in the grid. */
   html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-gemini-action-grid="factory"] :is(div,section) { display:contents !important; }
-  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-gemini-action-grid="factory"] > [data-quantity-revision-compact],
-  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-gemini-action-grid="factory"] > [data-quantity-revision-compact] .quantity-revision-inline-actions { display:contents !important; }
-  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-gemini-action-grid="factory"] > :is(button,a,[data-operational-readonly-status]) {
-    box-sizing:border-box !important; grid-column:auto !important; width:100% !important; min-width:0 !important; max-width:100% !important;
-    flex:none !important; margin:0 !important; justify-content:center !important; white-space:nowrap !important;
-    overflow:hidden !important; text-overflow:ellipsis !important;
-  }
-  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-gemini-action-grid="factory"]:has(> [data-quantity-revision-compact] .quantity-revision-inline-actions > button:only-child):not(:has(> button)) > [data-quantity-revision-compact] .quantity-revision-inline-actions > button:only-child,
-  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-gemini-action-grid="factory"]:has(> [data-quantity-revision-compact] .quantity-revision-inline-actions > button:nth-child(2):last-child):not(:has(> button:not([data-gemini-inspect-action="true"]))) > [data-gemini-inspect-action="true"],
-  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-gemini-action-grid="factory"] > :is(button,a,[data-operational-readonly-status]):only-child,
+  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-gemini-action-grid="factory"] :is(button,a,[data-operational-readonly-status]) { box-sizing:border-box !important; grid-column:auto !important; width:100% !important; min-width:0 !important; max-width:100% !important; flex:none !important; margin:0 !important; justify-content:center !important; white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important; }
+  /* One action: full row, including the nested compact quantity-revision action. */
+  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-gemini-action-grid="factory"]:has(> button:only-child) > button:only-child,
+  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-gemini-action-grid="factory"]:has([data-quantity-revision-compact] .quantity-revision-inline-actions > button:only-child):not(:has(> button)) [data-quantity-revision-compact] .quantity-revision-inline-actions > button:only-child { grid-column:1 / -1 !important; }
+  /* Three actions: last Order Details spans the complete second row. */
   html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-gemini-action-grid="factory"]:has(> button:nth-child(3):last-child) > [data-gemini-inspect-action="true"],
-  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-gemini-action-grid="factory"]:has(> [data-quantity-revision-compact] .quantity-revision-inline-actions > button:only-child):has(> button:not([data-gemini-inspect-action="true"])):not(:has(> button:not([data-gemini-inspect-action="true"]):nth-of-type(2))) > [data-gemini-inspect-action="true"] { grid-column:1 / -1 !important; }
+  html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-gemini-action-grid="factory"]:has([data-quantity-revision-compact] .quantity-revision-inline-actions > button:only-child):has(> button:nth-child(2):last-child) > [data-gemini-inspect-action="true"] { grid-column:1 / -1 !important; }
 }
