@@ -2075,11 +2075,31 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 </div>
               )}
 
-              {activeNavTab === 'finished_stock_change' && finishedStockChangePendingOrders.filter(order => [order.id, order.masterOrderId, order.customerShopName, order.shopName, order.customerName, (order as any).partyName, (order as any).companyName, order.customerCity, order.city].some(value => matchesSearch(String(value || '')))).map(order => {
+              {activeNavTab === 'finished_stock_change' && finishedStockChangePendingOrders.filter(order => {
+                const parts = Array.isArray((order as any).quantityRevisionParts) ? (order as any).quantityRevisionParts : [];
+                const searchValues = [order.id, order.masterOrderId, order.customerShopName, order.shopName, order.customerName, (order as any).partyName, (order as any).companyName, order.customerCity, order.city, ...parts.flatMap((part: any) => [part.id, part.masterOrderId, part.customerShopName, part.shopName, part.customerName, part.partyName])];
+                return searchValues.some(value => matchesSearch(String(value || '')));
+              }).map(order => {
                 const parts = (order as any).quantityRevisionParts || [];
                 const revisions = [...(order.quantityRevision ? [order] : []), ...parts];
-                return revisions.map((part: any) => <OrderQuantityRevisionPanel key={part.id} order={part}
-                  audience="accounting" onChanged={() => { void loadData(true); }} />);
+                return revisions.map((part: any) => {
+                  const revisionOrder = {
+                    ...order, ...part,
+                    customerShopName: part.customerShopName || order.customerShopName,
+                    shopName: part.shopName || order.shopName,
+                    customerName: part.customerName || order.customerName,
+                    customerCity: part.customerCity || order.customerCity,
+                    city: part.city || order.city,
+                    partyName: part.partyName || (order as any).partyName,
+                    companyName: part.companyName || (order as any).companyName,
+                    masterOrderId: part.masterOrderId || order.masterOrderId || order.id,
+                    mixedParentOrderId: part.mixedParentOrderId || order.mixedParentOrderId,
+                    mixedPartCode: part.mixedPartCode || order.mixedPartCode,
+                    isMixedChild: part.isMixedChild ?? (order as any).isMixedChild
+                  };
+                  return <OrderQuantityRevisionPanel key={part.id} order={revisionOrder}
+                    audience="accounting" onChanged={() => { void loadData(true); }} />;
+                });
               })}
               {activeNavTab === 'finished_stock_change' && finishedStockChangePendingOrders.some(order => order.finishedStockChangeRequest?.status === 'PENDING') && (
                 <section className="space-y-3 border-t-2 border-amber-300 pt-4" aria-label="Finished stock change journal queue">
