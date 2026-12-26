@@ -94,6 +94,7 @@ import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGr
 import { QrCodeScannerModal } from '../components/common/QrCodeScannerModal';
 import { RichWhatsAppPasteBox } from '../components/common/RichWhatsAppPasteBox';
 import { getRecordedStorekeeperName } from '../utils/storekeeperName';
+import { getDisplayOrderReference } from '../utils/orderRouteBadge';
 import { getNotificationCategory, getNotificationCategoryForTab, highlightNotificationTarget, useNotificationCategoryRead, useNotificationTargetListener } from '../utils/notificationNavigation';
 import { AccountingCustomerManagementPage } from './AccountingCustomerManagementPage';
 import { MountingPcbTab } from '../components/dashboard/MountingPcbTab';
@@ -2027,8 +2028,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                       return (
                         <article key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} aria-label={`Stock journal pending order ${order.masterOrderId || order.id}`} className="w-full min-w-0 rounded-xl border accounting-card-neutral p-2.5 sm:p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2">
                           <AccountingOrderRow order={order} expandDetails={Boolean(rejectedItems.length || ((order as any).mixedPartOrderIds && (order as any).mixedBillingReady !== true) || (order as any).stockJournalReviewRequired || order.productionRequisitionNotes)}
-  summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.customerName} city={order.customerCity || order.city}
-  reference={order.masterOrderId || order.id} quantity={formatCardQuantity(order.items, order.totalOrderedQty)} timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
+  summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.shopName || order.customerName || (order as any).partyName || (order as any).companyName} city={order.customerCity || order.city || (order as any).partyCity}
+  reference={getDisplayOrderReference(order as any) || order.masterOrderId || order.id} quantity={formatCardQuantity(order.items, order.totalOrderedQty)} timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
   badges={<span className="rounded-full px-2 py-0.5 text-[10px] font-bold">Issued · {issuedQty} units</span>} />}
                             preview={<div data-theme-surface-level="3" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/60 bg-slate-50 p-2 text-xs font-medium">
                               <span>Store Keeper: <strong>{getRecordedStorekeeperName(order as any)}</strong></span>
