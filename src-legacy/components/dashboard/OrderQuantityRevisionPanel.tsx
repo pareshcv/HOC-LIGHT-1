@@ -4,6 +4,7 @@ import { getRevisionSummary, RevisionStep, revisionIssueQuantities, findInvalidR
 import { canActOnQuantityRevisionBatch, getQuantityRevisionVisibility } from '../../utils/orderQuantityRevisionAccess';
 import { fetchOrderWrite } from '../../utils/orderWriteIdempotency';
 import { StagePhotoPicker } from './StagePhotoPicker';
+import { getDisplayOrderReference } from '../../utils/orderRouteBadge';
 
 type Audience = 'production' | 'store' | 'factory' | 'accounting';
 type Action = { kind: 'request' | 'issue' | 'return' | 'propose-return' | 'verify-surplus' | 'advance' | 'post-finished-receipt' | 'post-return-correction'; batchId?: string; step?: RevisionStep };
@@ -109,7 +110,14 @@ export function OrderQuantityRevisionPanel({ order, audience, onChanged }: {
       action?.kind === 'post-finished-receipt' ? pendingFinishedReceipt(l) > 0 : true);
   const hasShortageBalance = action?.kind === 'issue' && (currentBatch?.lines || []).some(line => Number(amounts[line.id] || 0) < line.quantity - line.issued);
   const button = 'rounded-lg border border-blue-300 bg-blue-100 px-3 py-2 text-xs font-bold text-blue-950 hover:bg-blue-200';
+  const revisionPartyName = order.customerShopName || order.shopName || order.customerName || (order as any).partyName || (order as any).companyName || (order as any).name;
+  const revisionCity = order.customerCity || order.city || (order as any).partyCity;
+  const revisionOrderReference = getDisplayOrderReference(order as any);
   return <section className="my-2 rounded-xl border border-blue-300 bg-blue-50 p-3 text-slate-950" aria-label="Quantity revision">
+    {audience === 'accounting' && <div data-quantity-revision-order-identity className="mb-2 flex flex-wrap items-start justify-between gap-2 border-b border-blue-200 pb-2">
+      <div className="min-w-0"><p data-quantity-revision-party className="break-words text-sm font-black">{revisionPartyName || 'Party reference unavailable'}</p>{revisionCity && <p className="text-xs opacity-75">{revisionCity}</p>}</div>
+      <p data-quantity-revision-order-id className="shrink-0 text-xs font-bold font-mono">Order #{revisionOrderReference || 'Order reference unavailable'}</p>
+    </div>}
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div><p className="text-sm font-bold">Quantity revision · {revision.revision}</p>
       <p className="text-xs">Required {summary.required} · Issued {summary.issued} · Requested balance {summary.pending}{summary.shortage ? ` · Shortage closed ${summary.shortage}` : ''}</p></div>
