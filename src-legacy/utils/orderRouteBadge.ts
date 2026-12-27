@@ -6,6 +6,8 @@ export interface OrderRouteLike {
   orderSource?: string | null;
   orderType?: string | null;
   mixedPartOrderIds?: { A?: string; B?: string } | null;
+  masterOrderId?: string | null;
+  isMixedChild?: boolean;
 }
 
 export type OrderRouteBadgeKind = 'skd' | 'production' | 'mixed';
@@ -27,3 +29,27 @@ export const getOrderRouteBadgeKind = (order?: OrderRouteLike | null): OrderRout
   return null;
 };
 
+
+/** Human-facing reference for a confirmed Mixed Line child; never changes the API/database ID. */
+export function getDisplayOrderReference(order?: OrderRouteLike | null): string {
+  if (!order) return '';
+  const rawId = String(order.id || order.masterOrderId || '').trim();
+  const normalizedId = rawId.replace(/-[AB]$/i, '');
+  const linkedParent = String(order.mixedParentOrderId || '').trim();
+  let part = String(order.mixedPartCode || '').trim().toUpperCase();
+  const hasPartLink = Boolean(linkedParent || order.isMixedChild || part === 'A' || part === 'B' || /__PART_[AB]$/i.test(rawId));
+  if (part !== 'A' && part !== 'B' && hasPartLink) {
+    const suffix = rawId.match(/__PART_([AB])$/i);
+    if (suffix) part = suffix[1].toUpperCase();
+    else {
+      const division = String(order.factoryDivision || '').trim().toUpperCase();
+      if (division === 'RAW_MATERIAL') part = 'A';
+      else if (division === 'PRODUCTION_LINE') part = 'B';
+    }
+  }
+  if ((part === 'A' || part === 'B') && hasPartLink) {
+    const parent = (linkedParent || String(order.masterOrderId || '').trim() || normalizedId).replace(/__PART_[AB]$/i, '').replace(/-[AB]$/i, '');
+    return parent ? `${parent}-${part}` : `${normalizedId}-${part}`;
+  }
+  return String(order.masterOrderId || rawId) || rawId;
+}

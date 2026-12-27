@@ -87,6 +87,7 @@ import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGr
 import { QrCodeScannerModal } from '../components/common/QrCodeScannerModal';
 import { RichWhatsAppPasteBox } from '../components/common/RichWhatsAppPasteBox';
 import { getRecordedStorekeeperName } from '../utils/storekeeperName';
+import { getDisplayOrderReference } from '../utils/orderRouteBadge';
 import { getNotificationCategory, getNotificationCategoryForTab, highlightNotificationTarget, useNotificationCategoryRead, useNotificationTargetListener } from '../utils/notificationNavigation';
 import { AccountingCustomerManagementPage } from './AccountingCustomerManagementPage';
 import { MountingPcbTab } from '../components/dashboard/MountingPcbTab';
@@ -2058,7 +2059,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               ) : (
                 <div className="space-y-3 sm:space-y-4">
                   {activeNavTab === 'stock_jv' && stockJvPendingOrders
-                    .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.customerName))
+                    .filter(o => [o.id, o.masterOrderId, getDisplayOrderReference(o as any), o.customerShopName, o.shopName, o.customerName, (o as any).partyName, (o as any).companyName, o.customerCity, o.city].some(value => matchesSearch(String(value || ''))))
                     .map((order) => {
                       const rejectedItems = (order.items || []).filter(i => Boolean(i.isRejected || i.status === 'rejected' || i.rejected));
                       const issuedQty = stockJvItems(order).reduce((sum, item) => sum + (item.isRejected ? 0 : item.actualIssuedQty), 0);
@@ -2068,10 +2069,10 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                           <div className="space-y-1.5 min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className={`text-xs font-bold font-mono text-cyan-800 bg-cyan-50 border border-cyan-200/80 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>
-                                #{order.masterOrderId || order.id}
+                                #{getDisplayOrderReference(order as any) || order.masterOrderId || order.id}
                               </span>
-                              <span className="text-xs font-bold text-slate-900">{order.customerShopName || order.customerName}</span>
-                              <span className="text-[11px] text-slate-500">📍 {order.customerCity || order.city || 'Surat'}</span>
+                              <span className="text-xs font-bold text-slate-900">{order.customerShopName || order.shopName || order.customerName || (order as any).partyName || (order as any).companyName || 'Party reference unavailable'}</span>
+                              <span className="text-[11px] text-slate-500">📍 {order.customerCity || order.city || (order as any).partyCity || ''}</span>
                               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-100 text-cyan-800">
                                 Issued Material to Account: {issuedQty} units
                               </span>
@@ -2120,11 +2121,31 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 </div>
               )}
 
-              {activeNavTab === 'finished_stock_change' && finishedStockChangePendingOrders.map(order => {
+              {activeNavTab === 'finished_stock_change' && finishedStockChangePendingOrders.filter(order => {
+                const parts = Array.isArray((order as any).quantityRevisionParts) ? (order as any).quantityRevisionParts : [];
+                const searchValues = [order.id, order.masterOrderId, getDisplayOrderReference(order as any), order.customerShopName, order.shopName, order.customerName, (order as any).partyName, (order as any).companyName, order.customerCity, order.city, ...parts.flatMap((part: any) => [part.id, part.masterOrderId, getDisplayOrderReference(part), part.customerShopName, part.shopName, part.customerName, part.partyName])];
+                return searchValues.some(value => matchesSearch(String(value || '')));
+              }).map(order => {
                 const parts = (order as any).quantityRevisionParts || [];
                 const revisions = [...(order.quantityRevision ? [order] : []), ...parts];
-                return revisions.map((part: any) => <OrderQuantityRevisionPanel key={part.id} order={part}
-                  audience="accounting" onChanged={() => { void loadData(true); }} />);
+                return revisions.map((part: any) => {
+                  const revisionOrder = {
+                    ...order, ...part,
+                    customerShopName: part.customerShopName || order.customerShopName,
+                    shopName: part.shopName || order.shopName,
+                    customerName: part.customerName || order.customerName,
+                    customerCity: part.customerCity || order.customerCity,
+                    city: part.city || order.city,
+                    partyName: part.partyName || (order as any).partyName,
+                    companyName: part.companyName || (order as any).companyName,
+                    masterOrderId: part.masterOrderId || order.masterOrderId || order.id,
+                    mixedParentOrderId: part.mixedParentOrderId || order.mixedParentOrderId,
+                    mixedPartCode: part.mixedPartCode || order.mixedPartCode,
+                    isMixedChild: part.isMixedChild ?? (order as any).isMixedChild
+                  };
+                  return <OrderQuantityRevisionPanel key={part.id} order={revisionOrder}
+                    audience="accounting" onChanged={() => { void loadData(true); }} />;
+                });
               })}
               {activeNavTab === 'finished_stock_change' && finishedStockChangePendingOrders.some(order => order.finishedStockChangeRequest?.status === 'PENDING') && (
                 <section className="space-y-3 border-t-2 border-amber-300 pt-4" aria-label="Finished stock change journal queue">

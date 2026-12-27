@@ -94,6 +94,7 @@ import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGr
 import { QrCodeScannerModal } from '../components/common/QrCodeScannerModal';
 import { RichWhatsAppPasteBox } from '../components/common/RichWhatsAppPasteBox';
 import { getRecordedStorekeeperName } from '../utils/storekeeperName';
+import { getDisplayOrderReference } from '../utils/orderRouteBadge';
 import { getNotificationCategory, getNotificationCategoryForTab, highlightNotificationTarget, useNotificationCategoryRead, useNotificationTargetListener } from '../utils/notificationNavigation';
 import { AccountingCustomerManagementPage } from './AccountingCustomerManagementPage';
 import { MountingPcbTab } from '../components/dashboard/MountingPcbTab';
@@ -2019,7 +2020,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               ) : (
                 <div className="space-y-3 sm:space-y-4">
                   {activeNavTab === 'stock_jv' && stockJvPendingOrders
-                    .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.customerName))
+                    .filter(o => [o.id, o.masterOrderId, getDisplayOrderReference(o as any), o.customerShopName, o.shopName, o.customerName, (o as any).partyName, (o as any).companyName, o.customerCity, o.city].some(value => matchesSearch(String(value || ''))))
                     .map((order) => {
                       const rejectedItems = (order.items || []).filter(i => Boolean(i.isRejected || i.status === 'rejected' || i.rejected));
                       const issuedQty = stockJvItems(order).reduce((sum, item) => sum + (item.isRejected ? 0 : item.actualIssuedQty), 0);
@@ -2027,8 +2028,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                       return (
                         <article key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" {...getOrderCardStateAttributes(order)} aria-label={`Stock journal pending order ${order.masterOrderId || order.id}`} className="w-full min-w-0 rounded-xl border accounting-card-neutral p-2.5 sm:p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2">
                           <AccountingOrderRow order={order} expandDetails={Boolean(rejectedItems.length || ((order as any).mixedPartOrderIds && (order as any).mixedBillingReady !== true) || (order as any).stockJournalReviewRequired || order.productionRequisitionNotes)}
-  summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.customerName} city={order.customerCity || order.city}
-  reference={order.masterOrderId || order.id} quantity={formatCardQuantity(order.items, order.totalOrderedQty)} timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
+  summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.shopName || order.customerName || (order as any).partyName || (order as any).companyName} city={order.customerCity || order.city || (order as any).partyCity}
+  reference={getDisplayOrderReference(order as any) || order.masterOrderId || order.id} quantity={formatCardQuantity(order.items, order.totalOrderedQty)} timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
   badges={<span className="rounded-full px-2 py-0.5 text-[10px] font-bold">Issued · {issuedQty} units</span>} />}
                             preview={<div data-theme-surface-level="3" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/60 bg-slate-50 p-2 text-xs font-medium">
                               <span>Store Keeper: <strong>{getRecordedStorekeeperName(order as any)}</strong></span>
@@ -2074,11 +2075,31 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 </div>
               )}
 
-              {activeNavTab === 'finished_stock_change' && finishedStockChangePendingOrders.map(order => {
+              {activeNavTab === 'finished_stock_change' && finishedStockChangePendingOrders.filter(order => {
+                const parts = Array.isArray((order as any).quantityRevisionParts) ? (order as any).quantityRevisionParts : [];
+                const searchValues = [order.id, order.masterOrderId, getDisplayOrderReference(order as any), order.customerShopName, order.shopName, order.customerName, (order as any).partyName, (order as any).companyName, order.customerCity, order.city, ...parts.flatMap((part: any) => [part.id, part.masterOrderId, getDisplayOrderReference(part), part.customerShopName, part.shopName, part.customerName, part.partyName])];
+                return searchValues.some(value => matchesSearch(String(value || '')));
+              }).map(order => {
                 const parts = (order as any).quantityRevisionParts || [];
                 const revisions = [...(order.quantityRevision ? [order] : []), ...parts];
-                return revisions.map((part: any) => <OrderQuantityRevisionPanel key={part.id} order={part}
-                  audience="accounting" onChanged={() => { void loadData(true); }} />);
+                return revisions.map((part: any) => {
+                  const revisionOrder = {
+                    ...order, ...part,
+                    customerShopName: part.customerShopName || order.customerShopName,
+                    shopName: part.shopName || order.shopName,
+                    customerName: part.customerName || order.customerName,
+                    customerCity: part.customerCity || order.customerCity,
+                    city: part.city || order.city,
+                    partyName: part.partyName || (order as any).partyName,
+                    companyName: part.companyName || (order as any).companyName,
+                    masterOrderId: part.masterOrderId || order.masterOrderId || order.id,
+                    mixedParentOrderId: part.mixedParentOrderId || order.mixedParentOrderId,
+                    mixedPartCode: part.mixedPartCode || order.mixedPartCode,
+                    isMixedChild: part.isMixedChild ?? (order as any).isMixedChild
+                  };
+                  return <OrderQuantityRevisionPanel key={part.id} order={revisionOrder}
+                    audience="accounting" onChanged={() => { void loadData(true); }} />;
+                });
               })}
               {activeNavTab === 'finished_stock_change' && finishedStockChangePendingOrders.some(order => order.finishedStockChangeRequest?.status === 'PENDING') && (
                 <section className="space-y-3 border-t-2 border-amber-300 pt-4" aria-label="Finished stock change journal queue">

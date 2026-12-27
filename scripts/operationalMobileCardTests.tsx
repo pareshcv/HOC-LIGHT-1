@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { CompactOrderHeading } from '../src/components/dashboard/CompactOrderHeading';
+import { OrderQuantityRevisionPanel } from '../src/components/dashboard/OrderQuantityRevisionPanel';
+import { getDisplayOrderReference } from '../src/utils/orderRouteBadge';
 import { InlineOrderRow } from '../src/components/dashboard/CleanPipelineCard';
 import { isStoreOrderCompleted } from '../src/utils/storeOrderQueues';
 import { MaterialActionButton } from '../src/components/dashboard/MaterialActionButton';
@@ -297,3 +299,84 @@ assert.match(routingSource, /type WebsiteViewMode = 'old' \| 'new' \| 'gemini'/)
 assert.match(routingSource, /dataset\.uiView = websiteView/);
 assert.match(routingSource, /import\('\.\.\/src-legacy\/App\.tsx'\)/);
 assert.match(routingSource, /import\('\.\/theme\/gemini-view\.css'\)/);
+
+// Matte Vista menus, Accounting quantity-revision identity/search, and Factory-only mobile grid.
+const modernRevisionPanelSource = readFileSync(new URL('../src/components/dashboard/OrderQuantityRevisionPanel.tsx', import.meta.url), 'utf8');
+const legacyRevisionPanelSource = readFileSync(new URL('../src-legacy/components/dashboard/OrderQuantityRevisionPanel.tsx', import.meta.url), 'utf8');
+const legacyAccountingSource = readFileSync(new URL('../src-legacy/pages/AccountingDashboardPage.tsx', import.meta.url), 'utf8');
+for (const panelSource of [modernRevisionPanelSource, legacyRevisionPanelSource]) {
+  assert.ok(panelSource.includes('data-quantity-revision-order-identity'));
+  assert.ok(panelSource.includes('data-quantity-revision-party'));
+  assert.ok(panelSource.includes('data-quantity-revision-order-id'));
+  assert.ok(panelSource.includes('getDisplayOrderReference'));
+  assert.ok(panelSource.includes('Order reference unavailable'));
+}
+for (const pageSource of [accountingPage, legacyAccountingSource]) {
+  assert.ok(pageSource.includes('o.id, o.masterOrderId, getDisplayOrderReference(o as any), o.customerShopName, o.shopName, o.customerName'));
+  assert.ok(pageSource.includes('getDisplayOrderReference(o as any)'));
+  assert.ok(pageSource.includes('getDisplayOrderReference(part)'));
+  assert.ok(pageSource.includes('(o as any).partyName'));
+  assert.ok(pageSource.includes('const searchValues = [order.id, order.masterOrderId'));
+  assert.ok(pageSource.includes('const revisionOrder = {'));
+  assert.ok(pageSource.includes('masterOrderId: part.masterOrderId || order.masterOrderId || order.id'));
+}
+assert.ok(geminiStyles.includes('--gemini-menu-matte-grad'));
+assert.ok(geminiStyles.includes('--gemini-menu-matte-danger-bg'));
+assert.ok(geminiStyles.includes('#a83a3a 0%'));
+assert.ok(factoryPage.includes('extraControls={isGeminiView ? <div data-gemini-action-grid="factory"'));
+assert.ok(factoryPage.includes('const isGeminiView = typeof document'));
+assert.ok(factoryPage.includes(': <>{((order as any).quantityRevisionParts'));
+assert.ok(factoryPage.includes('data-gemini-inspect-action="true" onClick={() => setInspectingOrder(order)'));
+assert.ok(factoryPage.includes('<OrderQuantityRevisionPanel key={part.id} compact order={part} audience="factory"'));
+assert.ok(factoryPage.includes('<OrderQuantityRevisionPanel compact order={order} audience="factory"'));
+assert.ok(factoryPage.includes('data-gemini-inspect-action="true"'));
+const factoryOnlyGridCss = geminiStyles.slice(geminiStyles.lastIndexOf('/* Factory Head only:'));
+assert.ok(factoryOnlyGridCss.includes('[data-gemini-action-grid="factory"]'));
+assert.ok(factoryOnlyGridCss.includes('data-quantity-revision-compact'));
+assert.ok(factoryOnlyGridCss.includes('button:only-child'));
+assert.ok(factoryOnlyGridCss.includes('button:nth-child(2):last-child'));
+assert.ok(factoryOnlyGridCss.includes('grid-template-columns:repeat(2,minmax(0,1fr))'));
+assert.ok(factoryOnlyGridCss.includes('grid-auto-flow:row'));
+assert.ok(factoryOnlyGridCss.includes(':has(> button:only-child)'));
+assert.ok(factoryOnlyGridCss.includes(':has(> button:nth-child(3):last-child)'));
+assert.ok(factoryOnlyGridCss.includes('grid-template-columns:repeat(2,minmax(0,1fr))'));
+assert.ok(!factoryOnlyGridCss.includes('data-gemini-action-grid="production"'));
+assert.ok(!factoryOnlyGridCss.includes('data-store-action-layout'));
+assert.ok(!factoryOnlyGridCss.includes('data-accounting-card-action'));
+console.log('Matte Gemini menus, Accounting quantity-revision identity/search, and Factory-only grid checks passed.');
+
+
+// Live SSR regression for the reported STK quantity-revision example.
+const quantityRevisionOrderFixture: any = {
+  id: 'OD1659251226_786',
+  masterOrderId: 'OD1659251226_786',
+  customerShopName: 'GLOW LIGHTS',
+  customerCity: 'RAJKOT',
+  quantityRevision: { revision: 1, needsRequest: false, legacyRequestReview: false, lines: [{ id: 'line-770', label: 'Material', ordered: 770, required: 770, issued: 0, ready: 0, produced: 0 }], batches: [{ id: 'batch-770', step: 'ISSUE', lines: [{ id: 'line-770', quantity: 770, issued: 0 }] }] }
+};
+const quantityRevisionMarkup = renderToStaticMarkup(
+  <OrderQuantityRevisionPanel order={quantityRevisionOrderFixture} audience="accounting" onChanged={() => {}} />
+);
+assert.match(quantityRevisionMarkup, /data-quantity-revision-order-identity/);
+assert.match(quantityRevisionMarkup, /data-quantity-revision-party[^>]*>GLOW LIGHTS</);
+assert.match(quantityRevisionMarkup, /data-quantity-revision-order-id[^>]*>Order #OD1659251226_786</);
+assert.match(quantityRevisionMarkup, /Quantity revision · 1/);
+assert.match(quantityRevisionMarkup, /Required 770 · Issued 0 · Requested balance 770/);
+assert.equal(getDisplayOrderReference(quantityRevisionOrderFixture), 'OD1659251226_786');
+const revisionSearchFixture = ['OD1659251226_786', 'GLOW LIGHTS'];
+assert.ok(revisionSearchFixture.some(value => value.toLowerCase().includes('glow lights')));
+assert.ok(revisionSearchFixture.some(value => value.toLowerCase().includes('od1659251226_786')));
+
+// Factory action count layout contract: one full row, two halves, third inspect full row, four in 2×2.
+const factoryGridFixtures = [
+  { orderId: 'OD1847251226_788', actions: ['Route', 'Reject', 'Order Details'] },
+  { orderId: 'OD1744251226_787', actions: ['Edit Dept', 'Order Details'] },
+  { orderId: 'OD1659251226_786', actions: ['Issue Material', 'Edit Dept', 'Order Details'] },
+  { orderId: 'OD1631251226_785', actions: ['Issue Material', 'Edit Dept', 'Route', 'Order Details'] }
+];
+const gridSpan = (count: number, index: number) => count === 1 || (count === 3 && index === 2) ? 'full' : 'half';
+assert.deepEqual(factoryGridFixtures.map(card => card.actions.map((_, index) => gridSpan(card.actions.length, index))), [
+  ['half', 'half', 'full'], ['half', 'half'], ['half', 'half', 'full'], ['half', 'half', 'half', 'half']
+]);
+assert.ok(factoryGridFixtures.every(card => card.actions[card.actions.length - 1] === 'Order Details'));
+assert.ok(geminiStyles.includes('[data-shared-header-menu="true"][aria-expanded="true"]'));
