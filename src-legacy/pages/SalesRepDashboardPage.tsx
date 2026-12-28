@@ -10,6 +10,7 @@ import { useHorizontalScrollRetention } from '../hooks/useHorizontalScrollRetent
 import { PiLinePriceTable } from '../components/dashboard/PiLinePriceTable';
 import { formatPiSplitShareMessage } from '../utils/piShareMessage';
 import { isInquiryPiAwaitingApproval } from '../utils/inquiryPiHistory';
+import { getOrderBlockingTaskDetails } from '../../shared/erp/crmOrderStatusUtils';
 import React, { useState, useEffect, useRef, useMemo, startTransition, useSyncExternalStore } from 'react';
 import { reportBackgroundAction } from '../components/BackgroundActionNotice';
 import OrderItemSuggestionInput from '../components/common/OrderItemSuggestionInput';
@@ -3868,12 +3869,21 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                             </div>
                             {(() => {
                               const status = getOrderStatusPresentation(ord);
-                              return <span
-                                className={`max-w-[44%] shrink-0 break-words rounded px-2 py-1 text-right text-[10px] font-bold uppercase leading-tight ${status.className}`}
-                                title={`Current order status: ${status.label}`}
-                              >
-                                {status.label}{status.key === 'completed' ? ' ✓' : ''}
-                              </span>;
+                              const blockers = getOrderBlockingTaskDetails(ord);
+                              return <div className="flex max-w-[52%] min-w-0 shrink-0 flex-col items-end gap-1">
+                                <span
+                                  className={`max-w-full break-words rounded px-2 py-1 text-right text-[10px] font-bold uppercase leading-tight ${status.className}`}
+                                  title={`Current order status: ${status.label}`}
+                                >
+                                  {status.label}{status.key === 'completed' ? ' ✓' : ''}
+                                </span>
+                                {blockers.length > 0 && <div data-order-pending-blocker-chips className="flex max-w-full flex-wrap justify-end gap-1">
+                                  {blockers.slice(0, 2).map((item, index) => <span key={`${item.code}-${index}`} className="max-w-full rounded-full border border-amber-500/40 bg-amber-50 px-2 py-0.5 text-[9px] font-semibold leading-tight text-amber-950">
+                                    Pending: {item.label} · {item.ownerLabel}
+                                  </span>)}
+                                  {blockers.length > 2 && <span className="rounded-full border px-2 py-0.5 text-[9px] font-semibold">+{blockers.length - 2} more</span>}
+                                </div>}
+                              </div>;
                             })()}
                           </div>
 
