@@ -70,9 +70,9 @@ function PendingBlockerDetails({ order }: { order?: OrderRecord }) {
   </section>;
 }
 
-export function InlineOrderRow({ summary, controls, children, open: controlledOpen, onToggle, pendingActions = [], pendingOrder, noticeOrder, onPendingAction, operationalActions, materialCardLayout = false, storeActionLayout = false, hidePending = false, salesDetail = false, extraControls, extraDetails }: {
+export function InlineOrderRow({ summary, controls, children, open: controlledOpen, onToggle, pendingActions = [], pendingOrder, noticeOrder, blockerOrder, onPendingAction, operationalActions, materialCardLayout = false, storeActionLayout = false, hidePending = false, salesDetail = false, extraControls, extraDetails }: {
   summary: React.ReactNode; controls?: React.ReactNode; children: React.ReactNode; open?: boolean; onToggle?: () => void;
-  pendingActions?: SalesPendingAction[]; pendingOrder?: OrderRecord; noticeOrder?: OrderRecord; onPendingAction?: (action: SalesPendingAction) => void;
+  pendingActions?: SalesPendingAction[]; pendingOrder?: OrderRecord; noticeOrder?: OrderRecord; blockerOrder?: OrderRecord; onPendingAction?: (action: SalesPendingAction) => void;
   operationalActions?: 'routing' | 'workflow'; materialCardLayout?: boolean; storeActionLayout?: boolean; hidePending?: boolean; salesDetail?: boolean; extraControls?: React.ReactNode; extraDetails?: React.ReactNode;
 }) {
   const id = useId();
@@ -83,7 +83,7 @@ export function InlineOrderRow({ summary, controls, children, open: controlledOp
   const toggle = () => onToggle ? onToggle() : list ? list.select(toggleOrderSelection(list.selected, id)) : setLocalOpen(!open);
   const suppressPending = Boolean(operationalActions || hidePending);
   const notices = useSyncExternalStore(!suppressPending && (pendingOrder || noticeOrder) ? subscribeSalesCardNotices : subscribeNoNotices, getSalesCardNotices, getSalesCardNotices);
-  const relatedOrder = pendingOrder || noticeOrder;
+  const relatedOrder = pendingOrder || noticeOrder || blockerOrder;
   const actions = suppressPending ? [] : [
     ...(pendingOrder ? orderPendingActions(pendingOrder) : []),
     ...pendingActions,
@@ -160,7 +160,7 @@ export function CleanPipelineCard({ name, city, reference, stage, quantity, quan
   const unit = String(quantityUnit || 'Pcs').replace(/\b(\w+)\s+\1\b/gi, '$1').trim();
   const stageBadge = showStage && stage ? <span data-order-stage-badge data-theme-foreground="fixed">{stage.replace(/_/g, ' ')}</span> : undefined;
   return <InlineOrderRow salesDetail summary={<CompactOrderHeading name={name} city={city} reference={reference} timestamp={timestamp}
-    stage={stageBadge} urgent={urgent} quantity={`${quantity} ${unit}`} badges={badges} deliveryOrder={deliveryOrder} />} pendingActions={actions} pendingOrder={deliveryOrder} onPendingAction={onAction}
+    stage={stageBadge} urgent={urgent} quantity={`${quantity} ${unit}`} badges={badges} deliveryOrder={deliveryOrder} />} pendingActions={actions} blockerOrder={deliveryOrder} onPendingAction={onAction}
     controls={<>{onEdit && <UniversalActionButton action="edit" label="Edit" onClick={onEdit} />}{headerActions}</>}>
     {children}
   </InlineOrderRow>;
