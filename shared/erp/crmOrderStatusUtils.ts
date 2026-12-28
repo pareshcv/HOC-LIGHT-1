@@ -220,11 +220,13 @@ export function isOrderPiAwaitingApproval(order: OrderRecord | any): boolean {
 /** Known unresolved order-level work that must keep an otherwise completed order Running. */
 export function hasBlockingOrderTasks(order: OrderRecord | any): boolean {
   if (!order) return false;
-  const pending = (value: unknown) => ['PENDING', 'IN_PROGRESS', 'OPEN', 'REQUESTED', 'REVISION_REQUIRED']
-    .includes(String(value || '').trim().toUpperCase());
+  const pending = (value: unknown) => {
+    const code = String(value || '').trim().toUpperCase();
+    return code.startsWith('PENDING') || ['IN_PROGRESS', 'OPEN', 'REQUESTED', 'REVISION_REQUIRED'].includes(code);
+  };
   const taskRows = [order.tasks, order.pendingTasks, order.workflowTasks]
     .filter(Array.isArray).flat() as any[];
-  const hasPendingTaskRow = taskRows.some(task => pending(task?.status || task?.state));
+  const hasPendingTaskRow = taskRows.some(task => pending(typeof task === 'string' ? task : task?.status || task?.state));
   const hasPendingApproval = pending(order.approvalPendingStatus) ||
     pending(order.pendingApproval?.status) ||
     (Array.isArray(order.modificationRequests) && order.modificationRequests.some((request: any) => pending(request?.status)));
