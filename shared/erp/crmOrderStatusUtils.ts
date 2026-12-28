@@ -198,12 +198,20 @@ export type FactoryOrderTabType = 'running' | 'completed' | 'cancelled_rejected'
 export function isOrderPiAwaitingApproval(order: OrderRecord | any): boolean {
   if (!order?.piRequired) return false;
   const status = String(order.piStatus || '').trim().toUpperCase();
-  if (['PI_APPROVED', 'PI_NOT_REQUIRED'].includes(status)) return false;
-  const generated = ['PI_CREATED', 'PI_VERIFICATION_PENDING', 'GENERATED', 'ISSUED', 'UPLOADED',
+  if (status === 'PI_NOT_REQUIRED') return false;
+
+  // The latest issued revision is authoritative. A stale top-level PI_APPROVED
+  // flag must never approve a newer revision that has not been verified.
+  const revisions = Array.isArray(order.piRevisions) ? order.piRevisions : [];
+  const latestRevision = revisions.length ? revisions[revisions.length - 1] : undefined;
+  if (latestRevision) {
+    return !Boolean(latestRevision.verified && latestRevision.verifiedAt && latestRevision.isCurrentApproved);
+  }
+
+  if (status === 'PI_APPROVED') return false;
+  return ['PI_CREATED', 'PI_VERIFICATION_PENDING', 'GENERATED', 'ISSUED', 'UPLOADED',
     'VERIFICATION_PENDING', 'PI_REVISION_REQUIRED', 'PI_REJECTED'].includes(status) ||
-    Boolean(order.piFileUrl || order.hasPiRevisions || Number(order.piRevisionCount) > 0 ||
-      (Array.isArray(order.piRevisions) && order.piRevisions.length > 0));
-  return generated;
+    Boolean(order.piFileUrl || order.hasPiRevisions || Number(order.piRevisionCount) > 0);
 }
 
 export function classifyFactoryOrderTab(ord: OrderRecord | any): FactoryOrderTabType {
