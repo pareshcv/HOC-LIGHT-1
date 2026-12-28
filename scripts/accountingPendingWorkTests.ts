@@ -24,7 +24,9 @@ const orders = [
   { id: 'BILL', factoryStage: 'completed', orderStatus: 'completed', billingStatus: 'BILLING_PENDING' },
   { id: 'CANCEL', factoryStage: 'cancelled', orderStatus: 'cancelled', piRequired: true }
 ];
-assert.equal(splitOrderWorkWindow(orders, false).pending.length, 65);
+assert.equal(splitOrderWorkWindow(orders, false).pending.length, 66,
+  'A completed-looking order with any outstanding billing task must remain in the Running work window');
+assert.ok(splitOrderWorkWindow(orders, false).pending.some(order => order.id === 'BILL'));
 const accounting = splitOrderWorkWindow(orders, true);
 assert.equal(accounting.pending.length, 66);
 assert.ok(accounting.pending.some(order => order.id === 'BILL'));
