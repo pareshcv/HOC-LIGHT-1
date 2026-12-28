@@ -231,8 +231,11 @@ export function hasBlockingOrderTasks(order: OrderRecord | any): boolean {
   const hasPendingApproval = pending(order.approvalPendingStatus) ||
     pending(order.pendingApproval?.status) ||
     (Array.isArray(order.modificationRequests) && order.modificationRequests.some((request: any) => pending(request?.status)));
-  const hasPendingAccounting = pending(order.stockJournalStatus) ||
-    pending(order.accountingQueue?.billingStatus ?? order.billingStatus) ||
+  const billingStatus = order.accountingQueue?.billingStatus ?? order.billingStatus;
+  const billingDisplayState = getBillingDisplayState({ ...order, billingStatus });
+  const hasPendingBilling = billingDisplayState !== 'BILLING_COMPLETED' &&
+    (pending(billingStatus) || billingDisplayState === 'BILLING_PENDING' || billingDisplayState === 'BILLING_IN_PROGRESS');
+  const hasPendingAccounting = pending(order.stockJournalStatus) || hasPendingBilling ||
     Boolean(order.billingReviewRequired || order.stockJournalReviewRequired);
   const hasPendingOperational = pending(order.factoryAcceptanceStatus) ||
     pending(order.productionStatus) || pending(order.qcStatus) ||
