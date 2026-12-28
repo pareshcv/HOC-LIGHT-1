@@ -2791,7 +2791,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                   else void updateInquiryStatus(inq.id, val);
                                 }}>
                                 {PIPELINE_STAGES.filter(st => st.id !== 'all').map(st =>
-                                  <option key={st.id} value={st.id} disabled={Boolean(inq.inquiryPiRequired && !['VERIFIED', 'ACCEPTED'].includes(String(inq.inquiryPiStatus || '')) && !['pending', 'contacted', 'rejected'].includes(st.id))}>{st.labelEn}</option>)}
+                                  <option key={st.id} value={st.id} disabled={Boolean(isInquiryPiAwaitingApproval(inq) && !['pending', 'contacted'].includes(st.id))}>{st.labelEn}</option>)}
                               </select>}
                           </>}
                           stage={PIPELINE_STAGES.find(stage => stage.id === currentStatus)?.labelEn || currentStatus}
