@@ -298,7 +298,7 @@ export function getOrderBlockingTaskDetails(order: OrderRecord | any): OrderBloc
   }
   if (order.stockJournalReviewRequired) add('STOCK_JV_REVIEW_REQUIRED', 'Stock JV Review', 'ACCOUNTING', 'Accounting', 'Review the stock journal.');
   if (String(order.finishedStockChangeRequest?.status || '').toUpperCase() === 'PENDING')
-    add('FINISHED_STOCK_CHANGE_PENDING', 'Finished Stock Change', 'ACCOUNTING', 'Accounting', 'Post or waive the pending finished-stock change JV.');
+    add('FINISHED_STOCK_CHANGE_PENDING', 'Finished Stock Change', 'ACCOUNTING', 'Accounting', 'Post the pending finished-stock change JV.');
   if (revisionBillingBlocked(order.quantityRevision)) {
     const revision = order.quantityRevision || {};
     const pendingJournalCorrection = Array.isArray(revision.journalCorrections) &&
