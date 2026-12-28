@@ -11,6 +11,17 @@ export interface OrderStatusPresentation {
   label: string;
   /** Tailwind classes for the stage badge. */
   className: string;
+  blockerDetails?: OrderBlockingTaskDetail[];
+}
+
+export interface OrderBlockingTaskDetail {
+  code: 'PI_APPROVAL_PENDING' | 'PI_REVISION_REQUIRED' | 'TASK_ROW_PENDING' | 'APPROVAL_PENDING' | 'MODIFICATION_REQUEST_PENDING' | 'STOCK_JV_PENDING' | 'STOCK_JV_REVIEW_REQUIRED' | 'BILLING_PENDING' | 'BILLING_REVIEW_REQUIRED' | 'FINISHED_STOCK_CHANGE_PENDING' | 'QTY_REVISION_PENDING' | 'FACTORY_ACCEPTANCE_PENDING' | 'PRODUCTION_PENDING' | 'QC_PENDING';
+  label: string;
+  ownerRole: 'SALES' | 'ACCOUNTING' | 'FACTORY' | 'PRODUCTION' | 'STOREKEEPER' | 'ADMIN';
+  ownerLabel: string;
+  actionHint: string;
+  isLegacyDiagnostic?: boolean;
+  partCode?: 'A' | 'B';
 }
 
 export interface OrderStatusDistributionItem {
@@ -58,8 +69,11 @@ export function getOrderStatusPresentation(order: OrderRecord): OrderStatusPrese
   }
 
   if (orderStatus === 'completed' || factoryStage === 'completed') {
-    if (isOrderPiAwaitingApproval(order) || hasBlockingOrderTasks(order)) {
-      return { key: 'dispatched', label: isOrderPiAwaitingApproval(order) ? 'RUNNING · PI APPROVAL PENDING' : 'RUNNING · TASK PENDING', className: STATUS_STYLES.billing_pending };
+    const blockerDetails = getOrderBlockingTaskDetails(order);
+    if (blockerDetails.length) {
+      const primary = blockerDetails[0];
+      const label = `RUNNING · ${primary.label.toUpperCase()} PENDING${blockerDetails.length > 1 ? ` +${blockerDetails.length - 1}` : ''}`;
+      return { key: 'dispatched', label, className: STATUS_STYLES.billing_pending, blockerDetails };
     }
     return { key: 'completed', label: 'COMPLETED', className: STATUS_STYLES.completed };
   }
@@ -221,30 +235,72 @@ export function isOrderPiAwaitingApproval(order: OrderRecord | any): boolean {
 }
 
 /** Known unresolved order-level work that must keep an otherwise completed order Running. */
-export function hasBlockingOrderTasks(order: OrderRecord | any): boolean {
-  if (!order) return false;
+/** Return safe, structured workflow blockers; deliberately excludes all financial values. */
+export function getOrderBlockingTaskDetails(order: OrderRecord | any): OrderBlockingTaskDetail[] {
+  if (!order) return [];
   const pending = (value: unknown) => {
     const code = String(value || '').trim().toUpperCase();
     return code.startsWith('PENDING') || code.endsWith('_PENDING') || code.includes('_IN_PROGRESS') ||
       ['IN_PROGRESS', 'OPEN', 'REQUESTED', 'REVISION_REQUIRED'].includes(code);
   };
-  const taskRows = [order.tasks, order.pendingTasks, order.workflowTasks]
-    .filter(Array.isArray).flat() as any[];
-  const hasPendingTaskRow = taskRows.some(task => pending(typeof task === 'string' ? task : task?.status || task?.state));
-  const hasPendingApproval = pending(order.approvalPendingStatus) ||
-    pending(order.pendingApproval?.status) ||
-    (Array.isArray(order.modificationRequests) && order.modificationRequests.some((request: any) => pending(request?.status)));
+  const details: OrderBlockingTaskDetail[] = [];
+  const division = String(order.factoryDivision || order.supplyType || order.orderType || '').toUpperCase();
+  const isMixed = division.includes('MIXED') || Boolean(order.mixedPartStatuses || order.mixedPartOrderIds);
+  const isDirectSkd = !isMixed && /SKD|RAW_MATERIAL|DIRECT_SKD/.test(division);
+  const productionActive = !isDirectSkd || Boolean(order.productionWorkflowActive || order.finishedStockChangeRequest ||
+    Number(order.producedQty || 0) > 0 || Number(order.totalDeliverableQty || 0) > 0 && division.includes('PRODUCTION'));
+  const add = (code: OrderBlockingTaskDetail['code'], label: string, ownerRole: OrderBlockingTaskDetail['ownerRole'],
+    ownerLabel: string, actionHint: string, partCode?: 'A' | 'B', isLegacyDiagnostic?: boolean) =>
+    details.push({ code, label, ownerRole, ownerLabel, actionHint, ...(partCode ? { partCode } : {}),
+      ...(isLegacyDiagnostic ? { isLegacyDiagnostic: true } : {}) });
+
+  if (isOrderPiAwaitingApproval(order)) add('PI_APPROVAL_PENDING', 'PI Approval', 'SALES', 'Sales', 'Review and approve the latest PI revision.');
+  const taskRows = [order.tasks, order.pendingTasks, order.workflowTasks].filter(Array.isArray).flat() as any[];
+  for (const task of taskRows) {
+    const status = typeof task === 'string' ? task : task?.status || task?.state;
+    if (pending(status)) {
+      const safeStatus = String(status || 'PENDING').trim().toUpperCase().replace(/[^A-Z0-9 _-]/g, '').slice(0, 32);
+      add('TASK_ROW_PENDING', 'Legacy Task', 'ADMIN', 'Admin',
+        `Needs Admin review — no automatic clear action (${safeStatus}).`, undefined, true);
+    }
+  }
+  if (pending(order.approvalPendingStatus) || pending(order.pendingApproval?.status))
+    add('APPROVAL_PENDING', 'Approval', 'SALES', 'Sales', 'Review and resolve the pending approval.');
+  if (Array.isArray(order.modificationRequests) && order.modificationRequests.some((request: any) => pending(request?.status)))
+    add('MODIFICATION_REQUEST_PENDING', 'Modification Request', 'SALES', 'Sales', 'Review the pending modification request.');
   const billingStatus = order.accountingQueue?.billingStatus ?? order.billingStatus;
   const billingDisplayState = getBillingDisplayState({ ...order, billingStatus });
-  const hasPendingBilling = billingDisplayState !== 'BILLING_COMPLETED' &&
-    (pending(billingStatus) || billingDisplayState === 'BILLING_PENDING' || billingDisplayState === 'BILLING_IN_PROGRESS');
-  const hasPendingAccounting = pending(order.stockJournalStatus) || hasPendingBilling ||
-    Boolean(order.billingReviewRequired || order.stockJournalReviewRequired);
-  const hasPendingOperational = pending(order.factoryAcceptanceStatus) ||
-    pending(order.productionStatus) || pending(order.qcStatus) ||
-    String(order.finishedStockChangeRequest?.status || '').toUpperCase() === 'PENDING';
-  return hasPendingTaskRow || hasPendingApproval || hasPendingAccounting || hasPendingOperational ||
-    revisionBillingBlocked(order.quantityRevision);
+  if (billingDisplayState !== 'BILLING_COMPLETED' &&
+      (pending(billingStatus) || billingDisplayState === 'BILLING_PENDING' || billingDisplayState === 'BILLING_IN_PROGRESS'))
+    add('BILLING_PENDING', 'Billing', 'ACCOUNTING', 'Accounting', 'Complete and reconcile the final invoice.');
+  if (order.billingReviewRequired) add('BILLING_REVIEW_REQUIRED', 'Billing Review', 'ACCOUNTING', 'Accounting', 'Review the billing reconciliation.');
+  if (pending(order.stockJournalStatus)) add('STOCK_JV_PENDING', 'Stock JV', 'ACCOUNTING', 'Accounting', 'Post the pending stock journal.');
+  if (order.stockJournalReviewRequired) add('STOCK_JV_REVIEW_REQUIRED', 'Stock JV Review', 'ACCOUNTING', 'Accounting', 'Review the stock journal.');
+  if (String(order.finishedStockChangeRequest?.status || '').toUpperCase() === 'PENDING')
+    add('FINISHED_STOCK_CHANGE_PENDING', 'Finished Stock Change', 'STOREKEEPER', 'Storekeeper', 'Complete the finished-stock change workflow.');
+  if (revisionBillingBlocked(order.quantityRevision))
+    add('QTY_REVISION_PENDING', 'Qty Revision', 'STOREKEEPER', 'Storekeeper', 'Complete the quantity revision and material reconciliation.');
+  if (pending(order.factoryAcceptanceStatus))
+    add('FACTORY_ACCEPTANCE_PENDING', 'Factory Acceptance', 'FACTORY', 'Factory Head', 'Review factory acceptance.');
+  if (isMixed) {
+    for (const partCode of ['A', 'B'] as const) {
+      const part = order.mixedPartStatuses?.[partCode] || {};
+      if (partCode === 'B') {
+        if (pending(part.productionStatus || (part as any).status) || pending(order.productionStatus))
+          add('PRODUCTION_PENDING', 'Production', 'PRODUCTION', 'Production', 'Complete the Production part workflow.', 'B');
+        if (pending(part.qcStatus || (part as any).qcStatus) || pending(order.qcStatus))
+          add('QC_PENDING', 'QC', 'PRODUCTION', 'Production', 'Complete quality inspection for the Production part.', 'B');
+      }
+    }
+  } else if (productionActive) {
+    if (pending(order.productionStatus)) add('PRODUCTION_PENDING', 'Production', 'PRODUCTION', 'Production', 'Complete the production workflow.');
+    if (pending(order.qcStatus)) add('QC_PENDING', 'QC', 'PRODUCTION', 'Production', 'Complete quality inspection.');
+  }
+  return details;
+}
+
+export function hasBlockingOrderTasks(order: OrderRecord | any): boolean {
+  return getOrderBlockingTaskDetails(order).length > 0;
 }
 
 export function classifyFactoryOrderTab(ord: OrderRecord | any): FactoryOrderTabType {
