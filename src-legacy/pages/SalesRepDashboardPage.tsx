@@ -464,9 +464,11 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const [totalOrderCount, setTotalOrderCount] = useState(0);
   const [factoryOrderCounts, setFactoryOrderCounts] = useState({ total: 0, running: 0, completed: 0, cancelled: 0, rejected: 0 });
   const [piApprovalBlockerOrders, setPiApprovalBlockerOrders] = useState<OrderRecord[]>([]);
+  const piBlockerRequestInFlight = useRef(false);
   const [piBlockerCompletionOrder, setPiBlockerCompletionOrder] = useState<OrderRecord | null>(null);
   const refreshPiApprovalBlockers = async () => {
-    if (!salesRepUser) return;
+    if (!salesRepUser || piBlockerRequestInFlight.current) return;
+    piBlockerRequestInFlight.current = true;
     try {
       const token = localStorage.getItem('hoc_member_token') || localStorage.getItem('hoc_rep_token') || '';
       const response = await fetch('/api/sales/pi-approval-blockers', {
@@ -477,6 +479,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       if (response.ok && payload?.success && Array.isArray(payload.orders)) setPiApprovalBlockerOrders(payload.orders);
     } catch (error) {
       console.warn('[Sales PI approval blocker] Could not refresh pending PI orders:', error);
+    } finally {
+      piBlockerRequestInFlight.current = false;
     }
   };
   const [pendingNotificationOrder, setPendingNotificationOrder] = useState<NotificationTarget | null>(null);
@@ -1161,8 +1165,18 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     if (!salesRepUser) { setPiApprovalBlockerOrders([]); return; }
     void refreshPiApprovalBlockers();
     const stopRefresh = onAppDataRefresh(() => { void refreshPiApprovalBlockers(); }, ['orders', 'notifications']);
-    const timer = window.setInterval(() => { void refreshPiApprovalBlockers(); }, 30000);
-    return () => { stopRefresh(); window.clearInterval(timer); };
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== 'hidden') void refreshPiApprovalBlockers();
+    }, 30000);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') void refreshPiApprovalBlockers();
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      stopRefresh();
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
   }, [salesRepUser?.id, isSalesHead]);
 
   // Real-time polling check every 15 seconds
