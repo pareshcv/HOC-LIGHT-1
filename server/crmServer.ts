@@ -9445,10 +9445,12 @@ identifier, password } = req.body;
     const cleanReason = String(reason).trim();
     order.piStatus = 'PI_REVISION_REQUIRED';
     order.piRejectionReason = cleanReason;
+    let previousVerifiedBy: string | undefined;
+    let previousVerifiedAt: string | undefined;
     if (order.piRevisions && order.piRevisions.length > 0) {
       const latestRev = order.piRevisions[order.piRevisions.length - 1];
-      const previousVerifiedBy = latestRev.verifiedBy;
-      const previousVerifiedAt = latestRev.verifiedAt;
+      previousVerifiedBy = latestRev.verifiedBy;
+      previousVerifiedAt = latestRev.verifiedAt;
       latestRev.changeReason = `Sales Rep Rejection: ${cleanReason}`;
       // Rejection invalidates this revision's approval/customer visibility. The
       // next Accounting issue creates a fresh revision that must be approved.
