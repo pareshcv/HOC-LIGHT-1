@@ -199,13 +199,17 @@ export type FactoryOrderTabType = 'running' | 'completed' | 'cancelled_rejected'
 
 /** Generated order PI must be approved before an otherwise completed order can leave Running. */
 export function isOrderPiAwaitingApproval(order: OrderRecord | any): boolean {
-  if (!order?.piRequired) return false;
+  if (!order) return false;
   const status = String(order.piStatus || '').trim().toUpperCase();
   if (status === 'PI_NOT_REQUIRED') return false;
 
+  const revisions = Array.isArray(order.piRevisions) ? order.piRevisions : [];
+  const hasPiRecord = Boolean(order.piRequired || order.piFileUrl || order.currentApprovedPi ||
+    order.hasPiRevisions || Number(order.piRevisionCount) > 0 || revisions.length);
+  if (!hasPiRecord) return false;
+
   // The latest issued revision is authoritative. A stale top-level PI_APPROVED
   // flag must never approve a newer revision that has not been verified.
-  const revisions = Array.isArray(order.piRevisions) ? order.piRevisions : [];
   const latestRevision = revisions.length ? revisions[revisions.length - 1] : undefined;
   if (latestRevision) {
     return !Boolean(latestRevision.verified && latestRevision.verifiedAt && latestRevision.isCurrentApproved);
@@ -213,8 +217,7 @@ export function isOrderPiAwaitingApproval(order: OrderRecord | any): boolean {
 
   if (status === 'PI_APPROVED') return false;
   return ['PI_CREATED', 'PI_VERIFICATION_PENDING', 'GENERATED', 'ISSUED', 'UPLOADED',
-    'VERIFICATION_PENDING', 'PI_REVISION_REQUIRED', 'PI_REJECTED'].includes(status) ||
-    Boolean(order.piFileUrl || order.hasPiRevisions || Number(order.piRevisionCount) > 0);
+    'VERIFICATION_PENDING', 'PI_REVISION_REQUIRED', 'PI_REJECTED'].includes(status);
 }
 
 /** Known unresolved order-level work that must keep an otherwise completed order Running. */
