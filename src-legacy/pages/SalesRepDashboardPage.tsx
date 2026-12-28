@@ -1319,7 +1319,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     // If inquiry requires Estimate PI and PI is not yet verified/accepted, lock all ahead stages
     const targetInq = inquiries.find(i => i.id === inquiryId);
     if (isInquiryPiAwaitingApproval(targetInq)) {
-      if (status !== 'pending' && status !== 'contacted' && status !== 'rejected') {
+      if (status !== 'pending' && status !== 'contacted') {
         alert('Please approve the Proforma Invoice and share the price with the customer. After approval, Share Price to Customer and all next stages will unlock.');
         return;
       }
