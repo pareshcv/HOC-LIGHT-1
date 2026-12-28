@@ -7451,6 +7451,61 @@ identifier, password } = req.body;
     return res.json({ success: true, order });
   });
 
+  // Full-page Sales PI approval gate for dispatched/delivered orders.
+  // Uses the same authenticated sales-scope predicate as the decision endpoint.
+  router.get(
+    '/sales/pi-approval-blockers',
+    requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD'),
+    async (req: Request, res: Response) => {
+      const db = ensureCrmDataInitialized(getDatabase());
+      const sourceOrders = isOrdersSqlCutoverRequested()
+        ? await (ordersReadAdapter?.loadAllOrders || loadOrdersFromRelational)()
+        : db.orders || [];
+      if (!sourceOrders) return res.status(503).json({ error: 'Orders SQL read failed.' });
+      const masters = selectMixedOrderMasters(projectMixedOrderWorkflow(structuredClone(sourceOrders)));
+      const actor = (req as any).user;
+      const orders = masters.filter((order: any) => {
+        if (!order || order.archivedAt || order.isArchived || isOrderCancelled(order) || isOrderRejected(order)) return false;
+        if (!canAccessSalesRecord(db, actor, order, ['salesRepId'])) return false;
+        const status = String(order.piStatus || '').trim().toUpperCase();
+        const piUnapproved = Boolean(order.piRequired) &&
+          (isOrderPiAwaitingApproval(order) || !['PI_APPROVED', 'PI_NOT_REQUIRED'].includes(status));
+        if (!piUnapproved) return false;
+        const stageValues = [order.factoryStage, order.orderStatus, order.status].map(value => String(value || '').trim().toLowerCase());
+        const hasReachedDispatch = Boolean(order.dispatchSubmittedAt || order.dispatchCompletedAt ||
+          order.deliveredAt || order.isDispatched || order.isDelivered ||
+          stageValues.some(value => ['dispatch', 'dispatched', 'delivered', 'completed'].includes(value)));
+        return hasReachedDispatch;
+      }).map((order: any) => ({
+        id: order.id,
+        masterOrderId: order.masterOrderId || order.id,
+        version: Number(order.version) || 1,
+        customerName: order.customerName,
+        customerShopName: order.customerShopName,
+        customerMobile: order.customerMobile,
+        customerCity: order.customerCity || order.city,
+        salesRepId: order.salesRepId,
+        salesRepName: order.salesRepName,
+        orderStatus: order.orderStatus,
+        factoryStage: order.factoryStage,
+        dispatchSubmittedAt: order.dispatchSubmittedAt,
+        dispatchCompletedAt: order.dispatchCompletedAt,
+        deliveredAt: order.deliveredAt,
+        piRequired: order.piRequired,
+        piStatus: order.piStatus,
+        piFileUrl: order.piFileUrl,
+        piFileName: order.piFileName,
+        piRevisions: Array.isArray(order.piRevisions) ? order.piRevisions : [],
+        currentApprovedPi: order.currentApprovedPi,
+        piPaymentBreakdown: order.piPaymentBreakdown,
+        piRejectionReason: order.piRejectionReason,
+        date: order.date,
+        time: order.time
+      }));
+      return res.json({ success: true, orders });
+    }
+  );
+
   // Read-only Company Running Orders endpoint for Sales Representatives, Sales Head, and Staff
   // Stock Planning Reference: Strips private customer info, passwords, phones, balances, and billing documents
   router.get(
@@ -7490,7 +7545,9 @@ identifier, password } = req.body;
         const completed = statuses.includes('completed') || o.isCompleted ||
           (statuses.includes('delivered') && statuses.includes('dispatched')) ||
           (o.isBilled && o.isDispatched && (o.isDelivered || statuses.includes('delivered')));
-        if (!completed) return true;
+        // A PI awaiting approval keeps the master order in the Running collection,
+        // even when operational dispatch/delivery fields already look complete.
+        if (!completed || isOrderPiAwaitingApproval(o)) return true;
         const finishedAt = Date.parse(o.completedAt || o.completionDate || o.deliveredAt || o.dispatchedAt || '');
         if (hours && finishedAt >= now - hours * 3600000 && finishedAt <= now) recentCompleted.push(o);
         return false;
@@ -9285,7 +9342,7 @@ identifier, password } = req.body;
     }
     if (!['APPROVE', 'REJECT'].includes(String(decision))) return res.status(400).json({ error: 'Invalid decision: must be APPROVE or REJECT.' });
     if (decision === 'REJECT' && (!reason || !String(reason).trim())) return res.status(400).json({ error: 'Rejection reason is mandatory.' });
-    if (decision === 'APPROVE' && order.piStatus === 'PI_APPROVED') {
+    if (decision === 'APPROVE' && order.piStatus === 'PI_APPROVED' && !isOrderPiAwaitingApproval(order)) {
       return res.json({ success: true, order, message: 'PI was already approved.' });
     }
 
@@ -9360,6 +9417,14 @@ identifier, password } = req.body;
     if (order.piRevisions && order.piRevisions.length > 0) {
       const latestRev = order.piRevisions[order.piRevisions.length - 1];
       latestRev.changeReason = `Sales Rep Rejection: ${cleanReason}`;
+      // Rejection invalidates this revision's approval/customer visibility. The
+      // next Accounting issue creates a fresh revision that must be approved.
+      latestRev.verified = false;
+      latestRev.verifiedBy = undefined;
+      latestRev.verifiedAt = undefined;
+      latestRev.isCurrentApproved = false;
+      latestRev.visibleToCustomer = false;
+      order.currentApprovedPi = undefined;
     }
     if (!db.notifications) db.notifications = [];
     db.notifications.unshift({
