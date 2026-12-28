@@ -4575,10 +4575,11 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
           ? order.piRevisions[order.piRevisions.length - 1] : undefined;
         const piUrl = latestRevision?.piFileUrl || order.piFileUrl;
         const piStatus = String(order.piStatus || '').toUpperCase();
-        const readyForSalesReview = Boolean(piUrl) && (
-          ['PI_CREATED', 'PI_VERIFICATION_PENDING', 'GENERATED', 'ISSUED', 'UPLOADED', 'VERIFICATION_PENDING'].includes(piStatus) ||
-          Boolean(latestRevision && !(latestRevision.verified && latestRevision.isCurrentApproved))
-        );
+        const readyForSalesReview = Boolean(piUrl) &&
+          !['PI_PENDING', 'PI_REVISION_REQUIRED', 'PI_REJECTED'].includes(piStatus) &&
+          (latestRevision
+            ? !(latestRevision.verified && latestRevision.isCurrentApproved)
+            : piStatus !== 'PI_APPROVED');
         const waitingForAccounting = !readyForSalesReview;
         return (
           <div data-sales-pi-full-page-blocker="pending" className="fixed inset-0 z-[80] flex items-center justify-center overflow-y-auto bg-slate-950/90 p-3 sm:p-6 backdrop-blur-sm">
