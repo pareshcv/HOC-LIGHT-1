@@ -118,3 +118,21 @@ for (const sourcePath of ['../src/pages/StoreKeeperDashboardPage.tsx', '../src-l
   assert.doesNotMatch(source, /setActiveNavTab\('(new_requests|issued_requests|all_orders)'\)/,
     'Storekeeper scan must not use retired navigation IDs');
 }
+
+const salesPiPage = readFileSync(new URL('../src/pages/SalesRepDashboardPage.tsx', import.meta.url), 'utf8');
+const crmServer = readFileSync(new URL('../server/crmServer.ts', import.meta.url), 'utf8');
+assert.match(salesPiPage, /data-sales-pi-full-page-blocker="pending"/,
+  'Dispatched orders awaiting PI approval must show the mandatory full-page Sales blocker');
+assert.match(salesPiPage, /View PI[\s\S]*Accept PI[\s\S]*Reject PI/,
+  'The Sales blocker must provide View, Accept and Reject actions');
+assert.match(salesPiPage, /Share PI with Customer/,
+  'After approval the blocker must offer customer PI sharing before continuing');
+const legacySalesPiPage = readFileSync(new URL('../src-legacy/pages/SalesRepDashboardPage.tsx', import.meta.url), 'utf8');
+assert.match(legacySalesPiPage, /data-sales-pi-full-page-blocker="pending"/,
+  'Old View must also enforce the full-page PI approval blocker');
+assert.match(legacySalesPiPage, /View PI[\s\S]*Accept PI[\s\S]*Reject PI/,
+  'Old View must provide the same PI review actions');
+assert.match(crmServer, /\/sales\/pi-approval-blockers/,
+  'The PI blocker must load from a server-side, role-scoped order feed');
+assert.match(crmServer, /latestRev\.verified = false[\s\S]*latestRev\.isCurrentApproved = false[\s\S]*order\.currentApprovedPi = undefined/,
+  'Rejecting an order PI must invalidate the rejected revision before Accounting reissues it');

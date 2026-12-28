@@ -11,6 +11,7 @@ import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRef
 import { useHorizontalScrollRetention } from '../hooks/useHorizontalScrollRetention';
 import { PiLinePriceTable } from '../components/dashboard/PiLinePriceTable';
 import { formatPiSplitShareMessage } from '../utils/piShareMessage';
+import { isInquiryPiAwaitingApproval } from '../utils/inquiryPiHistory';
 import React, { useState, useEffect, useRef, useMemo, startTransition } from 'react';
 import { reportBackgroundAction } from '../components/BackgroundActionNotice';
 import OrderItemSuggestionInput from '../components/common/OrderItemSuggestionInput';
@@ -499,6 +500,24 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const [totalOrderCount, setTotalOrderCount] = useState(0);
   const [factoryOrderCounts, setFactoryOrderCounts] = useState({ total: 0, running: 0, completed: 0, cancelled: 0, rejected: 0 });
   const [companyRunningOrderCount, setCompanyRunningOrderCount] = useState<number | null>(null);
+  const [piApprovalBlockerOrders, setPiApprovalBlockerOrders] = useState<OrderRecord[]>([]);
+  const [piBlockerCompletionOrder, setPiBlockerCompletionOrder] = useState<OrderRecord | null>(null);
+  const refreshPiApprovalBlockers = async () => {
+    if (!salesRepUser) return;
+    try {
+      const token = localStorage.getItem('hoc_member_token') || localStorage.getItem('hoc_rep_token') || '';
+      const response = await fetch('/api/sales/pi-approval-blockers', {
+        cache: 'no-store',
+        headers: { Authorization: `Bearer ${token}`, ...(token ? { 'x-auth-token': token } : {}) }
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (response.ok && payload?.success && Array.isArray(payload.orders)) {
+        setPiApprovalBlockerOrders(payload.orders);
+      }
+    } catch (error) {
+      console.warn('[Sales PI approval blocker] Could not refresh pending PI orders:', error);
+    }
+  };
   const [pendingNotificationOrder, setPendingNotificationOrder] = useState<NotificationTarget | null>(null);
   const [loading, setLoading] = useState(false);
   useEffect(() => {
@@ -1254,6 +1273,15 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     };
   }, [salesRepUser]);
 
+  // Keep the full-page PI approval gate current for both Sales Rep and Sales Head.
+  useEffect(() => {
+    if (!salesRepUser) { setPiApprovalBlockerOrders([]); return; }
+    void refreshPiApprovalBlockers();
+    const stopRefresh = onAppDataRefresh(() => { void refreshPiApprovalBlockers(); }, ['orders', 'notifications']);
+    const timer = window.setInterval(() => { void refreshPiApprovalBlockers(); }, 30000);
+    return () => { stopRefresh(); window.clearInterval(timer); };
+  }, [salesRepUser?.id, isSalesHead]);
+
   // Real-time polling check every 15 seconds
   useEffect(() => {
     if (!salesRepUser) return;
@@ -1437,9 +1465,9 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   ) => {
     // If inquiry requires Estimate PI and PI is not yet verified/accepted, lock all ahead stages
     const targetInq = inquiries.find(i => i.id === inquiryId);
-    if (targetInq?.inquiryPiRequired && !['VERIFIED', 'ACCEPTED'].includes(String(targetInq.inquiryPiStatus || ''))) {
-      if (status !== 'pending' && status !== 'contacted' && status !== 'rejected') {
-        alert('Stage Locked: This inquiry requires an Estimate PI. It is locked in Contacted stage until Account Department shares the PI and you verify/accept it.');
+    if (isInquiryPiAwaitingApproval(targetInq)) {
+      if (status !== 'pending' && status !== 'contacted') {
+        alert('Please approve the Proforma Invoice and share the price with the customer. After approval, Share Price to Customer and all next stages will unlock.');
         return;
       }
     }
@@ -1575,7 +1603,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   };
 
   const handleVerifyPi = async (orderId: string, visibleToCustomer: boolean) => {
-    const currentOrder = orders.find(order => order.id === orderId);
+    const currentOrder = orders.find(order => order.id === orderId) || piApprovalBlockerOrders.find(order => order.id === orderId);
     if (piApprovalInFlightRef.current.has(orderId)) return;
     piApprovalInFlightRef.current.add(orderId);
     setPiApprovalSubmitting(true);
@@ -1599,9 +1627,14 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       if (res.ok && data.success) {
         setApprovingPiOrder(null);
         setShareApprovedPiWithCustomer(false);
+        const approvedOrder = data.order || currentOrder;
         startTransition(() => {
-          setOrders(prev => prev.map(o => o.id === orderId ? (data.order || o) : o));
+          setOrders(prev => prev.some(o => o.id === orderId)
+            ? prev.map(o => o.id === orderId ? approvedOrder! : o)
+            : [...prev, approvedOrder!]);
         });
+        setPiApprovalBlockerOrders(prev => prev.filter(order => order.id !== orderId));
+        if (approvedOrder) setPiBlockerCompletionOrder(approvedOrder);
         setCopyToast('PI approved successfully.');
         window.setTimeout(() => setCopyToast(''), 3500);
       } else {
@@ -1638,9 +1671,14 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       const data = await res.json();
       setPiRejectSubmitting(false);
       if (res.ok && data.success) {
-        setOrders(prev => prev.map(o => o.id === rejectingPiOrder.id ? (data.order || o) : o));
+        const rejectedOrder = data.order || rejectingPiOrder;
+        setOrders(prev => prev.some(o => o.id === rejectingPiOrder.id)
+          ? prev.map(o => o.id === rejectingPiOrder.id ? rejectedOrder : o)
+          : [...prev, rejectedOrder]);
+        setPiApprovalBlockerOrders(prev => prev.map(order => order.id === rejectingPiOrder.id ? rejectedOrder : order));
         setRejectingPiOrder(null);
         setPiRejectCustomNotes('');
+        void refreshPiApprovalBlockers();
         alert('PI Rejected and returned to Accounting queue for revision.');
       } else {
         setPiRejectError(data.error || 'Failed to reject PI');
@@ -2782,15 +2820,15 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                 className="h-9 min-w-0 max-w-[112px] rounded-lg border px-1 text-xs font-semibold"
                                 onChange={e => {
                                   const val = e.target.value as EnquiryStatus;
-                                  if (inq.inquiryPiRequired && !['VERIFIED', 'ACCEPTED'].includes(String(inq.inquiryPiStatus || '')) && !['pending', 'contacted', 'rejected'].includes(val)) {
-                                    alert('Stage Locked: Verify and accept the Estimate PI first.'); return;
+                                  if (isInquiryPiAwaitingApproval(inq) && !['pending', 'contacted'].includes(val)) {
+                                    alert('Please approve the Proforma Invoice and share the price with the customer. After approval, Share Price to Customer and all next stages will unlock.'); return;
                                   }
                                   if (val === 'rejected') handleOpenRejectModal(inq);
                                   else if (val === 'converted') setConvertingInquiry(inq);
                                   else void updateInquiryStatus(inq.id, val);
                                 }}>
                                 {PIPELINE_STAGES.filter(st => st.id !== 'all').map(st =>
-                                  <option key={st.id} value={st.id} disabled={Boolean(inq.inquiryPiRequired && !['VERIFIED', 'ACCEPTED'].includes(String(inq.inquiryPiStatus || '')) && !['pending', 'contacted', 'rejected'].includes(st.id))}>{st.labelEn}</option>)}
+                                  <option key={st.id} value={st.id} disabled={Boolean(isInquiryPiAwaitingApproval(inq) && !['pending', 'contacted'].includes(st.id))}>{st.labelEn}</option>)}
                               </select>}
                           </>}
                           stage={PIPELINE_STAGES.find(stage => stage.id === currentStatus)?.labelEn || currentStatus}
@@ -3911,7 +3949,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
       {/* Reject PI & Request Revision Modal */}
       {rejectingPiOrder && (
-        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 z-50 overflow-y-auto">
+        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 z-[90] overflow-y-auto">
           <div className="bg-white rounded-2xl max-w-lg w-full max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain my-auto sm:my-0 p-5 space-y-4 shadow-2xl border border-rose-200 text-slate-900 animate-in fade-in-50 zoom-in-95 duration-150">
             <div className="flex items-start justify-between border-b border-slate-100 pb-3">
               <div>
@@ -4519,6 +4557,65 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
           onDismiss={() => setPiFlowTarget(null)}
         />
       )}
+      {piBlockerCompletionOrder ? (
+        <div data-sales-pi-full-page-blocker="approved" className="fixed inset-0 z-[80] flex items-center justify-center overflow-y-auto bg-slate-950/90 p-4 backdrop-blur-sm">
+          <section role="dialog" aria-modal="true" aria-labelledby="pi-blocker-approved-title" className="w-full max-w-xl rounded-3xl border border-emerald-300 bg-white p-6 text-slate-900 shadow-2xl">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-700"><CheckCircle2 className="h-9 w-9" /></div>
+            <h2 id="pi-blocker-approved-title" className="text-center text-xl font-black">Proforma Invoice Approved</h2>
+            <p className="mt-2 text-center text-sm text-slate-600">Order #{piBlockerCompletionOrder.masterOrderId || piBlockerCompletionOrder.id} is approved. You may now share the approved PI with the customer or continue to your dashboard.</p>
+            <div className="mt-6 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <button type="button" onClick={() => { void handleShareApprovedPiWhatsApp(piBlockerCompletionOrder); }} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-blue-700 bg-blue-700 px-4 py-3 text-sm font-bold text-white"><FileText className="h-4 w-4" />Share PI with Customer</button>
+              <button type="button" onClick={() => { setPiBlockerCompletionOrder(null); void refreshPiApprovalBlockers(); }} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-slate-900 bg-slate-900 px-4 py-3 text-sm font-bold text-white">Continue to Dashboard <ChevronRight className="h-4 w-4" /></button>
+            </div>
+          </section>
+        </div>
+      ) : piApprovalBlockerOrders.length > 0 ? (() => {
+        const order = piApprovalBlockerOrders[0];
+        const latestRevision = Array.isArray(order.piRevisions) && order.piRevisions.length
+          ? order.piRevisions[order.piRevisions.length - 1] : undefined;
+        const piUrl = latestRevision?.piFileUrl || order.piFileUrl;
+        const piStatus = String(order.piStatus || '').toUpperCase();
+        const readyForSalesReview = Boolean(piUrl) &&
+          !['PI_PENDING', 'PI_REVISION_REQUIRED', 'PI_REJECTED'].includes(piStatus) &&
+          (latestRevision
+            ? !(latestRevision.verified && latestRevision.isCurrentApproved)
+            : piStatus !== 'PI_APPROVED');
+        const waitingForAccounting = !readyForSalesReview;
+        return (
+          <div data-sales-pi-full-page-blocker="pending" className="fixed inset-0 z-[80] flex items-center justify-center overflow-y-auto bg-slate-950/90 p-3 sm:p-6 backdrop-blur-sm">
+            <section role="dialog" aria-modal="true" aria-labelledby="pi-blocker-title" className="w-full max-w-2xl rounded-3xl border border-amber-300 bg-white p-5 text-slate-900 shadow-2xl sm:p-7">
+              <div className="mb-4 flex items-center justify-center gap-2 text-amber-700"><Lock className="h-5 w-5" /><span className="text-xs font-black uppercase tracking-[0.16em]">Action Required · Dashboard Locked</span></div>
+              <h2 id="pi-blocker-title" className="text-center text-xl font-black sm:text-2xl">Proforma Invoice Approval Pending</h2>
+              <p className="mx-auto mt-2 max-w-xl text-center text-sm leading-relaxed text-slate-600">This order has reached Dispatch / Delivery, but its latest Proforma Invoice has not been approved. Complete the PI review before continuing to other dashboard work.</p>
+              <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div><div className="text-[10px] font-bold uppercase text-slate-500">Order Reference</div><div className="mt-1 font-mono text-lg font-black">#{order.masterOrderId || order.id}</div></div>
+                  <span className="rounded-full border border-amber-300 bg-amber-100 px-3 py-1 text-[10px] font-black uppercase text-amber-900">{piStatus.replace(/_/g, ' ')}</span>
+                </div>
+                <div className="mt-3 grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
+                  <div><span className="text-slate-500">Customer</span><div className="font-bold">{order.customerShopName || order.customerName || 'Customer'}</div></div>
+                  <div><span className="text-slate-500">Assigned Sales Rep</span><div className="font-bold">{order.salesRepName || 'Sales Team'}</div></div>
+                </div>
+                {order.piRejectionReason && <p className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-2 text-xs text-rose-800"><strong>Previous rejection:</strong> {order.piRejectionReason}</p>}
+              </div>
+              {waitingForAccounting ? (
+                <div role="status" className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-center text-sm font-semibold text-amber-950">
+                  {piStatus === 'PI_REVISION_REQUIRED' || piStatus === 'PI_REJECTED'
+                    ? 'The previous PI was rejected and returned to Accounting. The dashboard will remain locked until Accounting issues a revised PI and you approve it.'
+                    : 'Accounting has not issued the PI yet. The dashboard will remain locked until the PI is issued and approved.'}
+                </div>
+              ) : (
+                <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  <button type="button" disabled={!piUrl} onClick={() => piUrl && openDocumentViewer({ url: piUrl, title: `Proforma Invoice · Order #${order.masterOrderId || order.id}`, orderNumber: order.masterOrderId || order.id, customerName: order.customerShopName || order.customerName, customerPhone: order.customerMobile, paymentBreakdown: (latestRevision as any)?.paymentBreakdown || order.piPaymentBreakdown, documentType: 'PI', readOnly: true })} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-slate-400 bg-white px-3 py-3 text-sm font-bold text-slate-800 disabled:cursor-not-allowed disabled:opacity-40"><Eye className="h-4 w-4" />View PI</button>
+                  <button type="button" onClick={() => { setOrders(prev => prev.some(item => item.id === order.id) ? prev.map(item => item.id === order.id ? order : item) : [...prev, order]); setApprovingPiOrder(order); setShareApprovedPiWithCustomer(false); }} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-emerald-700 bg-emerald-700 px-3 py-3 text-sm font-bold text-white"><CheckCircle2 className="h-4 w-4" />Accept PI</button>
+                  <button type="button" onClick={() => { setRejectingPiOrder(order); setPiRejectReasonSelect('Price Mismatch / Incorrect Rates'); setPiRejectCustomNotes(''); setPiRejectError(''); }} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-rose-700 bg-rose-700 px-3 py-3 text-sm font-bold text-white"><XCircle className="h-4 w-4" />Reject PI</button>
+                </div>
+              )}
+              <p className="mt-4 text-center text-[11px] text-slate-500">This blocking notice applies only to dispatched/delivered orders in your authorized sales scope. It will clear after the latest PI revision is approved.</p>
+            </section>
+          </div>
+        );
+      })() : null}
       <NotificationCenter />
       </div>
     </div>

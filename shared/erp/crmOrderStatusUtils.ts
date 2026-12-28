@@ -58,6 +58,9 @@ export function getOrderStatusPresentation(order: OrderRecord): OrderStatusPrese
   }
 
   if (orderStatus === 'completed' || factoryStage === 'completed') {
+    if (isOrderPiAwaitingApproval(order) || hasBlockingOrderTasks(order)) {
+      return { key: 'dispatched', label: isOrderPiAwaitingApproval(order) ? 'RUNNING · PI APPROVAL PENDING' : 'RUNNING · TASK PENDING', className: STATUS_STYLES.billing_pending };
+    }
     return { key: 'completed', label: 'COMPLETED', className: STATUS_STYLES.completed };
   }
 
@@ -194,6 +197,56 @@ export const getCrmOrderStatusPresentation = getOrderStatusPresentation;
 
 export type FactoryOrderTabType = 'running' | 'completed' | 'cancelled_rejected';
 
+/** Generated order PI must be approved before an otherwise completed order can leave Running. */
+export function isOrderPiAwaitingApproval(order: OrderRecord | any): boolean {
+  if (!order) return false;
+  const status = String(order.piStatus || '').trim().toUpperCase();
+  if (status === 'PI_NOT_REQUIRED') return false;
+
+  const revisions = Array.isArray(order.piRevisions) ? order.piRevisions : [];
+  const hasPiRecord = Boolean(order.piRequired || order.piFileUrl || order.currentApprovedPi ||
+    order.hasPiRevisions || Number(order.piRevisionCount) > 0 || revisions.length);
+  if (!hasPiRecord) return false;
+
+  // The latest issued revision is authoritative. A stale top-level PI_APPROVED
+  // flag must never approve a newer revision that has not been verified.
+  const latestRevision = revisions.length ? revisions[revisions.length - 1] : undefined;
+  if (latestRevision) {
+    return !Boolean(latestRevision.verified && latestRevision.verifiedAt && latestRevision.isCurrentApproved);
+  }
+
+  if (status === 'PI_APPROVED') return false;
+  return ['PI_CREATED', 'PI_VERIFICATION_PENDING', 'GENERATED', 'ISSUED', 'UPLOADED',
+    'VERIFICATION_PENDING', 'PI_REVISION_REQUIRED', 'PI_REJECTED'].includes(status);
+}
+
+/** Known unresolved order-level work that must keep an otherwise completed order Running. */
+export function hasBlockingOrderTasks(order: OrderRecord | any): boolean {
+  if (!order) return false;
+  const pending = (value: unknown) => {
+    const code = String(value || '').trim().toUpperCase();
+    return code.startsWith('PENDING') || code.endsWith('_PENDING') || code.includes('_IN_PROGRESS') ||
+      ['IN_PROGRESS', 'OPEN', 'REQUESTED', 'REVISION_REQUIRED'].includes(code);
+  };
+  const taskRows = [order.tasks, order.pendingTasks, order.workflowTasks]
+    .filter(Array.isArray).flat() as any[];
+  const hasPendingTaskRow = taskRows.some(task => pending(typeof task === 'string' ? task : task?.status || task?.state));
+  const hasPendingApproval = pending(order.approvalPendingStatus) ||
+    pending(order.pendingApproval?.status) ||
+    (Array.isArray(order.modificationRequests) && order.modificationRequests.some((request: any) => pending(request?.status)));
+  const billingStatus = order.accountingQueue?.billingStatus ?? order.billingStatus;
+  const billingDisplayState = getBillingDisplayState({ ...order, billingStatus });
+  const hasPendingBilling = billingDisplayState !== 'BILLING_COMPLETED' &&
+    (pending(billingStatus) || billingDisplayState === 'BILLING_PENDING' || billingDisplayState === 'BILLING_IN_PROGRESS');
+  const hasPendingAccounting = pending(order.stockJournalStatus) || hasPendingBilling ||
+    Boolean(order.billingReviewRequired || order.stockJournalReviewRequired);
+  const hasPendingOperational = pending(order.factoryAcceptanceStatus) ||
+    pending(order.productionStatus) || pending(order.qcStatus) ||
+    String(order.finishedStockChangeRequest?.status || '').toUpperCase() === 'PENDING';
+  return hasPendingTaskRow || hasPendingApproval || hasPendingAccounting || hasPendingOperational ||
+    revisionBillingBlocked(order.quantityRevision);
+}
+
 export function classifyFactoryOrderTab(ord: OrderRecord | any): FactoryOrderTabType {
   if (!ord) return 'running';
   const cancelled = isOrderCancelled(ord);
@@ -202,7 +255,7 @@ export function classifyFactoryOrderTab(ord: OrderRecord | any): FactoryOrderTab
   if (cancelled || fullyRejected) {
     return 'cancelled_rejected';
   }
-  if (revisionBillingBlocked(ord.quantityRevision) || ord.quantityRevisionParts?.length) return 'running';
+  if (hasBlockingOrderTasks(ord) || ord.quantityRevisionParts?.length || isOrderPiAwaitingApproval(ord)) return 'running';
   const completed = Boolean(ord.factoryStage === 'completed' || statusStr === 'completed');
   if (completed) {
     return 'completed';

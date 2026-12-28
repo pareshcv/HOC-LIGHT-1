@@ -14,7 +14,7 @@ import { reconcileOrderQuantity, getRevisionSummary, createRevisionBatch, issueR
 import { canPerformQuantityRevisionAction } from '../src/utils/orderQuantityRevisionAccess';
 import { accountingHistoryMonth, hasInquiryPiInMonth, hasOrderPiInMonth } from '../src/utils/accountingHistoryMonth';
 import { encodeVisitThumbnail } from './operationalThumbnail';
-import { classifyFactoryOrderTab } from '../src/utils/crmOrderStatusUtils';
+import { classifyFactoryOrderTab, hasBlockingOrderTasks, isOrderPiAwaitingApproval } from '../src/utils/crmOrderStatusUtils';
 import { hasTaxableGeneratedPi } from '../src/utils/proformaInvoiceCalculator';
 import { STAGE_PHOTO_ERROR } from '../src/utils/stagePhotoDimensions';
 import { isValidStagePhotoUpload } from './stagePhotoUpload';
@@ -38,7 +38,7 @@ import { calculateSplitBillingProgress, compareFinalInvoiceToPi, compareBillingP
 import { hasDuplicateInquiryRecord } from '../src/utils/inquiryDuplicateUtils';
 import { deleteFromR2ByKey, isR2Url } from './r2Storage';
 import { resolveHostingerPersistentUploadsDir } from './uploadStorageUtils';
-import { isOrderCancelled, isProductionLineManufacturedItem, parseFinishedStockChangeQuantity } from '../src/utils/universalOrderItemUtils';
+import { isOrderCancelled, isOrderRejected, isProductionLineManufacturedItem, parseFinishedStockChangeQuantity } from '../src/utils/universalOrderItemUtils';
 import { isProductionLineOrder, normalizeOrderStage } from '../src/utils/orderQueuePredicates';
 import { isCustomerOrderArchive } from '../src/utils/customerOrderArchive';
 import { isStoreOrderCompleted } from '../src/utils/storeOrderQueues';
@@ -47,7 +47,7 @@ import { summarizeMountingPcbAutomaticUsage, summarizeMountingPcbJobWork, summar
 import { appendInstructionHistory } from '../src/utils/instructionHistoryUtils';
 import { UNIVERSAL_WATTAGES } from '../src/constants/universalSpecs';
 import { buildOrderEditReviewRows, describeOrderEditDiff, getOrderEditReviewRecipients, getOrderEditReviewRowsForRecipient, type OrderEditReviewRow } from '../src/utils/orderEditReview';
-import { getInquiryPiHistory, withApprovedInquiryPi } from '../src/utils/inquiryPiHistory';
+import { getInquiryPiHistory, isInquiryPiAwaitingApproval, withApprovedInquiryPi } from '../src/utils/inquiryPiHistory';
 import { formatUniversalItemLine, editedOrderItemLine } from '../src/utils/universalOrderItemUtils';
 import { createCrmReportPdf, sumCrmReportRevenue, type CrmReportSections } from './crmReportPdf';
 import { listCrmRecords, type CrmSqlCollection } from './crmSqlRepo';
@@ -5285,16 +5285,11 @@ identifier, password } = req.body;
       return res.status(400).json({ error: 'This inquiry has already been converted to an order and cannot be moved back to previous stages.' });
     }
 
-    // Lockdown for Inquiry PI: If inquiry requires PI, maximum allowed stage is 'contacted' until PI is accepted by Sales Rep!
-    const isPiVerified = item.inquiryPiStatus === 'VERIFIED' || item.inquiryPiStatus === 'ACCEPTED';
-    if (item.inquiryPiRequired && !isPiVerified) {
-      // Rejection is terminal and must remain available even when a pending
-      // estimate PI prevents *progressing* to pricing/follow-up/won.
-      if (status !== 'pending' && status !== 'contacted' && status !== 'rejected') {
-        return res.status(400).json({
-          error: 'This inquiry is awaiting Proforma Invoice (PI) verification by the Sales Representative. Only "contacted" stage is unlocked until PI is accepted.'
-        });
-      }
+    // A generated Inquiry PI locks every stage after New and Contacted until Sales approves it.
+    if (isInquiryPiAwaitingApproval(item) && status !== 'pending' && status !== 'contacted') {
+      return res.status(400).json({
+        error: 'Please approve the Proforma Invoice and share the price with the customer. After approval, Share Price to Customer and all next stages will unlock.'
+      });
     }
 
     const previousStatus = item.status;
@@ -7456,6 +7451,63 @@ identifier, password } = req.body;
     return res.json({ success: true, order });
   });
 
+  // Full-page Sales PI approval gate for dispatched/delivered orders.
+  // Uses the same authenticated sales-scope predicate as the decision endpoint.
+  router.get(
+    '/sales/pi-approval-blockers',
+    requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD'),
+    async (req: Request, res: Response) => {
+      const db = ensureCrmDataInitialized(getDatabase());
+      const sourceOrders = isOrdersSqlCutoverRequested()
+        ? await (ordersReadAdapter?.loadAllOrders || loadOrdersFromRelational)()
+        : db.orders || [];
+      if (!sourceOrders) return res.status(503).json({ error: 'Orders SQL read failed.' });
+      const masters = selectMixedOrderMasters(projectMixedOrderWorkflow(structuredClone(sourceOrders)));
+      const actor = (req as any).user;
+      const orders = masters.filter((order: any) => {
+        if (!order || order.archivedAt || order.isArchived || isOrderCancelled(order) || isOrderRejected(order)) return false;
+        if (!canAccessSalesRecord(db, actor, order, ['salesRepId'])) return false;
+        const status = String(order.piStatus || '').trim().toUpperCase();
+        const piExists = Boolean(order.piRequired || order.piFileUrl || order.currentApprovedPi ||
+          (Array.isArray(order.piRevisions) && order.piRevisions.length));
+        const piUnapproved = piExists &&
+          (isOrderPiAwaitingApproval(order) || !['PI_APPROVED', 'PI_NOT_REQUIRED'].includes(status));
+        if (!piUnapproved) return false;
+        const stageValues = [order.factoryStage, order.orderStatus, order.status].map(value => String(value || '').trim().toLowerCase());
+        const hasReachedDispatch = Boolean(order.dispatchSubmittedAt || order.dispatchCompletedAt ||
+          order.deliveredAt || order.isDispatched || order.isDelivered ||
+          stageValues.some(value => ['dispatched', 'delivered', 'completed'].includes(value)));
+        return hasReachedDispatch;
+      }).map((order: any) => ({
+        id: order.id,
+        masterOrderId: order.masterOrderId || order.id,
+        version: Number(order.version) || 1,
+        customerName: order.customerName,
+        customerShopName: order.customerShopName,
+        customerMobile: order.customerMobile,
+        customerCity: order.customerCity || order.city,
+        salesRepId: order.salesRepId,
+        salesRepName: order.salesRepName,
+        orderStatus: order.orderStatus,
+        factoryStage: order.factoryStage,
+        dispatchSubmittedAt: order.dispatchSubmittedAt,
+        dispatchCompletedAt: order.dispatchCompletedAt,
+        deliveredAt: order.deliveredAt,
+        piRequired: order.piRequired,
+        piStatus: order.piStatus,
+        piFileUrl: order.piFileUrl,
+        piFileName: order.piFileName,
+        piRevisions: Array.isArray(order.piRevisions) ? order.piRevisions : [],
+        currentApprovedPi: order.currentApprovedPi,
+        piPaymentBreakdown: order.piPaymentBreakdown,
+        piRejectionReason: order.piRejectionReason,
+        date: order.date,
+        time: order.time
+      }));
+      return res.json({ success: true, orders });
+    }
+  );
+
   // Read-only Company Running Orders endpoint for Sales Representatives, Sales Head, and Staff
   // Stock Planning Reference: Strips private customer info, passwords, phones, balances, and billing documents
   router.get(
@@ -7495,7 +7547,9 @@ identifier, password } = req.body;
         const completed = statuses.includes('completed') || o.isCompleted ||
           (statuses.includes('delivered') && statuses.includes('dispatched')) ||
           (o.isBilled && o.isDispatched && (o.isDelivered || statuses.includes('delivered')));
-        if (!completed) return true;
+        // A PI awaiting approval keeps the master order in the Running collection,
+        // even when operational dispatch/delivery fields already look complete.
+        if (!completed || isOrderPiAwaitingApproval(o) || hasBlockingOrderTasks(o)) return true;
         const finishedAt = Date.parse(o.completedAt || o.completionDate || o.deliveredAt || o.dispatchedAt || '');
         if (hours && finishedAt >= now - hours * 3600000 && finishedAt <= now) recentCompleted.push(o);
         return false;
@@ -8827,6 +8881,18 @@ identifier, password } = req.body;
     if (!order) {
       return res.status(404).json({ error: 'Order not found.' });
     }
+    if (String(orderStatus || '').trim().toLowerCase() === 'completed' && isOrderPiAwaitingApproval(order)) {
+      return res.status(409).json({
+        error: 'This order cannot be completed until its latest Proforma Invoice revision is approved.',
+        code: 'ORDER_PI_APPROVAL_PENDING'
+      });
+    }
+    if (String(orderStatus || '').trim().toLowerCase() === 'completed' && hasBlockingOrderTasks(order)) {
+      return res.status(409).json({
+        error: 'This order still has pending tasks or approvals and must remain in Running.',
+        code: 'ORDER_TASKS_PENDING'
+      });
+    }
 
     const authUser = (req as any).user;
     const authRole = String(authUser?.role || '').toUpperCase();
@@ -8856,6 +8922,14 @@ identifier, password } = req.body;
     const order = (db.orders || []).find(o => o.id === id);
     if (!order) {
       return res.status(404).json({ error: 'Order not found.' });
+    }
+    const requestsCompletion = String(orderStatus || '').toLowerCase() === 'completed' ||
+      String(factoryStage || '').toLowerCase() === 'completed';
+    if (requestsCompletion && isOrderPiAwaitingApproval(order)) {
+      return res.status(409).json({ error: 'The latest Proforma Invoice revision must be approved before this order can be completed.', code: 'ORDER_PI_APPROVAL_PENDING' });
+    }
+    if (requestsCompletion && hasBlockingOrderTasks(order)) {
+      return res.status(409).json({ error: 'This order still has pending tasks or approvals and must remain in Running.', code: 'ORDER_TASKS_PENDING' });
     }
 
     const authUser = (req as any).user;
@@ -9284,7 +9358,7 @@ identifier, password } = req.body;
     }
     if (!['APPROVE', 'REJECT'].includes(String(decision))) return res.status(400).json({ error: 'Invalid decision: must be APPROVE or REJECT.' });
     if (decision === 'REJECT' && (!reason || !String(reason).trim())) return res.status(400).json({ error: 'Rejection reason is mandatory.' });
-    if (decision === 'APPROVE' && order.piStatus === 'PI_APPROVED') {
+    if (decision === 'APPROVE' && order.piStatus === 'PI_APPROVED' && !isOrderPiAwaitingApproval(order)) {
       return res.json({ success: true, order, message: 'PI was already approved.' });
     }
 
@@ -9359,6 +9433,14 @@ identifier, password } = req.body;
     if (order.piRevisions && order.piRevisions.length > 0) {
       const latestRev = order.piRevisions[order.piRevisions.length - 1];
       latestRev.changeReason = `Sales Rep Rejection: ${cleanReason}`;
+      // Rejection invalidates this revision's approval/customer visibility. The
+      // next Accounting issue creates a fresh revision that must be approved.
+      latestRev.verified = false;
+      latestRev.verifiedBy = undefined;
+      latestRev.verifiedAt = undefined;
+      latestRev.isCurrentApproved = false;
+      latestRev.visibleToCustomer = false;
+      order.currentApprovedPi = undefined;
     }
     if (!db.notifications) db.notifications = [];
     db.notifications.unshift({
@@ -9549,6 +9631,12 @@ identifier, password } = req.body;
       order.noBiltyRequired = isLocal;
     }
 
+    if (stage === 'completed' && isOrderPiAwaitingApproval(order)) {
+      return res.status(409).json({ error: 'The latest Proforma Invoice revision must be approved before this order can be completed.', code: 'ORDER_PI_APPROVAL_PENDING' });
+    }
+    if (stage === 'completed' && hasBlockingOrderTasks(order)) {
+      return res.status(409).json({ error: 'This order still has pending tasks or approvals and must remain in Running.', code: 'ORDER_TASKS_PENDING' });
+    }
     if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     order.factoryStage = stage;
     if (['qc', 'qc_inspection', 'billing', 'packing', 'packed', 'parcel_packed', 'dispatch', 'completed'].includes(stage)) {
@@ -11236,7 +11324,8 @@ identifier, password } = req.body;
       const stockOrder = partB || candidate;
       const stockPending = isAccountingStockJournalPending(stockOrder);
       const finishedChangePending = isAccountingFinishedStockChangePending(candidate);
-      return !piPending && !billingPending && !stockPending && !finishedChangePending;
+      const otherTasksPending = hasBlockingOrderTasks(candidate);
+      return !piPending && !billingPending && !stockPending && !finishedChangePending && !otherTasksPending;
     };
     const financiallyComplete = accountingClear(billingAuthority, mixedParent ? mixedParts.find((part: any) => part.mixedPartCode === 'B') : undefined);
     order.factoryStage = financiallyComplete ? 'completed' : 'dispatch';
@@ -17428,7 +17517,8 @@ identifier, password } = req.body;
           if (other.dispatchSubmittedAt || other.dispatchCompletedAt) confirmCustomerDispatch(other.quantityRevision);
           Object.assign(b.events.at(-1)!, { biltyPhoto: req.body.biltyPhoto, localDelivery: Boolean(req.body.localDelivery) });
         }
-        if (!revisionBillingBlocked(other.quantityRevision) && other.quantityRevision?.originalStage === 'completed') {
+        if (!revisionBillingBlocked(other.quantityRevision) && other.quantityRevision?.originalStage === 'completed' &&
+            !isOrderPiAwaitingApproval(other) && !hasBlockingOrderTasks(other)) {
           other.factoryStage = 'completed'; other.orderStatus = 'completed';
         }
         other.version = (Number(other.version) || 1) + 1;
@@ -17676,7 +17766,8 @@ identifier, password } = req.body;
       db.stockGeneral.unshift({ ...record, id: crypto.randomUUID(), quantity: receipt ? total : -total,
         status: 'POSTED', createdAt: at, quantities } as any);
     }
-    if (['advance', 'post-finished-receipt', 'post-return-correction'].includes(action) && !revisionBillingBlocked(rev) && rev.originalStage === 'completed') {
+    if (['advance', 'post-finished-receipt', 'post-return-correction'].includes(action) && !revisionBillingBlocked(rev) && rev.originalStage === 'completed' &&
+        !isOrderPiAwaitingApproval(order) && !hasBlockingOrderTasks(order)) {
       order.factoryStage = 'completed';
       order.orderStatus = rev.originalOrderStatus || 'completed';
     }

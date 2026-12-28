@@ -84,3 +84,18 @@ export function getLatestApprovedInquiryPi(history: InquiryPiHistoryRecord[] | u
       time(b.revision.verifiedAt || b.revision.issuedAt) - time(a.revision.verifiedAt || a.revision.issuedAt) || b.index - a.index
     )[0]?.revision;
 }
+
+
+/** True only when an inquiry PI has actually been generated and still awaits Sales approval. */
+export function isInquiryPiAwaitingApproval(enquiry: Partial<EnquiryRecord> | null | undefined): boolean {
+  if (!enquiry?.inquiryPiRequired) return false;
+  const status = String(enquiry.inquiryPiStatus || '').trim().toUpperCase();
+  const history = getInquiryPiHistory(enquiry);
+  if (history.length) {
+    // The newest issued revision wins over a stale top-level VERIFIED/ACCEPTED flag.
+    const latest = history[history.length - 1];
+    return !['VERIFIED', 'ACCEPTED'].includes(String(latest.status || '').trim().toUpperCase());
+  }
+  return Boolean(enquiry.inquiryPiFileUrl || enquiry.inquiryPiFileName || enquiry.inquiryPiDate) ||
+    ['GENERATED', 'ISSUED', 'UPLOADED', 'VERIFICATION_PENDING', 'REJECTED'].includes(status);
+}

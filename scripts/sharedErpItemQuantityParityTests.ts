@@ -143,6 +143,59 @@ const approvedPi = sharedInquiryPi.getLatestApprovedInquiryPi([
 ] as any);
 assert.equal(approvedPi?.id, 'latest-approved', 'Only the latest approved inquiry PI may be carried into the timeline');
 
+const pendingInquiryRevision = {
+  id: 'inq-revision-order', inquiryPiRequired: true, inquiryPiStatus: 'VERIFIED',
+  inquiryPiHistory: [
+    { id: 'inq-v1', fileUrl: '/v1.pdf', fileName: 'v1', issuedAt: '2026-12-01', status: 'VERIFIED' },
+    { id: 'inq-v2', fileUrl: '/v2.pdf', fileName: 'v2', issuedAt: '2026-12-20', status: 'GENERATED' }
+  ]
+};
+assert.equal(sharedInquiryPi.isInquiryPiAwaitingApproval(pendingInquiryRevision), true,
+  'A newer generated Inquiry PI must override a stale top-level VERIFIED status');
+assert.equal(sharedInquiryPi.isInquiryPiAwaitingApproval({
+  ...pendingInquiryRevision,
+  inquiryPiStatus: 'VERIFIED',
+  inquiryPiHistory: [...pendingInquiryRevision.inquiryPiHistory.slice(0, 1),
+    { id: 'inq-v3', fileUrl: '/v3.pdf', fileName: 'v3', issuedAt: '2026-12-21', status: 'REJECTED' }]
+}), true, 'A rejected latest Inquiry PI remains locked until Accounting reissues and Sales approves it');
+assert.equal(sharedInquiryPi.isInquiryPiAwaitingApproval({
+  inquiryPiRequired: true, inquiryPiStatus: 'VERIFIED',
+  inquiryPiHistory: [{ id: 'inq-approved', fileUrl: '/approved.pdf', fileName: 'approved', issuedAt: '2026-12-22', status: 'ACCEPTED' }]
+}), false, 'The latest accepted Inquiry PI unlocks the inquiry pipeline');
+
+const orderPiRevision = (verified: boolean, isCurrentApproved: boolean) => ({
+  id: verified ? 'approved-rev' : 'pending-rev', revisionNumber: 2, piFileUrl: '/latest-order-pi.pdf',
+  verified, verifiedAt: verified ? '2026-12-22T10:00:00Z' : undefined, isCurrentApproved
+});
+assert.equal(sharedCrmStatus.isOrderPiAwaitingApproval({
+  piRequired: true, piStatus: 'PI_APPROVED', piRevisions: [orderPiRevision(false, false)]
+}), true, 'A stale top-level PI_APPROVED cannot approve a newer unverified order PI revision');
+assert.equal(sharedCrmStatus.isOrderPiAwaitingApproval({
+  piRequired: true, piStatus: 'PI_VERIFICATION_PENDING', piRevisions: [orderPiRevision(false, false)]
+}), true, 'An Accounting reissued PI remains pending until the latest revision is approved');
+assert.equal(sharedCrmStatus.isOrderPiAwaitingApproval({
+  piRequired: false, piStatus: 'PI_APPROVED', piRevisions: [orderPiRevision(false, false)]
+}), true, 'A latest unapproved PI revision remains authoritative even if a legacy piRequired flag is absent');
+assert.equal(sharedCrmStatus.isOrderPiAwaitingApproval({
+  piRequired: true, piStatus: 'PI_APPROVED', piRevisions: [orderPiRevision(true, true)]
+}), false, 'Only the latest verified current PI revision clears the approval gate');
+assert.equal(sharedCrmStatus.hasBlockingOrderTasks({ tasks: [{ id: 'task-1', status: 'PENDING' }] }), true,
+  'An explicitly pending order task blocks completion');
+assert.equal(sharedCrmStatus.hasBlockingOrderTasks({ approvalPendingStatus: 'PENDING_PARTIAL' }), true,
+  'A pending order approval blocks completion');
+assert.equal(sharedCrmStatus.hasBlockingOrderTasks({ stockJournalStatus: 'PENDING' }), true,
+  'A pending stock journal blocks completion');
+assert.equal(sharedCrmStatus.hasBlockingOrderTasks({ billingStatus: 'BILLING_IN_PROGRESS' }), true,
+  'An in-progress billing task blocks completion');
+assert.equal(sharedCrmStatus.classifyFactoryOrderTab({
+  id: 'completed-with-rejected-pi', orderStatus: 'completed', factoryStage: 'completed',
+  piRequired: true, piStatus: 'PI_REVISION_REQUIRED', piRevisions: [orderPiRevision(false, false)]
+}), 'running', 'A rejected PI revision awaiting Accounting reissue keeps a completed-looking order Running');
+assert.equal(sharedCrmStatus.classifyFactoryOrderTab({
+  id: 'completed-with-task', orderStatus: 'completed', factoryStage: 'completed',
+  tasks: [{ id: 'task-2', status: 'PENDING' }]
+}), 'running', 'A completed-looking order with any pending task remains Running');
+
 for (const [name, fn] of Object.entries(sharedAccountingQueue)) {
   assert.equal(newAccountingQueue[name as keyof typeof newAccountingQueue], fn, `New/Gemini Accounting queue export ${name} must use shared implementation`);
   assert.equal(oldAccountingQueue[name as keyof typeof oldAccountingQueue], fn, `Old Accounting queue export ${name} must use shared implementation`);
