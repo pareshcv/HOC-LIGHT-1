@@ -761,4 +761,38 @@ assert.match(sharedRevisionSource, /line\.issued - Number\(line\.produced \|\| 0
 assert.match(sharedRevisionSource, /entry\.issued - Number\(entry\.produced \|\| 0\)/,
   'A return must be limited to the active batch unproduced balance.');
 
+const staleDirectSkd = { id: 'legacy-skd', factoryDivision: 'SKD LINE', productionStatus: 'PENDING', qcStatus: 'PENDING' };
+assert.equal(sharedCrmStatus.hasBlockingOrderTasks(staleDirectSkd), false,
+  'Direct SKD must ignore stale production and QC states when no production workflow is active');
+assert.equal(sharedCrmStatus.hasBlockingOrderTasks({ ...staleDirectSkd, finishedStockChangeRequest: { status: 'PENDING' } }), true,
+  'A real pending finished-stock change must still block Direct SKD completion');
+assert.equal(sharedCrmStatus.hasBlockingOrderTasks({ ...staleDirectSkd, stockJournalStatus: 'PENDING' }), true,
+  'A real Stock JV must still block Direct SKD completion');
+assert.equal(sharedCrmStatus.hasBlockingOrderTasks({ ...staleDirectSkd, billingStatus: 'BILLING_PENDING' }), true,
+  'A real unpaid billing state must still block Direct SKD completion');
+assert.equal(sharedCrmStatus.hasBlockingOrderTasks({ ...staleDirectSkd, billingStatus: 'BILLING_COMPLETED', forcedSave: true, splitRoundingDifference: 0.2 }), false,
+  'A forced-save rounding difference must not block a completed billing state');
+const mixedBlockers = sharedCrmStatus.getOrderBlockingTaskDetails({
+  id: 'mixed-master', factoryDivision: 'MIXED LINE',
+  mixedPartStatuses: { A: { factoryDivision: 'SKD LINE', productionStatus: 'PENDING' },
+    B: { factoryDivision: 'PRODUCTION LINE', productionStatus: 'PENDING', qcStatus: 'PENDING' } },
+  stockJournalStatus: 'PENDING'
+});
+assert.ok(mixedBlockers.some((item: any) => item.code === 'PRODUCTION_PENDING' && item.partCode === 'B'),
+  'Mixed Line Production blockers must be attributed to Part B');
+assert.ok(mixedBlockers.some((item: any) => item.code === 'QC_PENDING' && item.partCode === 'B'),
+  'Mixed Line QC blockers must be attributed to Part B');
+assert.ok(mixedBlockers.some((item: any) => item.code === 'STOCK_JV_PENDING' && item.partCode === 'B'),
+  'Mixed Line Stock JV blockers must be attributed to Part B');
+assert.ok(!mixedBlockers.some((item: any) => item.code === 'PRODUCTION_PENDING' && item.partCode === 'A'),
+  'Mixed Line Part A must not inherit Part B production blockers');
+for (const taskField of ['tasks', 'pendingTasks', 'workflowTasks']) {
+  const details = sharedCrmStatus.getOrderBlockingTaskDetails({ [taskField]: [{ name: 'legacy row', status: 'PENDING' }] });
+  assert.ok(details.some((item: any) => item.code === 'TASK_ROW_PENDING' && item.isLegacyDiagnostic === true),
+    `${taskField} must remain visible as an Admin diagnostic blocker`);
+}
+const safeBlockers = sharedCrmStatus.getOrderBlockingTaskDetails({ billingStatus: 'BILLING_PENDING', stockJournalStatus: 'PENDING' });
+assert.ok(safeBlockers.every((item: any) => !Object.keys(item).some(key => /price|amount|total|₹/i.test(key))),
+  'Structured blocker details must never expose financial fields');
+
 console.log('Shared ERP order-item and quantity parity checks passed for Old, New and Gemini views.');
