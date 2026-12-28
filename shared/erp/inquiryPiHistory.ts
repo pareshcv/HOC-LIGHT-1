@@ -90,9 +90,9 @@ export function getLatestApprovedInquiryPi(history: InquiryPiHistoryRecord[] | u
 export function isInquiryPiAwaitingApproval(enquiry: Partial<EnquiryRecord> | null | undefined): boolean {
   if (!enquiry?.inquiryPiRequired) return false;
   const status = String(enquiry.inquiryPiStatus || '').trim().toUpperCase();
-  if (['VERIFIED', 'ACCEPTED'].includes(status)) return false;
   const history = getInquiryPiHistory(enquiry);
   if (history.length) {
+    // The newest issued revision wins over a stale top-level VERIFIED/ACCEPTED flag.
     const latest = history[history.length - 1];
     return !['VERIFIED', 'ACCEPTED'].includes(String(latest.status || '').trim().toUpperCase());
   }
