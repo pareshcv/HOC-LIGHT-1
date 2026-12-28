@@ -145,7 +145,7 @@ for (const source of [newSalesPiSource, oldSalesPiSource]) {
     'PI blocker refresh must deduplicate in-flight requests');
   assert.match(source, /document\.visibilityState !== 'hidden'/,
     'PI blocker timer must skip hidden tabs');
-  assert.match(source, /visibilitychange[\s\S]*document\.visibilityState === 'visible'/,
+  assert.match(source, /handleVisibilityChange = \(\) => \{[\s\S]*document\.visibilityState === 'visible'[\s\S]*addEventListener\('visibilitychange'/,
     'PI blocker must refresh when the tab becomes visible');
   assert.match(source, /const isAdminEditor[\s\S]*if \(!isAdminEditor && \(lockedStages/,
     'Dispatched order direct editing must be blocked for non-Admin users');
