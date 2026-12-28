@@ -15,7 +15,7 @@ function SalesTeamOrderList({ orders, onEdit, onTimeline }: {
       ['dispatched','completed'].includes(order.orderStatus || '');
     return <article key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id}
       data-theme-order-card="true" className="rounded-xl border">
-      <InlineOrderRow pendingOrder={order} onPendingAction={action => {
+      <InlineOrderRow blockerOrder={order} onPendingAction={action => {
         if (action.key === 'notification') window.dispatchEvent(new Event('hoc-open-notification-shade'));
         else onTimeline(order);
       }}
