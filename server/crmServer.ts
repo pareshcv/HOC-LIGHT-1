@@ -8921,6 +8921,14 @@ identifier, password } = req.body;
     if (!order) {
       return res.status(404).json({ error: 'Order not found.' });
     }
+    const requestsCompletion = String(orderStatus || '').toLowerCase() === 'completed' ||
+      String(factoryStage || '').toLowerCase() === 'completed';
+    if (requestsCompletion && isOrderPiAwaitingApproval(order)) {
+      return res.status(409).json({ error: 'The latest Proforma Invoice revision must be approved before this order can be completed.', code: 'ORDER_PI_APPROVAL_PENDING' });
+    }
+    if (requestsCompletion && hasBlockingOrderTasks(order)) {
+      return res.status(409).json({ error: 'This order still has pending tasks or approvals and must remain in Running.', code: 'ORDER_TASKS_PENDING' });
+    }
 
     const authUser = (req as any).user;
     const authRole = String(authUser?.role || '').toUpperCase();
@@ -17501,7 +17509,8 @@ identifier, password } = req.body;
           if (other.dispatchSubmittedAt || other.dispatchCompletedAt) confirmCustomerDispatch(other.quantityRevision);
           Object.assign(b.events.at(-1)!, { biltyPhoto: req.body.biltyPhoto, localDelivery: Boolean(req.body.localDelivery) });
         }
-        if (!revisionBillingBlocked(other.quantityRevision) && other.quantityRevision?.originalStage === 'completed') {
+        if (!revisionBillingBlocked(other.quantityRevision) && other.quantityRevision?.originalStage === 'completed' &&
+            !isOrderPiAwaitingApproval(other) && !hasBlockingOrderTasks(other)) {
           other.factoryStage = 'completed'; other.orderStatus = 'completed';
         }
         other.version = (Number(other.version) || 1) + 1;
@@ -17749,7 +17758,8 @@ identifier, password } = req.body;
       db.stockGeneral.unshift({ ...record, id: crypto.randomUUID(), quantity: receipt ? total : -total,
         status: 'POSTED', createdAt: at, quantities } as any);
     }
-    if (['advance', 'post-finished-receipt', 'post-return-correction'].includes(action) && !revisionBillingBlocked(rev) && rev.originalStage === 'completed') {
+    if (['advance', 'post-finished-receipt', 'post-return-correction'].includes(action) && !revisionBillingBlocked(rev) && rev.originalStage === 'completed' &&
+        !isOrderPiAwaitingApproval(order) && !hasBlockingOrderTasks(order)) {
       order.factoryStage = 'completed';
       order.orderStatus = rev.originalOrderStatus || 'completed';
     }
