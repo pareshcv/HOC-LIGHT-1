@@ -160,7 +160,7 @@ export function CleanPipelineCard({ name, city, reference, stage, quantity, quan
   const unit = String(quantityUnit || 'Pcs').replace(/\b(\w+)\s+\1\b/gi, '$1').trim();
   const stageBadge = showStage && stage ? <span data-order-stage-badge data-theme-foreground="fixed">{stage.replace(/_/g, ' ')}</span> : undefined;
   return <InlineOrderRow salesDetail summary={<CompactOrderHeading name={name} city={city} reference={reference} timestamp={timestamp}
-    stage={stageBadge} urgent={urgent} quantity={`${quantity} ${unit}`} badges={badges} deliveryOrder={deliveryOrder} />} pendingActions={actions} onPendingAction={onAction}
+    stage={stageBadge} urgent={urgent} quantity={`${quantity} ${unit}`} badges={badges} deliveryOrder={deliveryOrder} />} pendingActions={actions} pendingOrder={deliveryOrder} onPendingAction={onAction}
     controls={<>{onEdit && <UniversalActionButton action="edit" label="Edit" onClick={onEdit} />}{headerActions}</>}>
     {children}
   </InlineOrderRow>;
