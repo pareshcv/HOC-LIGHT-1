@@ -338,7 +338,7 @@ export function getOrderBlockingTaskDetails(order: OrderRecord | any): OrderBloc
       ownerRole = 'STOREKEEPER'; ownerLabel = 'Storekeeper';
       actionHint = `Complete the ${revisionStep || 'SKD / Part A'} material quantity-revision step.`;
     } else if (revisionStep) {
-      actionHint = `Admin review is required to route the unrecognized quantity-revision step: ${revisionStep}.`;
+      actionHint = 'Admin review is required to identify the responsible step in this mixed or legacy quantity revision.';
     }
     add('QTY_REVISION_PENDING', 'Qty Revision', ownerRole, ownerLabel, actionHint);
   }
