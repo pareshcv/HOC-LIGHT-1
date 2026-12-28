@@ -143,6 +143,40 @@ const approvedPi = sharedInquiryPi.getLatestApprovedInquiryPi([
 ] as any);
 assert.equal(approvedPi?.id, 'latest-approved', 'Only the latest approved inquiry PI may be carried into the timeline');
 
+const pendingInquiryRevision = {
+  id: 'inq-revision-order', inquiryPiRequired: true, inquiryPiStatus: 'VERIFIED',
+  inquiryPiHistory: [
+    { id: 'inq-v1', fileUrl: '/v1.pdf', fileName: 'v1', issuedAt: '2026-12-01', status: 'VERIFIED' },
+    { id: 'inq-v2', fileUrl: '/v2.pdf', fileName: 'v2', issuedAt: '2026-12-20', status: 'GENERATED' }
+  ]
+};
+assert.equal(sharedInquiryPi.isInquiryPiAwaitingApproval(pendingInquiryRevision), true,
+  'A newer generated Inquiry PI must override a stale top-level VERIFIED status');
+assert.equal(sharedInquiryPi.isInquiryPiAwaitingApproval({
+  ...pendingInquiryRevision,
+  inquiryPiStatus: 'VERIFIED',
+  inquiryPiHistory: [...pendingInquiryRevision.inquiryPiHistory.slice(0, 1),
+    { id: 'inq-v3', fileUrl: '/v3.pdf', fileName: 'v3', issuedAt: '2026-12-21', status: 'REJECTED' }]
+}), true, 'A rejected latest Inquiry PI remains locked until Accounting reissues and Sales approves it');
+assert.equal(sharedInquiryPi.isInquiryPiAwaitingApproval({
+  inquiryPiRequired: true, inquiryPiStatus: 'VERIFIED',
+  inquiryPiHistory: [{ id: 'inq-approved', fileUrl: '/approved.pdf', fileName: 'approved', issuedAt: '2026-12-22', status: 'ACCEPTED' }]
+}), false, 'The latest accepted Inquiry PI unlocks the inquiry pipeline');
+
+const orderPiRevision = (verified: boolean, isCurrentApproved: boolean) => ({
+  id: verified ? 'approved-rev' : 'pending-rev', revisionNumber: 2, piFileUrl: '/latest-order-pi.pdf',
+  verified, verifiedAt: verified ? '2026-12-22T10:00:00Z' : undefined, isCurrentApproved
+});
+assert.equal(sharedCrmStatus.isOrderPiAwaitingApproval({
+  piRequired: true, piStatus: 'PI_APPROVED', piRevisions: [orderPiRevision(false, false)]
+}), true, 'A stale top-level PI_APPROVED cannot approve a newer unverified order PI revision');
+assert.equal(sharedCrmStatus.isOrderPiAwaitingApproval({
+  piRequired: true, piStatus: 'PI_VERIFICATION_PENDING', piRevisions: [orderPiRevision(false, false)]
+}), true, 'An Accounting reissued PI remains pending until the latest revision is approved');
+assert.equal(sharedCrmStatus.isOrderPiAwaitingApproval({
+  piRequired: true, piStatus: 'PI_APPROVED', piRevisions: [orderPiRevision(true, true)]
+}), false, 'Only the latest verified current PI revision clears the approval gate');
+
 for (const [name, fn] of Object.entries(sharedAccountingQueue)) {
   assert.equal(newAccountingQueue[name as keyof typeof newAccountingQueue], fn, `New/Gemini Accounting queue export ${name} must use shared implementation`);
   assert.equal(oldAccountingQueue[name as keyof typeof oldAccountingQueue], fn, `Old Accounting queue export ${name} must use shared implementation`);
