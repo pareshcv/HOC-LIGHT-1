@@ -2957,3 +2957,23 @@ html[data-ui-view="gemini"][data-theme-preset] :is(
   html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-gemini-action-grid="factory"]:has(> button:nth-child(3):last-child) > [data-gemini-inspect-action="true"],
   html[data-ui-view="gemini"][data-theme-preset] body #root#root#root [data-gemini-action-grid="factory"]:has([data-quantity-revision-compact] .quantity-revision-inline-actions > button:only-child):has(> button:nth-child(2):last-child) > [data-gemini-inspect-action="true"] { grid-column:1 / -1 !important; }
 }
+
+
+/* Explicit pending-work indicators — Gemini only; neutral theme tokens preserve all presets. */
+html[data-ui-view="gemini"] [data-order-pending-blocker-chips] {
+  min-width: 0;
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+html[data-ui-view="gemini"] [data-order-pending-blocker-chips] > span {
+  max-width: 100%;
+  border-color: color-mix(in srgb, var(--theme-warning, #b7791f) 42%, transparent);
+  background: color-mix(in srgb, var(--theme-warning-soft, #fef3c7) 72%, var(--theme-surface, #fff));
+  color: var(--theme-text, #172033);
+  overflow-wrap: anywhere;
+}
+html[data-ui-view="gemini"] [data-order-pending-blocker-panel] {
+  border-color: color-mix(in srgb, var(--theme-warning, #b7791f) 38%, var(--theme-border, #94a3b8));
+  background: color-mix(in srgb, var(--theme-surface, #fff) 94%, var(--theme-warning-soft, #fef3c7));
+  color: var(--theme-text, #172033);
+}
