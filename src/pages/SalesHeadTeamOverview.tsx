@@ -22,7 +22,7 @@ function SalesTeamOrderList({ orders, onEdit, onTimeline }: {
         summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.shopName || order.customerName}
         city={order.customerCity || order.city} reference={order.masterOrderId || order.id}
         timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
-        quantity={formatCardQuantity(order.items, order.totalOrderedQty)} deliveryOrder={order}
+        quantity={formatCardQuantity(order.items, order.totalOrderedQty)}
         stage={<span data-order-stage-badge data-theme-foreground="fixed" className={status.className}>{status.label}</span>}
         badges={<OrderRouteBadge order={order} />} />}
         pendingOrder={order} controls={<>{!locked && <UniversalActionButton action="edit" label="Edit order" onClick={() => onEdit(order)} />}
