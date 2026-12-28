@@ -850,6 +850,11 @@ assert.equal(ownerFixture({ finishedStockChangeRequest: { status: 'PENDING' } })
 assert.equal(ownerFixture({ quantityRevision: { manualReview: 'review' } })[0]?.ownerRole, 'ADMIN');
 assert.equal(ownerFixture({ quantityRevision: { legacyRequestReview: true } })[0]?.ownerRole, 'ADMIN');
 assert.equal(ownerFixture({ quantityRevision: { journalCorrections: [{ postedAt: null }] } })[0]?.ownerRole, 'ACCOUNTING');
+assert.equal(ownerFixture({ quantityRevision: { skd: true, surplusConfirmed: true,
+  lines: [{ required: 5, produced: 10, qcPassed: 10, surplusReceived: 0 }] } })[0]?.ownerRole, 'ACCOUNTING');
+assert.equal(ownerFixture({ quantityRevision: { skd: false, surplusConfirmed: false,
+  lines: [{ required: 5, produced: 10, qcPassed: 10, surplusReceived: 0 }] } })[0]?.ownerRole, 'PRODUCTION');
+assert.equal(ownerFixture({ quantityRevision: { skd: false, returnProposal: { id: 'r1' } } })[0]?.ownerRole, 'STOREKEEPER');
 assert.equal(ownerFixture({ quantityRevision: { skd: true, batches: [{ step: 'ISSUE' }] } })[0]?.ownerRole, 'STOREKEEPER');
 assert.equal(ownerFixture({ quantityRevision: { skd: false, batches: [{ step: 'PRODUCTION' }] }, mixedPartCode: 'B' })[0]?.ownerRole, 'PRODUCTION');
 assert.equal(ownerFixture({ quantityRevision: { skd: true, batches: [{ step: 'PACKING' }] } })[0]?.ownerRole, 'STOREKEEPER');

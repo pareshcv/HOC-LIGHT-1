@@ -1,4 +1,4 @@
-import { revisionBillingBlocked } from './orderQuantityRevision';
+import { revisionBillingBlocked, pendingFinishedReceipt, unverifiedSurplus } from './orderQuantityRevision';
 type OrderRecord = Record<string, any>;
 import { isOrderCancelled, isOrderRejected } from './universalOrderItemUtils';
 import { isDispatchSubmittedOrder } from './mixedOrderWorkflow';
@@ -303,6 +303,10 @@ export function getOrderBlockingTaskDetails(order: OrderRecord | any): OrderBloc
     const revision = order.quantityRevision || {};
     const pendingJournalCorrection = Array.isArray(revision.journalCorrections) &&
       revision.journalCorrections.some((correction: any) => !correction?.postedAt);
+    const hasPendingFinishedReceipt = Array.isArray(revision.lines) &&
+      revision.lines.some((line: any) => pendingFinishedReceipt(line) > 0);
+    const hasUnverifiedSurplus = Array.isArray(revision.lines) &&
+      revision.lines.some((line: any) => unverifiedSurplus(line) > 0);
     const activeBatch = Array.isArray(revision.batches)
       ? [...revision.batches].reverse().find((batch: any) => String(batch?.step || '').toUpperCase() !== 'DONE')
       : undefined;
@@ -312,9 +316,17 @@ export function getOrderBlockingTaskDetails(order: OrderRecord | any): OrderBloc
     let actionHint = 'Admin review is required to identify the responsible quantity-revision step.';
     if (revision.manualReview || revision.legacyRequestReview) {
       actionHint = 'Admin must review and resolve the legacy or manual quantity-revision hold.';
-    } else if (pendingJournalCorrection) {
+    } else if (pendingJournalCorrection || (revision.surplusConfirmed && hasPendingFinishedReceipt)) {
       ownerRole = 'ACCOUNTING'; ownerLabel = 'Accounting';
-      actionHint = 'Post the outstanding quantity-revision journal correction.';
+      actionHint = pendingJournalCorrection
+        ? 'Post the outstanding quantity-revision journal correction.'
+        : 'Post the verified finished-stock receipt for the quantity revision.';
+    } else if (revision.returnProposal) {
+      ownerRole = 'STOREKEEPER'; ownerLabel = 'Storekeeper';
+      actionHint = 'Verify the proposed material return for this quantity revision.';
+    } else if (hasPendingFinishedReceipt && !revision.surplusConfirmed && !hasUnverifiedSurplus) {
+      ownerRole = 'PRODUCTION'; ownerLabel = 'Production';
+      actionHint = 'Verify the produced surplus before Accounting posts the finished-stock receipt.';
     } else if (revisionStep === 'PRODUCTION' || revisionStep === 'QC' ||
       (revisionStep === 'PACKING' && !revision.skd) ||
       (order.mixedPartCode === 'B' && !revisionStep) ||
