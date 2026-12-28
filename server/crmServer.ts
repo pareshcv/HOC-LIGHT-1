@@ -7476,7 +7476,7 @@ identifier, password } = req.body;
         const stageValues = [order.factoryStage, order.orderStatus, order.status].map(value => String(value || '').trim().toLowerCase());
         const hasReachedDispatch = Boolean(order.dispatchSubmittedAt || order.dispatchCompletedAt ||
           order.deliveredAt || order.isDispatched || order.isDelivered ||
-          stageValues.some(value => ['dispatch', 'dispatched', 'delivered', 'completed'].includes(value)));
+          stageValues.some(value => ['dispatched', 'delivered', 'completed'].includes(value)));
         return hasReachedDispatch;
       }).map((order: any) => ({
         id: order.id,
