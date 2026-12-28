@@ -102,7 +102,7 @@ const geminiStyles = readFileSync(new URL('../src/theme/gemini-view.css', import
 assert.match(geminiStyles, /html\[data-ui-view="gemini"\].*\[data-material-card-layout\]/s);
 assert.match(geminiStyles, /\[data-production-desktop-card\].*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/s);
 assert.match(geminiStyles, /\[data-operational-row\] \[data-order-heading-controls\] \[data-production-action-grid\]\.flex\.flex-wrap:has\(button, a\)[\s\S]*display: grid/);
-assert.match(geminiStyles.slice(geminiStyles.lastIndexOf('/* Restore Factory Head')), /data-material-card-layout\]:not\(\[data-store-action-layout=\"true\"\]\)/);
+assert.match(geminiStyles.slice(geminiStyles.lastIndexOf('/* Restore Factory Head')), /data-material-card-layout\]:not\(:has\(\> \[data-store-action-layout=\"true\"\]\)\)/);
 const productionPage = readFileSync(new URL('../src/pages/ProductionManagerDashboardPage.tsx', import.meta.url), 'utf8');
 assert.match(productionPage, /Dispatch Parcel & Upload Bilty/);
 assert.match(productionPage, /data-workflow-action="production-dispatch"/);

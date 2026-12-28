@@ -2718,17 +2718,17 @@ html[data-ui-view="gemini"] nav.operational-nav-menu :is(.operational-nav-item, 
 
 /* Restore Factory Head's Gemini mobile action grid; Store Keeper remains excluded. */
 @media (max-width: 1023px) {
-  html[data-ui-view="gemini"] body #root#root#root [data-material-card-layout]:not([data-store-action-layout="true"]) [data-order-heading-controls] {
+  html[data-ui-view="gemini"] body #root#root#root [data-material-card-layout]:not(:has(> [data-store-action-layout="true"])) [data-order-heading-controls] {
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     gap: 6px !important;
     min-width: 0 !important;
     width: 100% !important;
   }
-  html[data-ui-view="gemini"] body #root#root#root [data-material-card-layout]:not([data-store-action-layout="true"]) [data-order-heading-controls] > :is(div, section).flex.flex-wrap:has(button, a) {
+  html[data-ui-view="gemini"] body #root#root#root [data-material-card-layout]:not(:has(> [data-store-action-layout="true"])) [data-order-heading-controls] > :is(div, section).flex.flex-wrap:has(button, a) {
     display: contents !important;
   }
-  html[data-ui-view="gemini"] body #root#root#root [data-material-card-layout]:not([data-store-action-layout="true"]) [data-order-heading-controls] :is(button, a) {
+  html[data-ui-view="gemini"] body #root#root#root [data-material-card-layout]:not(:has(> [data-store-action-layout="true"])) [data-order-heading-controls] :is(button, a) {
     box-sizing: border-box !important;
     width: 100% !important;
     min-width: 0 !important;
@@ -2736,8 +2736,8 @@ html[data-ui-view="gemini"] nav.operational-nav-menu :is(.operational-nav-item, 
     overflow: hidden !important;
     grid-column: auto !important;
   }
-  html[data-ui-view="gemini"] body #root#root#root [data-material-card-layout]:not([data-store-action-layout="true"]) [data-order-heading-controls] > :only-child,
-  html[data-ui-view="gemini"] body #root#root#root [data-material-card-layout]:not([data-store-action-layout="true"]) [data-order-heading-controls] > :nth-child(3):last-child {
+  html[data-ui-view="gemini"] body #root#root#root [data-material-card-layout]:not(:has(> [data-store-action-layout="true"])) [data-order-heading-controls] > :only-child,
+  html[data-ui-view="gemini"] body #root#root#root [data-material-card-layout]:not(:has(> [data-store-action-layout="true"])) [data-order-heading-controls] > :nth-child(3):last-child {
     grid-column: 1 / -1 !important;
   }
 }
