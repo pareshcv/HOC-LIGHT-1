@@ -222,7 +222,8 @@ export function hasBlockingOrderTasks(order: OrderRecord | any): boolean {
   if (!order) return false;
   const pending = (value: unknown) => {
     const code = String(value || '').trim().toUpperCase();
-    return code.startsWith('PENDING') || ['IN_PROGRESS', 'OPEN', 'REQUESTED', 'REVISION_REQUIRED'].includes(code);
+    return code.startsWith('PENDING') || code.endsWith('_PENDING') || code.includes('_IN_PROGRESS') ||
+      ['IN_PROGRESS', 'OPEN', 'REQUESTED', 'REVISION_REQUIRED'].includes(code);
   };
   const taskRows = [order.tasks, order.pendingTasks, order.workflowTasks]
     .filter(Array.isArray).flat() as any[];
