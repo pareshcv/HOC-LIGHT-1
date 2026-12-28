@@ -4575,8 +4575,11 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
           ? order.piRevisions[order.piRevisions.length - 1] : undefined;
         const piUrl = latestRevision?.piFileUrl || order.piFileUrl;
         const piStatus = String(order.piStatus || '').toUpperCase();
-        const readyForSalesReview = Boolean(piUrl) && ['PI_CREATED', 'PI_VERIFICATION_PENDING', 'GENERATED', 'ISSUED', 'UPLOADED', 'VERIFICATION_PENDING'].includes(piStatus);
-        const waitingForAccounting = ['PI_PENDING', 'PI_REVISION_REQUIRED', 'PI_REJECTED', ''].includes(piStatus);
+        const readyForSalesReview = Boolean(piUrl) && (
+          ['PI_CREATED', 'PI_VERIFICATION_PENDING', 'GENERATED', 'ISSUED', 'UPLOADED', 'VERIFICATION_PENDING'].includes(piStatus) ||
+          Boolean(latestRevision && !latestRevision.verified)
+        );
+        const waitingForAccounting = !readyForSalesReview;
         return (
           <div data-sales-pi-full-page-blocker="pending" className="fixed inset-0 z-[80] flex items-center justify-center overflow-y-auto bg-slate-950/90 p-3 sm:p-6 backdrop-blur-sm">
             <section role="dialog" aria-modal="true" aria-labelledby="pi-blocker-title" className="w-full max-w-2xl rounded-3xl border border-amber-300 bg-white p-5 text-slate-900 shadow-2xl sm:p-7">
