@@ -7,6 +7,7 @@ import { getBillingDisplayState, isAccountingBillingCompletedOrder, isAccounting
 import { sanitizeCustomerOrderNestedFinancials } from '../server/customerOrderSanitizer';
 import { getOrderStatusDistribution, getOrderStatusPresentation } from '../src/utils/crmOrderStatusUtils';
 import { isAccountingBillingHistory, isAccountingBillingPending } from '../src/utils/accountingOrderQueuePredicates';
+import { getDeliveryTiming } from '../src/utils/deliveryPerformance';
 
 const event = (id: string, stage: string, title: string) => ({
   id, stage, title, description: title, timestamp: '2026-12-16T10:00:00Z',
@@ -136,3 +137,28 @@ assert.match(crmServer, /\/sales\/pi-approval-blockers/,
   'The PI blocker must load from a server-side, role-scoped order feed');
 assert.match(crmServer, /latestRev\.verified = false[\s\S]*latestRev\.isCurrentApproved = false[\s\S]*order\.currentApprovedPi = undefined/,
   'Rejecting an order PI must invalidate the rejected revision before Accounting reissues it');
+
+const newSalesPiSource = readFileSync(new URL('../src/pages/SalesRepDashboardPage.tsx', import.meta.url), 'utf8');
+const oldSalesPiSource = readFileSync(new URL('../src-legacy/pages/SalesRepDashboardPage.tsx', import.meta.url), 'utf8');
+for (const source of [newSalesPiSource, oldSalesPiSource]) {
+  assert.match(source, /piBlockerRequestInFlight\.current/,
+    'PI blocker refresh must deduplicate in-flight requests');
+  assert.match(source, /document\.visibilityState !== 'hidden'/,
+    'PI blocker timer must skip hidden tabs');
+  assert.match(source, /visibilitychange[\s\S]*document\.visibilityState === 'visible'/,
+    'PI blocker must refresh when the tab becomes visible');
+  assert.match(source, /const isAdminEditor[\s\S]*if \(!isAdminEditor && \(lockedStages/,
+    'Dispatched order direct editing must be blocked for non-Admin users');
+}
+assert.match(crmServer, /childHasReachedDispatch[\s\S]*mixedParentOrderId[\s\S]*dispatchSubmittedAt/,
+  'Mixed PI blocker must inspect linked child dispatch evidence');
+assert.match(crmServer, /previousVerifiedBy[\s\S]*previousVerifiedAt[\s\S]*PI_REJECTED/,
+  'PI rejection audit must preserve prior approval metadata');
+assert.match(crmServer, /requireRoles\('SALES_REPRESENTATIVE', 'SALES_HEAD'\)/,
+  'The Sales PI blocker endpoint must exclude ADMIN');
+assert.equal(getDeliveryTiming({ orderStatus: 'completed', dueDate: '10/10/2026', completedAt: '09/10/2026' } as any)?.kind, 'early',
+  'DD/MM/YYYY dates must parse as Indian calendar dates');
+assert.equal(getDeliveryTiming({ orderStatus: 'completed', dueDate: '32/13/2026', completedAt: '09/10/2026' } as any)?.label, 'Timing unavailable',
+  'Invalid Indian calendar dates must remain unavailable');
+assert.equal(getDeliveryTiming({ orderStatus: 'completed', dueDate: '10/10/2026' } as any)?.label, 'Timing unavailable',
+  'Missing actual completion dates must not be fabricated');
