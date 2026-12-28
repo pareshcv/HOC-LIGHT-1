@@ -7468,7 +7468,9 @@ identifier, password } = req.body;
         if (!order || order.archivedAt || order.isArchived || isOrderCancelled(order) || isOrderRejected(order)) return false;
         if (!canAccessSalesRecord(db, actor, order, ['salesRepId'])) return false;
         const status = String(order.piStatus || '').trim().toUpperCase();
-        const piUnapproved = Boolean(order.piRequired) &&
+        const piExists = Boolean(order.piRequired || order.piFileUrl || order.currentApprovedPi ||
+          (Array.isArray(order.piRevisions) && order.piRevisions.length));
+        const piUnapproved = piExists &&
           (isOrderPiAwaitingApproval(order) || !['PI_APPROVED', 'PI_NOT_REQUIRED'].includes(status));
         if (!piUnapproved) return false;
         const stageValues = [order.factoryStage, order.orderStatus, order.status].map(value => String(value || '').trim().toLowerCase());
