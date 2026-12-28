@@ -9629,6 +9629,12 @@ identifier, password } = req.body;
       order.noBiltyRequired = isLocal;
     }
 
+    if (stage === 'completed' && isOrderPiAwaitingApproval(order)) {
+      return res.status(409).json({ error: 'The latest Proforma Invoice revision must be approved before this order can be completed.', code: 'ORDER_PI_APPROVAL_PENDING' });
+    }
+    if (stage === 'completed' && hasBlockingOrderTasks(order)) {
+      return res.status(409).json({ error: 'This order still has pending tasks or approvals and must remain in Running.', code: 'ORDER_TASKS_PENDING' });
+    }
     if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     order.factoryStage = stage;
     if (['qc', 'qc_inspection', 'billing', 'packing', 'packed', 'parcel_packed', 'dispatch', 'completed'].includes(stage)) {
