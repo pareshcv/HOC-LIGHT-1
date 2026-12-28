@@ -83,11 +83,12 @@ export function InlineOrderRow({ summary, controls, children, open: controlledOp
   const toggle = () => onToggle ? onToggle() : list ? list.select(toggleOrderSelection(list.selected, id)) : setLocalOpen(!open);
   const suppressPending = Boolean(operationalActions || hidePending);
   const notices = useSyncExternalStore(!suppressPending && (pendingOrder || noticeOrder) ? subscribeSalesCardNotices : subscribeNoNotices, getSalesCardNotices, getSalesCardNotices);
-  const relatedOrder = pendingOrder || noticeOrder || blockerOrder;
+  const noticeTarget = pendingOrder || noticeOrder;
+  const relatedOrder = noticeTarget || blockerOrder;
   const actions = suppressPending ? [] : [
     ...(pendingOrder ? orderPendingActions(pendingOrder) : []),
     ...pendingActions,
-    ...(relatedOrder ? noticesForOrder(notices, relatedOrder) : [])
+    ...(noticeTarget ? noticesForOrder(notices, noticeTarget) : [])
   ];
   const count = actions.length;
   const toggleButton = <button type="button" data-clean-pipeline-toggle aria-expanded={open} aria-controls={id}
