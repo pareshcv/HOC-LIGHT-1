@@ -15,9 +15,12 @@ function dayNumber(value: unknown): number | null {
   if (typeof value !== 'string' || !value.trim()) return null;
   const text = value.trim();
   const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  const indianDate = /^(\d{2})[/-](\d{2})[/-](\d{4})$/.exec(text);
   let year: number, month: number, day: number;
   if (dateOnly) {
     [, year, month, day] = dateOnly.map(Number);
+  } else if (indianDate) {
+    day = Number(indianDate[1]); month = Number(indianDate[2]); year = Number(indianDate[3]);
   } else {
     const date = new Date(text);
     if (!Number.isFinite(date.getTime())) return null;
