@@ -7474,9 +7474,24 @@ identifier, password } = req.body;
           (isOrderPiAwaitingApproval(order) || !['PI_APPROVED', 'PI_NOT_REQUIRED'].includes(status));
         if (!piUnapproved) return false;
         const stageValues = [order.factoryStage, order.orderStatus, order.status].map(value => String(value || '').trim().toLowerCase());
+        const masterId = String(order.masterOrderId || order.id || '');
+        const linkedIds = new Set([
+          String(order.mixedPartOrderIds?.A || ''), String(order.mixedPartOrderIds?.B || '')
+        ].filter(Boolean));
+        const childHasReachedDispatch = (sourceOrders || []).some((child: any) => {
+          if (!child || child.id === order.id) return false;
+          const linked = String(child.mixedParentOrderId || '') === masterId || linkedIds.has(String(child.id || ''));
+          if (!linked) return false;
+          const childStages = [child.factoryStage, child.orderStatus, child.status]
+            .map(value => String(value || '').trim().toLowerCase());
+          return Boolean(child.dispatchSubmittedAt || child.dispatchCompletedAt || child.deliveredAt ||
+            child.isDispatched || child.isDelivered ||
+            childStages.some(value => ['dispatched', 'delivered', 'completed'].includes(value)));
+        });
         const hasReachedDispatch = Boolean(order.dispatchSubmittedAt || order.dispatchCompletedAt ||
           order.deliveredAt || order.isDispatched || order.isDelivered ||
-          stageValues.some(value => ['dispatched', 'delivered', 'completed'].includes(value)));
+          stageValues.some(value => ['dispatched', 'delivered', 'completed'].includes(value)) ||
+          childHasReachedDispatch);
         return hasReachedDispatch;
       }).map((order: any) => ({
         id: order.id,
@@ -9432,6 +9447,8 @@ identifier, password } = req.body;
     order.piRejectionReason = cleanReason;
     if (order.piRevisions && order.piRevisions.length > 0) {
       const latestRev = order.piRevisions[order.piRevisions.length - 1];
+      const previousVerifiedBy = latestRev.verifiedBy;
+      const previousVerifiedAt = latestRev.verifiedAt;
       latestRev.changeReason = `Sales Rep Rejection: ${cleanReason}`;
       // Rejection invalidates this revision's approval/customer visibility. The
       // next Accounting issue creates a fresh revision that must be approved.
@@ -9440,6 +9457,8 @@ identifier, password } = req.body;
       latestRev.verifiedAt = undefined;
       latestRev.isCurrentApproved = false;
       latestRev.visibleToCustomer = false;
+      latestRev.customerVisible = false;
+      latestRev.orderStatus = 'PI_REVISION_REQUIRED';
       order.currentApprovedPi = undefined;
     }
     if (!db.notifications) db.notifications = [];
@@ -9460,7 +9479,7 @@ identifier, password } = req.body;
       `Sales Rep ${repName} requested revision for PI: "${cleanReason}". Returned to Accounting PI queue for revision.`,
       repName,
       actingRole,
-      { reason: cleanReason }
+      { reason: cleanReason, previousVerifiedBy, previousVerifiedAt }
     );
     logAudit(db, repName, actingRole.toLowerCase(), 'STAGE_UPDATE', `Sales Rep rejected PI for Order #${order.masterOrderId || order.id}: ${cleanReason}`, getClientIp(req));
     appendWorkflowInstruction(order, cleanReason, 'ORDER_PI_DECISION', 'Order PI decision', repName, actingRole);
