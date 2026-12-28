@@ -247,14 +247,19 @@ export function getOrderBlockingTaskDetails(order: OrderRecord | any): OrderBloc
   const division = String(order.factoryDivision || order.supplyType || order.orderType || '').toUpperCase();
   const isMixed = division.includes('MIXED') || Boolean(order.mixedPartStatuses || order.mixedPartOrderIds);
   const isDirectSkd = !isMixed && /SKD|RAW_MATERIAL|DIRECT_SKD/.test(division);
-  const productionActive = !isDirectSkd || Boolean(order.productionWorkflowActive || order.finishedStockChangeRequest ||
+  const productionActive = !isDirectSkd || Boolean(order.productionWorkflowActive || String(order.finishedStockChangeRequest?.status || '').toUpperCase() === 'PENDING' ||
     Number(order.producedQty || 0) > 0 || Number(order.totalDeliverableQty || 0) > 0 && division.includes('PRODUCTION'));
   const add = (code: OrderBlockingTaskDetail['code'], label: string, ownerRole: OrderBlockingTaskDetail['ownerRole'],
     ownerLabel: string, actionHint: string, partCode?: 'A' | 'B', isLegacyDiagnostic?: boolean) =>
     details.push({ code, label, ownerRole, ownerLabel, actionHint, ...(partCode ? { partCode } : {}),
       ...(isLegacyDiagnostic ? { isLegacyDiagnostic: true } : {}) });
 
-  if (isOrderPiAwaitingApproval(order)) add('PI_APPROVAL_PENDING', 'PI Approval', 'SALES', 'Sales', 'Review and approve the latest PI revision.');
+  if (isOrderPiAwaitingApproval(order)) {
+    const revisionRequired = String(order.piStatus || '').toUpperCase() === 'PI_REVISION_REQUIRED';
+    add(revisionRequired ? 'PI_REVISION_REQUIRED' : 'PI_APPROVAL_PENDING',
+      revisionRequired ? 'PI Revision' : 'PI Approval', 'SALES', 'Sales',
+      revisionRequired ? 'Wait for Accounting to issue a new PI, then review it.' : 'Review and approve the latest PI revision.');
+  }
   const taskRows = [order.tasks, order.pendingTasks, order.workflowTasks].filter(Array.isArray).flat() as any[];
   for (const task of taskRows) {
     const status = typeof task === 'string' ? task : task?.status || task?.state;
@@ -274,7 +279,12 @@ export function getOrderBlockingTaskDetails(order: OrderRecord | any): OrderBloc
       (pending(billingStatus) || billingDisplayState === 'BILLING_PENDING' || billingDisplayState === 'BILLING_IN_PROGRESS'))
     add('BILLING_PENDING', 'Billing', 'ACCOUNTING', 'Accounting', 'Complete and reconcile the final invoice.');
   if (order.billingReviewRequired) add('BILLING_REVIEW_REQUIRED', 'Billing Review', 'ACCOUNTING', 'Accounting', 'Review the billing reconciliation.');
-  if (pending(order.stockJournalStatus)) add('STOCK_JV_PENDING', 'Stock JV', 'ACCOUNTING', 'Accounting', 'Post the pending stock journal.');
+  if (isMixed) {
+    if (pending(order.mixedParentStockJournalStatus) || pending(order.stockJournalStatus))
+      add('STOCK_JV_PENDING', 'Stock JV', 'ACCOUNTING', 'Accounting', 'Post the pending stock journal for the Production part.', 'B');
+  } else if (pending(order.stockJournalStatus)) {
+    add('STOCK_JV_PENDING', 'Stock JV', 'ACCOUNTING', 'Accounting', 'Post the pending stock journal.');
+  }
   if (order.stockJournalReviewRequired) add('STOCK_JV_REVIEW_REQUIRED', 'Stock JV Review', 'ACCOUNTING', 'Accounting', 'Review the stock journal.');
   if (String(order.finishedStockChangeRequest?.status || '').toUpperCase() === 'PENDING')
     add('FINISHED_STOCK_CHANGE_PENDING', 'Finished Stock Change', 'STOREKEEPER', 'Storekeeper', 'Complete the finished-stock change workflow.');
