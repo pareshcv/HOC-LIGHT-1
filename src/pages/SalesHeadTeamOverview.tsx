@@ -22,10 +22,10 @@ function SalesTeamOrderList({ orders, onEdit, onTimeline }: {
         summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.shopName || order.customerName}
         city={order.customerCity || order.city} reference={order.masterOrderId || order.id}
         timestamp={[order.date, order.time].filter(Boolean).join(' · ')}
-        quantity={formatCardQuantity(order.items, order.totalOrderedQty)}
+        quantity={formatCardQuantity(order.items, order.totalOrderedQty)} deliveryOrder={order}
         stage={<span data-order-stage-badge data-theme-foreground="fixed" className={status.className}>{status.label}</span>}
         badges={<OrderRouteBadge order={order} />} />}
-        controls={<>{!locked && <UniversalActionButton action="edit" label="Edit order" onClick={() => onEdit(order)} />}
+        pendingOrder={order} controls={<>{!locked && <UniversalActionButton action="edit" label="Edit order" onClick={() => onEdit(order)} />}
           <button type="button" data-clean-timeline title="View order timeline" aria-label="View order timeline" onClick={() => onTimeline(order)}><Clock size={19} /></button></>}>
         <OrderCardItemMatrix order={order} compact showItemsImmediately />
         {order.salesRepName && <p className="text-xs">Assigned rep: {order.salesRepName}</p>}
