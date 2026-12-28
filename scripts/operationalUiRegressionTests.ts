@@ -213,7 +213,7 @@ assert.match(blockerThemeCss, /--blocker-panel-bg/);
 assert.match(blockerThemeCss, /--blocker-panel-text/);
 assert.match(blockerThemeCss, /--blocker-chip-bg/);
 assert.match(blockerThemeCss, /--theme-surface-2/);
-assert.match(blockerThemeCss, /--theme-surface-text-2/);
+assert.match(blockerThemeCss, /--theme-surface-body-2/);
 assert.match(appEntry, /import\('\.\/pending-blocker-theme\.css'\)/);
 assert.doesNotMatch(geminiThemeCss, /data-order-pending-blocker-(?:chips|panel)/,
   'core blocker surface and contrast rules must not be Gemini-only');
