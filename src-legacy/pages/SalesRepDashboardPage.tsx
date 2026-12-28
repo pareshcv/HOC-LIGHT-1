@@ -3897,7 +3897,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                     {blockers.length > 2 && <span className="rounded-full border px-2 py-0.5 text-[9px] font-semibold">+{blockers.length - 2} more</span>}
                                   </div>
                                   <details className="max-w-full text-left">
-                                    <summary className="cursor-pointer text-[10px] font-semibold">Why This Order Is Still Running</summary>
+                                    <summary data-order-pending-blocker-heading className="cursor-pointer text-[10px] font-semibold">Why This Order Is Still Running</summary>
                                     <section data-order-pending-blocker-panel className="mt-1 space-y-2 rounded-xl border p-2">
                                       {blockers.map((item, index) => <div key={`${item.code}-detail-${index}`} className="flex min-w-0 flex-col gap-0.5 text-[10px]">
                                         <div className="font-semibold">{formatPendingBlockerLabel(item)}</div>
