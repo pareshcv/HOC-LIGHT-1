@@ -47,7 +47,7 @@ import { summarizeMountingPcbAutomaticUsage, summarizeMountingPcbJobWork, summar
 import { appendInstructionHistory } from '../src/utils/instructionHistoryUtils';
 import { UNIVERSAL_WATTAGES } from '../src/constants/universalSpecs';
 import { buildOrderEditReviewRows, describeOrderEditDiff, getOrderEditReviewRecipients, getOrderEditReviewRowsForRecipient, type OrderEditReviewRow } from '../src/utils/orderEditReview';
-import { getInquiryPiHistory, withApprovedInquiryPi } from '../src/utils/inquiryPiHistory';
+import { getInquiryPiHistory, isInquiryPiAwaitingApproval, withApprovedInquiryPi } from '../src/utils/inquiryPiHistory';
 import { formatUniversalItemLine, editedOrderItemLine } from '../src/utils/universalOrderItemUtils';
 import { createCrmReportPdf, sumCrmReportRevenue, type CrmReportSections } from './crmReportPdf';
 import { listCrmRecords, type CrmSqlCollection } from './crmSqlRepo';
