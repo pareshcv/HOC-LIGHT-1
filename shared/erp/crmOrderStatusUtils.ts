@@ -246,7 +246,8 @@ export function getOrderBlockingTaskDetails(order: OrderRecord | any): OrderBloc
   if (!order) return [];
   const pending = (value: unknown) => {
     const code = String(value || '').trim().toUpperCase();
-    return /\bPENDING\b/.test(code) || code.includes('_IN_PROGRESS') ||
+    return code.startsWith('PENDING') || code.endsWith('_PENDING') || code.includes('_IN_PROGRESS') ||
+      /\bPENDING\b/.test(code) ||
       ['IN_PROGRESS', 'OPEN', 'REQUESTED', 'REVISION_REQUIRED'].includes(code);
   };
   const details: OrderBlockingTaskDetail[] = [];
