@@ -1,0 +1,43 @@
+/* Shared pending-blocker surfaces for Old, New and Gemini views.
+   ThemeProvider supplies depth-aware surfaces and paired AA foreground tokens. */
+html[data-theme-preset] {
+  --blocker-panel-bg: color-mix(in srgb, var(--theme-surface-2, #1f2937) 94%, var(--theme-accent, #64748b) 6%);
+  --blocker-panel-border: color-mix(in srgb, var(--theme-surface-border-2, #64748b) 72%, var(--theme-accent, #64748b) 28%);
+  --blocker-panel-text: var(--theme-surface-text-2, var(--theme-body, #f8fafc));
+  --blocker-panel-muted: var(--theme-surface-muted-2, var(--theme-muted, #cbd5e1));
+  --blocker-chip-bg: color-mix(in srgb, var(--theme-surface-2, #1f2937) 92%, var(--theme-accent, #64748b) 8%);
+  --blocker-chip-border: color-mix(in srgb, var(--theme-surface-border-2, #64748b) 70%, var(--theme-accent, #64748b) 30%);
+  --blocker-chip-text: var(--theme-surface-text-2, var(--theme-body, #f8fafc));
+}
+html[data-theme-preset] body #root [data-order-pending-blocker-chips] {
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+  row-gap: 4px;
+  color: var(--blocker-chip-text) !important;
+  -webkit-text-fill-color: var(--blocker-chip-text) !important;
+}
+html[data-theme-preset] body #root [data-order-pending-blocker-chips] > span {
+  max-width: 100%;
+  border: 1px solid var(--blocker-chip-border) !important;
+  background: var(--blocker-chip-bg) !important;
+  background-color: var(--blocker-chip-bg) !important;
+  color: var(--blocker-chip-text) !important;
+  -webkit-text-fill-color: var(--blocker-chip-text) !important;
+  overflow-wrap: anywhere;
+}
+html[data-theme-preset] body #root [data-order-pending-blocker-panel] {
+  border: 1px solid var(--blocker-panel-border) !important;
+  background: var(--blocker-panel-bg) !important;
+  background-color: var(--blocker-panel-bg) !important;
+  color: var(--blocker-panel-text) !important;
+  -webkit-text-fill-color: var(--blocker-panel-text) !important;
+}
+html[data-theme-preset] body #root [data-order-pending-blocker-panel] :is(h1,h2,h3,h4,h5,h6,strong,b,div,span,p,small) {
+  color: var(--blocker-panel-text) !important;
+  -webkit-text-fill-color: var(--blocker-panel-text) !important;
+}
+html[data-theme-preset] body #root [data-order-pending-blocker-panel] [data-order-pending-blocker-muted] {
+  color: var(--blocker-panel-muted) !important;
+  -webkit-text-fill-color: var(--blocker-panel-muted) !important;
+}
