@@ -14,7 +14,7 @@ import { reconcileOrderQuantity, getRevisionSummary, createRevisionBatch, issueR
 import { canPerformQuantityRevisionAction } from '../src/utils/orderQuantityRevisionAccess';
 import { accountingHistoryMonth, hasInquiryPiInMonth, hasOrderPiInMonth } from '../src/utils/accountingHistoryMonth';
 import { encodeVisitThumbnail } from './operationalThumbnail';
-import { classifyFactoryOrderTab } from '../src/utils/crmOrderStatusUtils';
+import { classifyFactoryOrderTab, isOrderPiAwaitingApproval } from '../src/utils/crmOrderStatusUtils';
 import { hasTaxableGeneratedPi } from '../src/utils/proformaInvoiceCalculator';
 import { STAGE_PHOTO_ERROR } from '../src/utils/stagePhotoDimensions';
 import { isValidStagePhotoUpload } from './stagePhotoUpload';
@@ -8821,6 +8821,12 @@ identifier, password } = req.body;
     const order = (db.orders || []).find(o => o.id === id);
     if (!order) {
       return res.status(404).json({ error: 'Order not found.' });
+    }
+    if (String(orderStatus || '').trim().toLowerCase() === 'completed' && isOrderPiAwaitingApproval(order)) {
+      return res.status(409).json({
+        error: 'This order cannot be completed until its generated Proforma Invoice is approved.',
+        code: 'ORDER_PI_APPROVAL_PENDING'
+      });
     }
 
     const authUser = (req as any).user;
