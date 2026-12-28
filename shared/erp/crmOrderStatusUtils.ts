@@ -244,7 +244,7 @@ export function getOrderBlockingTaskDetails(order: OrderRecord | any): OrderBloc
       ['IN_PROGRESS', 'OPEN', 'REQUESTED', 'REVISION_REQUIRED'].includes(code);
   };
   const details: OrderBlockingTaskDetail[] = [];
-  const division = String(order.factoryDivision || order.supplyType || order.orderType || '').toUpperCase();
+  const division = String(order.factoryDivision || order.supplyType || order.orderType || order.orderSource || '').toUpperCase();
   const isMixed = division.includes('MIXED') || Boolean(order.mixedPartStatuses || order.mixedPartOrderIds);
   const isDirectSkd = !isMixed && /SKD|RAW_MATERIAL|DIRECT_SKD/.test(division);
   const productionActive = !isDirectSkd || Boolean(order.productionWorkflowActive || String(order.finishedStockChangeRequest?.status || '').toUpperCase() === 'PENDING' ||
@@ -257,8 +257,8 @@ export function getOrderBlockingTaskDetails(order: OrderRecord | any): OrderBloc
   if (isOrderPiAwaitingApproval(order)) {
     const revisionRequired = String(order.piStatus || '').toUpperCase() === 'PI_REVISION_REQUIRED';
     add(revisionRequired ? 'PI_REVISION_REQUIRED' : 'PI_APPROVAL_PENDING',
-      revisionRequired ? 'PI Revision' : 'PI Approval', 'SALES', 'Sales',
-      revisionRequired ? 'Wait for Accounting to issue a new PI, then review it.' : 'Review and approve the latest PI revision.');
+      revisionRequired ? 'PI Revision' : 'PI Approval', revisionRequired ? 'ACCOUNTING' : 'SALES', revisionRequired ? 'Accounting' : 'Sales',
+      revisionRequired ? 'Issue a new PI revision for Sales to review.' : 'Review and approve the latest PI revision.');
   }
   const taskRows = [order.tasks, order.pendingTasks, order.workflowTasks].filter(Array.isArray).flat() as any[];
   for (const task of taskRows) {
