@@ -1466,7 +1466,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     // If inquiry requires Estimate PI and PI is not yet verified/accepted, lock all ahead stages
     const targetInq = inquiries.find(i => i.id === inquiryId);
     if (isInquiryPiAwaitingApproval(targetInq)) {
-      if (status !== 'pending' && status !== 'contacted' && status !== 'rejected') {
+      if (status !== 'pending' && status !== 'contacted') {
         alert('Please approve the Proforma Invoice and share the price with the customer. After approval, Share Price to Customer and all next stages will unlock.');
         return;
       }
@@ -2820,7 +2820,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                 className="h-9 min-w-0 max-w-[112px] rounded-lg border px-1 text-xs font-semibold"
                                 onChange={e => {
                                   const val = e.target.value as EnquiryStatus;
-                                  if (isInquiryPiAwaitingApproval(inq) && !['pending', 'contacted', 'rejected'].includes(val)) {
+                                  if (isInquiryPiAwaitingApproval(inq) && !['pending', 'contacted'].includes(val)) {
                                     alert('Please approve the Proforma Invoice and share the price with the customer. After approval, Share Price to Customer and all next stages will unlock.'); return;
                                   }
                                   if (val === 'rejected') handleOpenRejectModal(inq);
