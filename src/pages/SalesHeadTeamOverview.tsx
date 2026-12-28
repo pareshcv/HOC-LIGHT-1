@@ -11,7 +11,7 @@ function SalesTeamOrderList({ orders, onEdit, onTimeline }: {
 }) {
   return <PipelineSplitPane>{orders.map(order => {
     const status = getOrderStatusPresentation(order);
-    const locked = isOrderCancelled(order) || ['packing','packed','parcel_packed','dispatch','completed'].includes(order.factoryStage || '') ||
+    const locked = isOrderCancelled(order) || ['packing','packed','parcel_packed','dispatch','dispatched','completed'].includes(String(order.factoryStage || '').toLowerCase()) ||
       ['dispatched','completed'].includes(order.orderStatus || '');
     return <article key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id}
       data-theme-order-card="true" className="rounded-xl border">

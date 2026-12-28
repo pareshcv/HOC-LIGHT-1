@@ -7479,7 +7479,8 @@ identifier, password } = req.body;
           String(order.mixedPartOrderIds?.A || ''), String(order.mixedPartOrderIds?.B || '')
         ].filter(Boolean));
         const childHasReachedDispatch = (sourceOrders || []).some((child: any) => {
-          if (!child || child.id === order.id) return false;
+          if (!child || child.id === order.id || child.archivedAt || child.isArchived ||
+              isOrderCancelled(child) || isOrderRejected(child)) return false;
           const linked = String(child.mixedParentOrderId || '') === masterId || linkedIds.has(String(child.id || ''));
           if (!linked) return false;
           const childStages = [child.factoryStage, child.orderStatus, child.status]
@@ -18134,7 +18135,7 @@ identifier, password } = req.body;
       return res.status(403).json({ error: 'Only Admin can reassign an order to a sales representative.' });
     }
     // Completed and dispatched records remain editable by Admin for corrections.
-    const lockedStages = ['packing', 'packed', 'parcel_packed', 'dispatch', 'completed'];
+    const lockedStages = ['packing', 'packed', 'parcel_packed', 'dispatch', 'dispatched', 'completed'];
     if (!isAdminEditor && (lockedStages.includes(order.factoryStage || '') || order.orderStatus === 'dispatched' || order.orderStatus === 'completed')) {
       return res.status(400).json({ error: 'This order is locked for non-admin edits after packing or dispatch.' });
     }

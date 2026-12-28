@@ -88,6 +88,7 @@ export const NotificationCenter: React.FC = () => {
   const alertDialogRef = useRef<HTMLDivElement>(null);
   const alertActionRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  const [piBlockerActive, setPiBlockerActive] = useState(false);
   const [busyId, setBusyId] = useState('');
   const [alertActionError, setAlertActionError] = useState('');
   const [hasMore, setHasMore] = useState(false);
@@ -449,9 +450,25 @@ export const NotificationCenter: React.FC = () => {
   }, [identity, load]);
 
   useEffect(() => {
-    const openNotifications = () => setOpen(true);
+    const root = document.documentElement;
+    const syncPiBlockerState = () => {
+      const active = root.dataset.salesPiBlockerActive === 'true';
+      setPiBlockerActive(active);
+      if (active) setOpen(false);
+    };
+    const openNotifications = () => {
+      if (root.dataset.salesPiBlockerActive !== 'true') setOpen(true);
+    };
+    const observer = new MutationObserver(syncPiBlockerState);
+    observer.observe(root, { attributes: true, attributeFilter: ['data-sales-pi-blocker-active'] });
+    window.addEventListener('hoc-sales-pi-blocker-change', syncPiBlockerState);
     window.addEventListener('hoc-open-notification-shade', openNotifications);
-    return () => window.removeEventListener('hoc-open-notification-shade', openNotifications);
+    syncPiBlockerState();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('hoc-sales-pi-blocker-change', syncPiBlockerState);
+      window.removeEventListener('hoc-open-notification-shade', openNotifications);
+    };
   }, []);
 
   // System Push Notifications (Requirement 4)
@@ -975,7 +992,8 @@ export const NotificationCenter: React.FC = () => {
   return (
     <>
       {/* 1. 3D Animated Floating Notification Bell (Requirement 1) */}
-      <div 
+      {!piBlockerActive && <div 
+        data-notification-floating-bell="true"
         className="fixed z-[80] select-none pointer-events-none"
         style={{
           top: `${top}px`,
@@ -1042,13 +1060,13 @@ export const NotificationCenter: React.FC = () => {
             </span>
           )}
         </button>
-      </div>
+      </div>}
 
       {/* Render Document PiP Portal if active */}
       {pipContainer && ReactDOM.createPortal(mainNotificationContent, pipContainer)}
 
       {/* Standard In-App Notification Modal Shade */}
-      {open && !pipContainer && (
+      {open && !piBlockerActive && !pipContainer && (
         <div 
           data-theme-overlay="true" className="fixed inset-0 z-[200] flex items-center justify-center p-4 animate-fade-in" 
           onClick={() => setOpen(false)}

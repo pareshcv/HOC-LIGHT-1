@@ -503,6 +503,17 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const [piApprovalBlockerOrders, setPiApprovalBlockerOrders] = useState<OrderRecord[]>([]);
   const piBlockerRequestInFlight = useRef(false);
   const [piBlockerCompletionOrder, setPiBlockerCompletionOrder] = useState<OrderRecord | null>(null);
+  useEffect(() => {
+    const root = document.documentElement;
+    const active = Boolean(piBlockerCompletionOrder || piApprovalBlockerOrders.length);
+    if (active) root.dataset.salesPiBlockerActive = 'true';
+    else delete root.dataset.salesPiBlockerActive;
+    window.dispatchEvent(new Event('hoc-sales-pi-blocker-change'));
+  }, [piApprovalBlockerOrders.length, piBlockerCompletionOrder?.id]);
+  useEffect(() => () => {
+    delete document.documentElement.dataset.salesPiBlockerActive;
+    window.dispatchEvent(new Event('hoc-sales-pi-blocker-change'));
+  }, []);
   const refreshPiApprovalBlockers = async () => {
     if (!salesRepUser || piBlockerRequestInFlight.current) return;
     piBlockerRequestInFlight.current = true;

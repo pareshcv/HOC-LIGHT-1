@@ -114,14 +114,14 @@ export function InlineOrderRow({ summary, controls, children, open: controlledOp
   const header = React.isValidElement<React.ComponentProps<typeof CompactOrderHeading>>(summary) && summary.type === CompactOrderHeading
     ? React.cloneElement(summary, { controls: <>{controls}{extraControls}</>, toggle: toggleButton, equalActions: !operationalActions && !extraControls && isContactActionBar(controls), operationalActions: undefined, compactOperational: Boolean(operationalActions) })
     : <div data-inline-order-summary><div className="min-w-0 flex-1">{summary}</div>{controls}{extraControls}{toggleButton}</div>;
-  return <section ref={rowRef} data-inline-order-row data-material-card-layout={materialCardLayout || undefined} data-store-action-layout={storeActionLayout || undefined} data-sales-detail-row={salesDetail || Boolean(pendingOrder) || undefined} data-operational-row={operationalActions || undefined} data-order-click-region data-order-card-clickable="true"
+  return <section ref={rowRef} data-inline-order-row data-material-card-layout={materialCardLayout || undefined} data-sales-detail-row={salesDetail || Boolean(pendingOrder) || undefined} data-operational-row={operationalActions || undefined} data-order-click-region data-order-card-clickable="true"
     data-clean-selected={open ? 'true' : undefined} className="min-w-0"
     onClick={event => {
       const target = event.target;
       if (isInteractiveTarget(target) || (target instanceof Element && target.closest('[data-clean-detail-panel], [data-operational-controls]'))) return;
       toggle();
     }}>
-    <div>{header}</div>
+    <div data-store-action-layout={storeActionLayout || undefined}>{header}</div>
     <PendingBlockerSummary order={relatedOrder} />
     <div id={id} data-clean-detail-panel hidden={!open} className="min-w-0 space-y-2 border-t px-3 py-2">
       <PendingBlockerDetails order={relatedOrder} />

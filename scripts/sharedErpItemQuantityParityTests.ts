@@ -795,4 +795,71 @@ const safeBlockers = sharedCrmStatus.getOrderBlockingTaskDetails({ billingStatus
 assert.ok(safeBlockers.every((item: any) => !Object.keys(item).some(key => /price|amount|total|₹/i.test(key))),
   'Structured blocker details must never expose financial fields');
 
+// PR #673 audit regressions: production evidence from seven completed RAW_MATERIAL/DIRECT_SKD orders.
+import { getDeliveryTiming as getNewDeliveryTiming } from '../src/utils/deliveryPerformance';
+import { getDeliveryTiming as getOldDeliveryTiming } from '../src-legacy/utils/deliveryPerformance';
+const affectedSkdIds = [
+  '#OD1053291026_143', '#OD1248301026_169', '#OD1333251026_085',
+  '#OD1339211126_308', '#OD1457291026_150', '#OD1627261126_380', '#OD1809241126_357'
+];
+for (const id of affectedSkdIds) {
+  for (const piStatus of ['PI_NOT_REQUIRED', 'PI_APPROVED']) {
+    const fixture = {
+      id, status: 'COMPLETED', orderStatus: 'COMPLETED', factoryStage: 'completed',
+      jsonOrderStatus: 'completed', factoryDivision: 'RAW_MATERIAL', orderSource: 'DIRECT_SKD',
+      mixedPartCode: null, mixedParentOrderId: null, factoryAcceptanceStatus: 'FULL_ACCEPTED',
+      productionStatus: 'PENDING', qcStatus: null, stockJournalStatus: 'NOT_APPLICABLE',
+      billingStatus: 'BILLING_COMPLETED', invoiceNumber: 'INV-TEST', finalInvoiceAmount: 1,
+      approvalPendingStatus: 'NONE', pendingApproval: null, modificationRequests: [],
+      tasks: null, pendingTasks: null, workflowTasks: null, quantityRevision: null,
+      piRequired: piStatus === 'PI_APPROVED', piStatus, piRevisionCount: piStatus === 'PI_APPROVED' ? 1 : 0,
+      piFileUrl: null, completedAt: null, dispatchSubmittedAt: null, dispatchCompletedAt: null,
+      deliveredAt: null, dueDate: '2026-10-10', date: '10/10/2026', deliveryTimeline: '0',
+      producedQty: 0, totalDeliverableQty: 0
+    } as any;
+    assert.deepEqual(sharedCrmStatus.getOrderBlockingTaskDetails(fixture), [],
+      `${id} completed RAW_MATERIAL/DIRECT_SKD must not be blocked by stale Production PENDING (${piStatus})`);
+    assert.equal(getNewDeliveryTiming(fixture)?.label, 'Timing unavailable',
+      `${id} missing actual completion date must remain unavailable`);
+    assert.deepEqual(getOldDeliveryTiming(fixture), getNewDeliveryTiming(fixture),
+      'Old View must re-export the exact shared delivery timing implementation');
+  }
+}
+const leakingTask = sharedCrmStatus.getOrderBlockingTaskDetails({ tasks: [{ status: '₹500 PENDING' }] });
+assert.equal(leakingTask[0]?.actionHint.includes('500'), false);
+assert.equal(leakingTask[0]?.actionHint.includes('₹'), false);
+assert.match(leakingTask[0]?.actionHint || '', /LEGACY_PENDING/);
+const unknownLegacyDivision = sharedCrmStatus.getOrderBlockingTaskDetails({
+  factoryDivision: '', supplyType: '', orderType: '', orderSource: 'LEGACY',
+  productionStatus: 'PENDING', qcStatus: 'PENDING', producedQty: 0
+});
+assert.deepEqual(unknownLegacyDivision, [], 'Unknown legacy division without manufacturing evidence must not inherit stale Production/QC blockers');
+assert.ok(sharedCrmStatus.getOrderBlockingTaskDetails({
+  factoryDivision: 'PRODUCTION_LINE', productionStatus: 'PENDING'
+}).some(item => item.code === 'PRODUCTION_PENDING'), 'Genuine Production Line work must remain blocking');
+const finishedStockOnly = sharedCrmStatus.getOrderBlockingTaskDetails({
+  factoryDivision: 'RAW_MATERIAL', orderSource: 'DIRECT_SKD', productionStatus: 'PENDING',
+  finishedStockChangeRequest: { status: 'PENDING' }, producedQty: 0
+});
+assert.deepEqual(finishedStockOnly.map(item => item.code), ['FINISHED_STOCK_CHANGE_PENDING']);
+assert.equal(finishedStockOnly[0].ownerRole, 'ACCOUNTING');
+const ownerFixture = (extra: any) => sharedCrmStatus.getOrderBlockingTaskDetails(extra);
+assert.equal(ownerFixture({ approvalPendingStatus: 'PENDING' })[0]?.ownerRole, 'ADMIN');
+assert.equal(ownerFixture({ modificationRequests: [{ status: 'PENDING' }] })[0]?.ownerRole, 'ADMIN');
+assert.equal(ownerFixture({ finishedStockChangeRequest: { status: 'PENDING' } })[0]?.ownerRole, 'ACCOUNTING');
+assert.equal(ownerFixture({ quantityRevision: { manualReview: 'review' } })[0]?.ownerRole, 'ADMIN');
+assert.equal(ownerFixture({ quantityRevision: { legacyRequestReview: true } })[0]?.ownerRole, 'ADMIN');
+assert.equal(ownerFixture({ quantityRevision: { journalCorrections: [{ postedAt: null }] } })[0]?.ownerRole, 'ACCOUNTING');
+assert.equal(ownerFixture({ quantityRevision: { skd: true, batches: [{ step: 'ISSUE' }] } })[0]?.ownerRole, 'STOREKEEPER');
+assert.equal(ownerFixture({ quantityRevision: { skd: false, batches: [{ step: 'PRODUCTION' }] }, mixedPartCode: 'B' })[0]?.ownerRole, 'PRODUCTION');
+const splitBilling = sharedCrmStatus.getOrderBlockingTaskDetails({
+  billingStatus: 'BILLING_IN_PROGRESS', invoiceNumber: 'SPLIT-TEST',
+  deliveryParts: [{ status: 'billed', quantity: 1 }, { status: 'pending', quantity: 1 }]
+});
+assert.ok(splitBilling.some(item => item.code === 'BILLING_PENDING'));
+assert.equal(sharedCrmStatus.getOrderBlockingTaskDetails({
+  factoryDivision: 'RAW_MATERIAL', orderSource: 'DIRECT_SKD',
+  billingStatus: 'BILLING_COMPLETED', forcedSave: true, splitRoundingDifference: 0.2,
+  productionStatus: 'PENDING', producedQty: 0
+}).length, 0);
 console.log('Shared ERP order-item and quantity parity checks passed for Old, New and Gemini views.');

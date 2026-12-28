@@ -160,5 +160,35 @@ assert.equal(getDeliveryTiming({ orderStatus: 'completed', dueDate: '10/10/2026'
   'DD/MM/YYYY dates must parse as Indian calendar dates');
 assert.equal(getDeliveryTiming({ orderStatus: 'completed', dueDate: '32/13/2026', completedAt: '09/10/2026' } as any)?.label, 'Timing unavailable',
   'Invalid Indian calendar dates must remain unavailable');
+// PR #673 audit regressions: backend authorization, child filtering, edit locks and overlay suppression.
+assert.match(crmServer, /router\.post\('\/orders\/:id\/admin-approval-decision', requireRoles\('MAIN_ADMIN', 'ADMIN'\)/);
+assert.match(crmServer, /router\.post\('\/orders\/requests\/:reqId\/decision', requireRoles\('MAIN_ADMIN', 'ADMIN'\)/);
+assert.match(crmServer, /router\.post\('\/accounting\/stock-jv\/:id\/finished-stock-change\/post', requireRoles\('ACCOUNTING'\)/);
+assert.match(crmServer, /const lockedStages = \['packing', 'packed', 'parcel_packed', 'dispatch', 'dispatched', 'completed'\]/);
+assert.match(crmServer, /child\.archivedAt \|\| child\.isArchived \|\|\s*isOrderCancelled\(child\) \|\| isOrderRejected\(child\)/);
+assert.match(crmServer, /childStages\.some\(value => \['dispatched', 'delivered', 'completed'\]\.includes\(value\)\)/);
+const salesHeadSource = readFileSync(new URL('../src/pages/SalesHeadTeamOverview.tsx', import.meta.url), 'utf8');
+assert.match(salesHeadSource, /parcel_packed','dispatch','dispatched','completed/);
+for (const sourcePath of ['../src/pages/SalesRepDashboardPage.tsx', '../src-legacy/pages/SalesRepDashboardPage.tsx']) {
+  const source = readFileSync(new URL(sourcePath, import.meta.url), 'utf8');
+  assert.match(source, /lockedStages = \['packing', 'packed', 'parcel_packed', 'dispatch', 'dispatched', 'completed'\]/);
+  assert.match(source, /dataset\.salesPiBlockerActive = 'true'/);
+  assert.match(source, /delete document\.documentElement\.dataset\.salesPiBlockerActive/);
+}
+for (const sourcePath of ['../src/components/dashboard/NotificationCenter.tsx', '../src-legacy/components/dashboard/NotificationCenter.tsx']) {
+  const source = readFileSync(new URL(sourcePath, import.meta.url), 'utf8');
+  assert.match(source, /data-notification-floating-bell="true"/);
+  assert.match(source, /!piBlockerActive && !pipContainer/);
+  assert.match(source, /MutationObserver\(syncPiBlockerState\)/);
+}
+const cleanPipelineSource = readFileSync(new URL('../src/components/dashboard/CleanPipelineCard.tsx', import.meta.url), 'utf8');
+assert.match(cleanPipelineSource, /<div data-store-action-layout=\{storeActionLayout \|\| undefined\}>\{header\}<\/div>\s*<PendingBlockerSummary/);
+assert.doesNotMatch(cleanPipelineSource, /<section[^>]*data-store-action-layout=/);
+const legacyTiming = await import('../src-legacy/utils/deliveryPerformance');
+assert.equal(legacyTiming.getDeliveryTiming, getDeliveryTiming);
+assert.equal(getDeliveryTiming({ orderStatus: 'completed', dueDate: '06/06/2026', completedAt: '05/06/2026' } as any)?.title,
+  'Completion date 2026-06-05 · Due 2026-06-06');
+assert.equal(getDeliveryTiming({ orderStatus: 'completed', dueDate: '01/03/2024', completedAt: '29/02/2024' } as any)?.kind, 'early');
+assert.equal(getDeliveryTiming({ orderStatus: 'completed', dueDate: '01/03/2026', completedAt: '29/02/2026' } as any)?.label, 'Timing unavailable');
 assert.equal(getDeliveryTiming({ orderStatus: 'completed', dueDate: '10/10/2026' } as any)?.label, 'Timing unavailable',
   'Missing actual completion dates must not be fabricated');
