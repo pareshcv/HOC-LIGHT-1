@@ -159,3 +159,12 @@ assert.match(crmServerSource, /key\.toLowerCase\(\) !== 'deliverytimeline'/,
   'role-based history redaction must retain the configured delivery SLA');
 
 console.log('Theme architecture and urgency semantic tests passed.');
+
+
+const blockerSurfaceCss = readFileSync(new URL('../src/pending-blocker-theme.css', import.meta.url), 'utf8');
+assert.equal(THEME_PRESETS.length, 15, 'pending blocker tokens inherit all approved theme presets');
+assert.match(blockerSurfaceCss, /--blocker-panel-bg:[^;]*var\(--theme-surface-2/);
+assert.match(blockerSurfaceCss, /--blocker-panel-text:[^;]*var\(--theme-surface-text-2/);
+assert.match(blockerSurfaceCss, /--blocker-chip-bg:[^;]*var\(--theme-surface-2/);
+assert.match(blockerSurfaceCss, /--blocker-chip-text:[^;]*var\(--theme-surface-text-2/);
+assert.match(blockerSurfaceCss, /\[data-order-pending-blocker-panel\] :is\(h1,h2,h3,h4,h5,h6,strong,b,div,span,p,small\)/);
