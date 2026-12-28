@@ -852,6 +852,9 @@ assert.equal(ownerFixture({ quantityRevision: { legacyRequestReview: true } })[0
 assert.equal(ownerFixture({ quantityRevision: { journalCorrections: [{ postedAt: null }] } })[0]?.ownerRole, 'ACCOUNTING');
 assert.equal(ownerFixture({ quantityRevision: { skd: true, batches: [{ step: 'ISSUE' }] } })[0]?.ownerRole, 'STOREKEEPER');
 assert.equal(ownerFixture({ quantityRevision: { skd: false, batches: [{ step: 'PRODUCTION' }] }, mixedPartCode: 'B' })[0]?.ownerRole, 'PRODUCTION');
+assert.equal(ownerFixture({ quantityRevision: { skd: true, batches: [{ step: 'PACKING' }] } })[0]?.ownerRole, 'STOREKEEPER');
+assert.equal(ownerFixture({ quantityRevision: { skd: false, needsRequest: true } })[0]?.ownerRole, 'PRODUCTION');
+assert.match(ownerFixture({ quantityRevision: { batches: [{ step: 'UNMAPPED_STEP' }] } })[0]?.actionHint || '', /UNMAPPED_STEP/);
 const splitBilling = sharedCrmStatus.getOrderBlockingTaskDetails({
   billingStatus: 'BILLING_IN_PROGRESS', invoiceNumber: 'SPLIT-TEST',
   deliveryParts: [{ status: 'billed', quantity: 1 }, { status: 'pending', quantity: 1 }]

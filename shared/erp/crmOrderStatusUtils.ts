@@ -314,13 +314,18 @@ export function getOrderBlockingTaskDetails(order: OrderRecord | any): OrderBloc
     } else if (pendingJournalCorrection) {
       ownerRole = 'ACCOUNTING'; ownerLabel = 'Accounting';
       actionHint = 'Post the outstanding quantity-revision journal correction.';
-    } else if (revisionStep === 'PRODUCTION' || revisionStep === 'QC' || revisionStep === 'PACKING' ||
-      (order.mixedPartCode === 'B' && !revisionStep)) {
+    } else if (revisionStep === 'PRODUCTION' || revisionStep === 'QC' ||
+      (revisionStep === 'PACKING' && !revision.skd) ||
+      (order.mixedPartCode === 'B' && !revisionStep) ||
+      (revision.skd === false && !revisionStep)) {
       ownerRole = 'PRODUCTION'; ownerLabel = 'Production';
-      actionHint = `Complete the ${revisionStep || 'Part B'} quantity-revision step.`;
-    } else if (revisionStep === 'ISSUE' || revisionStep === 'RETURN' || revisionStep === 'DISPATCH' || revision.skd) {
+      actionHint = `Complete the ${revisionStep || (order.mixedPartCode === 'B' ? 'Part B' : 'Production')} quantity-revision step.`;
+    } else if (revisionStep === 'ISSUE' || revisionStep === 'RETURN' || revisionStep === 'DISPATCH' ||
+      (revisionStep === 'PACKING' && revision.skd) || revision.skd === true || order.mixedPartCode === 'A') {
       ownerRole = 'STOREKEEPER'; ownerLabel = 'Storekeeper';
-      actionHint = `Complete the ${revisionStep || 'SKD'} material quantity-revision step.`;
+      actionHint = `Complete the ${revisionStep || 'SKD / Part A'} material quantity-revision step.`;
+    } else if (revisionStep) {
+      actionHint = `Admin review is required to route the unrecognized quantity-revision step: ${revisionStep}.`;
     }
     add('QTY_REVISION_PENDING', 'Qty Revision', ownerRole, ownerLabel, actionHint);
   }
