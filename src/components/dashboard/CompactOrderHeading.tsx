@@ -9,6 +9,7 @@ import type { OrderRecord } from '../../types';
 import { formatGroupedOrderQuantities } from '../../utils/orderQuantityUtils';
 import { summarizeSalesCardQuantity } from '../../utils/salesPendingActions';
 import { getMobileOrderStageLabel } from '../../utils/mobileOrderStageLabel';
+import { getOrderBlockingTaskDetails } from '../../../shared/erp/crmOrderStatusUtils';
 
 // Keep the desktop captions intact while giving narrow action rows short labels.
 const mobileActionLabels: Record<string, string> = {
@@ -264,6 +265,20 @@ function ResponsiveStage({ stage }: { stage: React.ReactNode }) {
   </> });
 }
 
+function PendingBlockerChips({ order }: { order?: OrderRecord }) {
+  if (!order) return null;
+  const details = getOrderBlockingTaskDetails(order);
+  if (!details.length) return null;
+  return <div data-order-pending-blocker-chips className="flex min-w-0 flex-wrap items-center gap-1">
+    {details.slice(0, 2).map((item, index) => <span key={`${item.code}-${item.partCode || 'order'}-${index}`}
+      className="max-w-full rounded-full border border-amber-500/40 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold leading-tight text-amber-950"
+      title={`${item.label} · ${item.ownerLabel}`}>
+      Pending: {item.label}{item.partCode ? ` · Part ${item.partCode}` : ''} · {item.ownerLabel}
+    </span>)}
+    {details.length > 2 && <span data-order-pending-more className="rounded-full border border-current/20 px-2 py-0.5 text-[10px] font-semibold">+{details.length - 2} more</span>}
+  </div>;
+}
+
 /** Shared responsive header for sales and operational order cards. */
 export function CompactOrderHeading({ name, city, reference, timestamp, badges, stage, quantity, urgent, controls, toggle, equalActions, deliveryOrder, operationalActions, compactOperational = false }: {
   name?: string | null; city?: string | null; reference: string; timestamp?: string;
@@ -272,6 +287,8 @@ export function CompactOrderHeading({ name, city, reference, timestamp, badges, 
   operationalActions?: 'routing' | 'workflow'; compactOperational?: boolean;
 }) {
   const timing = deliveryOrder ? getDeliveryTiming(deliveryOrder) : null;
+  const blockerBadges = <PendingBlockerChips order={deliveryOrder} />;
+  const combinedBadges = <>{badges}{blockerBadges}</>;
   const timingBadge = timing ? <span data-delivery-timing={timing.kind} data-theme-foreground="fixed" title={timing.title}>{timing.label}</span> : undefined;
   return <header data-compact-order-heading data-equal-order-actions={equalActions || undefined} className="order-header">
     <div data-order-heading-party>
@@ -281,7 +298,7 @@ export function CompactOrderHeading({ name, city, reference, timestamp, badges, 
       <CopyReference reference={reference.startsWith('#') ? reference : '#' + reference} />
       {timestamp && <time>{timestamp}</time>}
     </div>
-    <AdaptiveIndicators urgent={urgent} stage={stage} timingBadge={timingBadge} badges={badges} quantity={quantity} />
+    <AdaptiveIndicators urgent={urgent} stage={stage} timingBadge={timingBadge} badges={combinedBadges} quantity={quantity} />
     {operationalActions ? toggle : (controls || toggle) ? <div data-order-heading-actions>
       <div data-order-heading-controls>{mobileActionCaptions(controls, compactOperational)}</div>
       {toggle}
