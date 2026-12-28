@@ -708,6 +708,10 @@ const tests: Test[] = [
           readyStockQty: 0, toManufactureQty: 8, totalOrderedQty: 8, materialIssuedQty: 3,
           items: [{ id: 'item-work', productName: 'Lamp', modelNumber: 'LED', quantity: 8, issuedQuantity: 3 }],
           orderAuditTrail: [], stockJvRecords: [], holdHistory: []
+        }, {
+          id: 'order-pi-awaiting', masterOrderId: 'order-pi-awaiting', orderStatus: 'processing',
+          factoryStage: 'dispatch', piRequired: true, piStatus: 'PI_CREATED',
+          piFileUrl: '/uploads/order-pi-awaiting.pdf', version: 1, items: [], orderAuditTrail: []
         }],
         enquiries: [
           { id: 'inq-work', status: 'contacted', inquiryPiRequired: true, inquiryPiStatus: 'PENDING',
@@ -758,6 +762,13 @@ const tests: Test[] = [
           body: JSON.stringify({ status: 'pricing_shared' })
         });
         assert.equal(unlockedStage.status, 200, 'approved Inquiry PI unlocks Pricing Shared');
+
+        const prematureCompletion = await fetch(base + '/orders/order-pi-awaiting/status', {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ orderStatus: 'completed', version: 1 })
+        });
+        assert.equal(prematureCompletion.status, 409, 'generated unapproved Order PI must reject Completed status');
+        assert.equal((await prematureCompletion.json()).code, 'ORDER_PI_APPROVAL_PENDING');
 
         const custom = await post('/crm/custom-order', {
           orderItemsText: 'Finish Lamp 2 PCS', customerName: 'Test',
