@@ -174,6 +174,9 @@ assert.equal(sharedCrmStatus.isOrderPiAwaitingApproval({
   piRequired: true, piStatus: 'PI_VERIFICATION_PENDING', piRevisions: [orderPiRevision(false, false)]
 }), true, 'An Accounting reissued PI remains pending until the latest revision is approved');
 assert.equal(sharedCrmStatus.isOrderPiAwaitingApproval({
+  piRequired: false, piStatus: 'PI_APPROVED', piRevisions: [orderPiRevision(false, false)]
+}), true, 'A latest unapproved PI revision remains authoritative even if a legacy piRequired flag is absent');
+assert.equal(sharedCrmStatus.isOrderPiAwaitingApproval({
   piRequired: true, piStatus: 'PI_APPROVED', piRevisions: [orderPiRevision(true, true)]
 }), false, 'Only the latest verified current PI revision clears the approval gate');
 assert.equal(sharedCrmStatus.hasBlockingOrderTasks({ tasks: [{ id: 'task-1', status: 'PENDING' }] }), true,
