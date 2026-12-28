@@ -176,6 +176,22 @@ assert.equal(sharedCrmStatus.isOrderPiAwaitingApproval({
 assert.equal(sharedCrmStatus.isOrderPiAwaitingApproval({
   piRequired: true, piStatus: 'PI_APPROVED', piRevisions: [orderPiRevision(true, true)]
 }), false, 'Only the latest verified current PI revision clears the approval gate');
+assert.equal(sharedCrmStatus.hasBlockingOrderTasks({ tasks: [{ id: 'task-1', status: 'PENDING' }] }), true,
+  'An explicitly pending order task blocks completion');
+assert.equal(sharedCrmStatus.hasBlockingOrderTasks({ approvalPendingStatus: 'PENDING_PARTIAL' }), true,
+  'A pending order approval blocks completion');
+assert.equal(sharedCrmStatus.hasBlockingOrderTasks({ stockJournalStatus: 'PENDING' }), true,
+  'A pending stock journal blocks completion');
+assert.equal(sharedCrmStatus.hasBlockingOrderTasks({ billingStatus: 'BILLING_IN_PROGRESS' }), true,
+  'An in-progress billing task blocks completion');
+assert.equal(sharedCrmStatus.classifyFactoryOrderTab({
+  id: 'completed-with-rejected-pi', orderStatus: 'completed', factoryStage: 'completed',
+  piRequired: true, piStatus: 'PI_REVISION_REQUIRED', piRevisions: [orderPiRevision(false, false)]
+}), 'running', 'A rejected PI revision awaiting Accounting reissue keeps a completed-looking order Running');
+assert.equal(sharedCrmStatus.classifyFactoryOrderTab({
+  id: 'completed-with-task', orderStatus: 'completed', factoryStage: 'completed',
+  tasks: [{ id: 'task-2', status: 'PENDING' }]
+}), 'running', 'A completed-looking order with any pending task remains Running');
 
 for (const [name, fn] of Object.entries(sharedAccountingQueue)) {
   assert.equal(newAccountingQueue[name as keyof typeof newAccountingQueue], fn, `New/Gemini Accounting queue export ${name} must use shared implementation`);
