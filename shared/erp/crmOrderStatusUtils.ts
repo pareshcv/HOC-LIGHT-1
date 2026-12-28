@@ -194,6 +194,18 @@ export const getCrmOrderStatusPresentation = getOrderStatusPresentation;
 
 export type FactoryOrderTabType = 'running' | 'completed' | 'cancelled_rejected';
 
+/** Generated order PI must be approved before an otherwise completed order can leave Running. */
+export function isOrderPiAwaitingApproval(order: OrderRecord | any): boolean {
+  if (!order?.piRequired) return false;
+  const status = String(order.piStatus || '').trim().toUpperCase();
+  if (['PI_APPROVED', 'PI_NOT_REQUIRED'].includes(status)) return false;
+  const generated = ['PI_CREATED', 'PI_VERIFICATION_PENDING', 'GENERATED', 'ISSUED', 'UPLOADED',
+    'VERIFICATION_PENDING', 'PI_REVISION_REQUIRED', 'PI_REJECTED'].includes(status) ||
+    Boolean(order.piFileUrl || order.hasPiRevisions || Number(order.piRevisionCount) > 0 ||
+      (Array.isArray(order.piRevisions) && order.piRevisions.length > 0));
+  return generated;
+}
+
 export function classifyFactoryOrderTab(ord: OrderRecord | any): FactoryOrderTabType {
   if (!ord) return 'running';
   const cancelled = isOrderCancelled(ord);
@@ -202,7 +214,7 @@ export function classifyFactoryOrderTab(ord: OrderRecord | any): FactoryOrderTab
   if (cancelled || fullyRejected) {
     return 'cancelled_rejected';
   }
-  if (revisionBillingBlocked(ord.quantityRevision) || ord.quantityRevisionParts?.length) return 'running';
+  if (revisionBillingBlocked(ord.quantityRevision) || ord.quantityRevisionParts?.length || isOrderPiAwaitingApproval(ord)) return 'running';
   const completed = Boolean(ord.factoryStage === 'completed' || statusStr === 'completed');
   if (completed) {
     return 'completed';

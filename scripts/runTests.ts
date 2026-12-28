@@ -709,10 +709,12 @@ const tests: Test[] = [
           items: [{ id: 'item-work', productName: 'Lamp', modelNumber: 'LED', quantity: 8, issuedQuantity: 3 }],
           orderAuditTrail: [], stockJvRecords: [], holdHistory: []
         }],
-        enquiries: [{
-          id: 'inq-work', status: 'contacted', inquiryPiRequired: true, inquiryPiStatus: 'PENDING',
-          customerName: 'Test', customerShopName: 'Test shop', salesRepId: 'rep-work'
-        }],
+        enquiries: [
+          { id: 'inq-work', status: 'contacted', inquiryPiRequired: true, inquiryPiStatus: 'PENDING',
+            customerName: 'Test', customerShopName: 'Test shop', salesRepId: 'rep-work' },
+          { id: 'inq-pi-stage', status: 'contacted', inquiryPiRequired: true, inquiryPiStatus: 'GENERATED',
+            inquiryPiFileUrl: '/uploads/inquiry-pi-stage.pdf', customerName: 'PI Test', customerShopName: 'PI Test Shop', salesRepId: 'rep-work' }
+        ],
         materialRequests: [{
           id: 'mat-work', masterOrderId: 'order-work', requestedQuantity: 8,
           issuedQuantity: 3, balanceQuantity: 5, status: 'PARTIAL_ISSUED'
@@ -741,6 +743,21 @@ const tests: Test[] = [
           body: JSON.stringify({ status: 'rejected', rejectionReason: 'Cancelled by customer' })
         });
         assert.equal(reject.status, 200);
+
+        const lockedStage = await fetch(base + '/crm/enquiries/inq-pi-stage/status', {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: 'pricing_shared' })
+        });
+        assert.equal(lockedStage.status, 400, 'generated Inquiry PI must block progression beyond Contacted');
+        const lockedBody = await lockedStage.json();
+        assert.match(lockedBody.error, /approve the Proforma Invoice.*share the price/i);
+        const piEnquiry: any = db.enquiries.find((item: any) => item.id === 'inq-pi-stage');
+        piEnquiry.inquiryPiStatus = 'VERIFIED';
+        const unlockedStage = await fetch(base + '/crm/enquiries/inq-pi-stage/status', {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: 'pricing_shared' })
+        });
+        assert.equal(unlockedStage.status, 200, 'approved Inquiry PI unlocks Pricing Shared');
 
         const custom = await post('/crm/custom-order', {
           orderItemsText: 'Finish Lamp 2 PCS', customerName: 'Test',
@@ -1953,6 +1970,14 @@ const tests: Test[] = [
 
       assert.equal(classifyFactoryOrderTab(runningOrd), 'running');
       assert.equal(classifyFactoryOrderTab(completedOrd), 'completed');
+      assert.equal(classifyFactoryOrderTab({ ...completedOrd, piRequired: true, piStatus: 'PI_CREATED' }), 'running',
+        'completed factory stage must stay in Running while generated PI awaits approval');
+      assert.equal(classifyFactoryOrderTab({ ...completedOrd, piRequired: true, piStatus: 'PI_VERIFICATION_PENDING' }), 'running',
+        'PI verification pending must keep order in Running');
+      assert.equal(classifyFactoryOrderTab({ ...completedOrd, piRequired: true, piStatus: 'PI_APPROVED' }), 'completed',
+        'approved PI permits normal completed classification');
+      assert.equal(classifyFactoryOrderTab({ ...completedOrd, piRequired: true, piStatus: 'PI_PENDING' }), 'completed',
+        'an order without a generated PI keeps existing completion behavior');
       assert.equal(classifyFactoryOrderTab(cancelledOrd), 'cancelled_rejected');
       assert.equal(classifyFactoryOrderTab(partialRejectedOrd), 'running', 'Partial item rejection must remain in running orders');
 

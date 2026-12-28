@@ -5285,16 +5285,11 @@ identifier, password } = req.body;
       return res.status(400).json({ error: 'This inquiry has already been converted to an order and cannot be moved back to previous stages.' });
     }
 
-    // Lockdown for Inquiry PI: If inquiry requires PI, maximum allowed stage is 'contacted' until PI is accepted by Sales Rep!
-    const isPiVerified = item.inquiryPiStatus === 'VERIFIED' || item.inquiryPiStatus === 'ACCEPTED';
-    if (item.inquiryPiRequired && !isPiVerified) {
-      // Rejection is terminal and must remain available even when a pending
-      // estimate PI prevents *progressing* to pricing/follow-up/won.
-      if (status !== 'pending' && status !== 'contacted' && status !== 'rejected') {
-        return res.status(400).json({
-          error: 'This inquiry is awaiting Proforma Invoice (PI) verification by the Sales Representative. Only "contacted" stage is unlocked until PI is accepted.'
-        });
-      }
+    // A generated Inquiry PI locks every stage after New and Contacted until Sales approves it.
+    if (isInquiryPiAwaitingApproval(item) && status !== 'pending' && status !== 'contacted') {
+      return res.status(400).json({
+        error: 'Please approve the Proforma Invoice and share the price with the customer. After approval, Share Price to Customer and all next stages will unlock.'
+      });
     }
 
     const previousStatus = item.status;
