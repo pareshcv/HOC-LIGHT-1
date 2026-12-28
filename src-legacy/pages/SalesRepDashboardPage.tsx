@@ -683,9 +683,12 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       alert("You do not have permission to edit orders at this stage. Please contact Admin to grant 'Can Edit Orders' permission.");
       return;
     }
-    const lockedStages = ['packing', 'packed', 'parcel_packed', 'dispatch', 'completed'];
-    if (salesRepUser?.canEditOrders && (lockedStages.includes(ord.factoryStage || '') || ord.orderStatus === 'dispatched' || ord.orderStatus === 'completed')) {
-      alert("Order is locked in packing, dispatch, or completed stage and cannot be modified.");
+    const lockedStages = ['packing', 'packed', 'parcel_packed', 'dispatch', 'dispatched', 'completed'];
+    const isAdminEditor = String((salesRepUser as any)?.role || '').toUpperCase() === 'ADMIN' ||
+      (salesRepUser as any)?.isAdmin === true;
+    if (!isAdminEditor && (lockedStages.includes(String(ord.factoryStage || '').toLowerCase()) ||
+        ['dispatched', 'completed'].includes(String(ord.orderStatus || '').toLowerCase()))) {
+      alert("Order is locked after packing or dispatch. Use the existing modification request workflow.");
       return;
     }
     setEditingOrder(ord);
