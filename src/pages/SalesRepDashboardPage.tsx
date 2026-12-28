@@ -4577,7 +4577,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
         const piStatus = String(order.piStatus || '').toUpperCase();
         const readyForSalesReview = Boolean(piUrl) && (
           ['PI_CREATED', 'PI_VERIFICATION_PENDING', 'GENERATED', 'ISSUED', 'UPLOADED', 'VERIFICATION_PENDING'].includes(piStatus) ||
-          Boolean(latestRevision && !latestRevision.verified)
+          Boolean(latestRevision && !(latestRevision.verified && latestRevision.isCurrentApproved))
         );
         const waitingForAccounting = !readyForSalesReview;
         return (
