@@ -11,6 +11,7 @@ import { PiLinePriceTable } from '../components/dashboard/PiLinePriceTable';
 import { formatPiSplitShareMessage } from '../utils/piShareMessage';
 import { isInquiryPiAwaitingApproval } from '../utils/inquiryPiHistory';
 import { getOrderBlockingTaskDetails } from '../../shared/erp/crmOrderStatusUtils';
+import { formatPendingBlockerLabel } from '../../shared/erp/pendingBlockerPresentation';
 import React, { useState, useEffect, useRef, useMemo, startTransition, useSyncExternalStore } from 'react';
 import { reportBackgroundAction } from '../components/BackgroundActionNotice';
 import OrderItemSuggestionInput from '../components/common/OrderItemSuggestionInput';
@@ -3888,12 +3889,24 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                 >
                                   {status.label}{status.key === 'completed' ? ' ✓' : ''}
                                 </span>
-                                {blockers.length > 0 && <div data-order-pending-blocker-chips className="flex max-w-full flex-wrap justify-end gap-1">
-                                  {blockers.slice(0, 2).map((item, index) => <span key={`${item.code}-${index}`} className="max-w-full rounded-full border border-amber-500/40 bg-amber-50 px-2 py-0.5 text-[9px] font-semibold leading-tight text-amber-950">
-                                    Pending: {item.label} · {item.ownerLabel}
-                                  </span>)}
-                                  {blockers.length > 2 && <span className="rounded-full border px-2 py-0.5 text-[9px] font-semibold">+{blockers.length - 2} more</span>}
-                                </div>}
+                                {blockers.length > 0 && <>
+                                  <div data-order-pending-blocker-chips className="flex max-w-full flex-wrap justify-end gap-1">
+                                    {blockers.slice(0, 2).map((item, index) => <span key={`${item.code}-${index}`} className="max-w-full rounded-full border px-2 py-0.5 text-[9px] font-semibold leading-tight">
+                                      Pending: {formatPendingBlockerLabel(item)}
+                                    </span>)}
+                                    {blockers.length > 2 && <span className="rounded-full border px-2 py-0.5 text-[9px] font-semibold">+{blockers.length - 2} more</span>}
+                                  </div>
+                                  <details className="max-w-full text-left">
+                                    <summary className="cursor-pointer text-[10px] font-semibold">Why This Order Is Still Running</summary>
+                                    <section data-order-pending-blocker-panel className="mt-1 space-y-2 rounded-xl border p-2">
+                                      {blockers.map((item, index) => <div key={`${item.code}-detail-${index}`} className="flex min-w-0 flex-col gap-0.5 text-[10px]">
+                                        <div className="font-semibold">{formatPendingBlockerLabel(item)}</div>
+                                        <p>{item.isLegacyDiagnostic ? 'Needs Admin review — no automatic clear action.' : item.actionHint}</p>
+                                        {!item.isLegacyDiagnostic && <span data-order-pending-blocker-muted>Waiting on {item.ownerLabel}</span>}
+                                      </div>)}
+                                    </section>
+                                  </details>
+                                </>}
                               </div>;
                             })()}
                           </div>
