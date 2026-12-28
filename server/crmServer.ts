@@ -38,7 +38,7 @@ import { calculateSplitBillingProgress, compareFinalInvoiceToPi, compareBillingP
 import { hasDuplicateInquiryRecord } from '../src/utils/inquiryDuplicateUtils';
 import { deleteFromR2ByKey, isR2Url } from './r2Storage';
 import { resolveHostingerPersistentUploadsDir } from './uploadStorageUtils';
-import { isOrderCancelled, isProductionLineManufacturedItem, parseFinishedStockChangeQuantity } from '../src/utils/universalOrderItemUtils';
+import { isOrderCancelled, isOrderRejected, isProductionLineManufacturedItem, parseFinishedStockChangeQuantity } from '../src/utils/universalOrderItemUtils';
 import { isProductionLineOrder, normalizeOrderStage } from '../src/utils/orderQueuePredicates';
 import { isCustomerOrderArchive } from '../src/utils/customerOrderArchive';
 import { isStoreOrderCompleted } from '../src/utils/storeOrderQueues';
