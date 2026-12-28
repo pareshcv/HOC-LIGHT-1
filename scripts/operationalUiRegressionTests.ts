@@ -192,3 +192,28 @@ assert.equal(getDeliveryTiming({ orderStatus: 'completed', dueDate: '01/03/2024'
 assert.equal(getDeliveryTiming({ orderStatus: 'completed', dueDate: '01/03/2026', completedAt: '29/02/2026' } as any)?.label, 'Timing unavailable');
 assert.equal(getDeliveryTiming({ orderStatus: 'completed', dueDate: '10/10/2026' } as any)?.label, 'Timing unavailable',
   'Missing actual completion dates must not be fabricated');
+
+
+const blockerFormatter = await import('../shared/erp/pendingBlockerPresentation');
+assert.equal(blockerFormatter.formatPendingBlockerLabel({ label: 'Production', ownerLabel: 'Production' }), 'Production');
+assert.equal(blockerFormatter.formatPendingBlockerLabel({ label: 'Production', ownerLabel: 'Production', partCode: 'B' }), 'Production · Part B');
+assert.equal(blockerFormatter.formatPendingBlockerLabel({ label: 'Stock JV', ownerLabel: 'Accounting' }), 'Stock JV · Accounting');
+assert.equal(blockerFormatter.formatPendingBlockerLabel({ label: 'PI Approval', ownerLabel: 'Sales' }), 'PI Approval · Sales');
+
+const blockerComponent = readFileSync(new URL('../src/components/dashboard/CleanPipelineCard.tsx', import.meta.url), 'utf8');
+const legacySalesRepBlockers = readFileSync(new URL('../src-legacy/pages/SalesRepDashboardPage.tsx', import.meta.url), 'utf8');
+const blockerThemeCss = readFileSync(new URL('../src/pending-blocker-theme.css', import.meta.url), 'utf8');
+const appEntry = readFileSync(new URL('../src/main.tsx', import.meta.url), 'utf8');
+const geminiThemeCss = readFileSync(new URL('../src/theme/gemini-view.css', import.meta.url), 'utf8');
+assert.match(blockerComponent, /data-order-pending-blocker-panel/);
+assert.match(legacySalesRepBlockers, /data-order-pending-blocker-panel/);
+assert.doesNotMatch(blockerComponent, /data-order-pending-blocker-(?:chips|panel)[^>]*className="[^"]*(?:bg-white|bg-amber-50|bg-slate-50|bg-gray-50|text-slate-900|text-black|text-white)/);
+assert.doesNotMatch(legacySalesRepBlockers, /data-order-pending-blocker-(?:chips|panel)[^>]*className="[^"]*(?:bg-white|bg-amber-50|bg-slate-50|bg-gray-50|text-slate-900|text-black|text-white)/);
+assert.match(blockerThemeCss, /--blocker-panel-bg/);
+assert.match(blockerThemeCss, /--blocker-panel-text/);
+assert.match(blockerThemeCss, /--blocker-chip-bg/);
+assert.match(blockerThemeCss, /--theme-surface-2/);
+assert.match(blockerThemeCss, /--theme-surface-text-2/);
+assert.match(appEntry, /import\('\.\/pending-blocker-theme\.css'\)/);
+assert.doesNotMatch(geminiThemeCss, /data-order-pending-blocker-(?:chips|panel)/,
+  'core blocker surface and contrast rules must not be Gemini-only');
