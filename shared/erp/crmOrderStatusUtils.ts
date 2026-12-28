@@ -58,6 +58,9 @@ export function getOrderStatusPresentation(order: OrderRecord): OrderStatusPrese
   }
 
   if (orderStatus === 'completed' || factoryStage === 'completed') {
+    if (isOrderPiAwaitingApproval(order)) {
+      return { key: 'dispatched', label: 'RUNNING · PI APPROVAL PENDING', className: STATUS_STYLES.billing_pending };
+    }
     return { key: 'completed', label: 'COMPLETED', className: STATUS_STYLES.completed };
   }
 
