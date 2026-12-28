@@ -14,7 +14,7 @@ import { reconcileOrderQuantity, getRevisionSummary, createRevisionBatch, issueR
 import { canPerformQuantityRevisionAction } from '../src/utils/orderQuantityRevisionAccess';
 import { accountingHistoryMonth, hasInquiryPiInMonth, hasOrderPiInMonth } from '../src/utils/accountingHistoryMonth';
 import { encodeVisitThumbnail } from './operationalThumbnail';
-import { classifyFactoryOrderTab, isOrderPiAwaitingApproval } from '../src/utils/crmOrderStatusUtils';
+import { classifyFactoryOrderTab, hasBlockingOrderTasks, isOrderPiAwaitingApproval } from '../src/utils/crmOrderStatusUtils';
 import { hasTaxableGeneratedPi } from '../src/utils/proformaInvoiceCalculator';
 import { STAGE_PHOTO_ERROR } from '../src/utils/stagePhotoDimensions';
 import { isValidStagePhotoUpload } from './stagePhotoUpload';
@@ -7547,7 +7547,7 @@ identifier, password } = req.body;
           (o.isBilled && o.isDispatched && (o.isDelivered || statuses.includes('delivered')));
         // A PI awaiting approval keeps the master order in the Running collection,
         // even when operational dispatch/delivery fields already look complete.
-        if (!completed || isOrderPiAwaitingApproval(o)) return true;
+        if (!completed || isOrderPiAwaitingApproval(o) || hasBlockingOrderTasks(o)) return true;
         const finishedAt = Date.parse(o.completedAt || o.completionDate || o.deliveredAt || o.dispatchedAt || '');
         if (hours && finishedAt >= now - hours * 3600000 && finishedAt <= now) recentCompleted.push(o);
         return false;
@@ -8881,8 +8881,14 @@ identifier, password } = req.body;
     }
     if (String(orderStatus || '').trim().toLowerCase() === 'completed' && isOrderPiAwaitingApproval(order)) {
       return res.status(409).json({
-        error: 'This order cannot be completed until its generated Proforma Invoice is approved.',
+        error: 'This order cannot be completed until its latest Proforma Invoice revision is approved.',
         code: 'ORDER_PI_APPROVAL_PENDING'
+      });
+    }
+    if (String(orderStatus || '').trim().toLowerCase() === 'completed' && hasBlockingOrderTasks(order)) {
+      return res.status(409).json({
+        error: 'This order still has pending tasks or approvals and must remain in Running.',
+        code: 'ORDER_TASKS_PENDING'
       });
     }
 
@@ -11302,7 +11308,8 @@ identifier, password } = req.body;
       const stockOrder = partB || candidate;
       const stockPending = isAccountingStockJournalPending(stockOrder);
       const finishedChangePending = isAccountingFinishedStockChangePending(candidate);
-      return !piPending && !billingPending && !stockPending && !finishedChangePending;
+      const otherTasksPending = hasBlockingOrderTasks(candidate);
+      return !piPending && !billingPending && !stockPending && !finishedChangePending && !otherTasksPending;
     };
     const financiallyComplete = accountingClear(billingAuthority, mixedParent ? mixedParts.find((part: any) => part.mixedPartCode === 'B') : undefined);
     order.factoryStage = financiallyComplete ? 'completed' : 'dispatch';
