@@ -4,6 +4,7 @@ import { CompactOrderHeading } from './CompactOrderHeading';
 import { getSalesCardNotices, subscribeSalesCardNotices, noticesForOrder, orderPendingActions, type SalesPendingAction } from '../../utils/salesPendingActions';
 import type { OrderRecord } from '../../types';
 import { getOrderBlockingTaskDetails } from '../../../shared/erp/crmOrderStatusUtils';
+import { formatPendingBlockerLabel } from '../../../shared/erp/pendingBlockerPresentation';
 
 type ListState = { selected: string | null; select: (id: string | null) => void };
 const OrderListContext = createContext<ListState | null>(null);
@@ -49,8 +50,8 @@ function PendingBlockerSummary({ order }: { order?: OrderRecord }) {
   if (!details.length) return null;
   return <div data-order-pending-blocker-chips className="flex min-w-0 flex-wrap gap-1 px-2 pb-2">
     {details.slice(0, 2).map((item, index) => <span key={`${item.code}-${item.partCode || 'order'}-${index}`}
-      className="max-w-full rounded-full border border-amber-500/40 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold leading-tight text-amber-950">
-      Pending: {item.label}{item.partCode ? ` · Part ${item.partCode}` : ''} · {item.ownerLabel}
+      className="max-w-full rounded-full border px-2 py-0.5 text-[10px] font-semibold leading-tight">
+      Pending: {formatPendingBlockerLabel(item)}
     </span>)}
     {details.length > 2 && <span className="rounded-full border border-current/20 px-2 py-0.5 text-[10px] font-semibold">+{details.length - 2} more</span>}
   </div>;
@@ -60,12 +61,12 @@ function PendingBlockerDetails({ order }: { order?: OrderRecord }) {
   if (!order) return null;
   const details = getOrderBlockingTaskDetails(order);
   if (!details.length) return null;
-  return <section data-order-pending-blocker-panel className="space-y-2 rounded-xl border border-amber-500/30 p-3">
+  return <section data-order-pending-blocker-panel className="space-y-2 rounded-xl border p-3">
     <h4 className="text-xs font-bold">Why This Order Is Still Running</h4>
     {details.map((item, index) => <div key={`${item.code}-${item.partCode || 'order'}-${index}`} className="flex min-w-0 flex-col gap-0.5 text-xs">
-      <div className="font-semibold">{item.label}{item.partCode ? ` · Part ${item.partCode}` : ''} · {item.ownerLabel}</div>
+      <div className="font-semibold">{formatPendingBlockerLabel(item)}</div>
       <p>{item.isLegacyDiagnostic ? 'Needs Admin review — no automatic clear action.' : item.actionHint}</p>
-      {!item.isLegacyDiagnostic && <span className="opacity-70">Waiting on {item.ownerLabel}</span>}
+      {!item.isLegacyDiagnostic && <span data-order-pending-blocker-muted>Waiting on {item.ownerLabel}</span>}
     </div>)}
   </section>;
 }
