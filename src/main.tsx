@@ -36,6 +36,7 @@ async function startApplication() {
     await import('../src-legacy/index.css');
     await import('../src-legacy/theme-ui-fixes.css');
     await import('./pending-blocker-theme.css');
+     await import('./desktop-dashboard-scroll.css');
     const legacy = await import('../src-legacy/App.tsx');
     App = legacy.default;
   } else {
