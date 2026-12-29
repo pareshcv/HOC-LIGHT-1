@@ -168,3 +168,10 @@ assert.match(blockerSurfaceCss, /--blocker-panel-text:[^;]*var\(--theme-surface-
 assert.match(blockerSurfaceCss, /--blocker-chip-bg:[^;]*var\(--theme-surface-2/);
 assert.match(blockerSurfaceCss, /--blocker-chip-text:[^;]*var\(--theme-surface-body-3/);
 assert.match(blockerSurfaceCss, /\[data-order-pending-blocker-panel\] :is\(h1,h2,h3,h4,h5,h6,strong,b,div,span,p,small\)/);
+
+const pendingThemeVariables = [...blockerSurfaceCss.matchAll(/var\((--theme-[a-z0-9-]+)/g)].map(match => match[1]);
+for (const token of new Set(pendingThemeVariables)) {
+  assert.ok(providerSource.includes(token), `pending blocker token ${token} must exist in ThemeProvider`);
+}
+assert.match(blockerSurfaceCss, /padding: \.42rem \.65rem/);
+assert.match(blockerSurfaceCss, /\[data-order-pending-blocker-compact-list\]/);
