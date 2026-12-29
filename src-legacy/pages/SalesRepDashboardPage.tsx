@@ -11,7 +11,7 @@ import { PiLinePriceTable } from '../components/dashboard/PiLinePriceTable';
 import { formatPiSplitShareMessage } from '../utils/piShareMessage';
 import { isInquiryPiAwaitingApproval } from '../utils/inquiryPiHistory';
 import { getOrderBlockingTaskDetails } from '../../shared/erp/crmOrderStatusUtils';
-import { formatPendingBlockerLabel } from '../../shared/erp/pendingBlockerPresentation';
+import { formatPendingBlockerLabel, formatPendingBlockerCompactList } from '../../shared/erp/pendingBlockerPresentation';
 import React, { useState, useEffect, useRef, useMemo, startTransition, useSyncExternalStore } from 'react';
 import { reportBackgroundAction } from '../components/BackgroundActionNotice';
 import OrderItemSuggestionInput from '../components/common/OrderItemSuggestionInput';
@@ -3897,13 +3897,9 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                     {blockers.length > 2 && <span className="rounded-full border px-2 py-0.5 text-[9px] font-semibold">+{blockers.length - 2} more</span>}
                                   </div>
                                   <details className="max-w-full text-left">
-                                    <summary data-order-pending-blocker-heading className="cursor-pointer text-[10px] font-semibold">Why This Order Is Still Running</summary>
-                                    <section data-order-pending-blocker-panel className="mt-1 space-y-2 rounded-xl border p-2">
-                                      {blockers.map((item, index) => <div key={`${item.code}-detail-${index}`} className="flex min-w-0 flex-col gap-0.5 text-[10px]">
-                                        <div className="font-semibold">{formatPendingBlockerLabel(item)}</div>
-                                        <p>{item.isLegacyDiagnostic ? 'Needs Admin review — no automatic clear action.' : item.actionHint}</p>
-                                        {!item.isLegacyDiagnostic && <span data-order-pending-blocker-muted>Waiting on {item.ownerLabel}</span>}
-                                      </div>)}
+                                    <summary data-order-pending-blocker-heading className="cursor-pointer text-[10px] font-semibold">Pending details</summary>
+                                    <section data-order-pending-blocker-panel aria-label="Why this order is still running" className="mt-1 min-w-0 rounded-xl border">
+                                      <p data-order-pending-blocker-compact-list>Pending: {formatPendingBlockerCompactList(blockers.map(item => item.isLegacyDiagnostic ? { ...item, label: 'Legacy Task', ownerLabel: 'Admin', partCode: undefined } : item))}</p>
                                     </section>
                                   </details>
                                 </>}
