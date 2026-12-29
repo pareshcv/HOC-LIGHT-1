@@ -43,6 +43,7 @@ async function startApplication() {
     await import('./index.css');
     await import('./theme-ui-fixes.css');
     await import('./pending-blocker-theme.css');
+    await import('./desktop-dashboard-scroll.css');
     await import('./operational-review.css');
     if (websiteView === 'gemini') {
       await import('./theme/gemini-view.css');
