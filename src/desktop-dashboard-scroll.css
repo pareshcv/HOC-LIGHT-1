@@ -1,0 +1,30 @@
+/* Authenticated desktop workspaces own their scroll region.
+   Scoped :has() selectors leave the public storefront and mobile untouched. */
+@media (min-width: 1024px) {
+  html:has(#admin-layout), html:has(#operational-dashboard-layout) {
+    height: 100%; overflow: hidden; overscroll-behavior: none;
+  }
+  body:has(#admin-layout), body:has(#operational-dashboard-layout) {
+    height: 100vh; height: 100dvh; max-height: 100dvh;
+    overflow: hidden; overscroll-behavior: none;
+  }
+  #root:has(#admin-layout), #root:has(#operational-dashboard-layout) {
+    height: 100vh; height: 100dvh; min-height: 0; max-height: 100dvh; overflow: hidden;
+  }
+  #admin-layout, #operational-dashboard-layout {
+    height: 100vh; height: 100dvh; min-height: 0; max-height: 100dvh; overflow: hidden;
+  }
+  #admin-layout > aside, #operational-dashboard-layout > aside {
+    height: 100%; min-height: 0; max-height: 100dvh; flex-shrink: 0;
+    overflow: hidden; overscroll-behavior: contain;
+  }
+  #admin-layout > aside > div:first-child, #operational-dashboard-layout > aside > div:first-child {
+    min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  }
+  #admin-layout > main, #operational-dashboard-layout > main {
+    flex: 1 1 0%; min-width: 0; min-height: 0; max-height: 100dvh;
+    overscroll-behavior-y: contain;
+  }
+  #admin-layout > main { overflow-y: auto; }
+  #operational-dashboard-layout > main { height: auto; overflow-y: auto; }
+}
