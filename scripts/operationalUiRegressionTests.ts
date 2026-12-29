@@ -229,6 +229,8 @@ assert.equal(compactBlockerPresentation.formatPendingBlockerCompactList([
 ]), 'Billing (Accounting) · Stock JV (Accounting) · PI Approval (Sales)');
 assert.equal(compactBlockerPresentation.formatPendingBlockerCompactLabel({ label: 'Production', ownerLabel: 'Production', partCode: 'B' }), 'Production (Part B)');
 assert.match(blockerComponent, /aria-label="Why this order is still running"/);
+assert.match(blockerComponent, /details\.slice\(0, 1\)/, 'summary chip shows only the primary blocker');
+assert.match(legacySalesRepBlockers, /blockers\.slice\(0, 1\)/, 'Old View summary chip shows only the primary blocker');
 assert.doesNotMatch(blockerComponent, /Why This Order Is Still Running|Waiting on /);
 assert.match(legacySalesRepBlockers, /formatPendingBlockerCompactList/);
 assert.doesNotMatch(legacySalesRepBlockers, /Why This Order Is Still Running|Waiting on /);
