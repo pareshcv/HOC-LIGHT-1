@@ -217,3 +217,24 @@ assert.match(blockerThemeCss, /--theme-surface-body-2/);
 assert.match(appEntry, /import\('\.\/pending-blocker-theme\.css'\)/);
 assert.doesNotMatch(geminiThemeCss, /data-order-pending-blocker-(?:chips|panel)/,
   'core blocker surface and contrast rules must not be Gemini-only');
+
+const desktopScrollCss = readFileSync(new URL('../src/desktop-dashboard-scroll.css', import.meta.url), 'utf8');
+const compactBlockerPresentation = await import('../shared/erp/pendingBlockerPresentation');
+assert.equal(compactBlockerPresentation.formatPendingBlockerCompactLabel({ label: 'Billing', ownerLabel: 'Accounting' }), 'Billing (Accounting)');
+assert.equal(compactBlockerPresentation.formatPendingBlockerCompactList([
+  { label: 'Billing', ownerLabel: 'Accounting' }, { label: 'Stock JV', ownerLabel: 'Accounting' }
+]), 'Billing (Accounting) · Stock JV (Accounting)');
+assert.equal(compactBlockerPresentation.formatPendingBlockerCompactList([
+  { label: 'Billing', ownerLabel: 'Accounting' }, { label: 'Stock JV', ownerLabel: 'Accounting' }, { label: 'PI Approval', ownerLabel: 'Sales' }
+]), 'Billing (Accounting) · Stock JV (Accounting) · PI Approval (Sales)');
+assert.equal(compactBlockerPresentation.formatPendingBlockerCompactLabel({ label: 'Production', ownerLabel: 'Production', partCode: 'B' }), 'Production (Part B)');
+assert.match(blockerComponent, /aria-label="Why this order is still running"/);
+assert.doesNotMatch(blockerComponent, /Why This Order Is Still Running|Waiting on /);
+assert.match(legacySalesRepBlockers, /formatPendingBlockerCompactList/);
+assert.doesNotMatch(legacySalesRepBlockers, /Why This Order Is Still Running|Waiting on /);
+assert.match(desktopScrollCss, /@media \(min-width: 1024px\)/);
+assert.match(desktopScrollCss, /body:has\(#admin-layout\)/);
+assert.match(desktopScrollCss, /body:has\(#operational-dashboard-layout\)/);
+assert.match(desktopScrollCss, /height: 100dvh/);
+assert.match(desktopScrollCss, /overflow: hidden/);
+assert.match(desktopScrollCss, /overscroll-behavior-y: contain/);
