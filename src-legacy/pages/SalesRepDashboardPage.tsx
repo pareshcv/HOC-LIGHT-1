@@ -3891,10 +3891,10 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                 </span>
                                 {blockers.length > 0 && <>
                                   <div data-order-pending-blocker-chips className="flex max-w-full flex-wrap justify-end gap-1">
-                                    {blockers.slice(0, 2).map((item, index) => <span key={`${item.code}-${index}`} className="max-w-full rounded-full border px-2 py-0.5 text-[9px] font-semibold leading-tight">
+                                    {blockers.slice(0, 1).map((item, index) => <span key={`${item.code}-${index}`} className="max-w-full rounded-full border px-2 py-0.5 text-[9px] font-semibold leading-tight">
                                       Pending: {formatPendingBlockerLabel(item)}
                                     </span>)}
-                                    {blockers.length > 2 && <span className="rounded-full border px-2 py-0.5 text-[9px] font-semibold">+{blockers.length - 2} more</span>}
+                                    {blockers.length > 2 && <span className="rounded-full border px-2 py-0.5 text-[9px] font-semibold">+{blockers.length - 1} more</span>}
                                   </div>
                                   <details className="max-w-full text-left">
                                     <summary data-order-pending-blocker-heading className="cursor-pointer text-[10px] font-semibold">Pending details</summary>
