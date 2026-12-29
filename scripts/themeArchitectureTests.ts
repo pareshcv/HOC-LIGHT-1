@@ -171,7 +171,9 @@ assert.match(blockerSurfaceCss, /\[data-order-pending-blocker-panel\] :is\(h1,h2
 
 const pendingThemeVariables = [...blockerSurfaceCss.matchAll(/var\((--theme-[a-z0-9-]+)/g)].map(match => match[1]);
 for (const token of new Set(pendingThemeVariables)) {
-  assert.ok(providerSource.includes(token), `pending blocker token ${token} must exist in ThemeProvider`);
+  const dynamicSurfaceToken = /^--theme-surface-(?:\\d+|(?:text|heading|body|muted|link|border)-\\d+)$/.test(token);
+  const generatedByThemeProvider = dynamicSurfaceToken && /values\\[`--theme-surface-\\$\\{depth\\}`\\]/.test(providerSource);
+  assert.ok(providerSource.includes(token) || generatedByThemeProvider, `pending blocker token ${token} must be defined directly or generated per surface depth by ThemeProvider`);
 }
 assert.match(blockerSurfaceCss, /padding: \.42rem \.65rem/);
 assert.match(blockerSurfaceCss, /\[data-order-pending-blocker-compact-list\]/);
