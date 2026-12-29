@@ -53,7 +53,7 @@ function PendingBlockerSummary({ order }: { order?: OrderRecord }) {
       className="max-w-full rounded-full border px-2 py-0.5 text-[10px] font-semibold leading-tight">
       Pending: {formatPendingBlockerLabel(item)}
     </span>)}
-    {details.length > 2 && <span className="rounded-full border border-current/20 px-2 py-0.5 text-[10px] font-semibold">+{details.length - 1} more</span>}
+    {details.length > 1 && <span className="rounded-full border border-current/20 px-2 py-0.5 text-[10px] font-semibold">+{details.length - 1} more</span>}
   </div>;
 }
 
