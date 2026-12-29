@@ -26,5 +26,6 @@
     overscroll-behavior-y: contain;
   }
   #admin-layout > main { overflow-y: auto; }
+  #admin-layout > main > :first-child { position: sticky; top: 0; z-index: 40; }
   #operational-dashboard-layout > main { height: auto; overflow-y: auto; }
 }
