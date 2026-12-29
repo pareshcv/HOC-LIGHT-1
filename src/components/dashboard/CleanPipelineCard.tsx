@@ -4,7 +4,7 @@ import { CompactOrderHeading } from './CompactOrderHeading';
 import { getSalesCardNotices, subscribeSalesCardNotices, noticesForOrder, orderPendingActions, type SalesPendingAction } from '../../utils/salesPendingActions';
 import type { OrderRecord } from '../../types';
 import { getOrderBlockingTaskDetails } from '../../../shared/erp/crmOrderStatusUtils';
-import { formatPendingBlockerLabel } from '../../../shared/erp/pendingBlockerPresentation';
+import { formatPendingBlockerLabel, formatPendingBlockerCompactList } from '../../../shared/erp/pendingBlockerPresentation';
 
 type ListState = { selected: string | null; select: (id: string | null) => void };
 const OrderListContext = createContext<ListState | null>(null);
@@ -61,13 +61,9 @@ function PendingBlockerDetails({ order }: { order?: OrderRecord }) {
   if (!order) return null;
   const details = getOrderBlockingTaskDetails(order);
   if (!details.length) return null;
-  return <section data-order-pending-blocker-panel className="space-y-2 rounded-xl border p-3">
-    <h4 className="text-xs font-bold">Why This Order Is Still Running</h4>
-    {details.map((item, index) => <div key={`${item.code}-${item.partCode || 'order'}-${index}`} className="flex min-w-0 flex-col gap-0.5 text-xs">
-      <div className="font-semibold">{formatPendingBlockerLabel(item)}</div>
-      <p>{item.isLegacyDiagnostic ? 'Needs Admin review — no automatic clear action.' : item.actionHint}</p>
-      {!item.isLegacyDiagnostic && <span data-order-pending-blocker-muted>Waiting on {item.ownerLabel}</span>}
-    </div>)}
+  const safeDetails = details.map(item => item.isLegacyDiagnostic ? { ...item, label: 'Legacy Task', ownerLabel: 'Admin', partCode: undefined } : item);
+  return <section data-order-pending-blocker-panel aria-label="Why this order is still running" className="min-w-0 rounded-xl border">
+    <p data-order-pending-blocker-compact-list>Pending: {formatPendingBlockerCompactList(safeDetails)}</p>
   </section>;
 }
 
