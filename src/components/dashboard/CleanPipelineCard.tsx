@@ -49,11 +49,11 @@ function PendingBlockerSummary({ order }: { order?: OrderRecord }) {
   const details = getOrderBlockingTaskDetails(order);
   if (!details.length) return null;
   return <div data-order-pending-blocker-chips className="flex min-w-0 flex-wrap gap-1 px-2 pb-2">
-    {details.slice(0, 2).map((item, index) => <span key={`${item.code}-${item.partCode || 'order'}-${index}`}
+    {details.slice(0, 1).map((item, index) => <span key={`${item.code}-${item.partCode || 'order'}-${index}`}
       className="max-w-full rounded-full border px-2 py-0.5 text-[10px] font-semibold leading-tight">
       Pending: {formatPendingBlockerLabel(item)}
     </span>)}
-    {details.length > 2 && <span className="rounded-full border border-current/20 px-2 py-0.5 text-[10px] font-semibold">+{details.length - 2} more</span>}
+    {details.length > 2 && <span className="rounded-full border border-current/20 px-2 py-0.5 text-[10px] font-semibold">+{details.length - 1} more</span>}
   </div>;
 }
 
