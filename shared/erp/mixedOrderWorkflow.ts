@@ -11,7 +11,12 @@ export type MixedOrderRecord = Record<string, any> & {
   mixedPackingReady?: boolean;
   mixedPartStatus?: string;
   mixedPartBilling?: { A?: boolean; B?: boolean };
-  mixedPartStatuses?: Partial<Record<'A' | 'B', { factoryDivision?: string; factoryStage?: string; orderStatus?: string; responsibleMemberName?: string }>>;
+  mixedPartStatuses?: Partial<Record<'A' | 'B', {
+    factoryDivision?: string; factoryStage?: string; orderStatus?: string; status?: string;
+    productionStatus?: string; qcStatus?: string; completedAt?: string; deliveredAt?: string;
+    dispatchSubmittedAt?: string; dispatchCompletedAt?: string; isCompleted?: boolean;
+    isDelivered?: boolean; isDispatched?: boolean; responsibleMemberName?: string;
+  }>>;
   mixedBillingReady?: boolean;
   mixedBillingGateMessage?: string;
   mixedBothPacked?: boolean;
@@ -26,6 +31,8 @@ export type MixedOrderRecord = Record<string, any> & {
   factoryDivision?: string;
   factoryAcceptanceStatus?: string;
   factoryStage?: string;
+  productionStatus?: string;
+  qcStatus?: string;
   billingStatus?: string;
   stockJournalStatus?: string;
   stockJournalQuantity?: number;
