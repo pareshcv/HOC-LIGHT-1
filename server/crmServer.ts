@@ -12017,6 +12017,9 @@ identifier, password } = req.body;
     if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     if (status === 'MATCH') {
       queueOrderForAccountingBilling(db, order, 'passed Quality Control');
+      // A successful QC verification is authoritative evidence that Production
+      // completed; repair stale legacy PENDING on this forward workflow write.
+      order.productionStatus = 'COMPLETED';
       order.qcStatus = 'PASSED';
       refreshRevisionPhysicalFacts(order, 'QC');
       order.factoryStage = 'packing';
