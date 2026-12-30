@@ -50,6 +50,9 @@ export function isMixedPartCompleted(part: MixedOrderRecord | null | undefined, 
   const stageValue = normalized(part.factoryStage);
   const orderValue = normalized(part.orderStatus);
   const statusValue = normalized(part.status);
+  const qcValue = normalized(part.qcStatus);
+  if (part.isHold === true || normalized(part.holdStatus) === 'ON_HOLD' ||
+      (partCode === 'B' && ['REJECTED', 'FAILED', 'MISMATCH'].includes(qcValue))) return false;
   if (stageValue === 'COMPLETED' || orderValue === 'COMPLETED' || statusValue === 'COMPLETED' ||
       part.isCompleted === true || part.isDelivered === true || Boolean(part.completedAt || part.deliveredAt)) return true;
   return partCode === 'A' && (
