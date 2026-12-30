@@ -1,7 +1,7 @@
 import { revisionBillingBlocked, pendingFinishedReceipt, unverifiedSurplus } from './orderQuantityRevision';
 type OrderRecord = Record<string, any>;
 import { isOrderCancelled, isOrderRejected } from './universalOrderItemUtils';
-import { isDispatchSubmittedOrder } from './mixedOrderWorkflow';
+import { isDispatchSubmittedOrder, isMixedPartCompleted } from './mixedOrderWorkflow';
 import { getBillingDisplayState } from './accountingBillingQueue';
 
 export interface OrderStatusPresentation {
@@ -345,14 +345,29 @@ export function getOrderBlockingTaskDetails(order: OrderRecord | any): OrderBloc
   if (pending(order.factoryAcceptanceStatus))
     add('FACTORY_ACCEPTANCE_PENDING', 'Factory Acceptance', 'FACTORY', 'Factory Head', 'Review factory acceptance.');
   if (isMixed) {
-    for (const partCode of ['A', 'B'] as const) {
-      const part = order.mixedPartStatuses?.[partCode] || {};
-      if (partCode === 'B') {
-        if (pending(part.productionStatus || (part as any).status) || pending(order.productionStatus))
+    const partB = order.mixedPartStatuses?.B;
+    if (partB) {
+      // A completed Part B is authoritative over stale master/child PENDING flags.
+      // Fall back to the parent only when the projected Part B has no own state.
+      const partBCompleted = isMixedPartCompleted(partB, 'B');
+      if (!partBCompleted) {
+        const ownProductionState = partB.productionStatus ?? partB.status;
+        const ownQcState = partB.qcStatus;
+        const productionState = ownProductionState != null && String(ownProductionState).trim()
+          ? ownProductionState : order.productionStatus;
+        const qcState = ownQcState != null && String(ownQcState).trim()
+          ? ownQcState : order.qcStatus;
+        if (pending(productionState))
           add('PRODUCTION_PENDING', 'Production', 'PRODUCTION', 'Production', 'Complete the Production part workflow.', 'B');
-        if (pending(part.qcStatus || (part as any).qcStatus) || pending(order.qcStatus))
+        if (pending(qcState))
           add('QC_PENDING', 'QC', 'PRODUCTION', 'Production', 'Complete quality inspection for the Production part.', 'B');
       }
+    } else {
+      // Legacy partial mixed records may not have a Part B projection yet.
+      if (pending(order.productionStatus))
+        add('PRODUCTION_PENDING', 'Production', 'PRODUCTION', 'Production', 'Complete the Production part workflow.', 'B');
+      if (pending(order.qcStatus))
+        add('QC_PENDING', 'QC', 'PRODUCTION', 'Production', 'Complete quality inspection for the Production part.', 'B');
     }
   } else if (productionActive) {
     if (pending(order.productionStatus)) add('PRODUCTION_PENDING', 'Production', 'PRODUCTION', 'Production', 'Complete the production workflow.');
