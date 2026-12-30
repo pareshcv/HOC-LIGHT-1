@@ -1019,7 +1019,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                   <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" data-production-desktop-card="true"
                     data-production-material-requested={activeNavTab === 'production_line' && activeStage === 'material_requested' ? 'true' : undefined}
                     {...getOrderCardStateAttributes(order)} className={`${getAlternatingOrderCardClass(orderIndex)} p-2 sm:p-4 md:p-6 transition-colors relative overflow-hidden rounded-2xl`}>
-<InlineOrderRow operationalActions="workflow"
+<InlineOrderRow operationalActions="workflow" blockerOrder={order}
   extraControls={<>{((order as any).quantityRevisionParts || []).map((part: any) => <OrderQuantityRevisionPanel key={part.id} compact order={part} audience="production" onChanged={() => { void fetchOrders(true); }} />)}<OrderQuantityRevisionPanel compact order={order} audience="production" onChanged={() => { void fetchOrders(true); }} /></>} extraDetails={<>{((order as any).quantityRevisionParts || []).map((part: any) => <QuantityRevisionSummary key={part.id} order={part} />)}<QuantityRevisionSummary order={order} /></>}
   summary={<CompactOrderHeading deliveryOrder={order} name={order.customerShopName || order.shopName || order.customerName}
   city={order.city || order.customerCity} reference={getDisplayOrderReference(order)} quantity={formatCardQuantity(order.items, order.totalOrderedQty)}

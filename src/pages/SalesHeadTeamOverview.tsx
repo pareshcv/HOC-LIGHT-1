@@ -11,11 +11,11 @@ function SalesTeamOrderList({ orders, onEdit, onTimeline }: {
 }) {
   return <PipelineSplitPane>{orders.map(order => {
     const status = getOrderStatusPresentation(order);
-    const locked = isOrderCancelled(order) || ['packing','packed','parcel_packed','dispatch','completed'].includes(order.factoryStage || '') ||
+    const locked = isOrderCancelled(order) || ['packing','packed','parcel_packed','dispatch','dispatched','completed'].includes(String(order.factoryStage || '').toLowerCase()) ||
       ['dispatched','completed'].includes(order.orderStatus || '');
     return <article key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id}
       data-theme-order-card="true" className="rounded-xl border">
-      <InlineOrderRow pendingOrder={order} onPendingAction={action => {
+      <InlineOrderRow blockerOrder={order} onPendingAction={action => {
         if (action.key === 'notification') window.dispatchEvent(new Event('hoc-open-notification-shade'));
         else onTimeline(order);
       }}
@@ -25,7 +25,7 @@ function SalesTeamOrderList({ orders, onEdit, onTimeline }: {
         quantity={formatCardQuantity(order.items, order.totalOrderedQty)}
         stage={<span data-order-stage-badge data-theme-foreground="fixed" className={status.className}>{status.label}</span>}
         badges={<OrderRouteBadge order={order} />} />}
-        controls={<>{!locked && <UniversalActionButton action="edit" label="Edit order" onClick={() => onEdit(order)} />}
+        pendingOrder={order} controls={<>{!locked && <UniversalActionButton action="edit" label="Edit order" onClick={() => onEdit(order)} />}
           <button type="button" data-clean-timeline title="View order timeline" aria-label="View order timeline" onClick={() => onTimeline(order)}><Clock size={19} /></button></>}>
         <OrderCardItemMatrix order={order} compact showItemsImmediately />
         {order.salesRepName && <p className="text-xs">Assigned rep: {order.salesRepName}</p>}

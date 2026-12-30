@@ -154,7 +154,7 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
   }
 
   return (
-    <div id="operational-dashboard-layout" data-theme-scope={departmentCode === 'HOC-ACC-101' ? 'accounting' : departmentCode === 'HOC-FM-101' ? 'factory' : departmentCode === 'HOC-PM-101' ? 'production' : departmentCode === 'HOC-SK-101' ? 'storeKeeper' : undefined} data-accounting-dashboard={departmentCode === 'HOC-ACC-101' ? 'true' : undefined} className="min-h-screen md:h-dvh md:overflow-hidden flex flex-col md:flex-row font-sans">
+    <div id="operational-dashboard-layout" data-theme-scope={departmentCode === 'HOC-ACC-101' ? 'accounting' : departmentCode === 'HOC-FM-101' ? 'factory' : departmentCode === 'HOC-PM-101' ? 'production' : departmentCode === 'HOC-SK-101' ? 'storeKeeper' : undefined} data-accounting-dashboard={departmentCode === 'HOC-ACC-101' ? 'true' : undefined} className="min-h-screen md:h-dvh md:min-h-0 md:overflow-hidden flex flex-col md:flex-row font-sans">
       {/* Mobile Top Header */}
       <div data-theme-navigation data-theme-role-header="true" className="md:hidden px-2.5 py-2.5 flex items-center justify-between gap-2 border-b sticky top-0 z-30">
         <div className="flex flex-1 min-w-0 items-center gap-2 overflow-hidden">
@@ -191,7 +191,7 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
       {/* Sidebar Navigation */}
       <aside data-theme-navigation className={`
         ${mobileMenuOpen ? 'fixed inset-x-0 top-14 bottom-0 flex' : 'hidden'}
-        md:static md:flex w-full md:w-64 max-h-[calc(100dvh-3.5rem)] md:h-dvh md:max-h-dvh md:min-h-0 flex-col justify-between shrink-0 border-r z-[70] md:z-30 overflow-y-auto overscroll-contain touch-pan-y md:sticky md:top-0
+        md:static md:flex w-full md:w-64 max-h-[calc(100dvh-3.5rem)] md:h-full md:max-h-dvh md:min-h-0 flex-col justify-between shrink-0 border-r z-[70] md:z-30 overflow-hidden overscroll-contain touch-pan-y md:sticky md:top-0
       `}>
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3.5 md:p-4 space-y-3.5 md:space-y-4">
           {/* Logo Brand Header */}
@@ -332,7 +332,7 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
       </aside>
 
       {/* Main Content Area: Optimized to px-1.5 on mobile leaving 1-2mm gutters */}
-      <main data-theme-surface-level="1" className="flex-1 min-w-0 px-1.5 pt-2.5 pb-20 sm:p-6 space-y-3 sm:space-y-5 max-w-none mx-auto w-full md:h-dvh md:min-h-0 md:overflow-y-auto md:overscroll-contain">
+      <main data-theme-surface-level="1" className="flex-1 min-h-0 min-w-0 px-1.5 pt-2.5 pb-20 sm:p-6 space-y-3 sm:space-y-5 max-w-none mx-auto w-full md:h-auto md:overflow-y-auto md:overscroll-y-contain">
         {dashboardContent}
       </main>
       {!embeddedInAdmin && <NotificationCenter />}

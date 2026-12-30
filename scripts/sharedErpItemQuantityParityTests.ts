@@ -761,4 +761,221 @@ assert.match(sharedRevisionSource, /line\.issued - Number\(line\.produced \|\| 0
 assert.match(sharedRevisionSource, /entry\.issued - Number\(entry\.produced \|\| 0\)/,
   'A return must be limited to the active batch unproduced balance.');
 
+const staleDirectSkd = { id: 'legacy-skd', factoryDivision: 'SKD LINE', productionStatus: 'PENDING', qcStatus: 'PENDING' };
+assert.equal(sharedCrmStatus.hasBlockingOrderTasks(staleDirectSkd), false,
+  'Direct SKD must ignore stale production and QC states when no production workflow is active');
+assert.equal(sharedCrmStatus.hasBlockingOrderTasks({ ...staleDirectSkd, finishedStockChangeRequest: { status: 'PENDING' } }), true,
+  'A real pending finished-stock change must still block Direct SKD completion');
+assert.equal(sharedCrmStatus.hasBlockingOrderTasks({ ...staleDirectSkd, stockJournalStatus: 'PENDING' }), true,
+  'A real Stock JV must still block Direct SKD completion');
+assert.equal(sharedCrmStatus.hasBlockingOrderTasks({ ...staleDirectSkd, billingStatus: 'BILLING_PENDING' }), true,
+  'A real unpaid billing state must still block Direct SKD completion');
+assert.equal(sharedCrmStatus.hasBlockingOrderTasks({ ...staleDirectSkd, billingStatus: 'BILLING_COMPLETED', forcedSave: true, splitRoundingDifference: 0.2 }), false,
+  'A forced-save rounding difference must not block a completed billing state');
+const mixedBlockers = sharedCrmStatus.getOrderBlockingTaskDetails({
+  id: 'mixed-master', factoryDivision: 'MIXED LINE',
+  mixedPartStatuses: { A: { factoryDivision: 'SKD LINE', productionStatus: 'PENDING' },
+    B: { factoryDivision: 'PRODUCTION LINE', productionStatus: 'PENDING', qcStatus: 'PENDING' } },
+  stockJournalStatus: 'PENDING'
+});
+assert.ok(mixedBlockers.some((item: any) => item.code === 'PRODUCTION_PENDING' && item.partCode === 'B'),
+  'Mixed Line Production blockers must be attributed to Part B');
+assert.ok(mixedBlockers.some((item: any) => item.code === 'QC_PENDING' && item.partCode === 'B'),
+  'Mixed Line QC blockers must be attributed to Part B');
+assert.ok(mixedBlockers.some((item: any) => item.code === 'STOCK_JV_PENDING' && item.partCode === 'B'),
+  'Mixed Line Stock JV blockers must be attributed to Part B');
+assert.ok(!mixedBlockers.some((item: any) => item.code === 'PRODUCTION_PENDING' && item.partCode === 'A'),
+  'Mixed Line Part A must not inherit Part B production blockers');
+for (const taskField of ['tasks', 'pendingTasks', 'workflowTasks']) {
+  const details = sharedCrmStatus.getOrderBlockingTaskDetails({ [taskField]: [{ name: 'legacy row', status: 'PENDING' }] });
+  assert.ok(details.some((item: any) => item.code === 'TASK_ROW_PENDING' && item.isLegacyDiagnostic === true),
+    `${taskField} must remain visible as an Admin diagnostic blocker`);
+}
+const safeBlockers = sharedCrmStatus.getOrderBlockingTaskDetails({ billingStatus: 'BILLING_PENDING', stockJournalStatus: 'PENDING' });
+assert.ok(safeBlockers.every((item: any) => !Object.keys(item).some(key => /price|amount|total|₹/i.test(key))),
+  'Structured blocker details must never expose financial fields');
+
+// PR #673 audit regressions: production evidence from seven completed RAW_MATERIAL/DIRECT_SKD orders.
+import { getDeliveryTiming as getNewDeliveryTiming } from '../src/utils/deliveryPerformance';
+import { getDeliveryTiming as getOldDeliveryTiming } from '../src-legacy/utils/deliveryPerformance';
+const affectedSkdIds = [
+  '#OD1053291026_143', '#OD1248301026_169', '#OD1333251026_085',
+  '#OD1339211126_308', '#OD1457291026_150', '#OD1627261126_380', '#OD1809241126_357'
+];
+for (const id of affectedSkdIds) {
+  for (const piStatus of ['PI_NOT_REQUIRED', 'PI_APPROVED']) {
+    const fixture = {
+      id, status: 'COMPLETED', orderStatus: 'COMPLETED', factoryStage: 'completed',
+      jsonOrderStatus: 'completed', factoryDivision: 'RAW_MATERIAL', orderSource: 'DIRECT_SKD',
+      mixedPartCode: null, mixedParentOrderId: null, factoryAcceptanceStatus: 'FULL_ACCEPTED',
+      productionStatus: 'PENDING', qcStatus: null, stockJournalStatus: 'NOT_APPLICABLE',
+      billingStatus: 'BILLING_COMPLETED', invoiceNumber: 'INV-TEST', finalInvoiceAmount: 1,
+      approvalPendingStatus: 'NONE', pendingApproval: null, modificationRequests: [],
+      tasks: null, pendingTasks: null, workflowTasks: null, quantityRevision: null,
+      piRequired: piStatus === 'PI_APPROVED', piStatus, piRevisionCount: piStatus === 'PI_APPROVED' ? 1 : 0,
+      piFileUrl: null, completedAt: null, dispatchSubmittedAt: null, dispatchCompletedAt: null,
+      deliveredAt: null, dueDate: '2026-10-10', date: '10/10/2026', deliveryTimeline: '0',
+      producedQty: 0, totalDeliverableQty: 0
+    } as any;
+    assert.deepEqual(sharedCrmStatus.getOrderBlockingTaskDetails(fixture), [],
+      `${id} completed RAW_MATERIAL/DIRECT_SKD must not be blocked by stale Production PENDING (${piStatus})`);
+    assert.equal(getNewDeliveryTiming(fixture)?.label, 'Timing unavailable',
+      `${id} missing actual completion date must remain unavailable`);
+    assert.deepEqual(getOldDeliveryTiming(fixture), getNewDeliveryTiming(fixture),
+      'Old View must re-export the exact shared delivery timing implementation');
+  }
+}
+const leakingTask = sharedCrmStatus.getOrderBlockingTaskDetails({ tasks: [{ status: '₹500 PENDING' }] });
+assert.equal(leakingTask[0]?.actionHint.includes('500'), false);
+assert.equal(leakingTask[0]?.actionHint.includes('₹'), false);
+assert.match(leakingTask[0]?.actionHint || '', /LEGACY_PENDING/);
+const unknownLegacyDivision = sharedCrmStatus.getOrderBlockingTaskDetails({
+  factoryDivision: '', supplyType: '', orderType: '', orderSource: 'LEGACY',
+  productionStatus: 'PENDING', qcStatus: 'PENDING', producedQty: 0
+});
+assert.deepEqual(unknownLegacyDivision, [], 'Unknown legacy division without manufacturing evidence must not inherit stale Production/QC blockers');
+assert.ok(sharedCrmStatus.getOrderBlockingTaskDetails({
+  factoryDivision: 'PRODUCTION_LINE', productionStatus: 'PENDING'
+}).some(item => item.code === 'PRODUCTION_PENDING'), 'Genuine Production Line work must remain blocking');
+const finishedStockOnly = sharedCrmStatus.getOrderBlockingTaskDetails({
+  factoryDivision: 'RAW_MATERIAL', orderSource: 'DIRECT_SKD', productionStatus: 'PENDING',
+  finishedStockChangeRequest: { status: 'PENDING' }, producedQty: 0
+});
+assert.deepEqual(finishedStockOnly.map(item => item.code), ['FINISHED_STOCK_CHANGE_PENDING']);
+assert.equal(finishedStockOnly[0].ownerRole, 'ACCOUNTING');
+const ownerFixture = (extra: any) => sharedCrmStatus.getOrderBlockingTaskDetails(extra);
+assert.equal(ownerFixture({ approvalPendingStatus: 'PENDING' })[0]?.ownerRole, 'ADMIN');
+assert.equal(ownerFixture({ modificationRequests: [{ status: 'PENDING' }] })[0]?.ownerRole, 'ADMIN');
+assert.equal(ownerFixture({ finishedStockChangeRequest: { status: 'PENDING' } })[0]?.ownerRole, 'ACCOUNTING');
+assert.equal(ownerFixture({ quantityRevision: { manualReview: 'review' } })[0]?.ownerRole, 'ADMIN');
+assert.equal(ownerFixture({ quantityRevision: { legacyRequestReview: true } })[0]?.ownerRole, 'ADMIN');
+assert.equal(ownerFixture({ quantityRevision: { journalCorrections: [{ postedAt: null }] } })[0]?.ownerRole, 'ACCOUNTING');
+assert.equal(ownerFixture({ quantityRevision: { skd: true, surplusConfirmed: true,
+  lines: [{ required: 5, produced: 10, qcPassed: 10, surplusReceived: 0 }] } })[0]?.ownerRole, 'ACCOUNTING');
+assert.equal(ownerFixture({ quantityRevision: { skd: false, surplusConfirmed: false,
+  lines: [{ required: 5, produced: 10, qcPassed: 10, surplusReceived: 0 }] } })[0]?.ownerRole, 'PRODUCTION');
+assert.equal(ownerFixture({ quantityRevision: { skd: false, returnProposal: { id: 'r1' } } })[0]?.ownerRole, 'STOREKEEPER');
+assert.equal(ownerFixture({ quantityRevision: { skd: true, batches: [{ step: 'ISSUE' }] } })[0]?.ownerRole, 'STOREKEEPER');
+assert.equal(ownerFixture({ quantityRevision: { skd: false, batches: [{ step: 'PRODUCTION' }] }, mixedPartCode: 'B' })[0]?.ownerRole, 'PRODUCTION');
+assert.equal(ownerFixture({ quantityRevision: { skd: true, batches: [{ step: 'PACKING' }] } })[0]?.ownerRole, 'STOREKEEPER');
+assert.equal(ownerFixture({ quantityRevision: { skd: false, needsRequest: true } })[0]?.ownerRole, 'PRODUCTION');
+const unknownStepHint = ownerFixture({ quantityRevision: { batches: [{ step: '₹500 PENDING' }] } })[0]?.actionHint || '';
+assert.match(unknownStepHint, /mixed or legacy quantity revision/);
+assert.equal(unknownStepHint.includes('500'), false);
+assert.equal(unknownStepHint.includes('₹'), false);
+const splitBilling = sharedCrmStatus.getOrderBlockingTaskDetails({
+  billingStatus: 'BILLING_IN_PROGRESS', invoiceNumber: 'SPLIT-TEST',
+  deliveryParts: [{ status: 'billed', quantity: 1 }, { status: 'pending', quantity: 1 }]
+});
+assert.ok(splitBilling.some(item => item.code === 'BILLING_PENDING'));
+assert.equal(sharedCrmStatus.getOrderBlockingTaskDetails({
+  factoryDivision: 'RAW_MATERIAL', orderSource: 'DIRECT_SKD',
+  billingStatus: 'BILLING_COMPLETED', forcedSave: true, splitRoundingDifference: 0.2,
+  productionStatus: 'PENDING', producedQty: 0
+}).length, 0);
 console.log('Shared ERP order-item and quantity parity checks passed for Old, New and Gemini views.');
+
+
+// Mixed Line completion regression: Part A is dispatched and Part B is completed,
+// while legacy production/QC PENDING flags remain stale on both child and master.
+const mixed734Master: any = {
+  id: '#OD1134221226_734', factoryDivision: 'MIXED', factoryStage: 'dispatch',
+  orderStatus: 'pending', productionStatus: 'PENDING', qcStatus: 'PENDING',
+  stockJournalStatus: 'NOT_APPLICABLE', billingStatus: 'BILLING_COMPLETED',
+  piStatus: 'PI_NOT_REQUIRED',
+  mixedPartOrderIds: { A: '#OD1134221226_734-A', B: '#OD1134221226_734-B' },
+  items: []
+};
+const mixed734A: any = {
+  id: '#OD1134221226_734-A', mixedParentOrderId: mixed734Master.id, mixedPartCode: 'A',
+  factoryDivision: 'RAW_MATERIAL', factoryStage: 'dispatched', orderStatus: 'dispatched',
+  status: 'COMPLETED', isDispatched: true, dispatchSubmittedAt: '2026-12-22T11:34:00Z',
+  stockJournalStatus: 'NOT_APPLICABLE', items: []
+};
+const mixed734B: any = {
+  id: '#OD1134221226_734-B', mixedParentOrderId: mixed734Master.id, mixedPartCode: 'B',
+  factoryDivision: 'PRODUCTION_LINE', factoryStage: 'completed', orderStatus: 'completed',
+  status: 'COMPLETED', productionStatus: 'PENDING', qcStatus: 'PENDING',
+  completedAt: '2026-12-29T10:00:00Z', stockJournalStatus: 'NOT_APPLICABLE', items: []
+};
+const mixed734Projected = sharedMixedWorkflow.projectMixedOrderWorkflow([
+  mixed734Master, mixed734A, mixed734B
+]);
+const projected734 = mixed734Projected[0] as any;
+assert.equal(projected734.factoryStage, 'completed',
+  'A dispatched plus B completed must project the mixed master as operationally completed');
+assert.equal(projected734.productionStatus, 'COMPLETED',
+  'Completed Part B must normalize stale master Production PENDING in the read projection');
+assert.equal(projected734.qcStatus, 'COMPLETED',
+  'Completed Part B must normalize stale master QC PENDING in the read projection');
+assert.equal(sharedMixedWorkflow.isMixedPartCompleted(projected734.mixedPartStatuses.B, 'B'), true);
+assert.equal(sharedMixedWorkflow.isMixedPartCompleted({
+  factoryStage: 'completed', qcStatus: 'REJECTED', isHold: true
+} as any, 'B'), false, 'QC rejection/hold must never be treated as successful Part B completion');
+assert.deepEqual(sharedCrmStatus.getOrderBlockingTaskDetails(projected734), [],
+  'A/B completed Mixed Line must not inherit stale Production/QC blockers');
+assert.equal(sharedCrmStatus.getOrderStatusPresentation(projected734).key, 'completed');
+assert.equal(sharedCrmStatus.getOrderStatusPresentation(projected734).label, 'COMPLETED');
+assert.equal(sharedCrmStatus.classifyFactoryOrderTab(projected734), 'completed',
+  'Completed Mixed Line master must leave the Running collection when no real blocker remains');
+
+// Child Part B may be completed even when its own productionStatus and QC flags
+// and the parent's corresponding flags still say PENDING (projection omitted).
+const completedBWithoutProjection: any = {
+  factoryDivision: 'MIXED', productionStatus: 'PENDING', qcStatus: 'PENDING',
+  mixedPartStatuses: { B: { factoryStage: 'completed', orderStatus: 'completed',
+    status: 'COMPLETED', productionStatus: 'PENDING', qcStatus: 'PENDING' } }
+};
+assert.deepEqual(sharedCrmStatus.getOrderBlockingTaskDetails(completedBWithoutProjection), [],
+  'Part B terminal state must override stale child and master Production/QC PENDING flags');
+
+// Negative: an incomplete Part B remains blocked even when Part A is dispatched.
+const mixed734ProductionPending: any = {
+  ...projected734, factoryStage: 'completed', productionStatus: 'COMPLETED', qcStatus: 'COMPLETED',
+  mixedPartStatuses: { ...projected734.mixedPartStatuses,
+    B: { ...projected734.mixedPartStatuses.B, factoryStage: 'production',
+      orderStatus: 'pending', status: 'IN_PROGRESS', productionStatus: 'PENDING', qcStatus: 'PENDING',
+      completedAt: undefined, deliveredAt: undefined, isCompleted: false, isDelivered: false } }
+};
+const partBPendingDetails = sharedCrmStatus.getOrderBlockingTaskDetails(mixed734ProductionPending);
+assert.ok(partBPendingDetails.some((item: any) => item.code === 'PRODUCTION_PENDING' && item.partCode === 'B'));
+assert.ok(partBPendingDetails.some((item: any) => item.code === 'QC_PENDING' && item.partCode === 'B'));
+assert.equal(sharedCrmStatus.classifyFactoryOrderTab(mixed734ProductionPending), 'running');
+
+// Negative: non-production blockers survive after both physical parts are complete.
+for (const realBlocker of [
+  { stockJournalStatus: 'PENDING', expected: 'STOCK_JV_PENDING' },
+  { billingStatus: 'BILLING_PENDING', expected: 'BILLING_PENDING' },
+  { piRequired: true, piStatus: 'PI_VERIFICATION_PENDING', expected: 'PI_APPROVAL_PENDING' }
+] as any[]) {
+  const blocked = { ...projected734, ...realBlocker };
+  const details = sharedCrmStatus.getOrderBlockingTaskDetails(blocked);
+  assert.ok(details.some((item: any) => item.code === realBlocker.expected),
+    `Completed Mixed Line must retain genuine ${realBlocker.expected} blockers`);
+  assert.equal(sharedCrmStatus.classifyFactoryOrderTab(blocked), 'running');
+}
+
+// Missing Part B projection is legacy data: retain the parent's genuine pending state.
+const mixedLegacyMissingB: any = {
+  factoryDivision: 'MIXED', productionStatus: 'PENDING', qcStatus: 'PENDING',
+  mixedPartStatuses: { A: { factoryStage: 'dispatched' } }
+};
+const missingBDetails = sharedCrmStatus.getOrderBlockingTaskDetails(mixedLegacyMissingB);
+assert.ok(missingBDetails.some((item: any) => item.code === 'PRODUCTION_PENDING' && item.partCode === 'B'));
+assert.ok(missingBDetails.some((item: any) => item.code === 'QC_PENDING' && item.partCode === 'B'));
+
+// Forward workflow remains QC-gated: production completion marks Production complete
+// but leaves QC pending; only a successful QC MATCH clears the QC gate.
+const productionServerSource = readFileSync(new URL('../server/crmServer.ts', import.meta.url), 'utf8');
+assert.match(productionServerSource, /order\.productionStatus = 'COMPLETED';\s*order\.factoryStage = 'qc_inspection'[\s\S]*?order\.qcStatus = 'PENDING'/,
+  'Production COMPLETE must route through required QC rather than bypassing it');
+assert.match(productionServerSource, /if \(status === 'MATCH'\)[\s\S]*?order\.qcStatus = 'PASSED'/,
+  'Only successful QC MATCH may clear the pending QC state');
+assert.match(productionServerSource, /if \(status === 'MATCH'\)[\s\S]*?order\.productionStatus = 'COMPLETED';\s*order\.qcStatus = 'PASSED'/,
+  'Successful QC MATCH must repair stale Production PENDING without bypassing QC');
+assert.match(productionServerSource, /if \(!completed \|\| isOrderPiAwaitingApproval\(o\) \|\| hasBlockingOrderTasks\(o\)\) return true/,
+  'Company Running Orders must retain real blockers and exclude a fully completed, unblocked Mixed Line master');
+assert.match(productionServerSource, /else \{[\s\S]*?order\.qcStatus = 'REJECTED'/,
+  'QC mismatch must remain rejected/held');
+assert.match(productionServerSource, /projectMixedOrderWorkflow\(structuredClone\(sourceOrders\)\)/,
+  'Company Running Orders must classify against the same projected Mixed Line master');

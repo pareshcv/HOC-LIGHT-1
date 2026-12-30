@@ -168,7 +168,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
       {/* Sidebar Navigation */}
       <aside data-theme-navigation className={`
         ${mobileMenuOpen ? 'fixed inset-x-0 top-14 bottom-0 flex' : 'hidden'}
-        md:static md:flex w-full md:w-64 max-h-[calc(100dvh-3.5rem)] md:h-dvh md:max-h-dvh md:min-h-0 flex-col justify-between shrink-0 border-r z-50 md:z-30 overflow-y-auto overscroll-contain touch-pan-y md:sticky md:top-0
+        md:static md:flex w-full md:w-64 max-h-[calc(100dvh-3.5rem)] md:h-full md:max-h-dvh md:min-h-0 flex-col justify-between shrink-0 border-r z-50 md:z-30 overflow-hidden overscroll-contain touch-pan-y md:sticky md:top-0
       `}>
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
           {/* Logo Brand Header */}

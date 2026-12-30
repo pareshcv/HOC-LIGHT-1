@@ -7,6 +7,7 @@ import { getBillingDisplayState, isAccountingBillingCompletedOrder, isAccounting
 import { sanitizeCustomerOrderNestedFinancials } from '../server/customerOrderSanitizer';
 import { getOrderStatusDistribution, getOrderStatusPresentation } from '../src/utils/crmOrderStatusUtils';
 import { isAccountingBillingHistory, isAccountingBillingPending } from '../src/utils/accountingOrderQueuePredicates';
+import { getDeliveryTiming } from '../src/utils/deliveryPerformance';
 
 const event = (id: string, stage: string, title: string) => ({
   id, stage, title, description: title, timestamp: '2026-12-16T10:00:00Z',
@@ -136,3 +137,108 @@ assert.match(crmServer, /\/sales\/pi-approval-blockers/,
   'The PI blocker must load from a server-side, role-scoped order feed');
 assert.match(crmServer, /latestRev\.verified = false[\s\S]*latestRev\.isCurrentApproved = false[\s\S]*order\.currentApprovedPi = undefined/,
   'Rejecting an order PI must invalidate the rejected revision before Accounting reissues it');
+
+const newSalesPiSource = readFileSync(new URL('../src/pages/SalesRepDashboardPage.tsx', import.meta.url), 'utf8');
+const oldSalesPiSource = readFileSync(new URL('../src-legacy/pages/SalesRepDashboardPage.tsx', import.meta.url), 'utf8');
+for (const source of [newSalesPiSource, oldSalesPiSource]) {
+  assert.match(source, /piBlockerRequestInFlight\.current/,
+    'PI blocker refresh must deduplicate in-flight requests');
+  assert.match(source, /document\.visibilityState !== 'hidden'/,
+    'PI blocker timer must skip hidden tabs');
+  assert.match(source, /handleVisibilityChange = \(\) => \{[\s\S]*document\.visibilityState === 'visible'[\s\S]*addEventListener\('visibilitychange'/,
+    'PI blocker must refresh when the tab becomes visible');
+  assert.match(source, /const isAdminEditor[\s\S]*if \(!isAdminEditor && \(lockedStages/,
+    'Dispatched order direct editing must be blocked for non-Admin users');
+}
+assert.match(crmServer, /childHasReachedDispatch[\s\S]*mixedParentOrderId[\s\S]*dispatchSubmittedAt/,
+  'Mixed PI blocker must inspect linked child dispatch evidence');
+assert.match(crmServer, /previousVerifiedBy[\s\S]*previousVerifiedAt[\s\S]*PI_REJECTED/,
+  'PI rejection audit must preserve prior approval metadata');
+assert.match(crmServer, /requireRoles\('SALES_REPRESENTATIVE', 'SALES_HEAD'\)/,
+  'The Sales PI blocker endpoint must exclude ADMIN');
+assert.equal(getDeliveryTiming({ orderStatus: 'completed', dueDate: '10/10/2026', completedAt: '09/10/2026' } as any)?.kind, 'early',
+  'DD/MM/YYYY dates must parse as Indian calendar dates');
+assert.equal(getDeliveryTiming({ orderStatus: 'completed', dueDate: '32/13/2026', completedAt: '09/10/2026' } as any)?.label, 'Timing unavailable',
+  'Invalid Indian calendar dates must remain unavailable');
+// PR #673 audit regressions: backend authorization, child filtering, edit locks and overlay suppression.
+assert.match(crmServer, /router\.post\('\/orders\/:id\/admin-approval-decision', requireRoles\('MAIN_ADMIN', 'ADMIN'\)/);
+assert.match(crmServer, /router\.post\('\/orders\/requests\/:reqId\/decision', requireRoles\('MAIN_ADMIN', 'ADMIN'\)/);
+assert.match(crmServer, /router\.post\('\/accounting\/stock-jv\/:id\/finished-stock-change\/post', requireRoles\('ACCOUNTING'\)/);
+assert.match(crmServer, /const lockedStages = \['packing', 'packed', 'parcel_packed', 'dispatch', 'dispatched', 'completed'\]/);
+assert.match(crmServer, /child\.archivedAt \|\| child\.isArchived \|\|\s*isOrderCancelled\(child\) \|\| isOrderRejected\(child\)/);
+assert.match(crmServer, /childStages\.some\(value => \['dispatched', 'delivered', 'completed'\]\.includes\(value\)\)/);
+const salesHeadSource = readFileSync(new URL('../src/pages/SalesHeadTeamOverview.tsx', import.meta.url), 'utf8');
+assert.match(salesHeadSource, /parcel_packed','dispatch','dispatched','completed/);
+for (const sourcePath of ['../src/pages/SalesRepDashboardPage.tsx', '../src-legacy/pages/SalesRepDashboardPage.tsx']) {
+  const source = readFileSync(new URL(sourcePath, import.meta.url), 'utf8');
+  assert.match(source, /lockedStages = \['packing', 'packed', 'parcel_packed', 'dispatch', 'dispatched', 'completed'\]/);
+  assert.match(source, /dataset\.salesPiBlockerActive = 'true'/);
+  assert.match(source, /delete document\.documentElement\.dataset\.salesPiBlockerActive/);
+}
+for (const sourcePath of ['../src/components/dashboard/NotificationCenter.tsx', '../src-legacy/components/dashboard/NotificationCenter.tsx']) {
+  const source = readFileSync(new URL(sourcePath, import.meta.url), 'utf8');
+  assert.match(source, /data-notification-floating-bell="true"/);
+  assert.match(source, /!piBlockerActive && !pipContainer/);
+  assert.match(source, /MutationObserver\(syncPiBlockerState\)/);
+}
+const cleanPipelineSource = readFileSync(new URL('../src/components/dashboard/CleanPipelineCard.tsx', import.meta.url), 'utf8');
+assert.match(cleanPipelineSource, /<div data-store-action-layout=\{storeActionLayout \|\| undefined\}>\{header\}<\/div>\s*<PendingBlockerSummary/);
+assert.doesNotMatch(cleanPipelineSource, /<section[^>]*data-store-action-layout=/);
+const legacyTiming = await import('../src-legacy/utils/deliveryPerformance');
+assert.equal(legacyTiming.getDeliveryTiming, getDeliveryTiming);
+assert.equal(getDeliveryTiming({ orderStatus: 'completed', dueDate: '06/06/2026', completedAt: '05/06/2026' } as any)?.title,
+  'Completion date 2026-06-05 · Due 2026-06-06');
+assert.equal(getDeliveryTiming({ orderStatus: 'completed', dueDate: '01/03/2024', completedAt: '29/02/2024' } as any)?.kind, 'early');
+assert.equal(getDeliveryTiming({ orderStatus: 'completed', dueDate: '01/03/2026', completedAt: '29/02/2026' } as any)?.label, 'Timing unavailable');
+assert.equal(getDeliveryTiming({ orderStatus: 'completed', dueDate: '10/10/2026' } as any)?.label, 'Timing unavailable',
+  'Missing actual completion dates must not be fabricated');
+
+
+const blockerFormatter = await import('../shared/erp/pendingBlockerPresentation');
+assert.equal(blockerFormatter.formatPendingBlockerLabel({ label: 'Production', ownerLabel: 'Production' }), 'Production');
+assert.equal(blockerFormatter.formatPendingBlockerLabel({ label: 'Production', ownerLabel: 'Production', partCode: 'B' }), 'Production · Part B');
+assert.equal(blockerFormatter.formatPendingBlockerLabel({ label: 'Stock JV', ownerLabel: 'Accounting' }), 'Stock JV · Accounting');
+assert.equal(blockerFormatter.formatPendingBlockerLabel({ label: 'PI Approval', ownerLabel: 'Sales' }), 'PI Approval · Sales');
+
+const blockerComponent = readFileSync(new URL('../src/components/dashboard/CleanPipelineCard.tsx', import.meta.url), 'utf8');
+const legacySalesRepBlockers = readFileSync(new URL('../src-legacy/pages/SalesRepDashboardPage.tsx', import.meta.url), 'utf8');
+const blockerThemeCss = readFileSync(new URL('../src/pending-blocker-theme.css', import.meta.url), 'utf8');
+const appEntry = readFileSync(new URL('../src/main.tsx', import.meta.url), 'utf8');
+const geminiThemeCss = readFileSync(new URL('../src/theme/gemini-view.css', import.meta.url), 'utf8');
+assert.match(blockerComponent, /data-order-pending-blocker-panel/);
+assert.match(legacySalesRepBlockers, /data-order-pending-blocker-panel/);
+assert.doesNotMatch(blockerComponent, /data-order-pending-blocker-(?:chips|panel)[^>]*className="[^"]*(?:bg-white|bg-amber-50|bg-slate-50|bg-gray-50|text-slate-900|text-black|text-white)/);
+assert.doesNotMatch(legacySalesRepBlockers, /data-order-pending-blocker-(?:chips|panel)[^>]*className="[^"]*(?:bg-white|bg-amber-50|bg-slate-50|bg-gray-50|text-slate-900|text-black|text-white)/);
+assert.match(blockerThemeCss, /--blocker-panel-bg/);
+assert.match(blockerThemeCss, /--blocker-panel-text/);
+assert.match(blockerThemeCss, /--blocker-chip-bg/);
+assert.match(blockerThemeCss, /--theme-surface-2/);
+assert.match(blockerThemeCss, /--theme-surface-body-2/);
+assert.match(appEntry, /import\('\.\/pending-blocker-theme\.css'\)/);
+assert.doesNotMatch(geminiThemeCss, /data-order-pending-blocker-(?:chips|panel)/,
+  'core blocker surface and contrast rules must not be Gemini-only');
+
+const desktopScrollCss = readFileSync(new URL('../src/desktop-dashboard-scroll.css', import.meta.url), 'utf8');
+const compactBlockerPresentation = await import('../shared/erp/pendingBlockerPresentation');
+assert.equal(compactBlockerPresentation.formatPendingBlockerCompactLabel({ label: 'Billing', ownerLabel: 'Accounting' }), 'Billing (Accounting)');
+assert.equal(compactBlockerPresentation.formatPendingBlockerCompactList([
+  { label: 'Billing', ownerLabel: 'Accounting' }, { label: 'Stock JV', ownerLabel: 'Accounting' }
+]), 'Billing (Accounting) · Stock JV (Accounting)');
+assert.equal(compactBlockerPresentation.formatPendingBlockerCompactList([
+  { label: 'Billing', ownerLabel: 'Accounting' }, { label: 'Stock JV', ownerLabel: 'Accounting' }, { label: 'PI Approval', ownerLabel: 'Sales' }
+]), 'Billing (Accounting) · Stock JV (Accounting) · PI Approval (Sales)');
+assert.equal(compactBlockerPresentation.formatPendingBlockerCompactLabel({ label: 'Production', ownerLabel: 'Production', partCode: 'B' }), 'Production (Part B)');
+assert.match(blockerComponent, /aria-label="Why this order is still running"/);
+assert.match(blockerComponent, /details\.slice\(0, 1\)/, 'summary chip shows only the primary blocker');
+assert.match(legacySalesRepBlockers, /blockers\.slice\(0, 1\)/, 'Old View summary chip shows only the primary blocker');
+assert.match(blockerComponent, /details\.length > 1/, 'New/Gemini summary chip shows the remaining blocker count');
+assert.match(legacySalesRepBlockers, /blockers\.length > 1/, 'Old View summary chip shows the remaining blocker count');
+assert.doesNotMatch(blockerComponent, /Why This Order Is Still Running|Waiting on /);
+assert.match(legacySalesRepBlockers, /formatPendingBlockerCompactList/);
+assert.doesNotMatch(legacySalesRepBlockers, /Why This Order Is Still Running|Waiting on /);
+assert.match(desktopScrollCss, /@media \(min-width: 1024px\)/);
+assert.match(desktopScrollCss, /body:has\(#admin-layout\)/);
+assert.match(desktopScrollCss, /body:has\(#operational-dashboard-layout\)/);
+assert.match(desktopScrollCss, /height: 100dvh/);
+assert.match(desktopScrollCss, /overflow: hidden/);
+assert.match(desktopScrollCss, /overscroll-behavior-y: contain/);

@@ -10,6 +10,8 @@ import { useHorizontalScrollRetention } from '../hooks/useHorizontalScrollRetent
 import { PiLinePriceTable } from '../components/dashboard/PiLinePriceTable';
 import { formatPiSplitShareMessage } from '../utils/piShareMessage';
 import { isInquiryPiAwaitingApproval } from '../utils/inquiryPiHistory';
+import { getOrderBlockingTaskDetails } from '../../shared/erp/crmOrderStatusUtils';
+import { formatPendingBlockerLabel, formatPendingBlockerCompactList } from '../../shared/erp/pendingBlockerPresentation';
 import React, { useState, useEffect, useRef, useMemo, startTransition, useSyncExternalStore } from 'react';
 import { reportBackgroundAction } from '../components/BackgroundActionNotice';
 import OrderItemSuggestionInput from '../components/common/OrderItemSuggestionInput';
@@ -464,9 +466,22 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const [totalOrderCount, setTotalOrderCount] = useState(0);
   const [factoryOrderCounts, setFactoryOrderCounts] = useState({ total: 0, running: 0, completed: 0, cancelled: 0, rejected: 0 });
   const [piApprovalBlockerOrders, setPiApprovalBlockerOrders] = useState<OrderRecord[]>([]);
+  const piBlockerRequestInFlight = useRef(false);
   const [piBlockerCompletionOrder, setPiBlockerCompletionOrder] = useState<OrderRecord | null>(null);
+  useEffect(() => {
+    const root = document.documentElement;
+    const active = Boolean(piBlockerCompletionOrder || piApprovalBlockerOrders.length);
+    if (active) root.dataset.salesPiBlockerActive = 'true';
+    else delete root.dataset.salesPiBlockerActive;
+    window.dispatchEvent(new Event('hoc-sales-pi-blocker-change'));
+  }, [piApprovalBlockerOrders.length, piBlockerCompletionOrder?.id]);
+  useEffect(() => () => {
+    delete document.documentElement.dataset.salesPiBlockerActive;
+    window.dispatchEvent(new Event('hoc-sales-pi-blocker-change'));
+  }, []);
   const refreshPiApprovalBlockers = async () => {
-    if (!salesRepUser) return;
+    if (!salesRepUser || piBlockerRequestInFlight.current) return;
+    piBlockerRequestInFlight.current = true;
     try {
       const token = localStorage.getItem('hoc_member_token') || localStorage.getItem('hoc_rep_token') || '';
       const response = await fetch('/api/sales/pi-approval-blockers', {
@@ -477,6 +492,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       if (response.ok && payload?.success && Array.isArray(payload.orders)) setPiApprovalBlockerOrders(payload.orders);
     } catch (error) {
       console.warn('[Sales PI approval blocker] Could not refresh pending PI orders:', error);
+    } finally {
+      piBlockerRequestInFlight.current = false;
     }
   };
   const [pendingNotificationOrder, setPendingNotificationOrder] = useState<NotificationTarget | null>(null);
@@ -679,9 +696,12 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       alert("You do not have permission to edit orders at this stage. Please contact Admin to grant 'Can Edit Orders' permission.");
       return;
     }
-    const lockedStages = ['packing', 'packed', 'parcel_packed', 'dispatch', 'completed'];
-    if (salesRepUser?.canEditOrders && (lockedStages.includes(ord.factoryStage || '') || ord.orderStatus === 'dispatched' || ord.orderStatus === 'completed')) {
-      alert("Order is locked in packing, dispatch, or completed stage and cannot be modified.");
+    const lockedStages = ['packing', 'packed', 'parcel_packed', 'dispatch', 'dispatched', 'completed'];
+    const isAdminEditor = String((salesRepUser as any)?.role || '').toUpperCase() === 'ADMIN' ||
+      (salesRepUser as any)?.isAdmin === true;
+    if (!isAdminEditor && (lockedStages.includes(String(ord.factoryStage || '').toLowerCase()) ||
+        ['dispatched', 'completed'].includes(String(ord.orderStatus || '').toLowerCase()))) {
+      alert("Order is locked after packing or dispatch. Use the existing modification request workflow.");
       return;
     }
     setEditingOrder(ord);
@@ -1161,8 +1181,18 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     if (!salesRepUser) { setPiApprovalBlockerOrders([]); return; }
     void refreshPiApprovalBlockers();
     const stopRefresh = onAppDataRefresh(() => { void refreshPiApprovalBlockers(); }, ['orders', 'notifications']);
-    const timer = window.setInterval(() => { void refreshPiApprovalBlockers(); }, 30000);
-    return () => { stopRefresh(); window.clearInterval(timer); };
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== 'hidden') void refreshPiApprovalBlockers();
+    }, 30000);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') void refreshPiApprovalBlockers();
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      stopRefresh();
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
   }, [salesRepUser?.id, isSalesHead]);
 
   // Real-time polling check every 15 seconds
@@ -3851,12 +3881,29 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                             </div>
                             {(() => {
                               const status = getOrderStatusPresentation(ord);
-                              return <span
-                                className={`max-w-[44%] shrink-0 break-words rounded px-2 py-1 text-right text-[10px] font-bold uppercase leading-tight ${status.className}`}
-                                title={`Current order status: ${status.label}`}
-                              >
-                                {status.label}{status.key === 'completed' ? ' ✓' : ''}
-                              </span>;
+                              const blockers = getOrderBlockingTaskDetails(ord);
+                              return <div className="flex max-w-[52%] min-w-0 shrink-0 flex-col items-end gap-1">
+                                <span
+                                  className={`max-w-full break-words rounded px-2 py-1 text-right text-[10px] font-bold uppercase leading-tight ${status.className}`}
+                                  title={`Current order status: ${status.label}`}
+                                >
+                                  {status.label}{status.key === 'completed' ? ' ✓' : ''}
+                                </span>
+                                {blockers.length > 0 && <>
+                                  <div data-order-pending-blocker-chips className="flex max-w-full flex-wrap justify-end gap-1">
+                                    {blockers.slice(0, 1).map((item, index) => <span key={`${item.code}-${index}`} className="max-w-full rounded-full border px-2 py-0.5 text-[9px] font-semibold leading-tight">
+                                      Pending: {formatPendingBlockerLabel(item)}
+                                    </span>)}
+                                    {blockers.length > 1 && <span className="rounded-full border px-2 py-0.5 text-[9px] font-semibold">+{blockers.length - 1} more</span>}
+                                  </div>
+                                  <details className="max-w-full text-left">
+                                    <summary data-order-pending-blocker-heading className="cursor-pointer text-[10px] font-semibold">Pending details</summary>
+                                    <section data-order-pending-blocker-panel aria-label="Why this order is still running" className="mt-1 min-w-0 rounded-xl border">
+                                      <p data-order-pending-blocker-compact-list>Pending: {formatPendingBlockerCompactList(blockers.map(item => item.isLegacyDiagnostic ? { ...item, label: 'Legacy Task', ownerLabel: 'Admin', partCode: undefined } : item))}</p>
+                                    </section>
+                                  </details>
+                                </>}
+                              </div>;
                             })()}
                           </div>
 

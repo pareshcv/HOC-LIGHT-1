@@ -159,3 +159,23 @@ assert.match(crmServerSource, /key\.toLowerCase\(\) !== 'deliverytimeline'/,
   'role-based history redaction must retain the configured delivery SLA');
 
 console.log('Theme architecture and urgency semantic tests passed.');
+
+
+const blockerSurfaceCss = readFileSync(new URL('../src/pending-blocker-theme.css', import.meta.url), 'utf8');
+assert.equal(THEME_PRESETS.length, 15, 'pending blocker tokens inherit all approved theme presets');
+assert.match(blockerSurfaceCss, /--blocker-panel-bg:[^;]*var\(--theme-surface-2/);
+assert.match(blockerSurfaceCss, /--blocker-panel-text:[^;]*var\(--theme-surface-body-2/);
+assert.match(blockerSurfaceCss, /--blocker-chip-bg:[^;]*var\(--theme-surface-2/);
+assert.match(blockerSurfaceCss, /--blocker-chip-text:[^;]*var\(--theme-surface-body-3/);
+assert.match(blockerSurfaceCss, /\[data-order-pending-blocker-panel\] :is\(h1,h2,h3,h4,h5,h6,strong,b,div,span,p,small\)/);
+
+const pendingThemeVariables = [...blockerSurfaceCss.matchAll(/var\((--theme-[a-z0-9-]+)/g)].map(match => match[1]);
+for (const token of new Set(pendingThemeVariables)) {
+  const family = token.replace(/-\d+$/, '');
+  const generatedByThemeProvider = token.startsWith('--theme-surface-') &&
+    providerSource.includes('values[`' + family + '-${depth}`]');
+  assert.ok(providerSource.includes(token) || generatedByThemeProvider,
+    `pending blocker token ${token} must be defined directly or generated per surface depth by ThemeProvider`);
+}
+assert.match(blockerSurfaceCss, /padding: \.42rem \.65rem/);
+assert.match(blockerSurfaceCss, /\[data-order-pending-blocker-compact-list\]/);

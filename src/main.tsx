@@ -35,11 +35,15 @@ async function startApplication() {
   if (websiteView === 'old') {
     await import('../src-legacy/index.css');
     await import('../src-legacy/theme-ui-fixes.css');
+    await import('./pending-blocker-theme.css');
+     await import('./desktop-dashboard-scroll.css');
     const legacy = await import('../src-legacy/App.tsx');
     App = legacy.default;
   } else {
     await import('./index.css');
     await import('./theme-ui-fixes.css');
+    await import('./pending-blocker-theme.css');
+    await import('./desktop-dashboard-scroll.css');
     await import('./operational-review.css');
     if (websiteView === 'gemini') {
       await import('./theme/gemini-view.css');

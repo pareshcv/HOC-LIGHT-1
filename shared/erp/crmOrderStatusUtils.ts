@@ -1,7 +1,7 @@
-import { revisionBillingBlocked } from './orderQuantityRevision';
+import { revisionBillingBlocked, pendingFinishedReceipt, unverifiedSurplus } from './orderQuantityRevision';
 type OrderRecord = Record<string, any>;
 import { isOrderCancelled, isOrderRejected } from './universalOrderItemUtils';
-import { isDispatchSubmittedOrder } from './mixedOrderWorkflow';
+import { isDispatchSubmittedOrder, isMixedPartCompleted } from './mixedOrderWorkflow';
 import { getBillingDisplayState } from './accountingBillingQueue';
 
 export interface OrderStatusPresentation {
@@ -11,6 +11,17 @@ export interface OrderStatusPresentation {
   label: string;
   /** Tailwind classes for the stage badge. */
   className: string;
+  blockerDetails?: OrderBlockingTaskDetail[];
+}
+
+export interface OrderBlockingTaskDetail {
+  code: 'PI_APPROVAL_PENDING' | 'PI_REVISION_REQUIRED' | 'TASK_ROW_PENDING' | 'APPROVAL_PENDING' | 'MODIFICATION_REQUEST_PENDING' | 'STOCK_JV_PENDING' | 'STOCK_JV_REVIEW_REQUIRED' | 'BILLING_PENDING' | 'BILLING_REVIEW_REQUIRED' | 'FINISHED_STOCK_CHANGE_PENDING' | 'QTY_REVISION_PENDING' | 'FACTORY_ACCEPTANCE_PENDING' | 'PRODUCTION_PENDING' | 'QC_PENDING';
+  label: string;
+  ownerRole: 'SALES' | 'ACCOUNTING' | 'FACTORY' | 'PRODUCTION' | 'STOREKEEPER' | 'ADMIN';
+  ownerLabel: string;
+  actionHint: string;
+  isLegacyDiagnostic?: boolean;
+  partCode?: 'A' | 'B';
 }
 
 export interface OrderStatusDistributionItem {
@@ -58,8 +69,11 @@ export function getOrderStatusPresentation(order: OrderRecord): OrderStatusPrese
   }
 
   if (orderStatus === 'completed' || factoryStage === 'completed') {
-    if (isOrderPiAwaitingApproval(order) || hasBlockingOrderTasks(order)) {
-      return { key: 'dispatched', label: isOrderPiAwaitingApproval(order) ? 'RUNNING · PI APPROVAL PENDING' : 'RUNNING · TASK PENDING', className: STATUS_STYLES.billing_pending };
+    const blockerDetails = getOrderBlockingTaskDetails(order);
+    if (blockerDetails.length) {
+      const primary = blockerDetails[0];
+      const label = `RUNNING · ${primary.label.toUpperCase()} PENDING${blockerDetails.length > 1 ? ` +${blockerDetails.length - 1}` : ''}`;
+      return { key: 'dispatched', label, className: STATUS_STYLES.billing_pending, blockerDetails };
     }
     return { key: 'completed', label: 'COMPLETED', className: STATUS_STYLES.completed };
   }
@@ -221,30 +235,149 @@ export function isOrderPiAwaitingApproval(order: OrderRecord | any): boolean {
 }
 
 /** Known unresolved order-level work that must keep an otherwise completed order Running. */
-export function hasBlockingOrderTasks(order: OrderRecord | any): boolean {
-  if (!order) return false;
+/** Return safe, structured workflow blockers; deliberately excludes all financial values. */
+const ALLOWED_DIAGNOSTIC_TASK_STATUSES = new Set([
+  'PENDING', 'OPEN', 'REQUESTED', 'REVISION_REQUIRED', 'IN_PROGRESS',
+  'PENDING_APPROVAL', 'APPROVAL_PENDING', 'ACTION_PENDING', 'REVIEW_PENDING',
+  'BILLING_PENDING', 'STOCK_JV_PENDING', 'QC_PENDING', 'PRODUCTION_PENDING'
+]);
+
+export function getOrderBlockingTaskDetails(order: OrderRecord | any): OrderBlockingTaskDetail[] {
+  if (!order) return [];
   const pending = (value: unknown) => {
     const code = String(value || '').trim().toUpperCase();
     return code.startsWith('PENDING') || code.endsWith('_PENDING') || code.includes('_IN_PROGRESS') ||
+      /\bPENDING\b/.test(code) ||
       ['IN_PROGRESS', 'OPEN', 'REQUESTED', 'REVISION_REQUIRED'].includes(code);
   };
-  const taskRows = [order.tasks, order.pendingTasks, order.workflowTasks]
-    .filter(Array.isArray).flat() as any[];
-  const hasPendingTaskRow = taskRows.some(task => pending(typeof task === 'string' ? task : task?.status || task?.state));
-  const hasPendingApproval = pending(order.approvalPendingStatus) ||
-    pending(order.pendingApproval?.status) ||
-    (Array.isArray(order.modificationRequests) && order.modificationRequests.some((request: any) => pending(request?.status)));
+  const details: OrderBlockingTaskDetail[] = [];
+  const division = String(order.factoryDivision || order.supplyType || order.orderType || order.orderSource || '').toUpperCase();
+  const isMixed = division.includes('MIXED') || Boolean(order.mixedPartStatuses || order.mixedPartOrderIds);
+  const isDirectSkd = !isMixed && /SKD|RAW_MATERIAL|DIRECT_SKD/.test(division);
+  // Explicit manufacturing evidence only; unknown legacy divisions and finished-stock JV work
+  // must not revive stale Production/QC statuses on completed SKD orders.
+  const productionActive = isDirectSkd
+    ? Boolean(order.productionWorkflowActive === true || Number(order.producedQty || 0) > 0)
+    : Boolean(order.productionWorkflowActive === true || division.includes('PRODUCTION') || Number(order.producedQty || 0) > 0);
+  const add = (code: OrderBlockingTaskDetail['code'], label: string, ownerRole: OrderBlockingTaskDetail['ownerRole'],
+    ownerLabel: string, actionHint: string, partCode?: 'A' | 'B', isLegacyDiagnostic?: boolean) =>
+    details.push({ code, label, ownerRole, ownerLabel, actionHint, ...(partCode ? { partCode } : {}),
+      ...(isLegacyDiagnostic ? { isLegacyDiagnostic: true } : {}) });
+
+  if (isOrderPiAwaitingApproval(order)) {
+    const revisionRequired = String(order.piStatus || '').toUpperCase() === 'PI_REVISION_REQUIRED';
+    add(revisionRequired ? 'PI_REVISION_REQUIRED' : 'PI_APPROVAL_PENDING',
+      revisionRequired ? 'PI Revision' : 'PI Approval', revisionRequired ? 'ACCOUNTING' : 'SALES', revisionRequired ? 'Accounting' : 'Sales',
+      revisionRequired ? 'Issue a new PI revision for Sales to review.' : 'Review and approve the latest PI revision.');
+  }
+  const taskRows = [order.tasks, order.pendingTasks, order.workflowTasks].filter(Array.isArray).flat() as any[];
+  for (const task of taskRows) {
+    const status = typeof task === 'string' ? task : task?.status || task?.state;
+    if (pending(status)) {
+      const normalizedStatus = String(status || '').trim().toUpperCase();
+      const safeStatus = ALLOWED_DIAGNOSTIC_TASK_STATUSES.has(normalizedStatus) ? normalizedStatus : 'LEGACY_PENDING';
+      add('TASK_ROW_PENDING', 'Legacy Task', 'ADMIN', 'Admin',
+        `Needs Admin review — no automatic clear action (${safeStatus}).`, undefined, true);
+    }
+  }
+  if (pending(order.approvalPendingStatus) || pending(order.pendingApproval?.status))
+    add('APPROVAL_PENDING', 'Approval', 'ADMIN', 'Admin', 'Review and decide the pending approval request.');
+  if (Array.isArray(order.modificationRequests) && order.modificationRequests.some((request: any) => pending(request?.status)))
+    add('MODIFICATION_REQUEST_PENDING', 'Modification Request', 'ADMIN', 'Admin', 'Review and decide the pending modification request.');
   const billingStatus = order.accountingQueue?.billingStatus ?? order.billingStatus;
   const billingDisplayState = getBillingDisplayState({ ...order, billingStatus });
-  const hasPendingBilling = billingDisplayState !== 'BILLING_COMPLETED' &&
-    (pending(billingStatus) || billingDisplayState === 'BILLING_PENDING' || billingDisplayState === 'BILLING_IN_PROGRESS');
-  const hasPendingAccounting = pending(order.stockJournalStatus) || hasPendingBilling ||
-    Boolean(order.billingReviewRequired || order.stockJournalReviewRequired);
-  const hasPendingOperational = pending(order.factoryAcceptanceStatus) ||
-    pending(order.productionStatus) || pending(order.qcStatus) ||
-    String(order.finishedStockChangeRequest?.status || '').toUpperCase() === 'PENDING';
-  return hasPendingTaskRow || hasPendingApproval || hasPendingAccounting || hasPendingOperational ||
-    revisionBillingBlocked(order.quantityRevision);
+  if (billingDisplayState !== 'BILLING_COMPLETED' &&
+      (pending(billingStatus) || billingDisplayState === 'BILLING_PENDING' || billingDisplayState === 'BILLING_IN_PROGRESS'))
+    add('BILLING_PENDING', 'Billing', 'ACCOUNTING', 'Accounting', 'Complete and reconcile the final invoice.');
+  if (order.billingReviewRequired) add('BILLING_REVIEW_REQUIRED', 'Billing Review', 'ACCOUNTING', 'Accounting', 'Review the billing reconciliation.');
+  if (isMixed) {
+    if (pending(order.mixedParentStockJournalStatus) || pending(order.stockJournalStatus))
+      add('STOCK_JV_PENDING', 'Stock JV', 'ACCOUNTING', 'Accounting', 'Post the pending stock journal for the Production part.', 'B');
+  } else if (pending(order.stockJournalStatus)) {
+    add('STOCK_JV_PENDING', 'Stock JV', 'ACCOUNTING', 'Accounting', 'Post the pending stock journal.');
+  }
+  if (order.stockJournalReviewRequired) add('STOCK_JV_REVIEW_REQUIRED', 'Stock JV Review', 'ACCOUNTING', 'Accounting', 'Review the stock journal.');
+  if (String(order.finishedStockChangeRequest?.status || '').toUpperCase() === 'PENDING')
+    add('FINISHED_STOCK_CHANGE_PENDING', 'Finished Stock Change', 'ACCOUNTING', 'Accounting', 'Post the pending finished-stock change JV.');
+  if (revisionBillingBlocked(order.quantityRevision)) {
+    const revision = order.quantityRevision || {};
+    const pendingJournalCorrection = Array.isArray(revision.journalCorrections) &&
+      revision.journalCorrections.some((correction: any) => !correction?.postedAt);
+    const hasPendingFinishedReceipt = Array.isArray(revision.lines) &&
+      revision.lines.some((line: any) => pendingFinishedReceipt(line) > 0);
+    const hasUnverifiedSurplus = Array.isArray(revision.lines) &&
+      revision.lines.some((line: any) => unverifiedSurplus(line) > 0);
+    const activeBatch = Array.isArray(revision.batches)
+      ? [...revision.batches].reverse().find((batch: any) => String(batch?.step || '').toUpperCase() !== 'DONE')
+      : undefined;
+    const revisionStep = String(revision.activeStep || revision.currentStep || activeBatch?.step || '').trim().toUpperCase();
+    let ownerRole: OrderBlockingTaskDetail['ownerRole'] = 'ADMIN';
+    let ownerLabel = 'Admin';
+    let actionHint = 'Admin review is required to identify the responsible quantity-revision step.';
+    if (revision.manualReview || revision.legacyRequestReview) {
+      actionHint = 'Admin must review and resolve the legacy or manual quantity-revision hold.';
+    } else if (pendingJournalCorrection || (revision.surplusConfirmed && hasPendingFinishedReceipt)) {
+      ownerRole = 'ACCOUNTING'; ownerLabel = 'Accounting';
+      actionHint = pendingJournalCorrection
+        ? 'Post the outstanding quantity-revision journal correction.'
+        : 'Post the verified finished-stock receipt for the quantity revision.';
+    } else if (revision.returnProposal) {
+      ownerRole = 'STOREKEEPER'; ownerLabel = 'Storekeeper';
+      actionHint = 'Verify the proposed material return for this quantity revision.';
+    } else if (hasPendingFinishedReceipt && !revision.surplusConfirmed && !hasUnverifiedSurplus) {
+      ownerRole = 'PRODUCTION'; ownerLabel = 'Production';
+      actionHint = 'Verify the produced surplus before Accounting posts the finished-stock receipt.';
+    } else if (revisionStep === 'PRODUCTION' || revisionStep === 'QC' ||
+      (revisionStep === 'PACKING' && !revision.skd) ||
+      (order.mixedPartCode === 'B' && !revisionStep) ||
+      (revision.skd === false && !revisionStep)) {
+      ownerRole = 'PRODUCTION'; ownerLabel = 'Production';
+      actionHint = `Complete the ${revisionStep || (order.mixedPartCode === 'B' ? 'Part B' : 'Production')} quantity-revision step.`;
+    } else if (revisionStep === 'ISSUE' || revisionStep === 'RETURN' || revisionStep === 'DISPATCH' ||
+      (revisionStep === 'PACKING' && revision.skd) || revision.skd === true || order.mixedPartCode === 'A') {
+      ownerRole = 'STOREKEEPER'; ownerLabel = 'Storekeeper';
+      actionHint = `Complete the ${revisionStep || 'SKD / Part A'} material quantity-revision step.`;
+    } else if (revisionStep) {
+      actionHint = 'Admin review is required to identify the responsible step in this mixed or legacy quantity revision.';
+    }
+    add('QTY_REVISION_PENDING', 'Qty Revision', ownerRole, ownerLabel, actionHint);
+  }
+  if (pending(order.factoryAcceptanceStatus))
+    add('FACTORY_ACCEPTANCE_PENDING', 'Factory Acceptance', 'FACTORY', 'Factory Head', 'Review factory acceptance.');
+  if (isMixed) {
+    const partB = order.mixedPartStatuses?.B;
+    if (partB) {
+      // A completed Part B is authoritative over stale master/child PENDING flags.
+      // Fall back to the parent only when the projected Part B has no own state.
+      const partBCompleted = isMixedPartCompleted(partB, 'B');
+      if (!partBCompleted) {
+        const ownProductionState = partB.productionStatus ?? partB.status;
+        const ownQcState = partB.qcStatus;
+        const productionState = ownProductionState != null && String(ownProductionState).trim()
+          ? ownProductionState : order.productionStatus;
+        const qcState = ownQcState != null && String(ownQcState).trim()
+          ? ownQcState : order.qcStatus;
+        if (pending(productionState))
+          add('PRODUCTION_PENDING', 'Production', 'PRODUCTION', 'Production', 'Complete the Production part workflow.', 'B');
+        if (pending(qcState))
+          add('QC_PENDING', 'QC', 'PRODUCTION', 'Production', 'Complete quality inspection for the Production part.', 'B');
+      }
+    } else {
+      // Legacy partial mixed records may not have a Part B projection yet.
+      if (pending(order.productionStatus))
+        add('PRODUCTION_PENDING', 'Production', 'PRODUCTION', 'Production', 'Complete the Production part workflow.', 'B');
+      if (pending(order.qcStatus))
+        add('QC_PENDING', 'QC', 'PRODUCTION', 'Production', 'Complete quality inspection for the Production part.', 'B');
+    }
+  } else if (productionActive) {
+    if (pending(order.productionStatus)) add('PRODUCTION_PENDING', 'Production', 'PRODUCTION', 'Production', 'Complete the production workflow.');
+    if (pending(order.qcStatus)) add('QC_PENDING', 'QC', 'PRODUCTION', 'Production', 'Complete quality inspection.');
+  }
+  return details;
+}
+
+export function hasBlockingOrderTasks(order: OrderRecord | any): boolean {
+  return getOrderBlockingTaskDetails(order).length > 0;
 }
 
 export function classifyFactoryOrderTab(ord: OrderRecord | any): FactoryOrderTabType {

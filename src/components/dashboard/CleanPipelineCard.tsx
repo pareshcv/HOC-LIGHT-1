@@ -3,6 +3,8 @@ import { UniversalActionButton } from '../common/UniversalActionButton';
 import { CompactOrderHeading } from './CompactOrderHeading';
 import { getSalesCardNotices, subscribeSalesCardNotices, noticesForOrder, orderPendingActions, type SalesPendingAction } from '../../utils/salesPendingActions';
 import type { OrderRecord } from '../../types';
+import { getOrderBlockingTaskDetails } from '../../../shared/erp/crmOrderStatusUtils';
+import { formatPendingBlockerLabel, formatPendingBlockerCompactList } from '../../../shared/erp/pendingBlockerPresentation';
 
 type ListState = { selected: string | null; select: (id: string | null) => void };
 const OrderListContext = createContext<ListState | null>(null);
@@ -42,9 +44,32 @@ function isContactActionBar(node: React.ReactNode): boolean {
     (action.type === 'button' && Boolean((action.props as Record<string, unknown>)['data-clean-timeline'])));
 }
 
-export function InlineOrderRow({ summary, controls, children, open: controlledOpen, onToggle, pendingActions = [], pendingOrder, noticeOrder, onPendingAction, operationalActions, materialCardLayout = false, storeActionLayout = false, hidePending = false, salesDetail = false, extraControls, extraDetails }: {
+function PendingBlockerSummary({ order }: { order?: OrderRecord }) {
+  if (!order) return null;
+  const details = getOrderBlockingTaskDetails(order);
+  if (!details.length) return null;
+  return <div data-order-pending-blocker-chips className="flex min-w-0 flex-wrap gap-1 px-2 pb-2">
+    {details.slice(0, 1).map((item, index) => <span key={`${item.code}-${item.partCode || 'order'}-${index}`}
+      className="max-w-full rounded-full border px-2 py-0.5 text-[10px] font-semibold leading-tight">
+      Pending: {formatPendingBlockerLabel(item)}
+    </span>)}
+    {details.length > 1 && <span className="rounded-full border border-current/20 px-2 py-0.5 text-[10px] font-semibold">+{details.length - 1} more</span>}
+  </div>;
+}
+
+function PendingBlockerDetails({ order }: { order?: OrderRecord }) {
+  if (!order) return null;
+  const details = getOrderBlockingTaskDetails(order);
+  if (!details.length) return null;
+  const safeDetails = details.map(item => item.isLegacyDiagnostic ? { ...item, label: 'Legacy Task', ownerLabel: 'Admin', partCode: undefined } : item);
+  return <section data-order-pending-blocker-panel aria-label="Why this order is still running" className="min-w-0 rounded-xl border">
+    <p data-order-pending-blocker-compact-list>Pending: {formatPendingBlockerCompactList(safeDetails)}</p>
+  </section>;
+}
+
+export function InlineOrderRow({ summary, controls, children, open: controlledOpen, onToggle, pendingActions = [], pendingOrder, noticeOrder, blockerOrder, onPendingAction, operationalActions, materialCardLayout = false, storeActionLayout = false, hidePending = false, salesDetail = false, extraControls, extraDetails }: {
   summary: React.ReactNode; controls?: React.ReactNode; children: React.ReactNode; open?: boolean; onToggle?: () => void;
-  pendingActions?: SalesPendingAction[]; pendingOrder?: OrderRecord; noticeOrder?: OrderRecord; onPendingAction?: (action: SalesPendingAction) => void;
+  pendingActions?: SalesPendingAction[]; pendingOrder?: OrderRecord; noticeOrder?: OrderRecord; blockerOrder?: OrderRecord; onPendingAction?: (action: SalesPendingAction) => void;
   operationalActions?: 'routing' | 'workflow'; materialCardLayout?: boolean; storeActionLayout?: boolean; hidePending?: boolean; salesDetail?: boolean; extraControls?: React.ReactNode; extraDetails?: React.ReactNode;
 }) {
   const id = useId();
@@ -55,11 +80,12 @@ export function InlineOrderRow({ summary, controls, children, open: controlledOp
   const toggle = () => onToggle ? onToggle() : list ? list.select(toggleOrderSelection(list.selected, id)) : setLocalOpen(!open);
   const suppressPending = Boolean(operationalActions || hidePending);
   const notices = useSyncExternalStore(!suppressPending && (pendingOrder || noticeOrder) ? subscribeSalesCardNotices : subscribeNoNotices, getSalesCardNotices, getSalesCardNotices);
-  const relatedOrder = pendingOrder || noticeOrder;
+  const noticeTarget = pendingOrder || noticeOrder;
+  const relatedOrder = noticeTarget || blockerOrder;
   const actions = suppressPending ? [] : [
     ...(pendingOrder ? orderPendingActions(pendingOrder) : []),
     ...pendingActions,
-    ...(relatedOrder ? noticesForOrder(notices, relatedOrder) : [])
+    ...(noticeTarget ? noticesForOrder(notices, noticeTarget) : [])
   ];
   const count = actions.length;
   const toggleButton = <button type="button" data-clean-pipeline-toggle aria-expanded={open} aria-controls={id}
@@ -85,15 +111,17 @@ export function InlineOrderRow({ summary, controls, children, open: controlledOp
   const header = React.isValidElement<React.ComponentProps<typeof CompactOrderHeading>>(summary) && summary.type === CompactOrderHeading
     ? React.cloneElement(summary, { controls: <>{controls}{extraControls}</>, toggle: toggleButton, equalActions: !operationalActions && !extraControls && isContactActionBar(controls), operationalActions: undefined, compactOperational: Boolean(operationalActions) })
     : <div data-inline-order-summary><div className="min-w-0 flex-1">{summary}</div>{controls}{extraControls}{toggleButton}</div>;
-  return <section ref={rowRef} data-inline-order-row data-material-card-layout={materialCardLayout || undefined} data-store-action-layout={storeActionLayout || undefined} data-sales-detail-row={salesDetail || Boolean(pendingOrder) || undefined} data-operational-row={operationalActions || undefined} data-order-click-region data-order-card-clickable="true"
+  return <section ref={rowRef} data-inline-order-row data-material-card-layout={materialCardLayout || undefined} data-sales-detail-row={salesDetail || Boolean(pendingOrder) || undefined} data-operational-row={operationalActions || undefined} data-order-click-region data-order-card-clickable="true"
     data-clean-selected={open ? 'true' : undefined} className="min-w-0"
     onClick={event => {
       const target = event.target;
       if (isInteractiveTarget(target) || (target instanceof Element && target.closest('[data-clean-detail-panel], [data-operational-controls]'))) return;
       toggle();
     }}>
-    <div>{header}</div>
+    <div data-store-action-layout={storeActionLayout || undefined}>{header}</div>
+    <PendingBlockerSummary order={relatedOrder} />
     <div id={id} data-clean-detail-panel hidden={!open} className="min-w-0 space-y-2 border-t px-3 py-2">
+      <PendingBlockerDetails order={relatedOrder} />
       {actions.length > 0 && <div className="space-y-1" aria-label="Pending actions">
         {actions.map((action, index) => (onPendingAction || pendingOrder || action.key === 'notification' || (action.key === 'workflow' && action.workflowAction))
           ? <button key={action.noticeId || `${action.key}-${index}`} type="button" data-theme-button={index === 0 ? 'info' : undefined}
@@ -130,7 +158,7 @@ export function CleanPipelineCard({ name, city, reference, stage, quantity, quan
   const unit = String(quantityUnit || 'Pcs').replace(/\b(\w+)\s+\1\b/gi, '$1').trim();
   const stageBadge = showStage && stage ? <span data-order-stage-badge data-theme-foreground="fixed">{stage.replace(/_/g, ' ')}</span> : undefined;
   return <InlineOrderRow salesDetail summary={<CompactOrderHeading name={name} city={city} reference={reference} timestamp={timestamp}
-    stage={stageBadge} urgent={urgent} quantity={`${quantity} ${unit}`} badges={badges} deliveryOrder={deliveryOrder} />} pendingActions={actions} onPendingAction={onAction}
+    stage={stageBadge} urgent={urgent} quantity={`${quantity} ${unit}`} badges={badges} deliveryOrder={deliveryOrder} />} pendingActions={actions} blockerOrder={deliveryOrder} onPendingAction={onAction}
     controls={<>{onEdit && <UniversalActionButton action="edit" label="Edit" onClick={onEdit} />}{headerActions}</>}>
     {children}
   </InlineOrderRow>;
