@@ -909,6 +909,9 @@ assert.equal(projected734.productionStatus, 'COMPLETED',
 assert.equal(projected734.qcStatus, 'COMPLETED',
   'Completed Part B must normalize stale master QC PENDING in the read projection');
 assert.equal(sharedMixedWorkflow.isMixedPartCompleted(projected734.mixedPartStatuses.B, 'B'), true);
+assert.equal(sharedMixedWorkflow.isMixedPartCompleted({
+  factoryStage: 'completed', qcStatus: 'REJECTED', isHold: true
+} as any, 'B'), false, 'QC rejection/hold must never be treated as successful Part B completion');
 assert.deepEqual(sharedCrmStatus.getOrderBlockingTaskDetails(projected734), [],
   'A/B completed Mixed Line must not inherit stale Production/QC blockers');
 assert.equal(sharedCrmStatus.getOrderStatusPresentation(projected734).key, 'completed');
@@ -967,7 +970,7 @@ assert.match(productionServerSource, /order\.productionStatus = 'COMPLETED';\s*o
   'Production COMPLETE must route through required QC rather than bypassing it');
 assert.match(productionServerSource, /if \(status === 'MATCH'\)[\s\S]*?order\.qcStatus = 'PASSED'/,
   'Only successful QC MATCH may clear the pending QC state');
-assert.match(productionServerSource, /if \(status === 'MISMATCH'\)[\s\S]*?order\.qcStatus = 'REJECTED'/,
+assert.match(productionServerSource, /else \{[\s\S]*?order\.qcStatus = 'REJECTED'/,
   'QC mismatch must remain rejected/held');
 assert.match(productionServerSource, /projectMixedOrderWorkflow\(structuredClone\(sourceOrders\)\)/,
   'Company Running Orders must classify against the same projected Mixed Line master');
