@@ -934,7 +934,8 @@ const mixed734ProductionPending: any = {
   ...projected734, factoryStage: 'completed', productionStatus: 'COMPLETED', qcStatus: 'COMPLETED',
   mixedPartStatuses: { ...projected734.mixedPartStatuses,
     B: { ...projected734.mixedPartStatuses.B, factoryStage: 'production',
-      orderStatus: 'pending', status: 'IN_PROGRESS', productionStatus: 'PENDING', qcStatus: 'PENDING' } }
+      orderStatus: 'pending', status: 'IN_PROGRESS', productionStatus: 'PENDING', qcStatus: 'PENDING',
+      completedAt: undefined, deliveredAt: undefined, isCompleted: false, isDelivered: false } }
 };
 const partBPendingDetails = sharedCrmStatus.getOrderBlockingTaskDetails(mixed734ProductionPending);
 assert.ok(partBPendingDetails.some((item: any) => item.code === 'PRODUCTION_PENDING' && item.partCode === 'B'));
