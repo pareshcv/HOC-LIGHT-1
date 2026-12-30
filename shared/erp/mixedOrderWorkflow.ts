@@ -40,6 +40,25 @@ export type MixedOrderRecord = Record<string, any> & {
 const normalized = (value: unknown) => String(value || '').trim().toUpperCase();
 const stage = (order: MixedOrderRecord | undefined) => String(order?.factoryStage || '').trim().toLowerCase();
 
+/**
+ * Part completion is derived from the operational terminal state, not stale
+ * productionStatus/qcStatus flags. Part A may be complete at shared dispatch;
+ * Part B must reach completed/delivered because it owns Production and QC.
+ */
+export function isMixedPartCompleted(part: MixedOrderRecord | null | undefined, partCode?: 'A' | 'B'): boolean {
+  if (!part) return false;
+  const stageValue = normalized(part.factoryStage);
+  const orderValue = normalized(part.orderStatus);
+  const statusValue = normalized(part.status);
+  if (stageValue === 'COMPLETED' || orderValue === 'COMPLETED' || statusValue === 'COMPLETED' ||
+      part.isCompleted === true || part.isDelivered === true || Boolean(part.completedAt || part.deliveredAt)) return true;
+  return partCode === 'A' && (
+    ['DISPATCHED', 'DELIVERED'].includes(stageValue) ||
+    ['DISPATCHED', 'DELIVERED'].includes(orderValue) ||
+    part.isDispatched === true || Boolean(part.dispatchSubmittedAt || part.dispatchCompletedAt)
+  );
+}
+
 export const isMixedLinePart = (order: MixedOrderRecord | null | undefined): boolean =>
   Boolean(getMixedLinePartCode(order));
 
@@ -211,9 +230,38 @@ export function projectMixedOrderWorkflow<T extends MixedOrderRecord>(orders: T[
     }, 0);
 
     parent.mixedPartStatuses = {
-      A: { factoryDivision: partA.factoryDivision, factoryStage: partA.factoryStage, orderStatus: partA.orderStatus, responsibleMemberName: partA.responsibleMemberName },
-      B: { factoryDivision: partB.factoryDivision, factoryStage: partB.factoryStage, orderStatus: partB.orderStatus, responsibleMemberName: partB.responsibleMemberName }
+      A: {
+        factoryDivision: partA.factoryDivision, factoryStage: partA.factoryStage,
+        orderStatus: partA.orderStatus, status: partA.status, completedAt: partA.completedAt,
+        deliveredAt: partA.deliveredAt, dispatchSubmittedAt: partA.dispatchSubmittedAt,
+        dispatchCompletedAt: partA.dispatchCompletedAt, isCompleted: partA.isCompleted,
+        isDelivered: partA.isDelivered, isDispatched: partA.isDispatched,
+        responsibleMemberName: partA.responsibleMemberName
+      },
+      B: {
+        factoryDivision: partB.factoryDivision, factoryStage: partB.factoryStage,
+        orderStatus: partB.orderStatus, status: partB.status,
+        productionStatus: partB.productionStatus, qcStatus: partB.qcStatus,
+        completedAt: partB.completedAt, deliveredAt: partB.deliveredAt,
+        isCompleted: partB.isCompleted, isDelivered: partB.isDelivered,
+        responsibleMemberName: partB.responsibleMemberName
+      }
     };
+    const partBCompleted = isMixedPartCompleted(partB, 'B');
+    // Normalize stale child/master flags in the read projection only. The
+    // persisted order and historical production data are never rewritten here.
+    if (partBCompleted) {
+      parent.productionStatus = 'COMPLETED';
+      if (normalized(partB.qcStatus).startsWith('PENDING') || normalized(partB.qcStatus).endsWith('_PENDING') ||
+          normalized(parent.qcStatus).startsWith('PENDING') || normalized(parent.qcStatus).endsWith('_PENDING')) {
+        parent.qcStatus = 'COMPLETED';
+      } else {
+        parent.qcStatus = partB.qcStatus || parent.qcStatus;
+      }
+    } else {
+      parent.productionStatus = partB.productionStatus || parent.productionStatus;
+      parent.qcStatus = partB.qcStatus || parent.qcStatus;
+    }
     const readiness = getMixedBillingReadiness(partA, partB);
     const readyA = readiness.A;
     const readyB = readiness.B;
@@ -253,7 +301,10 @@ export function projectMixedOrderWorkflow<T extends MixedOrderRecord>(orders: T[
     if (hasAnyBillablePart && !['BILLING_COMPLETED', 'BILLING_IN_PROGRESS'].includes(normalized(parent.billingStatus)) && !parent.invoiceNumber) {
       parent.billingStatus = 'BILLING_PENDING';
     }
-    if (bothPacked && !['completed', 'cancelled'].includes(stage(parent)) && String(parent.orderStatus || '').toLowerCase() !== 'completed') {
+    const bothOperationalPartsCompleted = isMixedPartCompleted(partA, 'A') && isMixedPartCompleted(partB, 'B');
+    if (bothOperationalPartsCompleted) {
+      parent.factoryStage = 'completed';
+    } else if (bothPacked && !['completed', 'cancelled'].includes(stage(parent)) && String(parent.orderStatus || '').toLowerCase() !== 'completed') {
       parent.factoryStage = 'dispatch';
     }
 
