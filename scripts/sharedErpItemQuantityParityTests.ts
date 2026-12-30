@@ -970,6 +970,10 @@ assert.match(productionServerSource, /order\.productionStatus = 'COMPLETED';\s*o
   'Production COMPLETE must route through required QC rather than bypassing it');
 assert.match(productionServerSource, /if \(status === 'MATCH'\)[\s\S]*?order\.qcStatus = 'PASSED'/,
   'Only successful QC MATCH may clear the pending QC state');
+assert.match(productionServerSource, /if \(status === 'MATCH'\)[\s\S]*?order\.productionStatus = 'COMPLETED';\s*order\.qcStatus = 'PASSED'/,
+  'Successful QC MATCH must repair stale Production PENDING without bypassing QC');
+assert.match(productionServerSource, /if \(!completed \|\| isOrderPiAwaitingApproval\(o\) \|\| hasBlockingOrderTasks\(o\)\) return true/,
+  'Company Running Orders must retain real blockers and exclude a fully completed, unblocked Mixed Line master');
 assert.match(productionServerSource, /else \{[\s\S]*?order\.qcStatus = 'REJECTED'/,
   'QC mismatch must remain rejected/held');
 assert.match(productionServerSource, /projectMixedOrderWorkflow\(structuredClone\(sourceOrders\)\)/,
