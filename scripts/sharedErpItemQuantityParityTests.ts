@@ -874,3 +874,100 @@ assert.equal(sharedCrmStatus.getOrderBlockingTaskDetails({
   productionStatus: 'PENDING', producedQty: 0
 }).length, 0);
 console.log('Shared ERP order-item and quantity parity checks passed for Old, New and Gemini views.');
+
+
+// Mixed Line completion regression: Part A is dispatched and Part B is completed,
+// while legacy production/QC PENDING flags remain stale on both child and master.
+const mixed734Master: any = {
+  id: '#OD1134221226_734', factoryDivision: 'MIXED', factoryStage: 'dispatch',
+  orderStatus: 'pending', productionStatus: 'PENDING', qcStatus: 'PENDING',
+  stockJournalStatus: 'NOT_APPLICABLE', billingStatus: 'BILLING_COMPLETED',
+  piStatus: 'PI_NOT_REQUIRED',
+  mixedPartOrderIds: { A: '#OD1134221226_734-A', B: '#OD1134221226_734-B' },
+  items: []
+};
+const mixed734A: any = {
+  id: '#OD1134221226_734-A', mixedParentOrderId: mixed734Master.id, mixedPartCode: 'A',
+  factoryDivision: 'RAW_MATERIAL', factoryStage: 'dispatched', orderStatus: 'dispatched',
+  status: 'COMPLETED', isDispatched: true, dispatchSubmittedAt: '2026-12-22T11:34:00Z',
+  stockJournalStatus: 'NOT_APPLICABLE', items: []
+};
+const mixed734B: any = {
+  id: '#OD1134221226_734-B', mixedParentOrderId: mixed734Master.id, mixedPartCode: 'B',
+  factoryDivision: 'PRODUCTION_LINE', factoryStage: 'completed', orderStatus: 'completed',
+  status: 'COMPLETED', productionStatus: 'PENDING', qcStatus: 'PENDING',
+  completedAt: '2026-12-29T10:00:00Z', stockJournalStatus: 'NOT_APPLICABLE', items: []
+};
+const mixed734Projected = sharedMixedWorkflow.projectMixedOrderWorkflow([
+  mixed734Master, mixed734A, mixed734B
+]);
+const projected734 = mixed734Projected[0] as any;
+assert.equal(projected734.factoryStage, 'completed',
+  'A dispatched plus B completed must project the mixed master as operationally completed');
+assert.equal(projected734.productionStatus, 'COMPLETED',
+  'Completed Part B must normalize stale master Production PENDING in the read projection');
+assert.equal(projected734.qcStatus, 'COMPLETED',
+  'Completed Part B must normalize stale master QC PENDING in the read projection');
+assert.equal(sharedMixedWorkflow.isMixedPartCompleted(projected734.mixedPartStatuses.B, 'B'), true);
+assert.deepEqual(sharedCrmStatus.getOrderBlockingTaskDetails(projected734), [],
+  'A/B completed Mixed Line must not inherit stale Production/QC blockers');
+assert.equal(sharedCrmStatus.getOrderStatusPresentation(projected734).key, 'completed');
+assert.equal(sharedCrmStatus.getOrderStatusPresentation(projected734).label, 'COMPLETED');
+assert.equal(sharedCrmStatus.classifyFactoryOrderTab(projected734), 'completed',
+  'Completed Mixed Line master must leave the Running collection when no real blocker remains');
+
+// Child Part B may be completed even when its own productionStatus and QC flags
+// and the parent's corresponding flags still say PENDING (projection omitted).
+const completedBWithoutProjection: any = {
+  factoryDivision: 'MIXED', productionStatus: 'PENDING', qcStatus: 'PENDING',
+  mixedPartStatuses: { B: { factoryStage: 'completed', orderStatus: 'completed',
+    status: 'COMPLETED', productionStatus: 'PENDING', qcStatus: 'PENDING' } }
+};
+assert.deepEqual(sharedCrmStatus.getOrderBlockingTaskDetails(completedBWithoutProjection), [],
+  'Part B terminal state must override stale child and master Production/QC PENDING flags');
+
+// Negative: an incomplete Part B remains blocked even when Part A is dispatched.
+const mixed734ProductionPending: any = {
+  ...projected734, factoryStage: 'completed', productionStatus: 'COMPLETED', qcStatus: 'COMPLETED',
+  mixedPartStatuses: { ...projected734.mixedPartStatuses,
+    B: { ...projected734.mixedPartStatuses.B, factoryStage: 'production',
+      orderStatus: 'pending', status: 'IN_PROGRESS', productionStatus: 'PENDING', qcStatus: 'PENDING' } }
+};
+const partBPendingDetails = sharedCrmStatus.getOrderBlockingTaskDetails(mixed734ProductionPending);
+assert.ok(partBPendingDetails.some((item: any) => item.code === 'PRODUCTION_PENDING' && item.partCode === 'B'));
+assert.ok(partBPendingDetails.some((item: any) => item.code === 'QC_PENDING' && item.partCode === 'B'));
+assert.equal(sharedCrmStatus.classifyFactoryOrderTab(mixed734ProductionPending), 'running');
+
+// Negative: non-production blockers survive after both physical parts are complete.
+for (const realBlocker of [
+  { stockJournalStatus: 'PENDING', expected: 'STOCK_JV_PENDING' },
+  { billingStatus: 'BILLING_PENDING', expected: 'BILLING_PENDING' },
+  { piRequired: true, piStatus: 'PI_VERIFICATION_PENDING', expected: 'PI_APPROVAL_PENDING' }
+] as any[]) {
+  const blocked = { ...projected734, ...realBlocker };
+  const details = sharedCrmStatus.getOrderBlockingTaskDetails(blocked);
+  assert.ok(details.some((item: any) => item.code === realBlocker.expected),
+    `Completed Mixed Line must retain genuine ${realBlocker.expected} blockers`);
+  assert.equal(sharedCrmStatus.classifyFactoryOrderTab(blocked), 'running');
+}
+
+// Missing Part B projection is legacy data: retain the parent's genuine pending state.
+const mixedLegacyMissingB: any = {
+  factoryDivision: 'MIXED', productionStatus: 'PENDING', qcStatus: 'PENDING',
+  mixedPartStatuses: { A: { factoryStage: 'dispatched' } }
+};
+const missingBDetails = sharedCrmStatus.getOrderBlockingTaskDetails(mixedLegacyMissingB);
+assert.ok(missingBDetails.some((item: any) => item.code === 'PRODUCTION_PENDING' && item.partCode === 'B'));
+assert.ok(missingBDetails.some((item: any) => item.code === 'QC_PENDING' && item.partCode === 'B'));
+
+// Forward workflow remains QC-gated: production completion marks Production complete
+// but leaves QC pending; only a successful QC MATCH clears the QC gate.
+const productionServerSource = readFileSync(new URL('../server/crmServer.ts', import.meta.url), 'utf8');
+assert.match(productionServerSource, /order\.productionStatus = 'COMPLETED';\s*order\.factoryStage = 'qc_inspection'[\s\S]*?order\.qcStatus = 'PENDING'/,
+  'Production COMPLETE must route through required QC rather than bypassing it');
+assert.match(productionServerSource, /if \(status === 'MATCH'\)[\s\S]*?order\.qcStatus = 'PASSED'/,
+  'Only successful QC MATCH may clear the pending QC state');
+assert.match(productionServerSource, /if \(status === 'MISMATCH'\)[\s\S]*?order\.qcStatus = 'REJECTED'/,
+  'QC mismatch must remain rejected/held');
+assert.match(productionServerSource, /projectMixedOrderWorkflow\(structuredClone\(sourceOrders\)\)/,
+  'Company Running Orders must classify against the same projected Mixed Line master');
